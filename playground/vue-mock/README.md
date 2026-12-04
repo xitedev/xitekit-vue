@@ -10,11 +10,14 @@ Pages come from the spec fixtures vendored in `vendor/xitekit-spec`:
 | `fixtures/dashboard/valid/<name>.json` | `/dashboard/<name>` |
 | `fixtures/form/valid/<name>.json` | `/form/<name>` |
 | `fixtures/page/valid/<name>.json` (whole Xitekit pages with a `schema`, D16) | `/page/<name>` |
+| `fixtures/table/valid/<name>.json` with synthetic rows in `props.data` | `/table/<name>` |
 | synthetic: one lazy widget per failure answer | `/mock/dashboard-states` |
 
 Each is served as the `Xitekit` Inertia component with `{schema, xk, errors}`. `xk` comes from `fixtures/shared-props/valid/full.json` (app pages: dashboards, forms, `profile.*` presets) or `fixtures/shared-props/valid/auth-page.json` + `fixtures/layout/valid/auth.json` (`auth.*` presets, always the `auth` layout, D18), with the dictionary of the current locale. `page/valid` fixtures are served exactly as they are. `/` (and `/admin`, the menu fixture's dashboard link) lists all routes; any other path answers 404 with the `XitekitError` page.
 
-Lazy dashboard widgets: `GET {url}` of every lazy widget in the dashboard fixtures answers the bare `{table, data}` of `fixtures/dashboard/defs/tableWidgetResponse/valid/recent-orders.json`; any other `/_xk/dashboard/...` URL answers 404 `{message}`. The states dashboard's widgets answer 403, 404, 500, 401 and an HTML 200, and one has a URL outside `/_xk/` that the renderer refuses without a request.
+Table pages (`/table/full`, `/table/minimal`, `/page/table`): the rows are synthetic (57, 30 and 48 rows shaped like the `table-data` fixtures). The host reads the Spatie query string of §8.1 (`page`, `perPage`, `sort`, `search`, `search[field]`, `strict`, `filter[x]`, `filter[x][]`, `filter[x][from|to]`), filters, searches, sorts and pages, and answers `meta` with the applied state and `meta.ignored` (Q13: `unknown`, `masked`, `not_allowed`, `disabled`). A partial reload (`X-Inertia-Partial-Data: data`) answers `props.data` only; a filter value the filter cannot take answers `422 {errors: {"filter.x": [...]}}` as JSON to the partial reload, and the unfiltered page with `props.errors` on a first load. `GET {endpoint}/options/{name}?search=&limit=&cursor=` answers the async filter options (`{items, hasMore, cursor}`, `brand_id` of `/table/full`).
+
+Lazy dashboard widgets: `GET {url}` of every lazy widget in the dashboard fixtures answers `{table, data}`: the table of `fixtures/dashboard/defs/tableWidgetResponse/valid/recent-orders.json` with a search, sort, status filter and 5-row pagination added, over 23 synthetic orders. Only the query parameters the widget's `features` enable (D14) are applied; the others are reported as `disabled` in `meta.ignored`. Any other `/_xk/dashboard/...` URL answers 404 `{message}`. The states dashboard's widgets answer 403, 404, 500, 401 and an HTML 200, and one has a URL outside `/_xk/` that the renderer refuses without a request.
 
 D24: every request under `/_xk/` that is not an Inertia visit (`X-Inertia: true`) must carry `X-Xitekit: 1`; otherwise the host answers `400 {message}` before routing.
 

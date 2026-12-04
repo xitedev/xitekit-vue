@@ -3,6 +3,18 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { basename, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Connect, Plugin, PreviewServer, ResolvedConfig, ViteDevServer } from 'vite'
+import {
+  BRANDS,
+  answerOptions,
+  answerTable,
+  fullItems,
+  interactiveWidgetTable,
+  orderItems,
+  pageItems,
+  tagItems,
+  type MockTable,
+  type TableFeatureGates,
+} from './mock-tables'
 
 /**
  * Mock Inertia host for the playground. Pages come from the spec fixtures
@@ -12,6 +24,15 @@ import type { Connect, Plugin, PreviewServer, ResolvedConfig, ViteDevServer } fr
  *   fixtures/dashboard/valid/<name>.json  ->  /dashboard/<name>
  *   fixtures/form/valid/<name>.json       ->  /form/<name>
  *   fixtures/page/valid/<name>.json       ->  /page/<name> (whole Xitekit pages, D16)
+ *   fixtures/table/valid/<name>.json      ->  /table/<name> (table pages, synthetic rows)
+ *
+ * Table pages (`/table/full`, `/table/minimal` and `/page/table`) answer the
+ * §8.1 query string over synthetic rows (`mock-tables.ts`): search, sort,
+ * filters and pagination, `meta.ignored` for dropped parameters, 422 for a
+ * filter value the filter cannot take. A partial reload (`only: ["data"]`)
+ * answers `props: {data}` only (D16). Async filter choices answer
+ * `GET {endpoint}/options/{name}`; the lazy widget URL of the dashboard
+ * fixtures answers the query parameters its `features` enable (D14).
  *
  * Every fixture page is the Inertia component `Xitekit` with props
  * `{schema, xk, errors}`; `xk` is built from the shared-props and layout
@@ -193,6 +214,109 @@ export function lazyWidgetUrls(): string[] {
 const routes = fixtureRoutes()
 const pageRoutes = xitekitPageRoutes()
 
+/**
+ * Table pages with synthetic rows: the `table/valid` fixtures at
+ * `/table/<name>`, and the schema of `page/valid/table.json` at `/page/table`.
+ */
+export function tableRoutes(): MockTable[] {
+  const page = readFixture<{ props: { schema: JsonObject } }>('page/valid/table.json')
+  return [
+    { path: '/page/table', fixture: 'page/valid/table.json', schema: page.props.schema, items: pageItems() },
+    { path: '/table/full', fixture: 'table/valid/full.json', schema: readFixture('table/valid/full.json'), items: fullItems(), options: { brand_id: BRANDS } },
+    { path: '/table/minimal', fixture: 'table/valid/minimal.json', schema: readFixture('table/valid/minimal.json'), items: tagItems() },
+  ]
+}
+
+const tables = tableRoutes()
+
+export function findTable(url: string): MockTable | undefined {
+  const path = pathOf(url)
+  return tables.find((table) => table.path === path)
+}
+
+/**
+ * Props of a table page for `url`. A filter value the table rejects (422)
+ * on a full page load shows the unfiltered first page with the messages in
+ * `props.errors`, one string per key (D23).
+ */
+export function tablePageProps(table: MockTable, url: string, locale: string, flash: MockFlash = {}): JsonObject {
+  const answer = answerTable(table, url)
+  const xk =
+    table.path === '/page/table'
+      ? (readFixture<{ props: { xk: JsonObject } }>('page/valid/table.json').props.xk)
+      : withNotify(sharedProps('app', locale), flash.notify)
+  if (answer.status === 422) {
+    const first = answerTable(table, pathOf(url))
+    const errors = Object.fromEntries(Object.entries(answer.body.errors).map(([key, messages]) => [key, messages.join(' ')]))
+    return { schema: table.schema, xk, errors, data: first.status === 200 ? first.data : { rows: [], meta: {} } }
+  }
+  return { schema: table.schema, xk, errors: flash.errors ?? {}, data: answer.data }
+}
+
+/**
+ * An Inertia visit of a table page. A partial reload of `data` (the
+ * renderer's search, sort, filter and page visits) answers `props: {data}`
+ * only; a rejected filter value answers 422 with a `validation-error` body
+ * (plain JSON, §8.1).
+ */
+export function handleTableVisit(url: string, headers: Readonly<Record<string, string | string[] | undefined>>, locale: string): MockResponse | undefined {
+  const table = findTable(url)
+  if (!table) {
+    return undefined
+  }
+  const answer = answerTable(table, url)
+  if (answer.status === 422) {
+    return json(422, answer.body)
+  }
+  const only = typeof headers['x-inertia-partial-data'] === 'string' ? headers['x-inertia-partial-data'].split(',') : []
+  const partial = headers['x-inertia-partial-component'] === PAGE_COMPONENT && only.length > 0
+  const props = partial ? (only.includes('data') ? { data: answer.data } : {}) : tablePageProps(table, url, locale)
+  return {
+    status: 200,
+    headers: { 'Content-Type': 'application/json', 'X-Inertia': 'true', Vary: 'X-Inertia' },
+    body: JSON.stringify(pageObject({ component: PAGE_COMPONENT, props }, url)),
+  }
+}
+
+/** `GET {endpoint}/options/{name}` of the async filters of the table pages. */
+export function handleTableOptions(method: string, url: string): MockResponse | undefined {
+  if (method !== 'GET') {
+    return undefined
+  }
+  const path = pathOf(url)
+  for (const table of tables) {
+    for (const [name, choices] of Object.entries(table.options ?? {})) {
+      if (`${String(table.schema.endpoint)}/options/${encodeURIComponent(name)}` === path) {
+        const answer = answerOptions(choices, url)
+        return json(answer.status, answer.body)
+      }
+    }
+  }
+  return undefined
+}
+
+/**
+ * Feature gates of a lazy widget URL: the `features` of the dashboard
+ * fixture widget with that URL (both lazy fixtures share one URL; the one
+ * with `features` decides). A URL without features answers none.
+ */
+export function widgetGates(url: string): TableFeatureGates {
+  const path = pathOf(url)
+  const gates: TableFeatureGates = { search: false, sort: false, filters: false, pagination: false }
+  for (const route of routes) {
+    for (const widget of (route.schema.widgets as JsonObject[] | undefined) ?? []) {
+      if (widget.url !== path || typeof widget.features !== 'object' || widget.features === null) {
+        continue
+      }
+      const features = widget.features as Record<string, unknown>
+      for (const key of Object.keys(gates) as (keyof TableFeatureGates)[]) {
+        gates[key] ||= features[key] === true
+      }
+    }
+  }
+  return gates
+}
+
 export function pathOf(url: string): string {
   const path = url.split(/[?#]/)[0] ?? '/'
   return path.length === 0 ? '/' : path
@@ -250,11 +374,18 @@ export function lookupPage(url: string, locale: string = DEFAULT_LOCALE, flash: 
             const schema = route.page.props.schema as JsonObject
             return { path: route.path, fixture: route.fixture, kind: schema.kind, preset: schema.preset ?? null, title: schema.title ?? null }
           }),
+          ...tables
+            .filter((table) => !pageRoutes.some((route) => route.path === table.path))
+            .map((table) => ({ path: table.path, fixture: table.fixture, kind: 'table', preset: null, title: (table.schema.title as string | undefined) ?? null })),
           { path: STATES_PATH, fixture: '(synthetic)', kind: 'dashboard', preset: null, title: 'Widget states' },
         ],
         xk: withNotify(sharedProps('app', locale), flash.notify),
       },
     }
+  }
+  const table = findTable(url)
+  if (table) {
+    return { component: PAGE_COMPONENT, props: tablePageProps(table, url, locale, flash) }
   }
   if (path === STATES_PATH) {
     return { component: PAGE_COMPONENT, props: { schema: statesDashboard(), xk: withNotify(sharedProps('app', locale), flash.notify), errors: {} } }
@@ -568,7 +699,10 @@ export function handleWidget(method: string, url: string): MockResponse | undefi
     return { status: state.status, headers: { 'Content-Type': contentType }, body: state.body }
   }
   if (lazyWidgetUrls().includes(path)) {
-    return json(200, readFixture('dashboard/defs/tableWidgetResponse/valid/recent-orders.json'))
+    const fixture = readFixture<{ table: JsonObject }>('dashboard/defs/tableWidgetResponse/valid/recent-orders.json')
+    const table: MockTable = { path, fixture: 'dashboard/defs/tableWidgetResponse/valid/recent-orders.json', schema: interactiveWidgetTable(fixture.table), items: orderItems() }
+    const answer = answerTable(table, url, widgetGates(url))
+    return answer.status === 422 ? json(422, answer.body) : json(200, { table: table.schema, data: answer.data })
   }
   if (path.startsWith('/_xk/dashboard/')) {
     return json(404, { message: 'Not Found' })
@@ -656,7 +790,7 @@ export function mockHostMiddleware(html: HtmlSource) {
               ? handleLocale(body)
               : path === '/_xk/auth/logout'
                 ? handleLogout(method)
-                : (handleWidget(method, url) ?? handleSave(method, url, body, locale, protocol))
+                : (handleWidget(method, url) ?? handleTableOptions(method, url) ?? handleSave(method, url, body, locale, protocol))
           send(res, response ?? json(404, { message: 'Not Found' }))
         })
         // Never leave a request hanging: an unexpected throw answers 500.
@@ -680,6 +814,14 @@ export function mockHostMiddleware(html: HtmlSource) {
     if (inertia && req.headers['x-inertia-version'] && req.headers['x-inertia-version'] !== MOCK_VERSION) {
       send(res, { status: 409, headers: { 'X-Inertia-Location': url } })
       return
+    }
+
+    if (inertia) {
+      const visit = handleTableVisit(url, req.headers, locale)
+      if (visit) {
+        send(res, visit)
+        return
+      }
     }
 
     const { flash, clear } = readFlash(url, req.headers.cookie)

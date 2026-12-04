@@ -249,11 +249,16 @@ describe('inertia mock host', () => {
     expect(readFlash('/auth/login', cookie).flash.errors).toEqual({ email: 'A. B.' })
   })
 
-  it('answers lazy widget URLs with the tableWidgetResponse fixture, unknown widgets with 404', () => {
+  it('answers lazy widget URLs with the tableWidgetResponse table and synthetic orders, unknown widgets with 404', () => {
     expect(lazyWidgetUrls()).toEqual(['/_xk/dashboard/admin.sales/widgets/top-products'])
     const ok = handleWidget('GET', '/_xk/dashboard/admin.sales/widgets/top-products?page=2')!
     expect(ok.status).toBe(200)
-    expect(JSON.parse(ok.body!)).toEqual(readFixture('dashboard/defs/tableWidgetResponse/valid/recent-orders.json'))
+    const body = JSON.parse(ok.body!) as { table: { id: string; columns: unknown[] }; data: { rows: unknown[]; meta: { page: number } } }
+    const fixtureTable = readFixture<{ table: { id: string; columns: unknown[] } }>('dashboard/defs/tableWidgetResponse/valid/recent-orders.json').table
+    expect(Object.keys(body)).toEqual(['table', 'data'])
+    expect(body.table.id).toBe(fixtureTable.id)
+    expect(body.table.columns).toHaveLength(fixtureTable.columns.length)
+    expect(body.data.meta.page).toBe(2)
     expect(handleWidget('GET', '/_xk/dashboard/admin.sales/widgets/nope')).toEqual({
       status: 404,
       headers: { 'Content-Type': 'application/json' },
@@ -366,7 +371,10 @@ describe('inertia mock host', () => {
       const answer = await send('GET', WIDGET, xitekit)
       expect(answer.status).toBe(200)
       expect(answer.headers['x-inertia']).toBeUndefined()
-      expect(JSON.parse(answer.body)).toEqual(readFixture('dashboard/defs/tableWidgetResponse/valid/recent-orders.json'))
+      const body = JSON.parse(answer.body) as { table: { id: string }; data: { rows: unknown[] } }
+      expect(Object.keys(body)).toEqual(['table', 'data'])
+      expect(body.table.id).toBe(readFixture<{ table: { id: string } }>('dashboard/defs/tableWidgetResponse/valid/recent-orders.json').table.id)
+      expect(body.data.rows).toHaveLength(5)
     })
 
     it.each([
