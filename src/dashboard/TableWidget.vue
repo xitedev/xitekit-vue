@@ -148,7 +148,9 @@ async function reload(request: QueryRequest): Promise<void> {
     pending.value = undefined
     switch (result.state) {
       case 'ready':
+        // New rows: an earlier refusal no longer applies (as on the page).
         lastQuery = request.pairs
+        failure.value = undefined
         state.value = result
         break
       case 'forbidden':

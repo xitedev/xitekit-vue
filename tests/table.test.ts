@@ -1387,6 +1387,28 @@ describe('lazy table widget with features (D14)', () => {
     expect(widget().querySelector('[data-xk="widget-failure"]')).toBeNull()
   })
 
+  it('a refused change while a reload is on its way: that reload still lands and clears the refusal', async () => {
+    const calls = stubWidget((target) => answerFor(target), 150)
+    mounted = await mount(XitekitPage, { schema: dashboardWithFilters(), xk: app, errors: {} }, createXitekit(), '/admin')
+    await flush(15)
+    widget().querySelector<HTMLButtonElement>('[data-xk-sort="id"]')!.click()
+    await flush(3)
+    const filter = widget().querySelector<HTMLInputElement>('[data-xk-filter="number"] input')!
+    filter.value = 'x'.repeat(3000)
+    filter.dispatchEvent(new Event('input', { bubbles: true }))
+    filter.dispatchEvent(new Event('change', { bubbles: true }))
+    await flush(3)
+    expect(widget().querySelector('[data-xk="widget-failure"]')?.getAttribute('data-xk-reason')).toBe('refused')
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    await flush(10)
+    expect(calls.map((call) => [call.url, call.aborted])).toEqual([
+      [url(), false],
+      [`${url()}?sort=id`, false],
+    ])
+    expect(widget().querySelector('[data-xk="widget-failure"]')).toBeNull()
+    expect(widget().querySelector('[data-xk-sort="id"]')?.getAttribute('data-xk-sort-dir')).toBe('asc')
+  })
+
   it('refuses a lone surrogate in a widget search without throwing', async () => {
     const calls = stubWidget((target) => answerFor(target))
     mounted = await mount(XitekitPage, { schema: dashboardWithFilters(), xk: app, errors: {} }, createXitekit(), '/admin')
