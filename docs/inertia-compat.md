@@ -59,6 +59,10 @@ props (§5), and `/_xk/auth/*` answers "422 or a redirect" (§8.6).
 - **Password inputs start empty.** A value the server sends in `values` for
   an `inputType: password` input (or its confirmation) is ignored: the input
   starts empty and the value is not rendered anywhere.
+- **`currentPassword: true` is a password input**, whatever `inputType`
+  says (the spec allows it without `inputType`): it renders as
+  `type="password"`, starts empty and is cleared after every outcome like
+  the other password inputs.
 - **Error keys are relative to `values`.** The body nests the fields under
   `values`, but error keys name the field itself: `email`, `name.uk`,
   `items.0.name`, never `values.email`. A backend whose validator reports
