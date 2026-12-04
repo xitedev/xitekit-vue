@@ -147,6 +147,17 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
       // saveResponse) instead of an Inertia page.
       onHttpException: (response) => {
         processing.value = false
+        // An Inertia error page (XitekitError 403/500, ...): let Inertia render it.
+        if (response.headers['x-inertia'] !== undefined) {
+          return true
+        }
+        // 419: the CSRF token expired. Reload the page props (keeping the typed
+        // values) so the next submit carries a fresh token.
+        if (response.status === 419) {
+          alert.value = { color: 'warning', title: t('ui.state.error'), description: t('ui.action.retry') }
+          router.reload()
+          return false
+        }
         apply(interpretSaveResponse(response.status, parseBody(response.data)))
         return false
       },

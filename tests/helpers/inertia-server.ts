@@ -11,7 +11,7 @@ export interface StubRequest {
 
 /** What a stub route answers: an Inertia page, a 303 redirect or a raw response. */
 export type StubAnswer =
-  | { page: { component: string; url: string; props: Record<string, unknown> } }
+  | { page: { component: string; url: string; props: Record<string, unknown> }; status?: number }
   | { redirect: string }
   | { status: number; body: unknown; headers?: Record<string, string> }
 
@@ -62,7 +62,7 @@ export function installInertiaServer(): StubServer {
         props: { errors: {}, ...result.page.props } as Page['props'],
       }
       return {
-        status: 200,
+        status: result.status ?? 200,
         body: JSON.stringify(page),
         headers: { 'content-type': 'application/json', 'x-inertia': 'true', vary: 'X-Inertia' },
       }

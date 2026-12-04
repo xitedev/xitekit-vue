@@ -144,6 +144,32 @@ describe('save through the real Inertia router', () => {
   })
 })
 
+describe('error answers to a save', () => {
+  it('lets Inertia render an Inertia error page instead of a form alert', async () => {
+    const schema = fixture<Form>('auth/valid/login.json')
+    server.route('POST', schema.endpoint, () => ({
+      status: 403,
+      page: { component: 'Test', url: '/login', props: { schema: { kind: 'forbidden-page' }, xk: guest } },
+    }))
+    mounted = await mount(XitekitPage, { schema, xk: guest }, undefined, '/login')
+    await submit()
+    expect(document.querySelector('[data-xk="unknown-kind"]')?.getAttribute('data-xk-kind')).toBe('forbidden-page')
+    expect(document.querySelector('[data-xk="form-alert"]')).toBeNull()
+  })
+
+  it('reloads the page props and keeps the typed values on 419', async () => {
+    const schema = fixture<Form>('auth/valid/login.json')
+    server.route('POST', schema.endpoint, () => ({ status: 419, body: { message: 'Page Expired' } }))
+    server.route('GET', '/login', () => ({ page: { component: 'Test', url: '/login', props: { schema, xk: guest } } }))
+    mounted = await mount(XitekitPage, { schema, xk: guest }, undefined, '/login')
+    type('email', 'user@example.com')
+    await submit()
+    expect(server.requests.map((request) => request.method)).toEqual(['POST', 'GET'])
+    expect(document.querySelector('[data-xk="form-alert"]')).not.toBeNull()
+    expect(input('email').value).toBe('user@example.com')
+  })
+})
+
 describe('a form component reused for another schema', () => {
   it('re-initialises its values from the new schema', async () => {
     const first = asPage(fixture<Form>('form/valid/create.json'), { name: 'First' })
