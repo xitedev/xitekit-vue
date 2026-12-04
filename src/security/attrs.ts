@@ -129,3 +129,13 @@ export function safeAttrs(attrs: unknown): Record<string, AttrValue> {
   }
   return out
 }
+
+/**
+ * The attrs bound on a field's input: `safeAttrs(field.attrs)`, and nothing
+ * at all on a `masked` field. Allowed names such as `title`, `aria-*` and
+ * `data-*` would put text in the DOM, and the value of a masked field must
+ * not appear there unmasked under any name.
+ */
+export function fieldAttrs(field: { attrs?: unknown; masked?: boolean }): Record<string, AttrValue> {
+  return field.masked === true ? {} : safeAttrs(field.attrs)
+}

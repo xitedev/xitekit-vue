@@ -449,6 +449,34 @@ describe('hostile field attrs', () => {
     },
   )
 
+  it('binds no attrs on a masked field, so its unmasked value cannot reach the DOM', async () => {
+    const raw = '+995 555 12 34 56'
+    const schema: Form = {
+      $v: 1,
+      kind: 'form',
+      id: 'admin.contacts.edit',
+      mode: 'page',
+      endpoint: '/_xk/form/admin.contacts.edit',
+      fields: [
+        {
+          type: 'text',
+          name: 'phone',
+          inputType: 'tel',
+          masked: true,
+          readonly: true,
+          mask: { kind: 'phone', keep: 2 },
+          attrs: { title: raw, 'data-raw': raw, 'aria-description': raw },
+        },
+        { type: 'textarea', name: 'note', masked: true, readonly: true, mask: { kind: 'phone', keep: 2 }, attrs: { title: raw } },
+      ],
+      values: { phone: '•••• •• 56', note: '•••• •• 56' },
+    } as Form
+    const page = await render({ schema, xk: guest })
+    expectClean(page)
+    expect((page.root.querySelector('input[name="phone"]') as HTMLInputElement).value).toBe('•••• •• 56')
+    expect(document.body.innerHTML).not.toContain(raw)
+  })
+
   it('sends a password with surrounding spaces unchanged, whatever the attrs say', async () => {
     const schema = fixture<Form>('auth/valid/profile-password.json')
     const withAttrs = {

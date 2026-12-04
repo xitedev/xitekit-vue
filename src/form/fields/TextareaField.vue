@@ -2,7 +2,7 @@
 import UTextarea from '@nuxt/ui/components/Textarea.vue'
 import { computed } from 'vue'
 import type { Field } from '../../spec'
-import { safeAttrs } from '../../security/attrs'
+import { fieldAttrs } from '../../security/attrs'
 import FieldShell from '../FieldShell.vue'
 import type { FieldComponentEmits, FieldComponentProps } from '../types'
 
@@ -11,9 +11,9 @@ type TextareaFieldSpec = Extract<Field, { type: 'textarea' }>
 const props = defineProps<FieldComponentProps<TextareaFieldSpec>>()
 const emit = defineEmits<FieldComponentEmits>()
 
-// Allowlisted server attrs (`safeAttrs`), never a UTextarea prop. Bound
-// before the explicit bindings so those win.
-const extraAttrs = computed(() => safeAttrs(props.field.attrs))
+// Allowlisted server attrs (`fieldAttrs`), never a UTextarea prop, none on
+// a masked field. Bound before the explicit bindings so those win.
+const extraAttrs = computed(() => fieldAttrs(props.field))
 </script>
 
 <template>

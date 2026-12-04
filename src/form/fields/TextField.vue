@@ -4,7 +4,7 @@ import UInput from '@nuxt/ui/components/Input.vue'
 import { computed, ref } from 'vue'
 import { useXitekitI18n } from '../../context'
 import type { Field } from '../../spec'
-import { safeAttrs } from '../../security/attrs'
+import { fieldAttrs } from '../../security/attrs'
 import FieldShell from '../FieldShell.vue'
 import { confirmationName, hasConfirmation, isPasswordField } from '../model'
 import type { FieldComponentEmits, FieldComponentProps } from '../types'
@@ -21,9 +21,10 @@ const inputType = computed(() => (isPassword.value ? 'password' : (props.field.i
 const revealed = ref(false)
 const readonly = computed(() => props.field.readonly === true || props.field.masked === true)
 
-// Server attrs: only allowlisted plain input attributes (`safeAttrs`), never
-// a UInput prop. Bound before the explicit bindings, which therefore win.
-const extraAttrs = computed(() => safeAttrs(props.field.attrs))
+// Server attrs: only allowlisted plain input attributes (`fieldAttrs`), never
+// a UInput prop, none on a masked field. Bound before the explicit
+// bindings, which therefore win.
+const extraAttrs = computed(() => fieldAttrs(props.field))
 
 function stringValue(value: unknown): string {
   return typeof value === 'number' ? String(value) : typeof value === 'string' ? value : ''

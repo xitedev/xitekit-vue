@@ -1,7 +1,7 @@
 import UInput from '@nuxt/ui/components/Input.vue'
 import UTextarea from '@nuxt/ui/components/Textarea.vue'
 import { describe, expect, it } from 'vitest'
-import { ALLOWED_ATTRS, COMPONENT_PROPS, isAllowedAttrName, normalizeName, safeAttrs } from '../src/security/attrs.ts'
+import { ALLOWED_ATTRS, COMPONENT_PROPS, fieldAttrs, isAllowedAttrName, normalizeName, safeAttrs } from '../src/security/attrs.ts'
 
 function propNames(component: unknown): string[] {
   return Object.keys((component as { props?: Record<string, unknown> }).props ?? {})
@@ -143,5 +143,12 @@ describe('safeAttrs', () => {
     for (const name of ALLOWED_ATTRS) {
       expect(COMPONENT_PROPS.has(normalizeName(name)), name).toBe(false)
     }
+  })
+
+  it('binds no attrs at all on a masked field', () => {
+    const attrs = { title: '+995 555 12 34 56', 'data-raw': '+995 555 12 34 56', 'aria-label': 'x', inputmode: 'tel' }
+    expect(fieldAttrs({ masked: true, attrs })).toEqual({})
+    expect(fieldAttrs({ masked: false, attrs })).toEqual(attrs)
+    expect(fieldAttrs({ attrs: { as: 'button', title: 't' } })).toEqual({ title: 't' })
   })
 })

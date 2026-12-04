@@ -34,7 +34,7 @@ export { switchLocale } from './layouts/locale'
 export { SHOWN_TOAST_LIMIT, claimToast, forgetShownToasts, toNuxtToast } from './layouts/toasts'
 export type { NuxtToastInput } from './layouts/toasts'
 
-export { SPEC_ATTR_NAME_PATTERN, isAllowedAttrName, safeAttrs } from './security/attrs'
+export { SPEC_ATTR_NAME_PATTERN, fieldAttrs, isAllowedAttrName, safeAttrs } from './security/attrs'
 export type { AttrValue } from './security/attrs'
 export { SPEC_ENDPOINT_PATTERN, SPEC_HREF_PATTERN, isExternalHref, isSafeHref, safeEndpoint, safeHref, safeRedirect } from './security/href'
 

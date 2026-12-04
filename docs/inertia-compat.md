@@ -148,7 +148,9 @@ validation (`src/security/href.ts`, `src/security/attrs.ts`):
   `autofocus-delay`, `color`, `variant`, `size`, `icon`, `loading`, ...).
   Bound as props, these would change the component, not the input: `as`
   replaces the element that wraps the input, and `model-modifiers` trims the
-  typed value, passwords included.
+  typed value, passwords included. A `masked` field gets no server attrs at
+  all: `title`, `aria-*` or `data-*` must not carry its unmasked value into
+  the DOM.
 
 ## Flash toasts
 
