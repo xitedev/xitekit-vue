@@ -8,13 +8,20 @@ import type { Connect, Plugin, PreviewServer, ResolvedConfig, ViteDevServer } fr
  * Mock Inertia host for the playground. Pages come from the spec fixtures
  * vendored in vendor/xitekit-spec (pinned by spec.lock):
  *
- *   fixtures/auth/valid/<name>.json  ->  /auth/<name>
- *   fixtures/form/valid/<name>.json  ->  /form/<name>
+ *   fixtures/auth/valid/<name>.json       ->  /auth/<name>
+ *   fixtures/dashboard/valid/<name>.json  ->  /dashboard/<name>
+ *   fixtures/form/valid/<name>.json       ->  /form/<name>
+ *   fixtures/page/valid/<name>.json       ->  /page/<name> (whole Xitekit pages, D16)
  *
  * Every fixture page is the Inertia component `Xitekit` with props
  * `{schema, xk, errors}`; `xk` is built from the shared-props and layout
- * fixtures plus the vendored i18n dictionary of the current locale.
- * Unknown paths answer 404 with the `XitekitError` page.
+ * fixtures plus the vendored i18n dictionary of the current locale. `auth.*`
+ * presets get the `auth` layout (D18). Unknown paths answer 404 with the
+ * `XitekitError` page.
+ *
+ * Lazy dashboard widgets answer `GET {url}` under `/_xk/` with the
+ * `tableWidgetResponse` fixture. Every plain request under `/_xk/` (no
+ * `X-Inertia`) without `X-Xitekit: 1` answers 400 (D24).
  *
  * Saves answer with the canonical protocol (docs/inertia-compat.md): a 303
  * back to the same form page with `props.errors` when validation fails, a
@@ -60,9 +67,12 @@ export type MockToast = {
   message: string
 }
 
-/** What a save hands to the next GET (cookies `xk_errors` / `xk_flash`). */
+/**
+ * What a save hands to the next GET (cookies `xk_errors` / `xk_flash`).
+ * `errors` is the page error bag: one message string per key (D23).
+ */
 export type MockFlash = {
-  errors?: Record<string, string[]>
+  errors?: Record<string, string>
   notify?: MockToast[]
 }
 
@@ -83,7 +93,25 @@ const SPEC_DIR = fileURLToPath(new URL('../../vendor/xitekit-spec/', import.meta
 const FIXTURES_DIR = join(SPEC_DIR, 'fixtures')
 
 /** Fixture directories served as pages, by route prefix. */
-export const PAGE_FIXTURE_DIRS = ['auth/valid', 'form/valid'] as const
+export const PAGE_FIXTURE_DIRS = ['auth/valid', 'dashboard/valid', 'form/valid'] as const
+
+/** Whole Xitekit page fixtures (D16), served as they are; partial reloads are left out. */
+export const XITEKIT_PAGE_DIR = 'page/valid'
+
+/** Synthetic dashboard of the playground: one lazy widget per failure state. */
+export const STATES_PATH = '/mock/dashboard-states'
+
+/** Lazy widget URLs of the synthetic states dashboard and what they answer. */
+export const STATE_WIDGETS: Readonly<Record<string, { status: number; body?: string }>> = {
+  '/_xk/mock/widgets/forbidden': { status: 403, body: JSON.stringify({ message: 'Forbidden.' }) },
+  '/_xk/mock/widgets/missing': { status: 404, body: JSON.stringify({ message: 'Not Found.' }) },
+  '/_xk/mock/widgets/error': { status: 500, body: JSON.stringify({ message: 'Server Error.' }) },
+  '/_xk/mock/widgets/expired': { status: 401, body: JSON.stringify({ message: 'Unauthenticated.' }) },
+  '/_xk/mock/widgets/malformed': { status: 200, body: '<!doctype html><title>Sign in</title>' },
+}
+
+/** Where a successful auth step goes: the dashboard (login -> dashboard). */
+export const AUTH_SUCCESS_PATH = '/dashboard/overview'
 
 /** Locales with a vendored dictionary, with their own names. */
 export const LOCALES: readonly { code: string; label: string }[] = [
@@ -121,7 +149,49 @@ export function fixtureRoutes(): MockRoute[] {
   return routes.sort((a, b) => a.path.localeCompare(b.path))
 }
 
+/** Whole Xitekit pages (`page/valid/*.json` with a `schema`), by route `/page/<name>`. */
+export function xitekitPageRoutes(): { path: string; fixture: string; page: { props: JsonObject } }[] {
+  return readdirSync(join(FIXTURES_DIR, XITEKIT_PAGE_DIR))
+    .filter((file) => file.endsWith('.json'))
+    .sort()
+    .map((file) => ({ path: `/page/${basename(file, '.json')}`, fixture: `${XITEKIT_PAGE_DIR}/${file}`, page: readFixture<{ props: JsonObject }>(`${XITEKIT_PAGE_DIR}/${file}`) }))
+    .filter((route) => typeof route.page.props?.schema === 'object' && route.page.props.schema !== null)
+}
+
+/** The synthetic states dashboard (playground only, not a spec fixture). */
+export function statesDashboard(): JsonObject {
+  return {
+    $v: 1,
+    kind: 'dashboard',
+    id: 'mock.states',
+    title: 'Widget states',
+    description: 'Lazy widgets answering 403, 404, 500, 401 and a non-JSON 200, plus one with a refused URL.',
+    grid: { cols: 2 },
+    widgets: [
+      ...Object.keys(STATE_WIDGETS).map((url) => ({ type: 'table', id: url.split('/').pop(), title: url, span: 1, url })),
+      { type: 'table', id: 'refused', title: 'Refused URL (outside /_xk/)', span: 1, url: '/admin/logout' },
+    ],
+  }
+}
+
+/** Lazy widget URLs of the dashboard fixtures, answered with the response fixture. */
+export function lazyWidgetUrls(): string[] {
+  const urls = new Set<string>()
+  for (const route of routes) {
+    if (route.schema.kind !== 'dashboard') {
+      continue
+    }
+    for (const widget of (route.schema.widgets as JsonObject[] | undefined) ?? []) {
+      if (typeof widget.url === 'string') {
+        urls.add(widget.url)
+      }
+    }
+  }
+  return [...urls].sort()
+}
+
 const routes = fixtureRoutes()
+const pageRoutes = xitekitPageRoutes()
 
 export function pathOf(url: string): string {
   const path = url.split(/[?#]/)[0] ?? '/'
@@ -138,15 +208,18 @@ function isAuthSchema(schema: JsonObject): boolean {
 
 /**
  * `props.xk` for a page. App pages start from shared-props/valid/full.json
- * (menu, layout with topbar, page chrome, notify, user); guest and auth pages
- * from shared-props/valid/guest.json with layout/valid/guest.json. The
- * dictionary, locale and locale list are replaced with the vendored ones.
+ * (menu, layout with topbar, page chrome, notify, user); guest pages from
+ * shared-props/valid/guest.json with layout/valid/guest.json; auth pages
+ * (D18) from shared-props/valid/auth-page.json with layout/valid/auth.json.
+ * The dictionary, locale and locale list are replaced with the vendored ones.
  */
-export function sharedProps(kind: 'app' | 'guest', locale: string): JsonObject {
+export function sharedProps(kind: 'app' | 'guest' | 'auth', locale: string): JsonObject {
   const base =
     kind === 'app'
       ? readFixture('shared-props/valid/full.json')
-      : { ...readFixture('shared-props/valid/guest.json'), layout: readFixture('layout/valid/guest.json') }
+      : kind === 'auth'
+        ? { ...readFixture('shared-props/valid/auth-page.json'), layout: readFixture('layout/valid/auth.json') }
+        : { ...readFixture('shared-props/valid/guest.json'), layout: readFixture('layout/valid/guest.json') }
   const resolved = resolveLocale(locale)
   return {
     ...base,
@@ -165,16 +238,30 @@ export function lookupPage(url: string, locale: string = DEFAULT_LOCALE, flash: 
     return {
       component: INDEX_COMPONENT,
       props: {
-        routes: routes.map((route) => ({
-          path: route.path,
-          fixture: route.fixture,
-          kind: route.schema.kind,
-          preset: route.schema.preset ?? null,
-          title: route.schema.title ?? null,
-        })),
+        routes: [
+          ...routes.map((route) => ({
+            path: route.path,
+            fixture: route.fixture,
+            kind: route.schema.kind,
+            preset: route.schema.preset ?? null,
+            title: route.schema.title ?? null,
+          })),
+          ...pageRoutes.map((route) => {
+            const schema = route.page.props.schema as JsonObject
+            return { path: route.path, fixture: route.fixture, kind: schema.kind, preset: schema.preset ?? null, title: schema.title ?? null }
+          }),
+          { path: STATES_PATH, fixture: '(synthetic)', kind: 'dashboard', preset: null, title: 'Widget states' },
+        ],
         xk: withNotify(sharedProps('app', locale), flash.notify),
       },
     }
+  }
+  if (path === STATES_PATH) {
+    return { component: PAGE_COMPONENT, props: { schema: statesDashboard(), xk: withNotify(sharedProps('app', locale), flash.notify), errors: {} } }
+  }
+  const pageRoute = pageRoutes.find((entry) => entry.path === path)
+  if (pageRoute) {
+    return { component: PAGE_COMPONENT, props: pageRoute.page.props }
   }
   const route = routes.find((entry) => entry.path === path)
   if (!route) {
@@ -184,7 +271,7 @@ export function lookupPage(url: string, locale: string = DEFAULT_LOCALE, flash: 
     component: PAGE_COMPONENT,
     props: {
       schema: route.schema,
-      xk: withNotify(sharedProps(isAuthSchema(route.schema) ? 'guest' : 'app', locale), flash.notify),
+      xk: withNotify(sharedProps(isAuthSchema(route.schema) ? 'auth' : 'app', locale), flash.notify),
       errors: flash.errors ?? {},
     },
   }
@@ -281,7 +368,13 @@ export function readFlash(url: string, cookieHeader: string | undefined): { flas
     clear.push(clearCookie(ERRORS_COOKIE))
   }
   if (errors?.path === pathOf(url) && typeof errors.errors === 'object' && errors.errors !== null) {
-    flash.errors = errors.errors as Record<string, string[]>
+    // D23: one string per key; several messages are joined with a space.
+    flash.errors = Object.fromEntries(
+      Object.entries(errors.errors as Record<string, unknown>).map(([key, value]) => [
+        key,
+        (Array.isArray(value) ? value : [value]).filter((message) => typeof message === 'string').join(' '),
+      ]),
+    )
   }
   const notify = readJsonCookie(cookieHeader, FLASH_COOKIE)
   if (readCookie(cookieHeader, FLASH_COOKIE) !== undefined) {
@@ -370,10 +463,10 @@ function attributeName(field: MockField, messages: Record<string, string>): stri
   return field.label ?? messages[`auth.field.${field.name}`] ?? field.name.replace(/_/g, ' ')
 }
 
-/** Where a successful save goes: `/` after an auth step, else `page.redirectAfterSave` or the form page. */
+/** Where a successful save goes: the dashboard after an auth step, else `page.redirectAfterSave` or the form page. */
 function successTarget(route: MockRoute): string {
   if (isAuthSchema(route.schema)) {
-    return '/'
+    return AUTH_SUCCESS_PATH
   }
   const after = (route.schema.page as { redirectAfterSave?: unknown } | undefined)?.redirectAfterSave
   return typeof after === 'string' && after.startsWith('/') && !after.startsWith('//') ? after : route.path
@@ -386,8 +479,9 @@ function successTarget(route: MockRoute): string {
  *
  * Canonical answer (`protocol: 'inertia'`, the default):
  * - validation failure: 303 back to the **same** form page; the errors go in
- *   a short-lived cookie and arrive as `props.errors` of that page's GET;
- * - success: 303 to the next page (`/` after an auth step, else
+ *   a short-lived cookie and arrive as `props.errors` of that page's GET,
+ *   one string per key (D23);
+ * - success: 303 to the next page (the dashboard after an auth step, else
  *   `page.redirectAfterSave` or the form page) with an `xk.notify` toast.
  *
  * Tolerated fallback (`protocol: 'json'`), spec shapes only:
@@ -444,9 +538,42 @@ export function handleSave(
     return json(422, { errors })
   }
   if (isAuthSchema(route.schema)) {
-    return json(200, { ...readFixture<JsonObject>('auth/defs/response/valid/redirect.json'), redirect: '/' })
+    return json(200, { ...readFixture<JsonObject>('auth/defs/response/valid/redirect.json'), redirect: AUTH_SUCCESS_PATH })
   }
   return json(200, readFixture('form/defs/saveResponse/valid/updated.json'))
+}
+
+/**
+ * D24: a plain request under `/_xk/` (no `X-Inertia: true`) must carry
+ * `X-Xitekit: 1`; otherwise 400, before routing. Header names are
+ * case-insensitive (node lower-cases them).
+ */
+export function missingXitekitHeader(headers: Readonly<Record<string, string | string[] | undefined>>): boolean {
+  return headers['x-inertia'] !== 'true' && headers['x-xitekit'] !== '1'
+}
+
+/**
+ * `GET {url}` of a lazy table widget: the `tableWidgetResponse` fixture for
+ * the lazy widgets of the dashboard fixtures, the fixed answers of the
+ * states dashboard, 404 `{message}` for any other widget URL.
+ */
+export function handleWidget(method: string, url: string): MockResponse | undefined {
+  const path = pathOf(url)
+  if (method !== 'GET') {
+    return undefined
+  }
+  const state = STATE_WIDGETS[path]
+  if (state) {
+    const contentType = state.body?.startsWith('<') ? 'text/html; charset=utf-8' : 'application/json'
+    return { status: state.status, headers: { 'Content-Type': contentType }, body: state.body }
+  }
+  if (lazyWidgetUrls().includes(path)) {
+    return json(200, readFixture('dashboard/defs/tableWidgetResponse/valid/recent-orders.json'))
+  }
+  if (path.startsWith('/_xk/dashboard/')) {
+    return json(404, { message: 'Not Found' })
+  }
+  return undefined
 }
 
 /** `POST /_xk/auth/logout` (the renderer's default logout endpoint): 303 to the login page. */
@@ -512,6 +639,11 @@ export function mockHostMiddleware(html: HtmlSource) {
     const locale = readLocaleCookie(req.headers.cookie)
 
     if (pathOf(url).startsWith('/_xk/')) {
+      if (missingXitekitHeader(req.headers)) {
+        req.resume()
+        send(res, json(400, { message: 'Missing X-Xitekit header.' }))
+        return
+      }
       void readBody(req)
         .then((body) => {
           const protocol = saveProtocol(url, {
@@ -524,7 +656,7 @@ export function mockHostMiddleware(html: HtmlSource) {
               ? handleLocale(body)
               : path === '/_xk/auth/logout'
                 ? handleLogout(method)
-                : handleSave(method, url, body, locale, protocol)
+                : (handleWidget(method, url) ?? handleSave(method, url, body, locale, protocol))
           send(res, response ?? json(404, { message: 'Not Found' }))
         })
         // Never leave a request hanging: an unexpected throw answers 500.

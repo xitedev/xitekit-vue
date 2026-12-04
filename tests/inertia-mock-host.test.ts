@@ -16,7 +16,9 @@ import {
   handleLocale,
   handleLogout,
   handleSave,
+  handleWidget,
   injectPage,
+  lazyWidgetUrls,
   lookupPage,
   mockHostMiddleware,
   pathOf,
@@ -26,13 +28,19 @@ import {
   saveProtocol,
   serializeInertiaPage,
   sharedProps,
+  missingXitekitHeader,
+  statesDashboard,
+  xitekitPageRoutes,
+  AUTH_SUCCESS_PATH,
+  STATES_PATH,
+  STATE_WIDGETS,
 } from '../playground/vue-mock/inertia-mock-host.ts'
 
 const FIXTURES = new URL('../vendor/xitekit-spec/fixtures/', import.meta.url)
 
 describe('inertia mock host', () => {
-  it('derives one route per auth and form fixture from the fixture file names', () => {
-    const expected = ['auth', 'form'].flatMap((dir) =>
+  it('derives one route per auth, dashboard and form fixture from the fixture file names', () => {
+    const expected = ['auth', 'dashboard', 'form'].flatMap((dir) =>
       readdirSync(new URL(`${dir}/valid/`, FIXTURES))
         .filter((file) => file.endsWith('.json'))
         .map((file) => `/${dir}/${file.replace(/\.json$/, '')}`),
@@ -46,7 +54,44 @@ describe('inertia mock host', () => {
     expect(page).toMatchObject({ component: PAGE_COMPONENT, url: '/auth/login?next=1', version: 'dev' })
     expect(page?.props.schema).toEqual(readFixture('auth/valid/login.json'))
     expect(page?.props.errors).toEqual({})
-    expect(page?.props.xk).toMatchObject({ locale: 'en', locales: LOCALES, layout: { kind: 'guest' } })
+    expect(page?.props.xk).toMatchObject({ locale: 'en', locales: LOCALES, layout: { kind: 'auth' } })
+  })
+
+  it('serves auth.* presets with the auth layout fixture and profile presets with the app layout (D18)', () => {
+    for (const route of fixtureRoutes().filter((entry) => entry.path.startsWith('/auth/'))) {
+      const xk = buildPageObject(route.path)?.props.xk as { layout: unknown; user?: unknown; menu?: unknown }
+      const preset = String(route.schema.preset)
+      if (preset.startsWith('auth.')) {
+        expect(xk.layout, route.path).toEqual(readFixture('layout/valid/auth.json'))
+        expect(xk.menu).toBeUndefined()
+      } else {
+        expect((xk.layout as { kind: string }).kind, route.path).toBe('app')
+      }
+    }
+  })
+
+  it('serves dashboard fixtures as Xitekit pages in the app layout', () => {
+    const page = buildPageObject('/dashboard/overview')
+    expect(page?.component).toBe(PAGE_COMPONENT)
+    expect(page?.props.schema).toEqual(readFixture('dashboard/valid/overview.json'))
+    expect((page?.props.xk as { layout: { kind: string } }).layout.kind).toBe('app')
+    expect(page?.props).not.toHaveProperty('data')
+  })
+
+  it('serves the whole Xitekit page fixtures with a schema as they are (D16)', () => {
+    const routes = xitekitPageRoutes()
+    expect(routes.map((route) => route.path)).toEqual(
+      expect.arrayContaining(['/page/auth-login', '/page/dashboard', '/page/form', '/page/table']),
+    )
+    expect(routes.map((route) => route.path)).not.toContain('/page/partial-data')
+    expect(buildPageObject('/page/dashboard')?.props).toEqual(readFixture<{ props: unknown }>('page/valid/dashboard.json').props)
+  })
+
+  it('serves the synthetic states dashboard with one lazy widget per answer', () => {
+    const page = buildPageObject(STATES_PATH)
+    expect(page?.props.schema).toEqual(statesDashboard())
+    const urls = (statesDashboard().widgets as { url: string }[]).map((widget) => widget.url)
+    expect(urls).toEqual([...Object.keys(STATE_WIDGETS), '/admin/logout'])
   })
 
   it('uses the app shared-props fixture for non-auth forms', () => {
@@ -132,7 +177,7 @@ describe('inertia mock host', () => {
 
     const ok = handleSave('POST', '/_xk/auth/login', { values: { email: 'a@example.com', password: 'x' } }, 'en', 'json')!
     expect(ok.status).toBe(200)
-    expect(JSON.parse(ok.body!)).toMatchObject({ redirect: '/' })
+    expect(JSON.parse(ok.body!)).toMatchObject({ redirect: AUTH_SUCCESS_PATH })
 
     const mismatch = handleSave(
       'POST',
@@ -175,7 +220,8 @@ describe('inertia mock host', () => {
 
     const header = cookie!.split(';')[0]
     const { flash, clear } = readFlash('/auth/login', header)
-    expect(flash.errors).toEqual({ email: ['Email is required.'], password: ['Password is required.'] })
+    // D23: props.errors has one string per key.
+    expect(flash.errors).toEqual({ email: 'Email is required.', password: 'Password is required.' })
     expect(clear).toEqual([expect.stringMatching(new RegExp(`^${ERRORS_COOKIE}=; .*Max-Age=0`))])
     expect(buildPageObject('/auth/login', 'en', flash)?.props.errors).toEqual(flash.errors)
     // Errors belong to their form page only.
@@ -185,7 +231,7 @@ describe('inertia mock host', () => {
   it('answers a successful save with a 303 to the next page and an xk.notify toast', () => {
     const login = handleSave('POST', '/_xk/auth/login', { values: { email: 'a@example.com', password: 'x' } }, 'en')!
     expect(login.status).toBe(303)
-    expect(login.headers?.Location).toBe('/')
+    expect(login.headers?.Location).toBe(AUTH_SUCCESS_PATH)
 
     const update = handleSave('PUT', '/_xk/form/admin.items.edit-form/12', { values: { name: 'X', brand_id: 3 } }, 'en')!
     expect(update.status).toBe(303)
@@ -196,6 +242,34 @@ describe('inertia mock host', () => {
     expect(flash.notify).toEqual([{ id: expect.any(String), type: 'success', message: dictionary('en')['ui.state.saved'] }])
     const xk = buildPageObject('/form/with-model', 'en', flash)?.props.xk as { notify: { id: string }[] }
     expect(xk.notify.map((toast) => toast.id)).toContain(flash.notify![0]!.id)
+  })
+
+  it('joins several messages of one key with a space in props.errors (D23)', () => {
+    const cookie = `${ERRORS_COOKIE}=${encodeURIComponent(JSON.stringify({ path: '/auth/login', errors: { email: ['A.', 'B.'] } }))}`
+    expect(readFlash('/auth/login', cookie).flash.errors).toEqual({ email: 'A. B.' })
+  })
+
+  it('answers lazy widget URLs with the tableWidgetResponse fixture, unknown widgets with 404', () => {
+    expect(lazyWidgetUrls()).toEqual(['/_xk/dashboard/admin.sales/widgets/top-products'])
+    const ok = handleWidget('GET', '/_xk/dashboard/admin.sales/widgets/top-products?page=2')!
+    expect(ok.status).toBe(200)
+    expect(JSON.parse(ok.body!)).toEqual(readFixture('dashboard/defs/tableWidgetResponse/valid/recent-orders.json'))
+    expect(handleWidget('GET', '/_xk/dashboard/admin.sales/widgets/nope')).toEqual({
+      status: 404,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: 'Not Found' }),
+    })
+    expect(handleWidget('POST', '/_xk/dashboard/admin.sales/widgets/top-products')).toBeUndefined()
+    expect(handleWidget('GET', '/_xk/mock/widgets/forbidden')?.status).toBe(403)
+    expect(handleWidget('GET', '/_xk/mock/widgets/malformed')?.headers?.['Content-Type']).toContain('text/html')
+  })
+
+  it('requires X-Xitekit: 1 on plain requests under /_xk/, not on Inertia visits (D24)', () => {
+    expect(missingXitekitHeader({})).toBe(true)
+    expect(missingXitekitHeader({ 'x-xitekit': '0' })).toBe(true)
+    expect(missingXitekitHeader({ 'x-xitekit': 'true' })).toBe(true)
+    expect(missingXitekitHeader({ 'x-xitekit': '1' })).toBe(false)
+    expect(missingXitekitHeader({ 'x-inertia': 'true' })).toBe(false)
   })
 
   it('logs out with a 303 to the login page', () => {
@@ -254,7 +328,7 @@ describe('inertia mock host', () => {
       expect(get.headers['x-inertia']).toBe('true')
       const page = JSON.parse(get.body) as { url: string; props: { errors: unknown } }
       expect(page.url).toBe('/auth/login')
-      expect(page.props.errors).toEqual({ email: ['Email is required.'], password: ['Password is required.'] })
+      expect(page.props.errors).toEqual({ email: 'Email is required.', password: 'Password is required.' })
       expect(get.headers['set-cookie']?.some((cookie) => cookie.startsWith(`${ERRORS_COOKIE}=;`))).toBe(true)
       // Read once: the next GET without the cookie has no errors.
       const again = await send('GET', '/auth/login', inertia)
@@ -264,8 +338,8 @@ describe('inertia mock host', () => {
     it('redirects a successful save with a toast in xk.notify', async () => {
       const post = await send('POST', '/_xk/auth/login', inertia, { values: { email: 'a@example.com', password: 'x' } })
       expect(post.status).toBe(303)
-      expect(post.headers.location).toBe('/')
-      const get = await send('GET', '/', { ...inertia, Cookie: cookiesOf(post) })
+      expect(post.headers.location).toBe(AUTH_SUCCESS_PATH)
+      const get = await send('GET', AUTH_SUCCESS_PATH, { ...inertia, Cookie: cookiesOf(post) })
       const page = JSON.parse(get.body) as { props: { xk: { notify: { message: string }[] } } }
       expect(page.props.xk.notify.map((toast) => toast.message)).toContain('Welcome back.')
     })
@@ -282,7 +356,67 @@ describe('inertia mock host', () => {
       expect(JSON.parse(header.body)).toEqual({ errors: { email: ['Email is required.'], password: ['Password is required.'] } })
       const query = await send('POST', '/_xk/auth/login?protocol=json', inertia, { values: { email: 'a@example.com', password: 'x' } })
       expect(query.status).toBe(200)
-      expect(JSON.parse(query.body)).toMatchObject({ redirect: '/' })
+      expect(JSON.parse(query.body)).toMatchObject({ redirect: AUTH_SUCCESS_PATH })
+    })
+
+    const xitekit = { Accept: 'application/json', 'X-Xitekit': '1' }
+    const WIDGET = '/_xk/dashboard/admin.sales/widgets/top-products'
+
+    it('answers a lazy widget GET with X-Xitekit: 1 with the bare {table, data}', async () => {
+      const answer = await send('GET', WIDGET, xitekit)
+      expect(answer.status).toBe(200)
+      expect(answer.headers['x-inertia']).toBeUndefined()
+      expect(JSON.parse(answer.body)).toEqual(readFixture('dashboard/defs/tableWidgetResponse/valid/recent-orders.json'))
+    })
+
+    it.each([
+      ['no header', { Accept: 'application/json' }],
+      ['X-Xitekit: 0', { Accept: 'application/json', 'X-Xitekit': '0' }],
+    ])('answers 400 to a plain /_xk/ request with %s, before routing (D24)', async (_name, headers) => {
+      for (const [method, path] of [['GET', WIDGET], ['GET', '/_xk/dashboard/admin.sales/widgets/nope'], ['POST', '/_xk/locale'], ['POST', '/_xk/auth/login']]) {
+        const answer = await send(method!, path!, headers, method === 'POST' ? { locale: 'uk' } : undefined)
+        expect(answer.status, `${method} ${path}`).toBe(400)
+        expect(JSON.parse(answer.body)).toEqual({ message: 'Missing X-Xitekit header.' })
+      }
+    })
+
+    it('answers 404 {message} to an unknown widget and 403 to the forbidden state widget', async () => {
+      expect((await send('GET', '/_xk/dashboard/admin.sales/widgets/nope', xitekit)).status).toBe(404)
+      const forbidden = await send('GET', '/_xk/mock/widgets/forbidden', xitekit)
+      expect(forbidden.status).toBe(403)
+      expect(JSON.parse(forbidden.body)).toEqual({ message: 'Forbidden.' })
+    })
+
+    it.each([
+      `${WIDGET}/`,
+      `${WIDGET}/..`,
+      `${WIDGET}%2f..`,
+      '/_xk/dashboard/admin.sales/widgets/%2e%2e/top-products',
+      '/_xk/dashboard/admin.sales/widgets/TOP-PRODUCTS',
+    ])('serves the widget fixture only at its exact URL, not at %j', async (path) => {
+      const answer = await send('GET', path, xitekit)
+      expect(answer.status).toBe(404)
+      expect(answer.body).not.toContain('recent-orders')
+    })
+
+    it('answers the states widgets with their fixed statuses, an HTML 200 as text/html', async () => {
+      for (const [path, state] of Object.entries(STATE_WIDGETS)) {
+        const answer = await send('GET', path, xitekit)
+        expect(answer.status, path).toBe(state.status)
+        expect(answer.body).toBe(state.body)
+      }
+      expect((await send('GET', '/_xk/mock/widgets/malformed', xitekit)).headers['content-type']).toContain('text/html')
+    })
+
+    it('switches the locale over HTTP only with X-Xitekit: 1', async () => {
+      const answer = await send('POST', '/_xk/locale', { ...xitekit, 'Content-Type': 'application/json' }, { locale: 'uk' })
+      expect(answer.status).toBe(204)
+    })
+
+    it('serves a dashboard page over Inertia', async () => {
+      const answer = await send('GET', '/dashboard/lazy-table', inertia)
+      expect(answer.status).toBe(200)
+      expect((JSON.parse(answer.body) as { props: { schema: unknown } }).props.schema).toEqual(readFixture('dashboard/valid/lazy-table.json'))
     })
   })
 })
