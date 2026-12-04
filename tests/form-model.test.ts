@@ -1,0 +1,133 @@
+import { describe, expect, it } from 'vitest'
+import {
+  createPageTranslator,
+  fieldLabel,
+  formTitle,
+  initialValues,
+  interpretSaveResponse,
+  isValidationError,
+  normalizeErrors,
+  saveRequest,
+  saveTarget,
+  submitLabel,
+  type Form,
+} from '../src/index.ts'
+import { dictionary, fixture, fixtureDir } from './helpers/fixtures.ts'
+
+const en = createPageTranslator('en')
+
+describe('validation errors', () => {
+  it.each(fixtureDir('validation-error/valid'))('normalizes %s to its error bag', (_path, body) => {
+    expect(isValidationError(body)).toBe(true)
+    expect(normalizeErrors(body)).toEqual((body as { errors: unknown }).errors)
+  })
+
+  it('normalizes an Inertia errors bag of strings and drops empty messages', () => {
+    expect(normalizeErrors({ email: 'Bad.', 'title.uk': ['A', 'B'], empty: '', none: [] })).toEqual({
+      email: ['Bad.'],
+      'title.uk': ['A', 'B'],
+    })
+    expect(normalizeErrors(undefined)).toEqual({})
+    expect(normalizeErrors([])).toEqual({})
+  })
+})
+
+describe('save requests', () => {
+  it('posts preset forms to their endpoint with {values} and confirmation values', () => {
+    const form = fixture<Form>('auth/valid/profile-password.json')
+    expect(saveTarget(form)).toEqual({ method: 'post', url: '/_xk/profile/password' })
+    expect(saveRequest(form, { ...initialValues(form), password: 'secret ', extra: 1 })).toEqual({
+      values: { current_password: '', password: 'secret ', password_confirmation: '' },
+    })
+  })
+
+  it('updates model forms with PUT {endpoint}/{key} and updatedAt', () => {
+    const form = fixture<Form>('form/valid/with-model.json')
+    expect(saveTarget(form)).toEqual({ method: 'put', url: '/_xk/form/admin.items.edit-form/12' })
+    const body = saveRequest(form, initialValues(form))
+    expect(body.updatedAt).toBe('2026-11-02T08:11:00Z')
+    expect(body.values).toEqual(form.values)
+  })
+
+  it('leaves out hidden, readonly and masked fields', () => {
+    const form: Form = {
+      ...fixture<Form>('form/valid/without-model.json'),
+      fields: [
+        { type: 'text', name: 'a' },
+        { type: 'text', name: 'b', visible: false },
+        { type: 'text', name: 'c', readonly: true },
+        { type: 'text', name: 'd', masked: true },
+      ],
+    }
+    expect(saveRequest(form, { a: 1, b: 2, c: 3, d: 4 }).values).toEqual({ a: 1 })
+  })
+
+  it('adds confirmation values without touching the fixture', () => {
+    const form = fixture<Form>('auth/valid/login.json')
+    const values = initialValues(form)
+    expect(values).toEqual(form.values)
+    expect(values).not.toBe(form.values)
+  })
+})
+
+describe('save responses', () => {
+  it('reads 422 validation errors', () => {
+    const body = fixture('validation-error/valid/form.json')
+    expect(interpretSaveResponse(422, body)).toEqual({
+      type: 'invalid',
+      errors: (body as { errors: unknown }).errors,
+      message: 'The given data was invalid.',
+    })
+  })
+
+  it('reads the auth redirect response and save responses', () => {
+    expect(interpretSaveResponse(200, fixture('auth/defs/response/valid/redirect.json'))).toEqual({
+      type: 'redirect',
+      href: '/admin',
+      message: 'Welcome back.',
+    })
+    expect(interpretSaveResponse(201, fixture('form/defs/saveResponse/valid/redirect.json'))).toEqual({
+      type: 'redirect',
+      href: '/admin/items/13',
+    })
+    expect(interpretSaveResponse(200, fixture('form/defs/saveResponse/valid/updated.json'))).toEqual({
+      type: 'saved',
+      message: 'Saved.',
+    })
+    expect(interpretSaveResponse(204, '')).toEqual({ type: 'saved' })
+  })
+
+  it('reads conflicts and failures', () => {
+    expect(interpretSaveResponse(409, fixture('form/defs/conflictResponse/valid/conflict.json'))).toEqual({
+      type: 'conflict',
+      message: 'Changed by someone else.',
+    })
+    expect(interpretSaveResponse(500, { message: 'Boom' })).toEqual({ type: 'failed', status: 500, message: 'Boom' })
+    expect(interpretSaveResponse(422, 'nope')).toEqual({ type: 'failed', status: 422 })
+  })
+})
+
+describe('labels and titles', () => {
+  it('derives preset titles and submit labels from the dictionaries', () => {
+    const d = dictionary('en')
+    expect(formTitle(fixture<Form>('auth/valid/login.json'), en)).toBe('Sign in')
+    expect(formTitle(fixture<Form>('auth/valid/twofactor.json'), en)).toBe(d['auth.twofactor.title'])
+    expect(submitLabel(fixture<Form>('auth/valid/twofactor.json'), en)).toBe(d['ui.action.submit'])
+    expect(submitLabel(fixture<Form>('auth/valid/profile-password.json'), en)).toBe(d['ui.action.save'])
+    expect(submitLabel(fixture<Form>('form/valid/create.json'), en)).toBe('Save')
+  })
+
+  it('labels fields from label, auth.field.*, ui.password.current, or the name', () => {
+    const d = dictionary('en')
+    const [email, password, remember] = fixture<Form>('auth/valid/login.json').fields
+    expect(fieldLabel(email!, en)).toBe(d['auth.field.email'])
+    expect(fieldLabel(password!, en)).toBe(d['auth.field.password'])
+    expect(fieldLabel(remember!, en)).toBe(d['auth.field.remember'])
+    const [current] = fixture<Form>('auth/valid/profile-password.json').fields
+    expect(fieldLabel(current!, en)).toBe(d['ui.password.current'])
+    const [code] = fixture<Form>('auth/valid/twofactor.json').fields
+    expect(fieldLabel(code!, en)).toBe('Code')
+    expect(fieldLabel({ type: 'text', name: 'first_name' }, en)).toBe('First name')
+    expect(fieldLabel({ type: 'text', name: 'x', label: 'Given' }, en)).toBe('Given')
+  })
+})

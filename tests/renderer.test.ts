@@ -1,0 +1,255 @@
+// @vitest-environment happy-dom
+import { router } from '@inertiajs/vue3'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent, h } from 'vue'
+import {
+  XitekitErrorPage,
+  XitekitPage,
+  createXitekit,
+  defineRegistry,
+  type Form,
+  type InertiaPageEnvelope,
+  type SharedProps,
+} from '../src/index.ts'
+import { dictionary, fixture, fixtureDir } from './helpers/fixtures.ts'
+import { flush, mount, type Mounted } from './helpers/mount.ts'
+
+const guest: SharedProps = { i18n: {}, locale: 'en', user: null }
+const app = fixture<SharedProps>('shared-props/valid/full.json')
+
+let mounted: Mounted | undefined
+
+async function render(props: Record<string, unknown>, xitekit = createXitekit()): Promise<Mounted> {
+  mounted = await mount(XitekitPage, props, xitekit)
+  return mounted
+}
+
+function expectClean(page: Mounted): void {
+  expect(page.errors).toEqual([])
+  expect(page.warnings).toEqual([])
+}
+
+afterEach(() => {
+  mounted?.unmount()
+  mounted = undefined
+  vi.restoreAllMocks()
+})
+
+const pageFixtures = [...fixtureDir<Form>('auth/valid'), ...fixtureDir<Form>('form/valid')]
+
+describe('XitekitPage with spec fixtures', () => {
+  it.each(pageFixtures)('renders %s without errors or warnings', async (_path, schema) => {
+    for (const xk of [guest, app]) {
+      const page = await render({ schema, xk, errors: {} })
+      expectClean(page)
+      expect(page.root.querySelector('[data-xk="unknown-kind"]')).toBeNull()
+      expect(document.querySelector(`[data-xk-form="${schema.id}"]`)).not.toBeNull()
+      for (const field of schema.fields) {
+        if (field.visible === false || ('inputType' in field && field.inputType === 'hidden')) {
+          continue
+        }
+        expect(document.querySelector(`[data-xk-field="${field.name}"]`), field.name).not.toBeNull()
+      }
+      page.unmount()
+      mounted = undefined
+    }
+  })
+
+  it('renders the envelope fixture props without a schema as a visible error, not a crash', async () => {
+    const envelope = fixture<InertiaPageEnvelope>('envelope/valid.json')
+    const page = await render(envelope.props as Record<string, unknown>)
+    expectClean(page)
+    const alert = page.root.querySelector('[data-xk="unknown-kind"]')
+    expect(alert?.textContent).toContain('this page has no schema')
+  })
+
+  it('shows a dev-friendly error for an unknown kind', async () => {
+    const page = await render({ schema: { kind: 'chart', id: 'x' }, xk: guest })
+    expectClean(page)
+    const alert = page.root.querySelector('[data-xk="unknown-kind"]')
+    expect(alert?.getAttribute('data-xk-kind')).toBe('chart')
+    expect(alert?.textContent).toContain('no component registered for kind "chart"')
+    expect(alert?.textContent).toContain('"form"')
+  })
+
+  it('treats the spec table kind as unregistered until a table renderer exists', async () => {
+    const page = await render({ schema: fixture('../fixtures/form/invalid/table-kind.json'), xk: guest })
+    expect(page.root.querySelector('[data-xk="unknown-kind"]')?.getAttribute('data-xk-kind')).toBe('table')
+  })
+
+  it('renders kinds from an explicit registry', async () => {
+    const Report = defineComponent({
+      props: { schema: { type: Object, required: true } },
+      setup: (props) => () => h('p', { 'data-test': 'report' }, String(props.schema.title)),
+    })
+    const page = await render(
+      { schema: { kind: 'report', title: 'Monthly' }, xk: guest },
+      createXitekit({ registry: defineRegistry({ kinds: { report: Report } }) }),
+    )
+    expectClean(page)
+    expect(page.root.querySelector('[data-test="report"]')?.textContent).toBe('Monthly')
+  })
+})
+
+describe('layouts', () => {
+  it('uses the auth layout for auth presets, even with app shared props', async () => {
+    const page = await render({ schema: fixture('auth/valid/login.json'), xk: app })
+    expect(page.root.querySelector('[data-xk-layout]')?.getAttribute('data-xk-layout')).toBe('auth')
+  })
+
+  it('uses the app layout with menu, breadcrumbs, topbar and user from shared props', async () => {
+    const page = await render({ schema: fixture('auth/valid/profile-password.json'), xk: app })
+    expectClean(page)
+    const root = page.root
+    expect(root.querySelector('[data-xk-layout]')?.getAttribute('data-xk-layout')).toBe('app')
+    const menu = root.querySelector('[data-xk="menu"]')?.textContent ?? ''
+    expect(menu).toContain('Dashboard')
+    expect(menu).toContain('Catalog')
+    expect(root.querySelector('[data-xk="breadcrumbs"]')?.textContent).toContain('Items')
+    expect(root.querySelector('[data-xk-topbar="inbox"]')).not.toBeNull()
+    expect(root.querySelector('[data-xk-topbar="palette"]')).not.toBeNull()
+    expect(root.querySelector('[data-xk="brand"]')?.textContent).toContain('Example Admin')
+    expect(root.querySelector('[data-xk="locale-switcher"]')).not.toBeNull()
+    expect(root.querySelector('[data-xk="theme-toggle"]')).not.toBeNull()
+    expect(root.textContent).toContain('Admin User')
+  })
+
+  it('uses the guest layout without a layout in shared props, and the form page chrome', async () => {
+    const page = await render({ schema: fixture('form/valid/without-model.json'), xk: guest })
+    expectClean(page)
+    expect(page.root.querySelector('[data-xk-layout]')?.getAttribute('data-xk-layout')).toBe('guest')
+    expect(page.root.querySelector('[data-xk="breadcrumbs"]')?.textContent).toContain('Home')
+    expect(page.root.querySelector('[data-xk="back"]')).toBeNull()
+    expect(page.root.querySelector('[data-xk="locale-switcher"]')).toBeNull()
+  })
+
+  it('routes topbar events to onClientEvent', async () => {
+    const onClientEvent = vi.fn()
+    const page = await render(
+      { schema: fixture('form/valid/without-model.json'), xk: app },
+      createXitekit({ onClientEvent }),
+    )
+    ;(page.root.querySelector('[data-xk-topbar="palette"]') as HTMLButtonElement).click()
+    expect(onClientEvent).toHaveBeenCalledWith('palette.open')
+  })
+
+  it('shows shared notify toasts', async () => {
+    const page = await render({ schema: fixture('auth/valid/twofactor.json'), xk: app })
+    await flush()
+    expect(page.bodyText()).toContain('Saved.')
+  })
+
+  it('renders error pages in the error layout', async () => {
+    mounted = await mount(XitekitErrorPage, { status: 404, xk: guest })
+    expectClean(mounted)
+    expect(mounted.root.querySelector('[data-xk-layout]')?.getAttribute('data-xk-layout')).toBe('error')
+    expect(mounted.root.textContent).toContain('404')
+    expect(mounted.root.textContent).toContain(dictionary('en')['ui.state.not_found'])
+  })
+})
+
+describe('i18n', () => {
+  it('takes titles and labels from the dictionary of the shared locale', async () => {
+    const uk = dictionary('uk')
+    const page = await render({ schema: fixture('auth/valid/twofactor.json'), xk: { i18n: {}, locale: 'uk' } })
+    expect(page.root.querySelector('h1')?.textContent).toBe(uk['auth.twofactor.title'])
+    expect(page.root.querySelector('[data-xk="submit"]')?.textContent).toContain(uk['ui.action.submit'])
+  })
+
+  it('prefers the server dictionary over the built-in one', async () => {
+    const page = await render({
+      schema: fixture('auth/valid/twofactor.json'),
+      xk: { i18n: { 'auth.twofactor.title': 'Server title' }, locale: 'ka' },
+    })
+    expect(page.root.querySelector('h1')?.textContent).toBe('Server title')
+  })
+
+  it('labels auth fields without a label from auth.field.* and ui.password.*', async () => {
+    const page = await render({ schema: fixture('auth/valid/profile-password.json'), xk: guest })
+    const en = dictionary('en')
+    const labels = [...page.root.querySelectorAll('label')].map((label) => label.textContent?.trim())
+    expect(labels).toEqual([en['ui.password.current'], en['auth.field.password'], en['ui.password.confirm']])
+    const confirmation = page.root.querySelector('input[name="password_confirmation"]')
+    expect(confirmation?.getAttribute('type')).toBe('password')
+    expect(confirmation?.getAttribute('autocomplete')).toBe('new-password')
+  })
+})
+
+describe('auth forms', () => {
+  it('renders login inputs with their autocomplete tokens and the remember checkbox', async () => {
+    const page = await render({ schema: fixture('auth/valid/login.json'), xk: guest })
+    const email = page.root.querySelector('input[name="email"]')
+    const password = page.root.querySelector('input[name="password"]')
+    expect(email?.getAttribute('type')).toBe('email')
+    expect(email?.getAttribute('autocomplete')).toBe('username')
+    expect(password?.getAttribute('type')).toBe('password')
+    expect(password?.getAttribute('autocomplete')).toBe('current-password')
+    expect(page.root.querySelector('[data-xk-field="remember"]')?.textContent).toContain('Remember me')
+    expect(page.root.querySelector('[data-xk="submit"]')?.textContent).toContain('Sign in')
+  })
+
+  it('shows Inertia errors next to their fields', async () => {
+    const page = await render({
+      schema: fixture('auth/valid/login.json'),
+      xk: guest,
+      errors: { email: 'These credentials do not match our records.' },
+    })
+    expect(page.root.querySelector('[data-xk-field="email"]')?.textContent).toContain('These credentials do not match')
+  })
+
+  it('submits {values} and shows a 422 validation-error body on the fields', async () => {
+    const body = fixture('validation-error/valid/form.json')
+    const visit = vi.spyOn(router, 'visit').mockImplementation((_url, options) => {
+      options?.onHttpException?.({ status: 422, data: JSON.stringify(body), headers: {} })
+    })
+    const schema = fixture<Form>('form/valid/with-model.json')
+    const page = await render({ schema: { ...schema, mode: 'page' }, xk: guest })
+    ;(page.root.querySelector('form') as HTMLFormElement).requestSubmit()
+    await flush()
+    expect(visit).toHaveBeenCalledTimes(1)
+    const [url, options] = visit.mock.calls[0]!
+    expect(url).toBe('/_xk/form/admin.items.edit-form/12')
+    expect(options?.method).toBe('put')
+    expect(options?.data).toMatchObject({ values: { name: 'Alpha Widget' }, updatedAt: '2026-11-02T08:11:00Z' })
+    expect(page.root.querySelector('[data-xk-field="name"]')?.textContent).toContain('Name is required.')
+    expect(page.root.querySelector('[data-xk="form-alert"]')?.textContent).toContain('The given data was invalid.')
+  })
+
+  it('posts auth values with the confirmation value and follows an auth redirect', async () => {
+    const response = fixture('auth/defs/response/valid/redirect.json')
+    const calls: [string, unknown][] = []
+    vi.spyOn(router, 'visit').mockImplementation((url, options) => {
+      calls.push([String(url), options?.data])
+      if (url === '/_xk/profile/password') {
+        options?.onHttpException?.({ status: 200, data: JSON.stringify(response), headers: {} })
+      }
+    })
+    const page = await render({ schema: fixture('auth/valid/profile-password.json'), xk: guest })
+    ;(page.root.querySelector('form') as HTMLFormElement).requestSubmit()
+    await flush()
+    expect(calls[0]).toEqual([
+      '/_xk/profile/password',
+      { values: { current_password: '', password: '', password_confirmation: '' } },
+    ])
+    expect(calls[1]?.[0]).toBe('/admin')
+    expect(page.bodyText()).toContain('Welcome back.')
+  })
+})
+
+describe('modal forms', () => {
+  it('opens a modal form in a UModal with its fields and footer actions', async () => {
+    const page = await render({ schema: fixture('form/valid/create.json'), xk: guest })
+    expectClean(page)
+    expect(document.querySelector('[data-xk-form="admin.items.create-form"]')).not.toBeNull()
+    expect(page.bodyText()).toContain('Name')
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull()
+    expect(document.querySelectorAll('[data-xk="unsupported-field"]').length).toBe(3)
+  })
+
+  it('opens a slideover form in a drawer', async () => {
+    const page = await render({ schema: fixture('form/valid/drawer.json'), xk: guest })
+    expectClean(page)
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull()
+    expect(document.querySelector('[data-xk-form="admin.items.drawer-form"]')).not.toBeNull()
+  })
+})
