@@ -99,8 +99,10 @@ validation (`src/security/href.ts`, `src/security/attrs.ts`):
   `page.redirectAfterSave`) must also be same-origin: `/path`, `?q`, `#h`, or
   an absolute `http(s)` URL whose origin equals the page origin (reduced to
   its path). `//host`, `/\host`, other origins, `mailto:`/`tel:`,
-  `javascript:`, `data:` and `vbscript:` are not followed; the form shows an
-  error alert. A redirect to another site must be a `409` with
+  `javascript:`, `data:` and `vbscript:` are not followed, nor is a path
+  with a percent-encoded dot, slash, backslash or control character, also
+  double-encoded (`/a/%2e%2e/admin`, `/%2f%2fhost`; the query and fragment
+  may carry them, as in `?next=%2Fadmin`); the form shows an error alert. A redirect to another site must be a `409` with
   `X-Inertia-Location` instead.
 - **The save target** must be a same-origin app path. The check runs on
   `form.endpoint` and on the URL actually sent, after the model key is

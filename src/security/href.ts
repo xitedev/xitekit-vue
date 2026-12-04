@@ -20,6 +20,13 @@ const MAX_HREF_LENGTH = 2048
 // eslint-disable-next-line no-control-regex
 const UNSAFE_CHARS = /[\u0000-\u001f\u007f\\]/
 
+// Percent-encoded dots, slashes and backslashes, also double-encoded
+// (`%252e`, `%25252f`, ...), and encoded control characters. A browser keeps
+// them in the path as they are, but a proxy or router that decodes the path
+// (once or more) reads `%2e%2e` as `..` and `%2f` as `/`: a key such as
+// `..%2f..%2fadmin` would then reach another route.
+const ENCODED_SEPARATOR = /%(?:25)*(?:2e|2f|5c|[01][0-9a-f]|7f)/i
+
 /**
  * The href if it is a link the renderer may render (spec `href` rules, plus no
  * control characters, backslashes or surrounding whitespace), else `undefined`.
@@ -71,7 +78,9 @@ function currentOrigin(): string | undefined {
  * `http(s)` URLs whose origin equals `origin` (the page origin by default),
  * which are reduced to their path, query and fragment. Everything else is
  * rejected: other origins, `//host`, `/\host`, `mailto:`, `tel:`, script and
- * data schemes, control characters and backslashes.
+ * data schemes, control characters and backslashes, and a path (not the query
+ * or fragment, where `?next=%2Fadmin` is common) with a percent-encoded dot,
+ * slash, backslash or control character, also double-encoded.
  */
 export function safeRedirect(value: unknown, origin: string | undefined = currentOrigin()): string | undefined {
   const href = safeHref(value)
@@ -91,6 +100,10 @@ export function safeRedirect(value: unknown, origin: string | undefined = curren
   if (url.origin !== base.origin || url.pathname.startsWith('//')) {
     return undefined
   }
+  const path = isExternalHref(href) ? url.pathname : (href.split(/[?#]/)[0] ?? '')
+  if (ENCODED_SEPARATOR.test(path) || ENCODED_SEPARATOR.test(url.pathname)) {
+    return undefined
+  }
   // Relative references are kept as given so `?q` and `#h` stay relative to
   // the current page; absolute same-origin URLs become app paths.
   return isExternalHref(href) ? `${url.pathname}${url.search}${url.hash}` : href
@@ -98,13 +111,6 @@ export function safeRedirect(value: unknown, origin: string | undefined = curren
 
 /** The spec `endpoint` pattern (`common.schema.json#/$defs/endpoint`), verbatim. */
 export const SPEC_ENDPOINT_PATTERN = /^\/[^\s?#]*$/
-
-// Percent-encoded dots, slashes and backslashes, also double-encoded
-// (`%252e`, `%25252f`, ...), and encoded control characters. A browser keeps
-// them in the path as they are, but a proxy or router that decodes the path
-// (once or more) reads `%2e%2e` as `..` and `%2f` as `/`: a key such as
-// `..%2f..%2fadmin` would then reach another route.
-const ENCODED_SEPARATOR = /%(?:25)*(?:2e|2f|5c|[01][0-9a-f]|7f)/i
 
 /**
  * A save URL (`form.endpoint`, or the URL `saveTarget` builds from it and the

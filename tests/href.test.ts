@@ -65,6 +65,8 @@ describe('safeRedirect', () => {
     ['?q=1', '?q=1'],
     ['#section', '#section'],
     ['https://app.example/admin?x=1#y', '/admin?x=1#y'],
+    ['/login?next=%2Fadmin%2Fitems', '/login?next=%2Fadmin%2Fitems'],
+    ['/admin#a%2Fb', '/admin#a%2Fb'],
   ])('follows %j as %j', (href, target) => {
     expect(safeRedirect(href, ORIGIN)).toBe(target)
   })
@@ -77,6 +79,17 @@ describe('safeRedirect', () => {
     'https://app.example@evil.example/x',
     'https://app.example/.//evil.example',
     '/.//evil.example',
+    '/a/%2e%2e//evil.example',
+    '/%2e%2e//evil.example',
+    '/%2f%2fevil.example',
+    '/%2F%2Fevil.example?x=1',
+    '/a%5cb',
+    '/a/%2E%2E/admin',
+    '/a/%252e%252e/admin',
+    '/a/%25252Fadmin',
+    '/a%0a',
+    'https://app.example/%2f%2fevil.example',
+    'https://app.example/a/%252e%252e/admin',
     'mailto:help@example.com',
     'tel:+15550100',
   ])('rejects %j', (href) => {
