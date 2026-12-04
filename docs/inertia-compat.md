@@ -123,9 +123,11 @@ validation (`src/security/href.ts`, `src/security/attrs.ts`):
 renderer has shown are remembered (the last 200, mirrored to
 `sessionStorage`), so a page restored from history with the same props
 does not show them again. Server ids must therefore be unique (§8.9).
-`timeout` is in **milliseconds** (decided by the owner; the spec does not
-state the unit yet): `4000` shows the toast for 4 s. Absent means the Nuxt
-UI default, `null` keeps the toast until dismissed.
+`timeout` is in **milliseconds** and `null` keeps the toast until
+dismissed, as the spec states (`notifications.schema.json#/$defs/toast`:
+"`timeout` is milliseconds, `null` keeps it until dismissed"): `4000` shows
+the toast for 4 s. The spec does not say what an absent `timeout` means; the
+renderer uses the Nuxt UI default (5 s).
 
 ## Checks to run
 

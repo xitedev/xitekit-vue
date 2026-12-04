@@ -18,9 +18,10 @@ export interface NuxtToastInput {
 
 /**
  * Maps a spec flash toast (`shared.xk.notify[]`) to a Nuxt UI toast.
- * `timeout` is in milliseconds (owner decision; Nuxt UI `duration` is too).
- * `timeout: null` keeps the toast until dismissed; a missing `timeout` uses
- * the Nuxt UI default (5 s).
+ * `timeout` is in milliseconds and `null` keeps the toast until dismissed
+ * (spec `notifications.schema.json#/$defs/toast`); Nuxt UI `duration` is in
+ * milliseconds too. The spec does not say what a missing `timeout` means;
+ * the renderer uses the Nuxt UI default (5 s).
  */
 export function toNuxtToast(toast: Toast): NuxtToastInput {
   const out: NuxtToastInput = {

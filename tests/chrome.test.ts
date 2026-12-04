@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import {
   SHOWN_TOAST_LIMIT,
@@ -153,6 +155,17 @@ describe('toasts', () => {
       color: 'error',
       duration: Number.POSITIVE_INFINITY,
     })
+  })
+
+  it('uses the Nuxt UI default when timeout is absent', () => {
+    expect(toNuxtToast({ id: 't-3', type: 'info', message: 'Noted.' }).duration).toBe(5000)
+  })
+
+  it('reads timeout in milliseconds, as the pinned spec states', () => {
+    // notifications.schema.json#/$defs/toast, vendored as the `Toast` doc comment.
+    const types = readFileSync(join(process.cwd(), 'vendor', 'xitekit-spec', 'types', 'index.d.ts'), 'utf8')
+    expect(types).toMatch(/`timeout` is milliseconds, `null` keeps it until dismissed\.[^/]*\*\/\s*export interface Toast \{/)
+    expect(toNuxtToast({ id: 't-4', type: 'info', message: 'Noted.', timeout: 1500 }).duration).toBe(1500)
   })
 })
 
