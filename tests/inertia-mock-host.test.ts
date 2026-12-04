@@ -92,6 +92,14 @@ describe('inertia mock host', () => {
     expect(html).toContain('<script data-page="app" type="application/json">')
   })
 
+  it('injects page JSON with $ patterns verbatim', () => {
+    const page = buildErrorPageObject('/x', 404)
+    const tricky = { ...page, props: { ...page.props, note: "a $' b $& c $` d" } }
+    const html = injectPage('<html><body><div id="app"></div></body></html>', tricky)
+    expect(html).toContain(serializeInertiaPage(tricky))
+    expect(html.endsWith('</body></html>')).toBe(true)
+  })
+
   it('switches the locale with a cookie and serves its dictionary', () => {
     const response = handleLocale({ locale: 'uk' })
     expect(response.status).toBe(204)

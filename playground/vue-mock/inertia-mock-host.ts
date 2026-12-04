@@ -191,7 +191,9 @@ export function serializeInertiaPage(page: InertiaPageObject): string {
 
 export function injectPage(html: string, page: InertiaPageObject): string {
   const script = `<script data-page="app" type="application/json">${serializeInertiaPage(page)}</script>`
-  return html.replace('</body>', `    ${script}\n  </body>`)
+  // A replacer function: a replacement string would expand `$&`, `$'` and
+  // `$`` found in the page JSON.
+  return html.replace('</body>', () => `    ${script}\n  </body>`)
 }
 
 export function readLocaleCookie(cookieHeader: string | undefined): string {
