@@ -1,0 +1,77 @@
+import type { App, DefineComponent } from 'vue'
+import XitekitErrorPage from './components/XitekitErrorPage.vue'
+import XitekitPage from './components/XitekitPage.vue'
+import { XITEKIT_KEY, type ResolvedXitekitOptions, type XitekitContext, type XitekitEndpoints } from './context'
+import { defaultRegistry } from './defaults'
+import { mergeRegistries, type Registry, type RegistryInput } from './registry'
+import type { I18NDictionary } from './spec'
+import { version } from './version'
+
+export interface XitekitOptions {
+  /** App components; merged over the built-in registry. */
+  registry?: RegistryInput
+  /** Include the built-in kinds, fields and layouts. Default `true`. */
+  defaults?: boolean
+  /** Inertia component name of schema pages. Default `"Xitekit"`. */
+  pageComponent?: string
+  /** Inertia component name of HTTP error pages. Default `"XitekitError"`. */
+  errorComponent?: string
+  endpoints?: Partial<XitekitEndpoints>
+  /** App messages by locale; the server dictionary (`shared.xk.i18n`) still wins. */
+  messages?: Readonly<Record<string, I18NDictionary>>
+  /**
+   * Handler for client actions `{event}`. Default: dispatch a
+   * `xitekit:event` CustomEvent on `window` with `detail.name`.
+   */
+  onClientEvent?: (name: string) => void
+}
+
+export interface Xitekit extends XitekitContext {
+  readonly version: string
+  install(app: App): void
+  /**
+   * Page resolver for `createInertiaApp({ resolve })`: returns the xitekit
+   * page for `pageComponent` and `errorComponent`, otherwise `undefined` so
+   * the host can resolve its own pages.
+   */
+  resolve(name: string): DefineComponent | undefined
+}
+
+function dispatchClientEvent(name: string): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('xitekit:event', { detail: { name } }))
+  }
+}
+
+export function createXitekit(options: XitekitOptions = {}): Xitekit {
+  const registry: Registry = mergeRegistries(options.defaults === false ? undefined : defaultRegistry, options.registry)
+  const resolved: ResolvedXitekitOptions = Object.freeze({
+    pageComponent: options.pageComponent ?? 'Xitekit',
+    errorComponent: options.errorComponent ?? 'XitekitError',
+    endpoints: Object.freeze({
+      locale: options.endpoints?.locale ?? '/_xk/locale',
+      logout: options.endpoints?.logout ?? '/_xk/auth/logout',
+    }),
+    messages: Object.freeze({ ...options.messages }),
+    onClientEvent: options.onClientEvent ?? dispatchClientEvent,
+  })
+  const context: XitekitContext = { registry, options: resolved }
+
+  return {
+    version,
+    registry,
+    options: resolved,
+    install(app) {
+      app.provide(XITEKIT_KEY, context)
+    },
+    resolve(name) {
+      if (name === resolved.pageComponent) {
+        return XitekitPage as DefineComponent
+      }
+      if (name === resolved.errorComponent) {
+        return XitekitErrorPage as DefineComponent
+      }
+      return undefined
+    },
+  }
+}

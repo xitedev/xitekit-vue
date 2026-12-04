@@ -19,10 +19,13 @@ if ! command -v rg >/dev/null 2>&1; then
 fi
 
 set +e
+# Pass the path explicitly: without one, rg reads stdin when it is a pipe
+# and the check hangs in non-interactive shells.
 rg -i --hidden --no-ignore "$pattern" \
   --glob '!.git/**' \
   --glob '!**/node_modules/**' \
-  --glob '!**/dist/**'
+  --glob '!**/dist/**' \
+  -- .
 status=$?
 set -e
 

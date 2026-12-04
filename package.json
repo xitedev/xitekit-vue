@@ -34,10 +34,12 @@
     "typecheck:playground": "vue-tsc --noEmit -p playground/vue-mock/tsconfig.json",
     "test": "vitest run",
     "build": "vite build",
+    "prepare": "vite build",
     "dev:playground": "npm run dev -w @xitedev/xitekit-playground-vue-mock",
     "check:spec": "node scripts/check-spec-lock.mjs",
     "check:licenses": "node scripts/check-licenses.mjs",
-    "check:scrub": "bash scripts/check-scrub.sh"
+    "check:scrub": "bash scripts/check-scrub.sh",
+    "sync:spec": "node scripts/sync-spec.mjs"
   },
   "peerDependencies": {
     "@inertiajs/vue3": "3.11.0",
@@ -47,8 +49,8 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
-    "@microsoft/api-extractor": "7.60.2",
     "@inertiajs/vue3": "3.11.0",
+    "@microsoft/api-extractor": "7.60.2",
     "@nuxt/ui": "4.13.1",
     "@types/node": "22.20.7",
     "@vitejs/plugin-vue": "6.1.1",
@@ -56,6 +58,7 @@
     "eslint": "10.16.0",
     "eslint-plugin-vue": "10.13.0",
     "globals": "17.15.0",
+    "happy-dom": "21.0.4",
     "license-checker-rseidelsohn": "4.4.2",
     "tailwindcss": "4.3.5",
     "typescript": "5.9.3",
@@ -66,5 +69,8 @@
     "vue": "3.5.47",
     "vue-eslint-parser": "10.5.1",
     "vue-tsc": "3.3.14"
+  },
+  "allowScripts": {
+    "vue-demi@0.14.10": true
   }
 }

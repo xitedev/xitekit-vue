@@ -1,0 +1,141 @@
+/**
+ * Filtering of `field.attrs` (`common.schema.json#/$defs/attrs`) before they
+ * are bound to an input.
+ *
+ * The spec rejects event handlers (`on*`) and `style`. The renderer goes
+ * further and binds only an **allowlist** of plain input attributes:
+ * `aria-*` and `data-*` attributes, plus the names in `ALLOWED`.
+ *
+ * Why an allowlist: the attrs are bound on Nuxt UI components (`UInput`,
+ * `UTextarea`), not on a bare `<input>`. A name that matches a component prop
+ * (Vue matches `model-modifiers` to `modelModifiers`) becomes that prop
+ * instead of an attribute: `as` replaces the wrapper element, `modelModifiers`
+ * trims the typed value (a password too), `defaultValue`, `color`, `size`,
+ * `icon`, `loading`, ... change the component. Everything the renderer binds
+ * itself (identity, value, type, form wiring, URLs, the limits that have
+ * their own field properties: `placeholder`, `minLength`, `maxLength`, `min`,
+ * `max`, `step`, `rows`) is therefore not on the list either.
+ */
+
+/** The spec attribute-name pattern, verbatim. */
+export const SPEC_ATTR_NAME_PATTERN = /^(?![oO][nN])(?![sS][tT][yY][lL][eE]$)[A-Za-z][A-Za-z0-9_:-]*$/
+
+/** Plain input attributes (lowercase) that `field.attrs` may set. */
+export const ALLOWED_ATTRS: ReadonlySet<string> = new Set([
+  'inputmode',
+  'pattern',
+  'title',
+  'spellcheck',
+  'autocapitalize',
+  'autocorrect',
+  'enterkeyhint',
+  'dir',
+  'lang',
+  'tabindex',
+  'accept',
+])
+
+/** `aria-*` and `data-*` (lowercase, after the prefix a letter or digit first). */
+const PREFIXED = /^(?:aria|data)-[a-z0-9][a-z0-9_:-]*$/
+
+/**
+ * Prefixed names that are still refused: `aria-invalid` is bound by the
+ * renderer, `data-slot` is the Nuxt UI styling hook of the component root.
+ */
+const DENIED_PREFIXED: ReadonlySet<string> = new Set(['aria-invalid', 'data-slot'])
+
+/**
+ * Props of `UInput` and `UTextarea` (Nuxt UI 4.13.1), normalized with
+ * `normalizeName`. No allowed name may normalize to one of them; the attrs
+ * test keeps this list in sync with the installed components.
+ */
+export const COMPONENT_PROPS: ReadonlySet<string> = new Set(
+  [
+    'as',
+    'id',
+    'name',
+    'type',
+    'placeholder',
+    'color',
+    'variant',
+    'size',
+    'required',
+    'autocomplete',
+    'autofocus',
+    'autofocusDelay',
+    'autoresize',
+    'autoresizeDelay',
+    'disabled',
+    'highlight',
+    'fixed',
+    'maxrows',
+    'rows',
+    'modelValue',
+    'defaultValue',
+    'modelModifiers',
+    'class',
+    'ui',
+    'icon',
+    'avatar',
+    'leading',
+    'leadingIcon',
+    'trailing',
+    'trailingIcon',
+    'loading',
+    'loadingIcon',
+  ].map((name) => normalizeName(name)),
+)
+
+/**
+ * The form Vue compares prop names in, made case-insensitive: Vue camelizes
+ * an attribute name (`model-modifiers` -> `modelModifiers`) before it looks
+ * for a prop; lowercasing that and dropping the hyphens gives one key for
+ * `modelModifiers`, `model-modifiers`, `Model-Modifiers` and `modelmodifiers`.
+ */
+export function normalizeName(name: string): string {
+  return name.toLowerCase().replace(/-/g, '')
+}
+
+export type AttrValue = string | number | boolean
+
+function isAttrValue(value: unknown): value is AttrValue {
+  return typeof value === 'string' || typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value))
+}
+
+/** True when `name` may be bound from `field.attrs` (compared case-insensitively). */
+export function isAllowedAttrName(name: string): boolean {
+  if (!SPEC_ATTR_NAME_PATTERN.test(name)) {
+    return false
+  }
+  const lower = name.toLowerCase()
+  const listed = ALLOWED_ATTRS.has(lower) || (PREFIXED.test(lower) && !DENIED_PREFIXED.has(lower))
+  return listed && !COMPONENT_PROPS.has(normalizeName(lower))
+}
+
+/**
+ * The allowed part of `field.attrs`, with lowercase names (so Vue sets them
+ * as plain attributes, never as DOM properties or component props). Values
+ * must be strings, finite numbers or booleans, as in the spec.
+ */
+export function safeAttrs(attrs: unknown): Record<string, AttrValue> {
+  const out: Record<string, AttrValue> = {}
+  if (typeof attrs !== 'object' || attrs === null || Array.isArray(attrs)) {
+    return out
+  }
+  for (const [name, value] of Object.entries(attrs)) {
+    if (isAllowedAttrName(name) && isAttrValue(value)) {
+      out[name.toLowerCase()] = value
+    }
+  }
+  return out
+}
+
+/**
+ * The attrs bound on a field's input: `safeAttrs(field.attrs)`, and nothing
+ * at all on a `masked` field. Allowed names such as `title`, `aria-*` and
+ * `data-*` would put text in the DOM, and the value of a masked field must
+ * not appear there unmasked under any name.
+ */
+export function fieldAttrs(field: { attrs?: unknown; masked?: boolean }): Record<string, AttrValue> {
+  return field.masked === true ? {} : safeAttrs(field.attrs)
+}

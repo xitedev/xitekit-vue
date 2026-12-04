@@ -1,0 +1,284 @@
+import { describe, expect, it } from 'vitest'
+import {
+  createPageTranslator,
+  fieldLabel,
+  formTitle,
+  initialValues,
+  interpretSaveResponse,
+  isAuthResponse,
+  isPasswordField,
+  isSaveResponse,
+  isValidationError,
+  normalizeErrors,
+  saveRequest,
+  saveTarget,
+  schemaIdentity,
+  sensitiveNames,
+  submitLabel,
+  type Form,
+} from '../src/index.ts'
+import { dictionary, fixture, fixtureDir } from './helpers/fixtures.ts'
+import { isHiddenInput, shownErrorKey, translatableLocales, unshownErrorMessages } from '../src/form/model.ts'
+import type { Field } from '../src/spec.ts'
+
+const en = createPageTranslator('en')
+
+describe('validation errors', () => {
+  it.each(fixtureDir('validation-error/valid'))('normalizes %s to its error bag', (_path, body) => {
+    expect(isValidationError(body)).toBe(true)
+    expect(normalizeErrors(body)).toEqual((body as { errors: unknown }).errors)
+  })
+
+  it('normalizes an Inertia errors bag of strings and drops empty messages', () => {
+    expect(normalizeErrors({ email: 'Bad.', 'title.uk': ['A', 'B'], empty: '', none: [] })).toEqual({
+      email: ['Bad.'],
+      'title.uk': ['A', 'B'],
+    })
+    expect(normalizeErrors(undefined)).toEqual({})
+    expect(normalizeErrors([])).toEqual({})
+  })
+})
+
+describe('save requests', () => {
+  it('posts preset forms to their endpoint with {values} and confirmation values', () => {
+    const form = fixture<Form>('auth/valid/profile-password.json')
+    expect(saveTarget(form)).toEqual({ method: 'post', url: '/_xk/profile/password' })
+    expect(saveRequest(form, { ...initialValues(form), password: 'secret ', extra: 1 })).toEqual({
+      values: { current_password: '', password: 'secret ', password_confirmation: '' },
+    })
+  })
+
+  it('updates model forms with PUT {endpoint}/{key} and updatedAt', () => {
+    const form = fixture<Form>('form/valid/with-model.json')
+    expect(saveTarget(form)).toEqual({ method: 'put', url: '/_xk/form/admin.items.edit-form/12' })
+    const body = saveRequest(form, initialValues(form))
+    expect(body.updatedAt).toBe('2026-11-02T08:11:00Z')
+    expect(body.values).toEqual(form.values)
+  })
+
+  it('leaves out hidden, readonly and masked fields', () => {
+    const form: Form = {
+      ...fixture<Form>('form/valid/without-model.json'),
+      fields: [
+        { type: 'text', name: 'a' },
+        { type: 'text', name: 'b', visible: false },
+        { type: 'text', name: 'c', readonly: true },
+        { type: 'text', name: 'd', masked: true },
+      ],
+    }
+    expect(saveRequest(form, { a: 1, b: 2, c: 3, d: 4 }).values).toEqual({ a: 1 })
+  })
+
+  it('starts password inputs empty, whatever values the server sent', () => {
+    const form: Form = {
+      ...fixture<Form>('auth/valid/profile-password.json'),
+      values: { current_password: 'server-secret', password: 'server-secret', password_confirmation: 'server-secret' },
+    }
+    expect(initialValues(form)).toEqual({ current_password: '', password: '', password_confirmation: '' })
+    expect((form.values as Record<string, unknown>).password).toBe('server-secret')
+  })
+
+  it('adds confirmation values without touching the fixture', () => {
+    const form = fixture<Form>('auth/valid/login.json')
+    const values = initialValues(form)
+    expect(values).toEqual(form.values)
+    expect(values).not.toBe(form.values)
+  })
+})
+
+describe('save responses', () => {
+  it('reads 422 validation errors', () => {
+    const body = fixture('validation-error/valid/form.json')
+    expect(interpretSaveResponse(422, body)).toEqual({
+      type: 'invalid',
+      errors: (body as { errors: unknown }).errors,
+      message: 'The given data was invalid.',
+    })
+  })
+
+  it('reads the auth redirect response and save responses', () => {
+    const login = { preset: 'auth.login' } as const
+    expect(interpretSaveResponse(200, fixture('auth/defs/response/valid/redirect.json'), login)).toEqual({
+      type: 'redirect',
+      href: '/admin',
+      message: 'Welcome back.',
+    })
+    expect(interpretSaveResponse(201, fixture('form/defs/saveResponse/valid/redirect.json'))).toEqual({
+      type: 'saved',
+      redirect: '/admin/items/13',
+    })
+    expect(interpretSaveResponse(200, fixture('form/defs/saveResponse/valid/updated.json'))).toEqual({
+      type: 'saved',
+      message: 'Saved.',
+      updatedAt: '2026-12-04T12:00:00Z',
+    })
+    expect(interpretSaveResponse(204, '')).toEqual({ type: 'saved' })
+    expect(interpretSaveResponse(204, undefined)).toEqual({ type: 'saved' })
+  })
+
+  it.each(fixtureDir('form/defs/saveResponse/valid'))('accepts the saveResponse fixture %s', (_path, body) => {
+    expect(isSaveResponse(body)).toBe(true)
+  })
+
+  it.each(fixtureDir('form/defs/saveResponse/invalid'))('rejects the saveResponse fixture %s', (_path, body) => {
+    expect(isSaveResponse(body)).toBe(false)
+    expect(interpretSaveResponse(200, body)).toEqual({ type: 'failed', status: 200 })
+  })
+
+  it('checks the auth response shape', () => {
+    expect(isAuthResponse(fixture('auth/defs/response/valid/redirect.json'))).toBe(true)
+    expect(isAuthResponse(fixture('auth/defs/response/invalid/missing-redirect.json'))).toBe(false)
+    expect(isAuthResponse({ redirect: '/admin', extra: 1 })).toBe(false)
+  })
+
+  it.each([
+    ['an HTML page', 200, '<html><body>Sign in</body></html>'],
+    ['an empty object', 200, {}],
+    ['an empty 200', 200, ''],
+    ['a 204 with a body', 204, { status: 'updated', extra: true }],
+    ['an unknown status', 200, { status: 'ok' }],
+    ['an extra property', 201, { status: 'created', id: 13 }],
+    ['an extra model property', 200, { status: 'updated', model: { key: 1, label: 'A', name: 'A' } }],
+    ['a bad updatedAt', 200, { status: 'updated', model: { key: 1, label: 'A', updatedAt: 'yesterday' } }],
+    ['an auth response on a form without a preset', 200, { redirect: '/admin' }],
+    ['a JSON array', 200, [{ status: 'updated' }]],
+  ])('treats a 2xx with %s as a failure', (_name, status, body) => {
+    expect(interpretSaveResponse(status, body)).toEqual({ type: 'failed', status })
+  })
+
+  it('reads conflicts and failures', () => {
+    expect(interpretSaveResponse(409, fixture('form/defs/conflictResponse/valid/conflict.json'))).toEqual({
+      type: 'conflict',
+      message: 'Changed by someone else.',
+    })
+    expect(interpretSaveResponse(500, { message: 'Boom' })).toEqual({ type: 'failed', status: 500, message: 'Boom' })
+    expect(interpretSaveResponse(422, 'nope')).toEqual({ type: 'failed', status: 422 })
+  })
+})
+
+describe('labels and titles', () => {
+  it('derives preset titles and submit labels from the dictionaries', () => {
+    const d = dictionary('en')
+    expect(formTitle(fixture<Form>('auth/valid/login.json'), en)).toBe('Sign in')
+    expect(formTitle(fixture<Form>('auth/valid/twofactor.json'), en)).toBe(d['auth.twofactor.title'])
+    expect(submitLabel(fixture<Form>('auth/valid/twofactor.json'), en)).toBe(d['ui.action.submit'])
+    expect(submitLabel(fixture<Form>('auth/valid/profile-password.json'), en)).toBe(d['ui.action.save'])
+    expect(submitLabel(fixture<Form>('form/valid/create.json'), en)).toBe('Save')
+  })
+
+  it('labels fields from label, auth.field.*, ui.password.current, or the name', () => {
+    const d = dictionary('en')
+    const [email, password, remember] = fixture<Form>('auth/valid/login.json').fields
+    expect(fieldLabel(email!, en)).toBe(d['auth.field.email'])
+    expect(fieldLabel(password!, en)).toBe(d['auth.field.password'])
+    expect(fieldLabel(remember!, en)).toBe(d['auth.field.remember'])
+    const [current] = fixture<Form>('auth/valid/profile-password.json').fields
+    expect(fieldLabel(current!, en)).toBe(d['ui.password.current'])
+    const [code] = fixture<Form>('auth/valid/twofactor.json').fields
+    expect(fieldLabel(code!, en)).toBe('Code')
+    expect(fieldLabel({ type: 'text', name: 'first_name' }, en)).toBe('First name')
+    expect(fieldLabel({ type: 'text', name: 'x', label: 'Given' }, en)).toBe('Given')
+  })
+})
+
+describe('form identity and sensitive values', () => {
+  it('lists password values, including confirmation values', () => {
+    expect(sensitiveNames(fixture<Form>('auth/valid/profile-password.json'))).toEqual([
+      'current_password',
+      'password',
+      'password_confirmation',
+    ])
+    expect(sensitiveNames(fixture<Form>('auth/valid/login.json'))).toEqual(['password'])
+    expect(sensitiveNames(fixture<Form>('auth/valid/twofactor.json'))).toEqual([])
+  })
+
+  it('treats currentPassword: true as a password, with or without inputType', () => {
+    const form = currentPasswordForm()
+    expect(sensitiveNames(form)).toEqual(['current_password', 'verify_with'])
+    expect(isPasswordField(form.fields[0]!)).toBe(true)
+    expect(isPasswordField(form.fields[1]!)).toBe(true)
+    expect(isPasswordField(form.fields[2]!)).toBe(false)
+    expect(isPasswordField({ type: 'text', name: 'x', currentPassword: false })).toBe(false)
+    expect(initialValues(form)).toEqual({ current_password: '', verify_with: '', note: 'kept' })
+  })
+
+  it('identifies a schema by kind, id and model key', () => {
+    const edit = fixture<Form>('form/valid/with-model.json')
+    const otherValues: Form = { ...edit, values: {} }
+    const otherRecord: Form = { ...edit, model: { ...edit.model!, key: 13 } }
+    const otherForm: Form = { ...edit, id: 'admin.items.other-form' }
+    expect(schemaIdentity(edit)).toBe(schemaIdentity(otherValues))
+    expect(schemaIdentity(edit)).not.toBe(schemaIdentity(otherRecord))
+    expect(schemaIdentity(edit)).not.toBe(schemaIdentity(otherForm))
+    expect(schemaIdentity(undefined)).toBe('')
+  })
+})
+
+/** Spec-valid: `currentPassword` without `inputType`, and with another `inputType`. */
+function currentPasswordForm(): Form {
+  return {
+    $v: 1,
+    kind: 'form',
+    id: 'profile.confirm',
+    mode: 'page',
+    endpoint: '/_xk/form/profile.confirm',
+    fields: [
+      { type: 'text', name: 'current_password', currentPassword: true },
+      { type: 'text', name: 'verify_with', inputType: 'email', currentPassword: true },
+      { type: 'text', name: 'note' },
+    ],
+    values: { current_password: 'server-secret', verify_with: 'server-secret-2', note: 'kept' },
+  } as Form
+}
+
+describe('error keys a field shows', () => {
+  const title = { type: 'text', name: 'title', translatable: ['uk', 'en'] } as Field
+  const token = { type: 'text', name: 'token', inputType: 'hidden' } as Field
+  const hiddenCurrent = { type: 'text', name: 'pin', inputType: 'hidden', currentPassword: true } as Field
+  const password = { type: 'text', name: 'password', inputType: 'password', confirmation: true } as Field
+
+  it('reads translatable locales', () => {
+    expect(translatableLocales(title)).toEqual(['uk', 'en'])
+    expect(translatableLocales({ type: 'text', name: 'x', translatable: null } as Field)).toEqual([])
+    expect(translatableLocales({ type: 'text', name: 'x' } as Field)).toEqual([])
+  })
+
+  it('treats a hidden input as rendering nothing, unless it is a password input', () => {
+    expect(isHiddenInput(token)).toBe(true)
+    expect(isHiddenInput(hiddenCurrent)).toBe(false)
+    expect(shownErrorKey(token, 'token', 'builtin')).toBe(false)
+    expect(shownErrorKey(hiddenCurrent, 'pin', 'builtin')).toBe(true)
+  })
+
+  it.each([
+    [password, 'password', 'builtin', true],
+    [password, 'password_confirmation', 'builtin', true],
+    [password, 'password.0', 'builtin', false],
+    [password, 'values.password', 'builtin', false],
+    [title, 'title.uk', 'unsupported', true],
+    [title, 'title.fr', 'unsupported', false],
+    [title, 'title', 'unsupported', true],
+    [title, 'title.uk', 'builtin', false],
+    [title, 'title.uk', 'host', true],
+    [token, 'token', 'unsupported', true],
+    [token, 'token', 'host', true],
+  ] as const)('%#: %j shows %j as %s: %s', (field, key, rendering, shown) => {
+    expect(shownErrorKey(field, key, rendering)).toBe(shown)
+  })
+
+  it('collects the messages of unshown keys once, in bag order', () => {
+    const rendered = [
+      { field: token, rendering: 'builtin' as const },
+      { field: password, rendering: 'builtin' as const },
+    ]
+    expect(
+      unshownErrorMessages(rendered, {
+        password: ['Too short.'],
+        token: ['Expired.', 'Malformed.'],
+        'values.token': ['Expired.'],
+        other: ['Other.'],
+      }),
+    ).toEqual(['Expired.', 'Malformed.', 'Other.'])
+    expect(unshownErrorMessages(rendered, { password: ['Too short.'] })).toEqual([])
+  })
+})

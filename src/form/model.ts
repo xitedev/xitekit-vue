@@ -1,0 +1,365 @@
+import type { Translator } from '../i18n/translator'
+import type { Field, Form, FormPreset, FormSaveRequestBody, FormSaveResponse, NormalizedErrors } from './types'
+import { SPEC_HREF_PATTERN } from '../security/href'
+import { isValidationError, normalizeErrors } from '../spec'
+
+/** Name of the confirmation value of a field with `confirmation: true` (§8.6). */
+export function confirmationName(name: string): string {
+  return `${name}_confirmation`
+}
+
+export function hasConfirmation(field: Field): boolean {
+  return field.type === 'text' && 'confirmation' in field && field.confirmation === true
+}
+
+/**
+ * A password input: `inputType: password`, or `currentPassword: true` (a
+ * current-password check is a password whatever `inputType` says, so it is
+ * never shown in clear text, prefilled or kept after a save).
+ */
+export function isPasswordField(field: Field): boolean {
+  if (field.type !== 'text') {
+    return false
+  }
+  return field.inputType === 'password' || ('currentPassword' in field && field.currentPassword === true)
+}
+
+/** A field the client renders: everything except `visible: false` (displayIf). */
+export function isRendered(field: Field): boolean {
+  return field.visible !== false
+}
+
+/**
+ * Locales of a translatable field (`translatable: ["uk", "en"]`): its value
+ * is `{locale: text}` and its errors use `name.<locale>`. Empty otherwise.
+ */
+export function translatableLocales(field: Field): string[] {
+  const locales = (field as { translatable?: unknown }).translatable
+  return Array.isArray(locales) ? locales.filter((locale): locale is string => typeof locale === 'string') : []
+}
+
+/**
+ * A text field the built-in TextField renders as nothing at all
+ * (`inputType: hidden`, unless it is a password input).
+ */
+export function isHiddenInput(field: Field): boolean {
+  return field.type === 'text' && field.inputType === 'hidden' && !isPasswordField(field)
+}
+
+/**
+ * Error keys a rendered field shows next to itself (spec error keys are
+ * relative to `values`):
+ * - shown as unsupported (no component, or a built-in component that does
+ *   not support `translatable`): `name` and `name.<locale>` per translatable
+ *   locale;
+ * - a built-in hidden input: none, it renders nothing;
+ * - a built-in field: `name`, plus `<name>_confirmation` for `confirmation: true`;
+ * - a host component: `name`, every `name.*` key (it gets the whole bag and
+ *   may show nested keys) and `<name>_confirmation`.
+ */
+export function shownErrorKey(
+  field: Field,
+  key: string,
+  rendering: 'builtin' | 'unsupported' | 'host',
+): boolean {
+  if (key === field.name) {
+    return rendering !== 'builtin' || !isHiddenInput(field)
+  }
+  if (rendering === 'unsupported') {
+    return translatableLocales(field).some((locale) => key === `${field.name}.${locale}`)
+  }
+  if (rendering === 'builtin' && isHiddenInput(field)) {
+    return false
+  }
+  if (hasConfirmation(field) && key === confirmationName(field.name)) {
+    return true
+  }
+  return rendering === 'host' && key.startsWith(`${field.name}.`)
+}
+
+/**
+ * Messages of the error keys no rendered field shows (a hidden input such
+ * as a reset `token`, a field the server hid, `values.email` from a backend
+ * that kept the prefix, an unknown key), in bag order, without duplicates.
+ * Only messages: never a key or a value.
+ */
+export function unshownErrorMessages(
+  rendered: readonly { field: Field; rendering: 'builtin' | 'unsupported' | 'host' }[],
+  errors: Readonly<Record<string, readonly string[]>>,
+): string[] {
+  const messages: string[] = []
+  for (const [key, list] of Object.entries(errors)) {
+    if (rendered.some((entry) => shownErrorKey(entry.field, key, entry.rendering))) {
+      continue
+    }
+    for (const message of list) {
+      if (typeof message === 'string' && message.length > 0 && !messages.includes(message)) {
+        messages.push(message)
+      }
+    }
+  }
+  return messages
+}
+
+/** A field whose value the client sends: rendered, not readonly, not masked. */
+export function isSubmitted(field: Field): boolean {
+  return isRendered(field) && field.readonly !== true && field.masked !== true
+}
+
+/**
+ * Initial client values: a deep copy of `values`, plus empty confirmation
+ * values. Values are JSON by contract; copying through JSON also works on
+ * reactive page props, which `structuredClone` rejects.
+ *
+ * Password inputs (and their confirmations) always start empty, whatever
+ * `values` carries: a password the server sends back is never put into an
+ * input, where the user could reveal it or the browser could keep it.
+ */
+export function initialValues(form: Form): Record<string, unknown> {
+  const values = JSON.parse(JSON.stringify(form.values ?? {})) as Record<string, unknown>
+  for (const field of form.fields) {
+    if (hasConfirmation(field) && !(confirmationName(field.name) in values)) {
+      values[confirmationName(field.name)] = ''
+    }
+  }
+  for (const name of sensitiveNames(form)) {
+    if (name in values) {
+      values[name] = ''
+    }
+  }
+  return values
+}
+
+/**
+ * Names of values that must not outlive a save attempt: password inputs
+ * (`isPasswordField`: current, new) and their confirmation values.
+ */
+export function sensitiveNames(form: Form): string[] {
+  const names: string[] = []
+  for (const field of form.fields) {
+    if (!isPasswordField(field)) {
+      continue
+    }
+    names.push(field.name)
+    if (hasConfirmation(field)) {
+      names.push(confirmationName(field.name))
+    }
+  }
+  return names
+}
+
+/**
+ * Save request (`form.schema.json#/$defs/saveRequest`): `{values, updatedAt?, locked?}`.
+ * Only submitted fields (and their confirmation values) are included; the
+ * server ignores everything else anyway (§6a.6). Values are never trimmed here.
+ */
+export function saveRequest(
+  form: Form,
+  values: Readonly<Record<string, unknown>>,
+  /** Lock token from the last JSON `saveResponse`, newer than `form.model.updatedAt`. */
+  updatedAt?: string,
+): FormSaveRequestBody {
+  const out: Record<string, unknown> = {}
+  for (const field of form.fields) {
+    if (!isSubmitted(field)) {
+      continue
+    }
+    if (field.name in values) {
+      out[field.name] = values[field.name]
+    }
+    if (hasConfirmation(field)) {
+      out[confirmationName(field.name)] = values[confirmationName(field.name)] ?? ''
+    }
+  }
+  const body: FormSaveRequestBody = { values: out }
+  const lock = updatedAt ?? form.model?.updatedAt
+  if (lock) {
+    body.updatedAt = lock
+  }
+  if (form.locked) {
+    body.locked = form.locked
+  }
+  return body
+}
+
+/**
+ * Where and how a form is saved (§5): create is `POST {endpoint}`, update is
+ * `PUT {endpoint}/{key}`; `submit.method` overrides the method.
+ */
+export function saveTarget(form: Form): { method: 'post' | 'put'; url: string } {
+  const model = form.model
+  const url = model ? `${form.endpoint}/${encodeURIComponent(String(model.key))}` : form.endpoint
+  return { method: form.submit?.method ?? (model ? 'put' : 'post'), url }
+}
+
+/** What a save answered, reduced to what the UI does next. */
+export type SaveOutcome =
+  | { type: 'invalid'; errors: NormalizedErrors; message?: string }
+  | { type: 'conflict'; message?: string }
+  /** An auth `response` (login, register, ...): go to `href`. */
+  | { type: 'redirect'; href: string; message?: string }
+  /** A `saveResponse` or an empty 204: the values were saved; `redirect` is where to go next. */
+  | { type: 'saved'; message?: string; updatedAt?: string; redirect?: string }
+  | { type: 'failed'; status: number; message?: string }
+
+function messageOf(data: unknown): string | undefined {
+  const message = (data as { message?: unknown } | null)?.message
+  return typeof message === 'string' && message.length > 0 ? message : undefined
+}
+
+type JsonRecord = Record<string, unknown>
+
+function isRecord(value: unknown): value is JsonRecord {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function onlyKeys(value: JsonRecord, allowed: readonly string[]): boolean {
+  return Object.keys(value).every((key) => allowed.includes(key))
+}
+
+// common.schema.json#/$defs: plainText, href, instant, key.
+const isPlainText = (value: unknown): boolean => typeof value === 'string' && value.length <= 4000
+const isOptionalPlainText = (value: unknown): boolean => value === undefined || isPlainText(value)
+const isHref = (value: unknown): value is string =>
+  typeof value === 'string' && value.length >= 1 && value.length <= 2048 && SPEC_HREF_PATTERN.test(value)
+const INSTANT = /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$/
+const isKey = (value: unknown): boolean =>
+  Number.isInteger(value) || (typeof value === 'string' && value.length >= 1 && value.length <= 191)
+
+/** `form.schema.json#/$defs/saveResponse`: `{status, message?, model?, redirect?}`, nothing else. */
+export function isSaveResponse(value: unknown): value is FormSaveResponse {
+  if (!isRecord(value) || !onlyKeys(value, ['status', 'message', 'model', 'redirect'])) {
+    return false
+  }
+  if (value.status !== 'created' && value.status !== 'updated' && value.status !== 'submitted') {
+    return false
+  }
+  if (!isOptionalPlainText(value.message) || (value.redirect !== undefined && !isHref(value.redirect))) {
+    return false
+  }
+  const model = value.model
+  if (model === undefined) {
+    return true
+  }
+  return (
+    isRecord(model) &&
+    onlyKeys(model, ['key', 'label', 'updatedAt']) &&
+    isKey(model.key) &&
+    isPlainText(model.label) &&
+    (model.updatedAt === undefined || (typeof model.updatedAt === 'string' && INSTANT.test(model.updatedAt)))
+  )
+}
+
+/** `auth.schema.json#/$defs/response`: `{redirect, message?}`, nothing else. */
+export function isAuthResponse(value: unknown): value is AuthResponseBody {
+  return isRecord(value) && onlyKeys(value, ['redirect', 'message']) && isHref(value.redirect) && isOptionalPlainText(value.message)
+}
+
+/** `auth.schema.json#/$defs/response` (the vendored types do not export it). */
+export interface AuthResponseBody {
+  redirect: string
+  message?: string
+}
+
+function isEmptyBody(data: unknown): boolean {
+  return data === undefined || data === null || data === ''
+}
+
+/**
+ * Interprets a non-Inertia response of a save:
+ * - 422 `validation-error` -> field errors,
+ * - 409 `conflictResponse`,
+ * - 2xx `saveResponse` (any form), or an empty 204 -> saved (with the
+ *   `redirect` of the answer, if any),
+ * - 2xx auth `response` (a form with a `preset`, which posts to
+ *   `/_xk/auth|profile/*`) -> redirect,
+ * - anything else -> failed. A 2xx that is not one of these bodies (an HTML
+ *   login page from an expired session, `{}`, extra keys) is a failure: the
+ *   UI must not claim the values were saved.
+ */
+export function interpretSaveResponse(status: number, data: unknown, form?: Pick<Form, 'preset'>): SaveOutcome {
+  const message = messageOf(data)
+  const withMessage = <T extends SaveOutcome>(outcome: T): T => (message ? { ...outcome, message } : outcome)
+  if (status === 422 && isValidationError(data)) {
+    return withMessage({ type: 'invalid', errors: normalizeErrors(data) })
+  }
+  if (status === 409 && (data as { conflict?: unknown } | null)?.conflict === true) {
+    return withMessage({ type: 'conflict' })
+  }
+  if (status >= 200 && status < 300) {
+    if (isSaveResponse(data)) {
+      const outcome: SaveOutcome = { type: 'saved' }
+      if (data.model?.updatedAt) {
+        outcome.updatedAt = data.model.updatedAt
+      }
+      if (data.redirect !== undefined) {
+        outcome.redirect = data.redirect
+      }
+      return withMessage(outcome)
+    }
+    if (form?.preset !== undefined && isAuthResponse(data)) {
+      return withMessage({ type: 'redirect', href: data.redirect })
+    }
+    if (status === 204 && isEmptyBody(data)) {
+      return { type: 'saved' }
+    }
+    return { type: 'failed', status }
+  }
+  return withMessage({ type: 'failed', status })
+}
+
+const PRESET_TITLES: Record<FormPreset, string> = {
+  'auth.login': 'auth.login.title',
+  'auth.register': 'auth.register.title',
+  'auth.forgot': 'auth.forgot.title',
+  'auth.reset': 'auth.reset.title',
+  'auth.verify': 'auth.verify.title',
+  'auth.twofactor': 'auth.twofactor.title',
+  'profile.edit': 'auth.profile.title',
+  'profile.password': 'auth.profile.password',
+}
+
+/** Form title: `title`, else the preset title from the dictionaries. */
+export function formTitle(form: Form, t: Translator): string | undefined {
+  if (form.title) {
+    return form.title
+  }
+  return form.preset ? t.t(PRESET_TITLES[form.preset]) : undefined
+}
+
+/** Submit label: `submit.label`, else a preset or generic dictionary label. */
+export function submitLabel(form: Form, t: Translator): string {
+  if (form.submit?.label) {
+    return form.submit.label
+  }
+  if (form.preset === 'auth.login') {
+    return t.t('auth.login.submit')
+  }
+  if (form.preset?.startsWith('auth.')) {
+    return t.t('ui.action.submit')
+  }
+  return t.t('ui.action.save')
+}
+
+function humanize(name: string): string {
+  const words = name.replace(/[_.-]+/g, ' ').trim()
+  return words.length > 0 ? words.charAt(0).toUpperCase() + words.slice(1) : name
+}
+
+/**
+ * Field label: `label`; for fields without one, `auth.field.<name>` when the
+ * dictionary has it, `ui.password.current` for a current-password field, else
+ * the humanized field name.
+ */
+export function fieldLabel(field: Field, t: Translator): string {
+  if (field.label) {
+    return field.label
+  }
+  if (t.has(`auth.field.${field.name}`)) {
+    return t.t(`auth.field.${field.name}`)
+  }
+  if (field.type === 'text' && 'currentPassword' in field && field.currentPassword) {
+    return t.t('ui.password.current')
+  }
+  return humanize(field.name)
+}

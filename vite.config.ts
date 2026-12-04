@@ -11,7 +11,9 @@ export default defineConfig({
       router: 'inertia',
     }),
     dts({
-      include: ['src'],
+      // The spec types are vendored; include them so the bundled
+      // dist/index.d.ts inlines them instead of pointing into vendor/.
+      include: ['src', 'vendor/xitekit-spec/types'],
       bundleTypes: true,
     }),
   ],
@@ -28,11 +30,15 @@ export default defineConfig({
       fileName: () => 'index.js',
     },
     rollupOptions: {
-      external: ['vue', '@inertiajs/vue3', '@nuxt/ui', 'tailwindcss'],
+      // Peer dependencies stay external, including deep imports such as
+      // `@nuxt/ui/components/Button.vue`: the host compiles Nuxt UI with its
+      // own `ui()` Vite plugin and theme.
+      external: (id) => /^(vue|@inertiajs\/vue3|@nuxt\/ui|tailwindcss)(\/|$)/.test(id),
     },
   },
   test: {
     environment: 'node',
     include: ['tests/**/*.test.ts'],
+    setupFiles: ['tests/setup.ts'],
   },
 })

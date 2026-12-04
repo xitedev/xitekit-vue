@@ -1,0 +1,5 @@
+# False positive: generic-api-key matches the plain path string 'fixtures/auth'
+# in VENDOR_PATHS (scripts/lib/spec-source.mjs), added in b331a01. History can't
+# be rewritten, so that commit's finding is ignored by fingerprint; the current
+# line carries an inline gitleaks:allow so later edits don't re-trigger it.
+b331a010ea7b18506df2ddbf1ae4a12a0c482c28:scripts/lib/spec-source.mjs:generic-api-key:29

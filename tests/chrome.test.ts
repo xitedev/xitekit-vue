@@ -1,0 +1,242 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it, vi } from 'vitest'
+import {
+  SHOWN_TOAST_LIMIT,
+  breadcrumbItems,
+  claimToast,
+  clientActionTarget,
+  dialogComponent,
+  dialogContentGuards,
+  dialogWidthClass,
+  drawerDirection,
+  layoutFlags,
+  navigationItems,
+  pageChrome,
+  pickLayout,
+  switchLocale,
+  toNuxtToast,
+  type Form,
+  type Layout,
+  type Menu,
+  type PageChrome,
+  type SharedProps,
+  type Toast,
+} from '../src/index.ts'
+import { fixture } from './helpers/fixtures.ts'
+
+const full = fixture<SharedProps>('shared-props/valid/full.json')
+const guest = fixture<SharedProps>('shared-props/valid/guest.json')
+
+describe('pickLayout', () => {
+  it('picks auth for auth presets, otherwise the shared layout kind', () => {
+    expect(pickLayout(fixture('auth/valid/login.json'), full)).toBe('auth')
+    expect(pickLayout(fixture('auth/valid/twofactor.json'), guest)).toBe('auth')
+    expect(pickLayout(fixture('auth/valid/profile-password.json'), full)).toBe('app')
+    expect(pickLayout(fixture('auth/valid/profile-password.json'), guest)).toBe('guest')
+    expect(pickLayout(fixture('form/valid/create.json'), { ...guest, layout: fixture<Layout>('layout/valid/guest.json') })).toBe('guest')
+    expect(pickLayout(undefined, full)).toBe('app')
+    expect(pickLayout(undefined, undefined)).toBe('guest')
+  })
+})
+
+describe('layoutFlags', () => {
+  it('reads the layout fixture and hides the locale switcher with fewer than two locales', () => {
+    expect(layoutFlags(fixture<Layout>('layout/valid/app.json'), 2)).toEqual({
+      showLocaleSwitcher: true,
+      showThemeToggle: true,
+      collapsibleSidebar: false,
+    })
+    expect(layoutFlags(fixture<Layout>('layout/valid/guest.json'), 1)).toEqual({
+      showLocaleSwitcher: false,
+      showThemeToggle: true,
+      collapsibleSidebar: false,
+    })
+  })
+})
+
+describe('pageChrome', () => {
+  it('uses the form page block over shared page chrome', () => {
+    const form = fixture<Form>('form/valid/without-model.json')
+    expect(pageChrome(form, full)).toEqual(form.page)
+  })
+
+  it('falls back to shared page chrome, then to nothing', () => {
+    expect(pageChrome(fixture('form/valid/create.json'), full)).toEqual(full.page)
+    expect(pageChrome(undefined, { ...guest, page: fixture<PageChrome>('layout/defs/page/valid/crumbs.json') })).toEqual(
+      fixture('layout/defs/page/valid/crumbs.json'),
+    )
+    expect(pageChrome(undefined, guest)).toEqual(fixture('layout/defs/page/valid/no-back.json'))
+  })
+
+  it('maps breadcrumbs to UBreadcrumb items', () => {
+    expect(breadcrumbItems(fixture<PageChrome>('layout/defs/page/valid/crumbs.json').breadcrumbs)).toEqual([
+      { label: 'Items', to: '/admin/items' },
+      { label: 'Alpha Widget' },
+    ])
+  })
+})
+
+describe('navigationItems', () => {
+  it('maps the menu fixture to UNavigationMenu items', () => {
+    expect(navigationItems(fixture<Menu>('menu/valid/tree.json'))).toEqual([
+      [
+        { label: 'Dashboard', value: 'dashboard', icon: 'i-heroicons-home', active: true, to: '/admin' },
+        {
+          label: 'Catalog',
+          value: 'catalog',
+          icon: 'i-heroicons-tag',
+          defaultOpen: true,
+          children: [
+            { label: 'Items', value: 'catalog.items', badge: { label: '3', color: 'primary' }, active: false, to: '/admin/items' },
+            { label: 'Docs', value: 'catalog.docs', to: 'https://example.com/docs', external: true, target: '_blank' },
+          ],
+        },
+      ],
+    ])
+    expect(navigationItems(fixture<Menu>('menu/valid/empty.json'))).toEqual([])
+  })
+
+  it('splits top-level dividers into groups', () => {
+    const menu: Menu = [
+      { type: 'item', id: 'a', title: 'A', href: '/a' },
+      { type: 'divider', id: 'd1' },
+      { type: 'divider', id: 'd2' },
+      { type: 'item', id: 'b', title: 'B', href: '/b' },
+    ]
+    expect(navigationItems(menu).map((group) => group.map((item) => item.label))).toEqual([['A'], ['B']])
+  })
+})
+
+describe('unsafe server links', () => {
+  const unsafe = ['javascript:x', '//evil.example', '/\\evil.example', 'data:text/html,x', ' /admin']
+
+  it('renders the js-href menu fixture item without a link', () => {
+    expect(navigationItems(fixture<Menu>('menu/invalid/js-href.json'))).toEqual([[{ label: 'A', value: 'a' }]])
+  })
+
+  it.each(unsafe)('drops %j from menu items, nested items, crumbs, back links and client actions', (href) => {
+    const menu = [
+      { type: 'item', id: 'a', title: 'A', href, external: true, target: '_blank' },
+      { type: 'group', id: 'g', title: 'G', children: [{ type: 'item', id: 'b', title: 'B', href }] },
+    ] as Menu
+    expect(navigationItems(menu)).toEqual([
+      [
+        { label: 'A', value: 'a' },
+        { label: 'G', value: 'g', defaultOpen: true, children: [{ label: 'B', value: 'b' }] },
+      ],
+    ])
+    const chrome = pageChrome(undefined, { ...guest, page: { breadcrumbs: [{ title: 'X', href }], back: { href } } })
+    expect(chrome).toEqual({ breadcrumbs: [{ title: 'X' }], back: null })
+    expect(breadcrumbItems([{ title: 'X', href }])).toEqual([{ label: 'X' }])
+    expect(clientActionTarget({ url: href })).toEqual({})
+  })
+
+  it('keeps safe links, external ones marked external', () => {
+    expect(clientActionTarget({ url: 'https://docs.example/x' })).toEqual({ to: 'https://docs.example/x' })
+    expect(navigationItems([{ type: 'item', id: 'm', title: 'M', href: 'mailto:help@example.com' }] as Menu)).toEqual([
+      [{ label: 'M', value: 'm', to: 'mailto:help@example.com', external: true }],
+    ])
+  })
+})
+
+describe('toasts', () => {
+  it('maps spec toasts to Nuxt UI toasts', () => {
+    expect(toNuxtToast(fixture<Toast>('notifications/defs/toast/valid/success.json'))).toEqual({
+      id: 'xk-t-1',
+      title: 'Saved.',
+      color: 'success',
+      duration: 4000,
+    })
+    expect(toNuxtToast(fixture<Toast>('notifications/defs/toast/valid/sticky.json'))).toEqual({
+      id: 'xk-t-2',
+      title: 'Failed.',
+      description: 'Try again later.',
+      color: 'error',
+      duration: Number.POSITIVE_INFINITY,
+    })
+  })
+
+  it('uses the Nuxt UI default when timeout is absent', () => {
+    expect(toNuxtToast({ id: 't-3', type: 'info', message: 'Noted.' }).duration).toBe(5000)
+  })
+
+  it('reads timeout in milliseconds, as the pinned spec states', () => {
+    // notifications.schema.json#/$defs/toast, vendored as the `Toast` doc comment.
+    const types = readFileSync(join(process.cwd(), 'vendor', 'xitekit-spec', 'types', 'index.d.ts'), 'utf8')
+    expect(types).toMatch(/`timeout` is milliseconds, `null` keeps it until dismissed\.[^/]*\*\/\s*export interface Toast \{/)
+    expect(toNuxtToast({ id: 't-4', type: 'info', message: 'Noted.', timeout: 1500 }).duration).toBe(1500)
+  })
+})
+
+describe('claimToast', () => {
+  it('claims an id once, bounded, and mirrors the ids to sessionStorage', () => {
+    const storage = new Map<string, string>()
+    vi.stubGlobal('sessionStorage', {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => storage.set(key, value),
+      removeItem: (key: string) => storage.delete(key),
+    })
+    try {
+      expect(claimToast('a')).toBe(true)
+      expect(claimToast('a')).toBe(false)
+      for (let i = 0; i < SHOWN_TOAST_LIMIT + 10; i += 1) {
+        claimToast(`n-${i}`)
+      }
+      const stored = JSON.parse(storage.get('xitekit:shown-toasts') ?? '[]') as string[]
+      expect(stored.length).toBe(SHOWN_TOAST_LIMIT)
+      expect(stored).not.toContain('a')
+      expect(claimToast('a')).toBe(true)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('works without sessionStorage', () => {
+    expect(claimToast('no-storage')).toBe(true)
+    expect(claimToast('no-storage')).toBe(false)
+  })
+})
+
+describe('dialogs', () => {
+  it('opens slideover forms in a drawer on their side and others in a modal', () => {
+    const drawer = fixture<Form>('form/valid/drawer.json').modal
+    const modal = fixture<Form>('form/valid/create.json').modal
+    expect(dialogComponent(drawer)).toBe('drawer')
+    expect(drawerDirection(drawer)).toBe('right')
+    expect(dialogWidthClass(drawer)).toBe('w-full max-w-xl')
+    expect(dialogComponent(modal)).toBe('modal')
+    expect(dialogWidthClass(modal)).toBe('sm:max-w-2xl')
+    expect(dialogComponent(undefined)).toBe('modal')
+    expect(drawerDirection({ mode: 'slideover', side: 'left' })).toBe('left')
+  })
+
+  it('blocks escape and click-away only when the options say so', () => {
+    expect(dialogContentGuards(undefined)).toEqual({})
+    const guards = dialogContentGuards({ closeOnEscape: false, closeOnClickAway: false })
+    const event = new Event('x', { cancelable: true })
+    guards.onEscapeKeyDown?.(event)
+    expect(event.defaultPrevented).toBe(true)
+    expect(guards.onPointerDownOutside).toBeTypeOf('function')
+  })
+})
+
+describe('switchLocale', () => {
+  it('posts {locale} as JSON and reloads on success', async () => {
+    const fetch = vi.fn(async () => new Response(null, { status: 204 }))
+    vi.stubGlobal('fetch', fetch)
+    const reload = vi.fn()
+    await switchLocale('/_xk/locale', 'uk', reload)
+    expect(fetch).toHaveBeenCalledWith('/_xk/locale', expect.objectContaining({ method: 'POST', body: '{"locale":"uk"}' }))
+    expect(reload).toHaveBeenCalledOnce()
+    vi.unstubAllGlobals()
+  })
+
+  it('does not reload when the server refuses the locale', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 422 })))
+    const reload = vi.fn()
+    await expect(switchLocale('/_xk/locale', 'xx', reload)).rejects.toThrow('HTTP 422')
+    expect(reload).not.toHaveBeenCalled()
+    vi.unstubAllGlobals()
+  })
+})

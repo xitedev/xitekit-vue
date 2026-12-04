@@ -1,0 +1,26 @@
+import type { Component } from 'vue'
+import BooleanField from './BooleanField.vue'
+import CheckboxField from './CheckboxField.vue'
+import RadioField from './RadioField.vue'
+import TextareaField from './TextareaField.vue'
+import TextField from './TextField.vue'
+
+/** The field components the library ships, by field type. */
+export const builtInFields = Object.freeze({
+  text: TextField,
+  textarea: TextareaField,
+  boolean: BooleanField,
+  checkbox: CheckboxField,
+  radio: RadioField,
+})
+
+const BUILT_IN = new Set<Component>(Object.values(builtInFields))
+
+/**
+ * True for a component the library ships. Those know exactly which values
+ * and error keys they render; a host component registered for a type may do
+ * more (a host `text` component may support `translatable`, for example).
+ */
+export function isBuiltInField(component: Component | undefined): boolean {
+  return component !== undefined && BUILT_IN.has(component)
+}

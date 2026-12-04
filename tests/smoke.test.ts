@@ -6,7 +6,10 @@ describe('library smoke', () => {
     expect(version).toBe('0.0.0')
   })
 
-  it('createXitekit returns the package version', () => {
-    expect(createXitekit()).toEqual({ version: '0.0.0' })
+  it('createXitekit returns a Vue plugin with the package version', () => {
+    const xitekit = createXitekit()
+    expect(xitekit.version).toBe('0.0.0')
+    expect(xitekit.install).toBeTypeOf('function')
+    expect(xitekit.resolve).toBeTypeOf('function')
   })
 })
