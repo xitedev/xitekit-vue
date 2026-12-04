@@ -51,7 +51,7 @@ const ARROWS = { up: 'i-lucide-arrow-up-right', down: 'i-lucide-arrow-down-right
         <span
           class="text-2xl font-semibold text-highlighted tabular-nums"
           data-xk="stat-value"
-          :data-xk-masked="masked ? 'true' : undefined"
+          :data-xk-masked="masked ? '' : undefined"
         >{{ value ?? '—' }}</span>
         <UBadge
           v-if="delta"

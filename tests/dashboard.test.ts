@@ -448,7 +448,7 @@ describe('DashboardRenderer with spec fixtures', () => {
     const page = await render(fixture('dashboard/invalid/masked-flag-stat.json'))
     const stat = page.root.querySelector('[data-xk-widget="orders-week"] [data-xk="stat-value"]')
     expect(stat?.textContent).toBe('—')
-    expect(stat?.getAttribute('data-xk-masked')).toBe('true')
+    expect(stat?.getAttribute('data-xk-masked')).toBe('')
     expect(page.root.innerHTML).not.toContain('311')
   })
 

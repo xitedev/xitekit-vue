@@ -131,7 +131,9 @@ describe('invalid table-data fixtures embedded as widget data', () => {
 
   /** A dashboard with one table widget that embeds `data`, one text column per cell name in it. */
   function dashboardWith(data: TableData): Dashboard {
-    const names = [...new Set((data.rows ?? []).flatMap((row) => Object.keys(row.cells ?? {})))]
+    const cells = [...new Set((data.rows ?? []).flatMap((row) => Object.keys(row.cells ?? {})))]
+    // A fixture without rows still gets a valid table (one column), so it is rendered too.
+    const names = cells.length > 0 ? cells : ['name']
     return {
       $v: 1,
       kind: 'dashboard',
@@ -161,6 +163,11 @@ describe('invalid table-data fixtures embedded as widget data', () => {
     await flush(10)
     expect(mounted.errors).toEqual([])
     expect(calls).toEqual([])
+    // The checks below must run against a rendered table: every fixture is
+    // shown (none is refused), with exactly its rows.
+    const widget = mounted.root.querySelector('[data-xk="table-widget"]')
+    expect(widget?.getAttribute('data-xk-state')).toBe('ready')
+    expect(widget?.querySelectorAll('tbody > tr[data-slot="tr"]').length).toBe((data.rows ?? []).length)
     expectSafeDom(mounted.root)
     expect(mounted.root.querySelector('[data-xk="table-widget"] img, [data-xk="table-widget"] script, [data-xk="table-widget"] b')).toBeNull()
     for (const row of data.rows ?? []) {
