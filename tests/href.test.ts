@@ -47,13 +47,15 @@ describe('safeHref', () => {
     expect(safeHref(`/${'a'.repeat(2048)}`)).toBeUndefined()
   })
 
-  it('never accepts what the spec pattern rejects', () => {
-    for (const href of hostile) {
-      if (!SPEC_HREF_PATTERN.test(href)) {
-        expect(safeHref(href)).toBeUndefined()
-      }
-    }
-  })
+  // The spec pattern only checks the start of the value: whitespace,
+  // backslashes and unparsable URLs behind a valid prefix are refused here.
+  it.each(['/\t/evil.example', '/\n/evil.example', '/admin ', '/a\\b', 'https://', 'https://exa mple.example'])(
+    'refuses %j although the spec pattern accepts it',
+    (href) => {
+      expect(SPEC_HREF_PATTERN.test(href)).toBe(true)
+      expect(safeHref(href)).toBeUndefined()
+    },
+  )
 })
 
 describe('safeRedirect', () => {

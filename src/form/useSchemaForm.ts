@@ -140,7 +140,8 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
   }
 
   function submit(): void {
-    if (processing.value) {
+    // `can.save: false`: inputs are readonly, but Enter still submits a form.
+    if (processing.value || schema.value.can?.save === false) {
       return
     }
     const form = schema.value

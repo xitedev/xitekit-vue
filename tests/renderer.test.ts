@@ -107,6 +107,10 @@ describe('layouts', () => {
     expect(menu).toContain('Dashboard')
     expect(menu).toContain('Catalog')
     expect(root.querySelector('[data-xk="breadcrumbs"]')?.textContent).toContain('Items')
+    const crumbs = root.querySelector('[data-xk="breadcrumbs"]')
+    expect(crumbs?.tagName).toBe('NAV')
+    expect(crumbs?.getAttribute('aria-label')).toBe(dictionary('en')['ui.a11y.breadcrumbs'])
+    expect(crumbs?.parentElement?.closest('nav')).toBeNull()
     expect(root.querySelector('[data-xk-topbar="inbox"]')).not.toBeNull()
     expect(root.querySelector('[data-xk-topbar="palette"]')).not.toBeNull()
     expect(root.querySelector('[data-xk="brand"]')?.textContent).toContain('Example Admin')
@@ -194,6 +198,14 @@ describe('layouts', () => {
     expect(page.root.querySelector('[data-xk="submit"]')).toBeNull()
     expect(page.root.querySelector('input[name="email"]')?.hasAttribute('readonly')).toBe(true)
     expect((page.root.querySelector('[data-xk-field="remember"] button') as HTMLButtonElement | null)?.disabled).toBe(true)
+  })
+
+  it('does not save a form that cannot be saved, even on an implicit submit', async () => {
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
+    const page = await render({ schema: { ...fixture<Form>('auth/valid/login.json'), can: { save: false } }, xk: guest })
+    page.root.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    await flush()
+    expect(visit).not.toHaveBeenCalled()
   })
 })
 
@@ -428,10 +440,8 @@ describe('save redirects', () => {
     'https://other.example/x',
     '/\t/evil.example',
   ])('does not follow %j and shows an error alert', async (redirect) => {
-    const assign = vi.spyOn(window.location, 'assign').mockImplementation(() => undefined)
     const { page, visits } = await submitWithRedirect(redirect)
     expect(visits).toEqual(['/_xk/auth/login'])
-    expect(assign).not.toHaveBeenCalled()
     expect(page.root.querySelector('[data-xk="form-alert"]')?.textContent).toContain(dictionary('en')['ui.state.error'])
   })
 

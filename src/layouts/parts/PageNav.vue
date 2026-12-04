@@ -31,14 +31,12 @@ const items = computed(() => breadcrumbItems(props.chrome?.breadcrumbs ?? []))
     >
       {{ t('ui.action.back') }}
     </UButton>
-    <nav
+    <!-- UBreadcrumb renders the <nav> landmark itself. -->
+    <UBreadcrumb
       v-if="items.length > 0"
+      :items="items"
       :aria-label="t('ui.a11y.breadcrumbs')"
-    >
-      <UBreadcrumb
-        :items="items"
-        data-xk="breadcrumbs"
-      />
-    </nav>
+      data-xk="breadcrumbs"
+    />
   </div>
 </template>
