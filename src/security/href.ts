@@ -95,3 +95,31 @@ export function safeRedirect(value: unknown, origin: string | undefined = curren
   // the current page; absolute same-origin URLs become app paths.
   return isExternalHref(href) ? `${url.pathname}${url.search}${url.hash}` : href
 }
+
+/** The spec `endpoint` pattern (`common.schema.json#/$defs/endpoint`), verbatim. */
+export const SPEC_ENDPOINT_PATTERN = /^\/[^\s?#]*$/
+
+/**
+ * The save target (`form.endpoint`) if it is a same-origin app path the
+ * renderer may send form values to, else `undefined`.
+ *
+ * The spec pattern `^/[^\s?#]*$` also admits `//host/...`, which a browser
+ * reads as another host, and `/\host`, which it reads the same way. The
+ * values sent there include passwords, so on top of the spec pattern the
+ * endpoint may not start with `//` or `/\`, contain a backslash or a control
+ * character, or resolve (`/.//host`) to a path starting with `//`.
+ */
+export function safeEndpoint(value: unknown): string | undefined {
+  if (typeof value !== 'string' || value.length > MAX_HREF_LENGTH) {
+    return undefined
+  }
+  if (UNSAFE_CHARS.test(value) || !SPEC_ENDPOINT_PATTERN.test(value) || /^\/[/\\]/.test(value)) {
+    return undefined
+  }
+  // Path only: resolving against any origin tells whether dot segments
+  // collapse it into `//host`.
+  if (new URL(value, 'http://app.invalid').pathname.startsWith('//')) {
+    return undefined
+  }
+  return value
+}

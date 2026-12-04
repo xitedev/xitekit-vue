@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { safeHref, safeRedirect, SPEC_HREF_PATTERN } from '../src/security/href.ts'
+import { safeEndpoint, safeHref, safeRedirect, SPEC_ENDPOINT_PATTERN, SPEC_HREF_PATTERN } from '../src/security/href.ts'
 
 const ORIGIN = 'https://app.example'
 
@@ -85,5 +85,46 @@ describe('safeRedirect', () => {
     expect(safeRedirect('/admin', undefined)).toBeUndefined()
     expect(safeRedirect('/admin', 'null')).toBeUndefined()
     expect(safeRedirect('/admin', 'file:///tmp')).toBeUndefined()
+  })
+})
+
+describe('safeEndpoint', () => {
+  it.each(['/_xk/auth/login', '/_xk/form/admin.items.edit-form', '/_xk/form/a%20b', '/'])('accepts %j', (endpoint) => {
+    expect(safeEndpoint(endpoint)).toBe(endpoint)
+  })
+
+  it.each([
+    '//evil.example/collect',
+    '/\\evil.example',
+    'https://x.example/a',
+    'javascript:x',
+    '/a\tb',
+    '/a\\tb',
+    '/a b',
+    '/a\u00a0b',
+    '/a\u0000b',
+    '/a\u007fb',
+    '/./' + '/evil.example/collect',
+    '/a/../' + '/evil.example',
+    '/_xk/form?x=1',
+    '/_xk/form#x',
+    ' /_xk/form',
+    '_xk/form',
+    '',
+  ])('rejects %j', (endpoint) => {
+    expect(safeEndpoint(endpoint)).toBeUndefined()
+  })
+
+  it('rejects values the spec pattern accepts but a browser sends to another host', () => {
+    for (const endpoint of ['//evil.example/collect', '/./' + '/evil.example']) {
+      expect(SPEC_ENDPOINT_PATTERN.test(endpoint)).toBe(true)
+      expect(safeEndpoint(endpoint)).toBeUndefined()
+    }
+  })
+
+  it('rejects non-strings and overlong values', () => {
+    expect(safeEndpoint(undefined)).toBeUndefined()
+    expect(safeEndpoint(42)).toBeUndefined()
+    expect(safeEndpoint(`/${'a'.repeat(2048)}`)).toBeUndefined()
   })
 })

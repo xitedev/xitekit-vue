@@ -2,7 +2,7 @@ import { router } from '@inertiajs/vue3'
 import { useToast } from '@nuxt/ui/composables/useToast'
 import { reactive, ref, watch, type Ref } from 'vue'
 import { useXitekitI18n } from '../context'
-import { safeRedirect } from '../security/href'
+import { safeEndpoint, safeRedirect } from '../security/href'
 import { normalizeErrors, schemaIdentity, type Form, type NormalizedErrors } from '../spec'
 import { initialValues, interpretSaveResponse, saveRequest, saveTarget, sensitiveNames, type SaveOutcome } from './model'
 
@@ -135,6 +135,12 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
       return
     }
     const form = schema.value
+    // The values (passwords included) go to `form.endpoint`: only to a
+    // same-origin app path, never to `//host` or `/\host`.
+    if (safeEndpoint(form.endpoint) === undefined) {
+      alert.value = { color: 'error', title: t('ui.state.error') }
+      return
+    }
     const { method, url } = saveTarget(form)
     alert.value = undefined
     router.visit(url, {

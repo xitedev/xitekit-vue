@@ -86,6 +86,12 @@ validation (`src/security/href.ts`, `src/security/attrs.ts`):
   `javascript:`, `data:` and `vbscript:` are not followed; the form shows an
   error alert. A redirect to another site must be a `409` with
   `X-Inertia-Location` instead.
+- **The save target** `form.endpoint` must be a same-origin app path: it
+  matches the spec `endpoint` pattern `^/[^\s?#]*$`, does not start with
+  `//` or `/\`, contains no backslash or control character, and does not
+  resolve to a path starting with `//` (`/.//host`). The spec pattern alone
+  admits `//evil.example/collect`. Otherwise the form shows an error alert
+  and sends nothing; the form values, passwords included, go nowhere else.
 - **`field.attrs`** follow the spec name rule (no `on*`, no `style`) and may
   not set `type`, `name`, `id`, `value`, `form`, `form*`, `src`, `href`,
   `autocomplete` or any other attribute the renderer binds itself.

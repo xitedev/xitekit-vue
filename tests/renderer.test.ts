@@ -549,6 +549,20 @@ describe('JSON fallback answers', () => {
   })
 })
 
+describe('save endpoint check', () => {
+  it.each(['//evil.example/collect', '/\\evil.example', 'https://x.example/a', 'javascript:x', '/a\tb'])(
+    'does not send the values to %j and shows an error alert',
+    async (endpoint) => {
+      const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
+      const page = await render({ schema: { ...fixture<Form>('auth/valid/login.json'), endpoint }, xk: guest })
+      page.root.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+      await flush()
+      expect(visit).not.toHaveBeenCalled()
+      expect(page.root.querySelector('[data-xk="form-alert"]')?.textContent).toContain(dictionary('en')['ui.state.error'])
+    },
+  )
+})
+
 describe('modal forms', () => {
   it('opens a modal form in a UModal with its fields and footer actions', async () => {
     const page = await render({ schema: fixture('form/valid/create.json'), xk: guest })
