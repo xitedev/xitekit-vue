@@ -260,6 +260,29 @@ describe('switchLocale', () => {
     vi.unstubAllGlobals()
   })
 
+  // D24: a plain-JSON call under /_xk/ carries X-Xitekit: 1.
+  it('sends X-Xitekit: 1, Accept and the XSRF token', async () => {
+    const fetch = vi.fn(async (_url: string, _init: RequestInit) => new Response(null, { status: 204 }))
+    vi.stubGlobal('fetch', fetch)
+    vi.stubGlobal('document', { cookie: 'other=1; XSRF-TOKEN=tok%3D1' })
+    await switchLocale('/_xk/locale', 'uk', vi.fn())
+    expect(fetch.mock.calls[0]![1].headers).toEqual({
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      'X-Xitekit': '1',
+      'X-XSRF-TOKEN': 'tok=1',
+    })
+    vi.unstubAllGlobals()
+  })
+
+  it('does not reload when the server answers 400 (missing header)', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 400 })))
+    const reload = vi.fn()
+    await expect(switchLocale('/_xk/locale', 'uk', reload)).rejects.toThrow('HTTP 400')
+    expect(reload).not.toHaveBeenCalled()
+    vi.unstubAllGlobals()
+  })
+
   it('does not reload when the server refuses the locale', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 422 })))
     const reload = vi.fn()
