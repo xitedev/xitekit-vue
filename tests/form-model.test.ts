@@ -66,6 +66,15 @@ describe('save requests', () => {
     expect(saveRequest(form, { a: 1, b: 2, c: 3, d: 4 }).values).toEqual({ a: 1 })
   })
 
+  it('starts password inputs empty, whatever values the server sent', () => {
+    const form: Form = {
+      ...fixture<Form>('auth/valid/profile-password.json'),
+      values: { current_password: 'server-secret', password: 'server-secret', password_confirmation: 'server-secret' },
+    }
+    expect(initialValues(form)).toEqual({ current_password: '', password: '', password_confirmation: '' })
+    expect((form.values as Record<string, unknown>).password).toBe('server-secret')
+  })
+
   it('adds confirmation values without touching the fixture', () => {
     const form = fixture<Form>('auth/valid/login.json')
     const values = initialValues(form)

@@ -55,6 +55,9 @@ props (§5), and `/_xk/auth/*` answers "422 or a redirect" (§8.6).
   2xx that is not a save answer, a network error (no answer at all), and a
   save URL it refuses to send to. A password never outlives the attempt
   that sent it.
+- **Password inputs start empty.** A value the server sends in `values` for
+  an `inputType: password` input (or its confirmation) is ignored: the input
+  starts empty and the value is not rendered anywhere.
 - **Error keys are relative to `values`.** The body nests the fields under
   `values`, but error keys name the field itself: `email`, `name.uk`,
   `items.0.name`, never `values.email`. A backend whose validator reports

@@ -26,12 +26,21 @@ export function isSubmitted(field: Field): boolean {
  * Initial client values: a deep copy of `values`, plus empty confirmation
  * values. Values are JSON by contract; copying through JSON also works on
  * reactive page props, which `structuredClone` rejects.
+ *
+ * Password inputs (and their confirmations) always start empty, whatever
+ * `values` carries: a password the server sends back is never put into an
+ * input, where the user could reveal it or the browser could keep it.
  */
 export function initialValues(form: Form): Record<string, unknown> {
   const values = JSON.parse(JSON.stringify(form.values ?? {})) as Record<string, unknown>
   for (const field of form.fields) {
     if (hasConfirmation(field) && !(confirmationName(field.name) in values)) {
       values[confirmationName(field.name)] = ''
+    }
+  }
+  for (const name of sensitiveNames(form)) {
+    if (name in values) {
+      values[name] = ''
     }
   }
   return values

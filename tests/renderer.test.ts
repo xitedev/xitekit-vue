@@ -592,6 +592,15 @@ describe('password inputs after a failed save', () => {
   })
 })
 
+describe('password values from the server', () => {
+  it('never puts a password the server sent into an input or the DOM', async () => {
+    const schema = fixture<Form>('auth/valid/login.json')
+    const page = await render({ schema: { ...schema, values: { ...schema.values, password: 'server-secret' } }, xk: guest })
+    expect((page.root.querySelector('input[name="password"]') as HTMLInputElement).value).toBe('')
+    expect(document.body.innerHTML).not.toContain('server-secret')
+  })
+})
+
 describe('save endpoint check', () => {
   it.each(['//evil.example/collect', '/\\evil.example', 'https://x.example/a', 'javascript:x', '/a\tb'])(
     'does not send the values to %j and shows an error alert',
