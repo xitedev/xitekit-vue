@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
 import { FormRenderer, XitekitPage, type Form, type SharedProps } from '../src/index.ts'
 import { fixture } from './helpers/fixtures.ts'
-import { installInertiaServer, type StubServer } from './helpers/inertia-server.ts'
+import { installInertiaServer, type StubAnswer, type StubServer } from './helpers/inertia-server.ts'
 import { flush, mount, type Mounted } from './helpers/mount.ts'
 
 // These tests go through the real Inertia router: the visit is sent over a
@@ -43,6 +43,30 @@ async function submit(): Promise<void> {
   // Dispatched directly: required inputs would block requestSubmit() in happy-dom.
   document.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
   await flush(10)
+}
+
+/** A form without a preset that has its own password inputs (inline, synthetic). */
+const accountForm: Form = {
+  $v: 1,
+  kind: 'form',
+  id: 'admin.accounts.credentials',
+  mode: 'page',
+  title: 'Account credentials',
+  endpoint: '/_xk/form/admin.accounts.credentials',
+  fields: [
+    { type: 'text', name: 'username', label: 'Username' },
+    { type: 'text', name: 'password', label: 'Password', inputType: 'password', confirmation: true, autocomplete: 'new-password' },
+    { type: 'text', name: 'api_secret', label: 'API secret', inputType: 'password', autocomplete: 'off' },
+  ],
+  values: { username: '', password: '', password_confirmation: '', api_secret: '' },
+} as Form
+
+function passwordNames(form: Form): string[] {
+  return form.fields.flatMap((field) =>
+    field.type === 'text' && field.inputType === 'password'
+      ? [field.name, ...('confirmation' in field && field.confirmation ? [`${field.name}_confirmation`] : [])]
+      : [],
+  )
 }
 
 function asPage(form: Form, values: Record<string, unknown>): Form {
@@ -145,25 +169,74 @@ describe('save through the real Inertia router', () => {
     expect(input('password').value).toBe('')
   })
 
-  it('clears password inputs but keeps the other values after a validation failure on any form', async () => {
-    const schema = fixture<Form>('auth/valid/profile-password.json')
-    server.route('POST', schema.endpoint, () => ({ redirect: '/profile/password' }))
-    server.route('GET', '/profile/password', () => ({
-      page: {
-        component: 'Test',
-        url: '/profile/password',
-        props: { schema, xk: guest, errors: { password: 'The password confirmation does not match.' } },
-      },
-    }))
-    mounted = await mount(XitekitPage, { schema, xk: guest }, undefined, '/profile/password')
-    type('current_password', 'old-secret')
-    type('password', 'new-secret')
-    type('password_confirmation', 'other')
+  it.each([
+    ['a form without a preset', accountForm, '/account', 'username'],
+    ['an auth.* form', fixture<Form>('auth/valid/login.json'), '/login', 'email'],
+    ['a profile.* form', fixture<Form>('auth/valid/profile-password.json'), '/profile/password', undefined],
+  ])(
+    'clears password inputs but keeps the other values after a validation failure on any form: %s',
+    async (_name, schema, path, kept) => {
+      server.route('POST', schema.endpoint, () => ({ redirect: path }))
+      server.route('GET', path, () => ({
+        page: { component: 'Test', url: path, props: { schema, xk: guest, errors: { password: 'Not accepted.' } } },
+      }))
+      mounted = await mount(XitekitPage, { schema, xk: guest }, undefined, path)
+      if (kept) {
+        type(kept, 'kept-value')
+      }
+      const secrets = passwordNames(schema)
+      expect(secrets.length).toBeGreaterThan(0)
+      for (const name of secrets) {
+        type(name, 'typed-secret')
+      }
+      await submit()
+      expect(server.requests.map((request) => request.method)).toEqual(['POST', 'GET'])
+      expect(document.querySelector('[data-xk-field="password"]')?.textContent).toContain('Not accepted.')
+      for (const name of secrets) {
+        expect(input(name).value, name).toBe('')
+      }
+      if (kept) {
+        expect(input(kept).value).toBe('kept-value')
+      }
+    },
+  )
+})
+
+describe('password inputs after any other failure', () => {
+  const login = fixture<Form>('auth/valid/login.json')
+  const failures: [string, StubAnswer][] = [
+    ['419', { status: 419, body: { message: 'Page Expired' } }],
+    ['409', { status: 409, body: { conflict: true } }],
+    ['401', { status: 401, body: { message: 'Unauthenticated.' } }],
+    ['500', { status: 500, body: '<html>Server Error</html>' }],
+    ['a 200 that is not a save answer', { status: 200, body: '<html><body>Sign in</body></html>' }],
+    ['a 200 with an invalid save answer', { status: 200, body: { status: 'done' } }],
+    ['a network error', { networkError: true }],
+  ]
+  const forms: [string, Form, string, string][] = [
+    ['a form without a preset', accountForm, '/account', 'username'],
+    ['an auth.* form', login, '/login', 'email'],
+  ]
+  const cases = forms.flatMap(([formName, schema, path, kept]) =>
+    failures.map(([failure, answer]) => [formName, failure, schema, path, kept, answer] as const),
+  )
+
+  it.each(cases)('%s: clears them after %s and keeps the other values', async (_form, _failure, schema, path, kept, answer) => {
+    server.route('POST', schema.endpoint, () => answer)
+    server.route('GET', path, () => ({ page: { component: 'Test', url: path, props: { schema, xk: guest } } }))
+    mounted = await mount(XitekitPage, { schema, xk: guest }, undefined, path)
+    type(kept, 'kept-value')
+    for (const name of passwordNames(schema)) {
+      type(name, 'typed-secret')
+    }
     await submit()
-    expect(document.querySelector('[data-xk-field="password"]')?.textContent).toContain('does not match')
-    for (const name of ['current_password', 'password', 'password_confirmation']) {
+    expect(server.requests[0]?.method).toBe('POST')
+    expect(document.querySelector('[data-xk="form-alert"]')).not.toBeNull()
+    for (const name of passwordNames(schema)) {
       expect(input(name).value, name).toBe('')
     }
+    expect(input(kept).value).toBe('kept-value')
+    expect(document.body.innerHTML).not.toContain('typed-secret')
   })
 })
 
@@ -180,16 +253,18 @@ describe('error answers to a save', () => {
     expect(document.querySelector('[data-xk="form-alert"]')).toBeNull()
   })
 
-  it('reloads the page props and keeps the typed values on 419', async () => {
+  it('reloads the page props on 419, keeps the typed values and clears the password', async () => {
     const schema = fixture<Form>('auth/valid/login.json')
     server.route('POST', schema.endpoint, () => ({ status: 419, body: { message: 'Page Expired' } }))
     server.route('GET', '/login', () => ({ page: { component: 'Test', url: '/login', props: { schema, xk: guest } } }))
     mounted = await mount(XitekitPage, { schema, xk: guest }, undefined, '/login')
     type('email', 'user@example.com')
+    type('password', 'typed-secret')
     await submit()
     expect(server.requests.map((request) => request.method)).toEqual(['POST', 'GET'])
     expect(document.querySelector('[data-xk="form-alert"]')).not.toBeNull()
     expect(input('email').value).toBe('user@example.com')
+    expect(input('password').value).toBe('')
   })
 })
 

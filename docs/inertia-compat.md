@@ -46,12 +46,15 @@ props (§5), and `/_xk/auth/*` answers "422 or a redirect" (§8.6).
     the `XitekitError` component with the real status. The renderer lets
     Inertia render it;
   - `419` (CSRF token expired): the renderer shows a warning and reloads the
-    page props, keeping the typed values.
-- **Password inputs after a failure (decided).** On a validation failure
-  (Inertia `props.errors` or a 422 body) the renderer keeps the typed
-  values except `inputType: password` inputs and their confirmations, which
-  it clears, on every form. After any other error answer (4xx/5xx) to an
-  `auth.*` form, such as a failed login, it clears them too.
+    page props, keeping the typed values except passwords.
+- **Password inputs after a failure.** On a validation failure (Inertia
+  `props.errors` or a 422 body) the renderer keeps the typed values except
+  `inputType: password` inputs and their confirmations, which it clears, on
+  every form (owner decision). It clears them, on every form with or without
+  a preset, after every other outcome too: 409, 419, any other 4xx or 5xx, a
+  2xx that is not a save answer, a network error (no answer at all), and a
+  save URL it refuses to send to. A password never outlives the attempt
+  that sent it.
 - **Error keys are relative to `values`.** The body nests the fields under
   `values`, but error keys name the field itself: `email`, `name.uk`,
   `items.0.name`, never `values.email`. A backend whose validator reports
@@ -69,7 +72,7 @@ props (§5), and `/_xk/auth/*` answers "422 or a redirect" (§8.6).
   takes `model.updatedAt` as the lock token for the next save, and follows
   `page.redirectAfterSave` when the form has one. Any other 2xx (an HTML
   login page after the session expired, `{}`, extra keys) shows an error
-  alert: nothing is cleared and nothing is followed. New backends should use
+  alert: nothing is followed, and only the password inputs are cleared. New backends should use
   the canonical answer; this path exists for endpoints shared with modal
   forms (`GET`/JSON protocol, §5).
 - **`page.redirectAfterSave`** (spec §4). On the canonical path the server's

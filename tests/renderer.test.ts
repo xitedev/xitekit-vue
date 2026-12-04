@@ -520,7 +520,7 @@ describe('JSON fallback answers', () => {
   it.each([
     ['an HTML page', '<html><body>Sign in</body></html>'],
     ['an empty object', '{}'],
-  ])('shows an error for a 200 with %s, keeps the values and does not redirect', async (_name, data) => {
+  ])('shows an error for a 200 with %s, clears the passwords and does not redirect', async (_name, data) => {
     const schema = fixture<Form>('auth/valid/profile-password.json')
     const toast = useToast()
     const { page, calls, send } = await submitAnswering(
@@ -532,7 +532,7 @@ describe('JSON fallback answers', () => {
     expect(calls.map((call) => call.url)).toEqual([schema.endpoint])
     expect(page.root.querySelector('[data-xk="form-alert"]')?.textContent).toContain(dictionary('en')['ui.state.error'])
     expect(toast.toasts.value.map((entry) => entry.title)).not.toContain(dictionary('en')['ui.state.saved'])
-    expect((page.root.querySelector('[data-xk-field="current_password"] input') as HTMLInputElement).value).toBe('old-secret')
+    expect((page.root.querySelector('[data-xk-field="current_password"] input') as HTMLInputElement).value).toBe('')
   })
 
   it('counts an empty 204 as saved', async () => {
@@ -598,10 +598,14 @@ describe('save endpoint check', () => {
     async (endpoint) => {
       const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
       const page = await render({ schema: { ...fixture<Form>('auth/valid/login.json'), endpoint }, xk: guest })
+      const password = page.root.querySelector('input[name="password"]') as HTMLInputElement
+      password.value = 'typed-secret'
+      password.dispatchEvent(new Event('input'))
       page.root.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
       await flush()
       expect(visit).not.toHaveBeenCalled()
       expect(page.root.querySelector('[data-xk="form-alert"]')?.textContent).toContain(dictionary('en')['ui.state.error'])
+      expect(password.value).toBe('')
     },
   )
 

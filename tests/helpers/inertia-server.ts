@@ -9,11 +9,15 @@ export interface StubRequest {
   body: unknown
 }
 
-/** What a stub route answers: an Inertia page, a 303 redirect or a raw response. */
+/**
+ * What a stub route answers: an Inertia page, a 303 redirect, a raw response,
+ * or no answer at all (`networkError`: the XHR fails the way it does offline).
+ */
 export type StubAnswer =
   | { page: { component: string; url: string; props: Record<string, unknown> }; status?: number }
   | { redirect: string }
   | { status: number; body: unknown; headers?: Record<string, string> }
+  | { networkError: true }
 
 export type StubRoute = (request: StubRequest) => StubAnswer
 
@@ -36,7 +40,7 @@ export function installInertiaServer(): StubServer {
   const routes = new Map<string, StubRoute>()
   const requests: StubRequest[] = []
 
-  function answer(request: StubRequest, hops = 0): { status: number; body: string; headers: Record<string, string> } {
+  function answer(request: StubRequest, hops = 0): { status: number; body: string; headers: Record<string, string> } | 'network-error' {
     requests.push(request)
     const path = new URL(request.url, window.location.origin).pathname
     const handler = routes.get(`${request.method.toUpperCase()} ${path}`)
@@ -44,6 +48,9 @@ export function installInertiaServer(): StubServer {
       return { status: 404, body: 'not found', headers: { 'content-type': 'text/plain' } }
     }
     const result = handler(request)
+    if ('networkError' in result) {
+      return 'network-error'
+    }
     if ('redirect' in result) {
       if (hops > 5) {
         throw new Error('redirect loop')
@@ -109,6 +116,10 @@ export function installInertiaServer(): StubServer {
         }
         const parsed = typeof body === 'string' && body.length > 0 ? (JSON.parse(body) as unknown) : body
         const result = answer({ method: this.method, url: this.url, headers: this.requestHeaders, body: parsed })
+        if (result === 'network-error') {
+          this.onerror?.()
+          return
+        }
         this.status = result.status
         this.responseText = result.body
         this.responseHeaders = result.headers
