@@ -296,18 +296,28 @@ export function readFlash(url: string, cookieHeader: string | undefined): { flas
 /**
  * `json` when the client asks for the tolerated plain-JSON answers:
  * `?protocol=json` on the save URL or on the form page (Referer), or the
- * header `X-Xk-Protocol: json`. Otherwise the canonical Inertia 303.
+ * header `X-Xk-Protocol: json`. Otherwise the canonical Inertia 303. A
+ * malformed URL or Referer (`http://[`) does not ask for JSON: the save gets
+ * the canonical answer, a 303 to the form page.
  */
 export function saveProtocol(url: string, headers: { referer?: string; 'x-xk-protocol'?: string | string[] } = {}): SaveProtocol {
   if (headers['x-xk-protocol'] === 'json') {
     return 'json'
   }
   for (const source of [url, headers.referer]) {
-    if (source && new URL(source, 'http://mock.invalid').searchParams.get('protocol') === 'json') {
+    if (source && queryParam(source, 'protocol') === 'json') {
       return 'json'
     }
   }
   return 'inertia'
+}
+
+function queryParam(source: string, name: string): string | null {
+  try {
+    return new URL(source, 'http://mock.invalid').searchParams.get(name)
+  } catch {
+    return null
+  }
 }
 
 function seeOther(location: string, cookies: string[] = []): MockResponse {
@@ -502,20 +512,29 @@ export function mockHostMiddleware(html: HtmlSource) {
     const locale = readLocaleCookie(req.headers.cookie)
 
     if (pathOf(url).startsWith('/_xk/')) {
-      void readBody(req).then((body) => {
-        const protocol = saveProtocol(url, {
-          referer: req.headers.referer,
-          'x-xk-protocol': req.headers['x-xk-protocol'],
+      void readBody(req)
+        .then((body) => {
+          const protocol = saveProtocol(url, {
+            referer: req.headers.referer,
+            'x-xk-protocol': req.headers['x-xk-protocol'],
+          })
+          const path = pathOf(url)
+          const response =
+            path === '/_xk/locale' && method === 'POST'
+              ? handleLocale(body)
+              : path === '/_xk/auth/logout'
+                ? handleLogout(method)
+                : handleSave(method, url, body, locale, protocol)
+          send(res, response ?? json(404, { message: 'Not Found' }))
         })
-        const path = pathOf(url)
-        const response =
-          path === '/_xk/locale' && method === 'POST'
-            ? handleLocale(body)
-            : path === '/_xk/auth/logout'
-              ? handleLogout(method)
-              : handleSave(method, url, body, locale, protocol)
-        send(res, response ?? json(404, { message: 'Not Found' }))
-      }, next)
+        // Never leave a request hanging: an unexpected throw answers 500.
+        .catch(() => {
+          if (!res.headersSent) {
+            send(res, json(500, { message: 'Server Error' }))
+          } else {
+            res.end()
+          }
+        })
       return
     }
 

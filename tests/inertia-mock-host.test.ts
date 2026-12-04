@@ -157,6 +157,13 @@ describe('inertia mock host', () => {
     expect(saveProtocol('/_xk/auth/login', { 'x-xk-protocol': 'json' })).toBe('json')
   })
 
+  it.each(['http://[', 'http://[::1/auth/login?protocol=json', 'http://exa mple/?protocol=json', 'http://:99999/'])(
+    'treats a malformed Referer %j as no protocol choice',
+    (referer) => {
+      expect(saveProtocol('/_xk/auth/login', { referer })).toBe('inertia')
+    },
+  )
+
   it('answers a failed save with a 303 back to the same form page, errors in a short-lived cookie', () => {
     const invalid = handleSave('POST', '/_xk/auth/login', { values: { email: '', password: '' } }, 'en')!
     expect(invalid.status).toBe(303)
@@ -261,6 +268,12 @@ describe('inertia mock host', () => {
       const get = await send('GET', '/', { ...inertia, Cookie: cookiesOf(post) })
       const page = JSON.parse(get.body) as { props: { xk: { notify: { message: string }[] } } }
       expect(page.props.xk.notify.map((toast) => toast.message)).toContain('Welcome back.')
+    })
+
+    it('answers a save with a malformed Referer with the 303 to the form page instead of hanging', async () => {
+      const post = await send('POST', '/_xk/auth/login', { ...inertia, Referer: 'http://[' }, { values: { email: '', password: '' } })
+      expect(post.status).toBe(303)
+      expect(post.headers.location).toBe('/auth/login')
     })
 
     it('answers plain JSON when asked with X-Xk-Protocol or ?protocol=json', async () => {
