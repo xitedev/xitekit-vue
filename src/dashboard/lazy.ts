@@ -1,6 +1,6 @@
 import { getJson, type GetJsonOptions } from '../http'
 import { widgetQueryTarget } from '../table/query'
-import type { Table, TableData } from '../spec'
+import { normalizeErrors, type Table, type TableData } from '../spec'
 import { isTableWidgetResponse } from './model'
 
 /**
@@ -12,13 +12,16 @@ import { isTableWidgetResponse } from './model'
  * - `error`: a refused URL (nothing was requested), 400 (missing header),
  *   5xx and other statuses, a network error, or a body that is not a
  *   `tableWidgetResponse`. `retry` says whether trying again can help.
+ *   A 422 (a table query the server refuses, D20) carries its `messages`
+ *   (one list, `normalizeErrors` of the body) and no retry: the same query
+ *   gets the same answer.
  */
 export type LazyWidgetResult =
   | { state: 'ready'; table: Table; data: TableData }
   | { state: 'forbidden' }
   | { state: 'not_found' }
   | { state: 'expired'; status: 401 | 419 }
-  | { state: 'error'; reason: 'refused' | 'status' | 'network' | 'invalid'; retry: boolean; status?: number }
+  | { state: 'error'; reason: 'refused' | 'status' | 'network' | 'invalid'; retry: boolean; status?: number; messages?: string[] }
 
 export interface LoadOptions extends GetJsonOptions {
   /**
@@ -56,6 +59,10 @@ export async function loadTableWidget(url: unknown, options: LoadOptions = {}): 
   }
   if (status === 401 || status === 419) {
     return { state: 'expired', status }
+  }
+  if (status === 422) {
+    const messages = Object.values(normalizeErrors(answer.json ? answer.body : undefined)).flat()
+    return { state: 'error', reason: 'status', retry: false, status, messages }
   }
   if (status !== 200) {
     // 400 means the request lacked X-Xitekit (or the server rejects it);

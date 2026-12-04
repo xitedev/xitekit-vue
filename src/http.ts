@@ -62,8 +62,9 @@ export interface GetJsonOptions {
  * `X-Xitekit: 1` (D24), no `X-Inertia`, and no redirect followed
  * (`redirect: "error"`: these endpoints never answer one, and a redirect
  * could lead anywhere). `target` must already be checked by the caller.
- * Returns `"network"` when no answer arrived; throws only when `signal`
- * aborts.
+ * The body is parsed for a 200 and a 422 (the validation messages of D20)
+ * only. Returns `"network"` when no answer arrived; throws only when
+ * `signal` aborts.
  */
 export async function getJson(target: string, options: GetJsonOptions = {}): Promise<JsonAnswer | 'network'> {
   const request = options.fetch ?? fetch
@@ -82,15 +83,17 @@ export async function getJson(target: string, options: GetJsonOptions = {}): Pro
     }
     return 'network'
   }
-  if (response.status !== 200) {
+  // Only a 200 (the answer) and a 422 (validation messages, D20) carry a
+  // body the renderer reads; other statuses are judged by the status alone.
+  if (response.status !== 200 && response.status !== 422) {
     return { status: response.status, body: undefined, json: false }
   }
   try {
-    return { status: 200, body: JSON.parse(await response.text()) as unknown, json: true }
+    return { status: response.status, body: JSON.parse(await response.text()) as unknown, json: true }
   } catch (error) {
     if (options.signal?.aborted) {
       throw error
     }
-    return { status: 200, body: undefined, json: false }
+    return { status: response.status, body: undefined, json: false }
   }
 }

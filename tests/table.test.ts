@@ -1219,6 +1219,240 @@ describe('lazy table widget with features (D14)', () => {
     expect(root().querySelector('[data-xk="table-widget"]')?.getAttribute('data-xk-state')).toBe('ready')
   })
 
+  /** The dashboard with every widget feature on (filters too). */
+  function dashboardWithFilters(): unknown {
+    const schema = structuredClone(dashboard) as { widgets: { features?: Record<string, boolean> }[] }
+    for (const widget of schema.widgets) {
+      if (widget.features) {
+        widget.features.filters = true
+      }
+    }
+    return schema
+  }
+
+  interface WidgetCall {
+    url: string
+    aborted: boolean
+  }
+
+  /**
+   * Stubs `fetch` for the widget: the first load answers the widget, later
+   * ones `answer(url)` (a Response, or `'network'`), after `delay` ms;
+   * an aborted call rejects like the browser does.
+   */
+  function stubWidget(answer: (url: string) => Response | 'network', delay = 0): WidgetCall[] {
+    const calls: WidgetCall[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: string, init: RequestInit) => {
+        const url = String(input)
+        if (!url.startsWith('/_xk/')) {
+          return Promise.resolve(new Response('{}', { status: 404 }))
+        }
+        const call = { url, aborted: false }
+        calls.push(call)
+        const first = calls.length === 1
+        return new Promise<Response>((resolve, reject) => {
+          let settled = false
+          const timer = setTimeout(() => {
+            settled = true
+            const result = first ? new Response(JSON.stringify(widgetResponse()), { status: 200 }) : answer(url)
+            if (result === 'network') {
+              reject(new TypeError('Failed to fetch'))
+            } else {
+              resolve(result)
+            }
+          }, first ? 0 : delay)
+          init.signal?.addEventListener('abort', () => {
+            if (settled) {
+              return
+            }
+            clearTimeout(timer)
+            call.aborted = true
+            reject(new DOMException('Aborted', 'AbortError'))
+          })
+        })
+      }),
+    )
+    return calls
+  }
+
+  function widget(): Element {
+    return root().querySelector('[data-xk="table-widget"]')!
+  }
+
+  /** The widget answer for a query URL: rows and a `meta` that echoes it. */
+  function answerFor(url: string): Response {
+    const params = new URL(url, window.location.origin).searchParams
+    const body = widgetResponse()
+    const filters: Record<string, string> = {}
+    if (params.get('filter[number]') !== null) {
+      filters.number = params.get('filter[number]')!
+    }
+    body.data.meta = {
+      ...body.data.meta,
+      page: Number(params.get('page') ?? 1),
+      sort: params.get('sort') ?? '-id',
+      search: { term: params.get('search') ?? '', fields: {}, strict: false },
+      filters,
+    }
+    body.data.rows = body.data.rows.slice(0, 1)
+    return new Response(JSON.stringify(body), { status: 200 })
+  }
+
+  async function setWidgetFilter(value: string): Promise<void> {
+    const input = widget().querySelector<HTMLInputElement>('[data-xk-filter="number"] input')!
+    input.value = value
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+    await flush(15)
+  }
+
+  function widgetRows(): number {
+    return widget().querySelectorAll('tbody > tr[data-slot="tr"]').length
+  }
+
+  const url = (): string => dashboard.widgets.find((entry) => typeof entry.url === 'string')!.url!
+
+  it('a 422 on a query reload shows its messages and keeps the rows and controls; the filter stays changeable', async () => {
+    let invalid = true
+    const calls = stubWidget((target) =>
+      invalid ? new Response(JSON.stringify({ message: 'Invalid.', errors: { 'filter.number': ['Number: invalid value.'] } }), { status: 422 }) : answerFor(target),
+    )
+    mounted = await mount(XitekitPage, { schema: dashboardWithFilters(), xk: app, errors: {} }, createXitekit(), '/admin')
+    await flush(15)
+    expect(widgetRows()).toBe(2)
+    await setWidgetFilter('bad')
+    expect(widget().getAttribute('data-xk-state')).toBe('ready')
+    expect(widget().querySelector('[data-xk="table-messages"]')?.textContent).toContain('Number: invalid value.')
+    expect(widget().querySelector('[data-xk="table-messages"]')?.textContent).not.toContain('filter.number')
+    // Messages only: no generic alert, no retry (the same query gets the same answer).
+    expect(widget().querySelector('[data-xk="widget-failure"], [data-xk="widget-retry"], [data-xk="widget-failure-retry"]')).toBeNull()
+    expect(widgetRows()).toBe(2)
+    expect(widget().textContent).toContain('ORD-0042')
+    // The controls show the rows on screen again: the failed value is gone.
+    expect(widget().querySelector<HTMLInputElement>('[data-xk-filter="number"] input')!.value).toBe('')
+    invalid = false
+    await setWidgetFilter('ORD-1')
+    expect(calls.map((call) => call.url)).toEqual([url(), `${url()}?filter[number]=bad`, `${url()}?filter[number]=ORD-1`])
+    expect(widget().querySelector('[data-xk="table-messages"]')).toBeNull()
+    expect(widgetRows()).toBe(1)
+    expect(widget().querySelector<HTMLInputElement>('[data-xk-filter="number"] input')!.value).toBe('ORD-1')
+  })
+
+  it.each([
+    ['a 500', () => new Response('{"message":"Server Error"}', { status: 500 })],
+    ['a network error', () => 'network' as const],
+    ['an invalid answer', () => new Response('<html>login</html>', { status: 200 })],
+  ])('%s on a query reload keeps the rows and offers a retry of that request', async (_name, failing) => {
+    let fail = true
+    const calls = stubWidget((target) => (fail ? failing() : answerFor(target)))
+    mounted = await mount(XitekitPage, { schema: dashboardWithFilters(), xk: app, errors: {} }, createXitekit(), '/admin')
+    await flush(15)
+    await submitSearch('ORD')
+    expect(widget().getAttribute('data-xk-state')).toBe('ready')
+    expect(widget().querySelector('[data-xk="widget-failure"]')?.getAttribute('data-xk-reason')).toBe('error')
+    expect(widgetRows()).toBe(2)
+    expect(widget().querySelector('[data-xk="table-search-form"]')).not.toBeNull()
+    expect(widget().getAttribute('aria-busy')).toBeNull()
+    // No automatic retry.
+    await flush(10)
+    expect(calls).toHaveLength(2)
+    fail = false
+    widget().querySelector<HTMLButtonElement>('[data-xk="widget-failure-retry"]')!.click()
+    await flush(15)
+    expect(calls.map((call) => call.url)).toEqual([url(), `${url()}?search=ORD`, `${url()}?search=ORD`])
+    expect(widget().querySelector('[data-xk="widget-failure"]')).toBeNull()
+    expect(widgetRows()).toBe(1)
+  })
+
+  it('a refused over-long term keeps the rows and controls, sends nothing and offers no retry', async () => {
+    const calls = stubWidget((target) => answerFor(target))
+    mounted = await mount(XitekitPage, { schema: dashboardWithFilters(), xk: app, errors: {} }, createXitekit(), '/admin')
+    await flush(15)
+    await submitSearch('x'.repeat(3000))
+    expect(calls.map((call) => call.url)).toEqual([url()])
+    expect(widget().getAttribute('data-xk-state')).toBe('ready')
+    expect(widget().querySelector('[data-xk="widget-failure"]')?.getAttribute('data-xk-reason')).toBe('refused')
+    expect(widget().querySelector('[data-xk="widget-failure-retry"], [data-xk="widget-retry"]')).toBeNull()
+    expect(widgetRows()).toBe(2)
+    // The typed text stays (it is the user's), so the user can fix it; with
+    // the term cleared the next change goes out.
+    const input = widget().querySelector<HTMLInputElement>('input[name="search"]')!
+    expect(input.value).toHaveLength(3000)
+    input.value = ''
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await setWidgetFilter('ORD-1')
+    expect(calls.map((call) => call.url)).toEqual([url(), `${url()}?filter[number]=ORD-1`])
+    expect(widget().querySelector('[data-xk="widget-failure"]')).toBeNull()
+  })
+
+  it('refuses a lone surrogate in a widget search without throwing', async () => {
+    const calls = stubWidget((target) => answerFor(target))
+    mounted = await mount(XitekitPage, { schema: dashboardWithFilters(), xk: app, errors: {} }, createXitekit(), '/admin')
+    await flush(15)
+    await submitSearch('\uD800')
+    expect(calls).toHaveLength(1)
+    expect(widget().querySelector('[data-xk="widget-failure"]')?.getAttribute('data-xk-reason')).toBe('refused')
+    expect(mounted.errors).toEqual([])
+  })
+
+  it.each([401, 419])('a %i on a query reload keeps the rows and goes to onSessionExpired once', async (status) => {
+    const onSessionExpired = vi.fn()
+    const calls = stubWidget(() => new Response('{}', { status }))
+    mounted = await mount(XitekitPage, { schema: dashboardWithFilters(), xk: app, errors: {} }, createXitekit({ onSessionExpired }), '/admin')
+    await flush(15)
+    await submitSearch('ORD')
+    expect(onSessionExpired).toHaveBeenCalledTimes(1)
+    expect(onSessionExpired).toHaveBeenCalledWith(status)
+    expect(widgetRows()).toBe(2)
+    await flush(10)
+    expect(calls).toHaveLength(2)
+  })
+
+  it('rapid changes: a sort and a filter while a search is on its way carry the search', async () => {
+    const calls = stubWidget((target) => answerFor(target), 200)
+    mounted = await mount(XitekitPage, { schema: dashboardWithFilters(), xk: app, errors: {} }, createXitekit(), '/admin')
+    await flush(15)
+    const input = widget().querySelector<HTMLInputElement>('input[name="search"]')!
+    input.value = 'ORD'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    widget().querySelector<HTMLFormElement>('[data-xk="table-search-form"]')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    await flush(3)
+    widget().querySelector<HTMLButtonElement>('[data-xk-sort="id"]')!.click()
+    await flush(3)
+    const filter = widget().querySelector<HTMLInputElement>('[data-xk-filter="number"] input')!
+    filter.value = 'N1'
+    filter.dispatchEvent(new Event('input', { bubbles: true }))
+    filter.dispatchEvent(new Event('change', { bubbles: true }))
+    await flush(3)
+    expect(calls.map((call) => [call.url, call.aborted])).toEqual([
+      [url(), false],
+      [`${url()}?search=ORD`, true],
+      [`${url()}?sort=id&search=ORD`, true],
+      [`${url()}?sort=id&search=ORD&filter[number]=N1`, false],
+    ])
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    await flush(10)
+    expect(widget().querySelector<HTMLInputElement>('input[name="search"]')!.value).toBe('ORD')
+    expect(widget().querySelector('[data-xk-sort="id"]')?.getAttribute('data-xk-sort-dir')).toBe('asc')
+    expect(widget().querySelector<HTMLInputElement>('[data-xk-filter="number"] input')!.value).toBe('N1')
+  })
+
+  it('rapid changes: a term typed, then a filter before the debounce: one load with both', async () => {
+    const calls = stubWidget((target) => answerFor(target), 100)
+    mounted = await mount(XitekitPage, { schema: dashboardWithFilters(), xk: app, errors: {} }, createXitekit(), '/admin')
+    await flush(15)
+    const input = widget().querySelector<HTMLInputElement>('input[name="search"]')!
+    input.value = 'ORD'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await flush(2)
+    await setWidgetFilter('N1')
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    await flush(10)
+    expect(calls.map((call) => call.url)).toEqual([url(), `${url()}?search=ORD&filter[number]=N1`])
+  })
+
   it('shows no controls on an embedded widget, even with features', async () => {
     mounted = await mount(XitekitPage, { schema: fixture('dashboard/valid/embedded-table-selection.json'), xk: app, errors: {} }, createXitekit(), '/admin')
     const widget = root().querySelector('[data-xk="table-widget"]')!

@@ -7,6 +7,7 @@ import {
   cellView,
   createXitekit,
   formatDelta,
+  getJson,
   formatStatValue,
   isTableWidgetResponse,
   loadTableWidget,
@@ -268,6 +269,29 @@ describe('lazy widget transport', () => {
   ])('maps HTTP %i', async (status, result) => {
     stubFetch(() => (status === 204 ? new Response(null, { status }) : json(status, { message: 'No.' })))
     expect(await loadTableWidget(LAZY_URL)).toEqual(result)
+  })
+
+  it('reads the messages of a 422 (D20): one list, no retry', async () => {
+    stubFetch(() => json(422, { message: 'Invalid.', errors: { 'filter.createdAt.from': ['From is after to.'], 'filter.qty': 'Qty: not a number.' } }))
+    expect(await loadTableWidget(LAZY_URL)).toEqual({
+      state: 'error',
+      reason: 'status',
+      retry: false,
+      status: 422,
+      messages: ['From is after to.', 'Qty: not a number.'],
+    })
+  })
+
+  it('reads a 422 without a JSON body as no messages', async () => {
+    stubFetch(() => new Response('<html>Unprocessable</html>', { status: 422 }))
+    expect(await loadTableWidget(LAZY_URL)).toEqual({ state: 'error', reason: 'status', retry: false, status: 422, messages: [] })
+  })
+
+  it('getJson parses the body of a 200 and a 422 only', async () => {
+    stubFetch(() => json(422, { errors: { a: ['A'] } }))
+    expect(await getJson(LAZY_URL)).toEqual({ status: 422, body: { errors: { a: ['A'] } }, json: true })
+    stubFetch(() => json(500, { errors: { a: ['A'] } }))
+    expect(await getJson(LAZY_URL)).toEqual({ status: 500, body: undefined, json: false })
   })
 
   it.each([
@@ -682,6 +706,30 @@ describe('table widgets follow new props on a preserve-state visit', () => {
     expect(calls.map((call) => call.url)).toEqual([LAZY_URL, OTHER_URL])
     expect(widget()?.getAttribute('data-xk-state')).toBe('ready')
     expect(widget()?.textContent).toContain('ORD-7777')
+  })
+
+  it('a new url drops a failed query reload: no failure, no old query, no stale base', async () => {
+    const OTHER_URL = '/_xk/dashboard/admin.sales/widgets/other'
+    const searchable = structuredClone(response) as { table: Record<string, unknown> }
+    searchable.table.search = { enabled: true, fields: ['number'] }
+    const calls = stubFetch((url) => (url.includes('?') ? json(500, {}) : json(200, searchable)))
+    const withSearch = (url: string): Dashboard => {
+      const next = lazyDashboard(url)
+      ;(next.widgets[0] as unknown as { features: unknown }).features = { search: true }
+      return next
+    }
+    await renderAt(withSearch(LAZY_URL))
+    const input = widget()!.querySelector<HTMLInputElement>('input[name="search"]')!
+    input.value = 'ORD'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    widget()!.querySelector<HTMLFormElement>('[data-xk="table-search-form"]')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    await flush(15)
+    expect(widget()?.querySelector('[data-xk="widget-failure"]')).not.toBeNull()
+    await reloadWith(withSearch(OTHER_URL))
+    expect(calls.map((call) => call.url)).toEqual([LAZY_URL, `${LAZY_URL}?search=ORD`, OTHER_URL])
+    expect(widget()?.getAttribute('data-xk-state')).toBe('ready')
+    expect(widget()?.querySelector('[data-xk="widget-failure"]')).toBeNull()
+    expect(widget()?.querySelector<HTMLInputElement>('input[name="search"]')?.value).toBe('')
   })
 
   it('does not fetch an unchanged lazy url again', async () => {
