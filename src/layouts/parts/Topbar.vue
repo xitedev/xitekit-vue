@@ -1,0 +1,54 @@
+<script setup lang="ts">
+import UButton from '@nuxt/ui/components/Button.vue'
+import UChip from '@nuxt/ui/components/Chip.vue'
+import { useXitekit } from '../../context'
+import type { TopbarItem } from '../../spec'
+import { clientActionTarget } from '../chrome'
+
+defineProps<{
+  items: readonly TopbarItem[]
+}>()
+
+const { options } = useXitekit()
+
+function target(item: TopbarItem): { to?: string; onClick?: () => void } {
+  const resolved = clientActionTarget(item.action)
+  if ('to' in resolved) {
+    return { to: resolved.to }
+  }
+  return { onClick: () => options.onClientEvent(resolved.event) }
+}
+</script>
+
+<template>
+  <template
+    v-for="item in items"
+    :key="item.id"
+  >
+    <UChip
+      v-if="item.badge"
+      :text="item.badge.text"
+      :color="(item.badge.color as never) ?? 'primary'"
+      size="xl"
+      inset
+    >
+      <UButton
+        :icon="item.icon"
+        :aria-label="item.title ?? item.id"
+        color="neutral"
+        variant="ghost"
+        :data-xk-topbar="item.id"
+        v-bind="target(item)"
+      />
+    </UChip>
+    <UButton
+      v-else
+      :icon="item.icon"
+      :aria-label="item.title ?? item.id"
+      color="neutral"
+      variant="ghost"
+      :data-xk-topbar="item.id"
+      v-bind="target(item)"
+    />
+  </template>
+</template>
