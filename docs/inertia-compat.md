@@ -52,9 +52,10 @@ props (§5), and `/_xk/auth/*` answers "422 or a redirect" (§8.6).
   `inputType: password` inputs and their confirmations, which it clears, on
   every form (owner decision). It clears them, on every form with or without
   a preset, after every other outcome too: 409, 419, any other 4xx or 5xx, a
-  2xx that is not a save answer, a network error (no answer at all), and a
-  save URL it refuses to send to. A password never outlives the attempt
-  that sent it.
+  2xx that is not a save answer, a network error (no answer at all), a save
+  cancelled by another sync visit or `router.cancelAll()` (Inertia then
+  calls only `onCancel`), and a save URL it refuses to send to. A password
+  never outlives the attempt that sent it.
 - **Password inputs start empty.** A value the server sends in `values` for
   an `inputType: password` input (or its confirmation) is ignored: the input
   starts empty and the value is not rendered anywhere.

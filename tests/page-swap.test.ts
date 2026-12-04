@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { defineComponent, h, ref } from 'vue'
+import { router } from '@inertiajs/vue3'
+import { defineComponent, h, nextTick, ref } from 'vue'
 import { FormRenderer, XitekitPage, type Form, type SharedProps } from '../src/index.ts'
 import { fixture } from './helpers/fixtures.ts'
 import { installInertiaServer, type StubAnswer, type StubServer } from './helpers/inertia-server.ts'
@@ -37,6 +38,14 @@ function type(name: string, value: string): void {
   const element = input(name)
   element.value = value
   element.dispatchEvent(new Event('input', { bubbles: true }))
+}
+
+function submitButton(): HTMLButtonElement {
+  const element = document.querySelector<HTMLButtonElement>('form button[type="submit"]')
+  if (!element) {
+    throw new Error('no submit button')
+  }
+  return element
 }
 
 async function submit(): Promise<void> {
@@ -236,6 +245,40 @@ describe('password inputs after any other failure', () => {
       expect(input(name).value, name).toBe('')
     }
     expect(input(kept).value).toBe('kept-value')
+    expect(document.body.innerHTML).not.toContain('typed-secret')
+  })
+})
+
+describe('a save interrupted by another visit', () => {
+  it.each([
+    ['router.cancelAll()', () => router.cancelAll()],
+    ['a sync visit to the same page', () => router.visit('/account', { preserveState: true, preserveScroll: true })],
+  ])('clears the passwords and stops processing after %s', async (_name, interrupt) => {
+    let answered = 0
+    server.route('POST', accountForm.endpoint, () => {
+      answered += 1
+      return { status: 500, body: 'unexpected' }
+    })
+    server.route('GET', '/account', () => ({ page: { component: 'Test', url: '/account', props: { schema: accountForm, xk: guest } } }))
+    mounted = await mount(XitekitPage, { schema: accountForm, xk: guest }, undefined, '/account')
+    type('username', 'kept-value')
+    for (const name of passwordNames(accountForm)) {
+      type(name, 'typed-secret')
+    }
+    document.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    // Let the visit start (onStart) without letting the stub server answer.
+    for (let i = 0; i < 5; i += 1) {
+      await nextTick()
+    }
+    expect(submitButton().disabled).toBe(true)
+    interrupt()
+    await flush(10)
+    expect(answered).toBe(0)
+    for (const name of passwordNames(accountForm)) {
+      expect(input(name).value, name).toBe('')
+    }
+    expect(input('username').value).toBe('kept-value')
+    expect(submitButton().disabled).toBe(false)
     expect(document.body.innerHTML).not.toContain('typed-secret')
   })
 })

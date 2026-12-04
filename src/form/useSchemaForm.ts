@@ -23,7 +23,8 @@ export interface FormAlert {
  * - password values (and their confirmations) are cleared after every answer
  *   and every failure, on every form: success, validation failure (the other
  *   typed values are kept), 409, 419, any other 4xx/5xx, a 2xx that is not a
- *   save answer, a network error, and a save URL the renderer refuses.
+ *   save answer, a network error, a save cancelled by another visit, and a
+ *   save URL the renderer refuses.
  */
 export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<string, string | string[]> | undefined>) {
   const { t } = useXitekitI18n()
@@ -166,6 +167,13 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
       },
       onFinish: () => {
         processing.value = false
+      },
+      // Interrupted by another sync visit or `router.cancelAll()`: Inertia
+      // then skips every outcome callback. The save may or may not have
+      // reached the server; the typed passwords do not stay either way.
+      onCancel: () => {
+        processing.value = false
+        clearSensitive()
       },
       onSuccess: () => {
         errors.value = {}
