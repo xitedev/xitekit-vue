@@ -141,6 +141,29 @@ describe('save through the real Inertia router', () => {
     expect(attempts).toBe(1)
     expect(document.querySelector('[data-xk-field="email"]')?.textContent).toContain('do not match our records')
     expect(input('email').value).toBe('user@example.com')
+    // Owner decision: a failed login keeps the email, not the password.
+    expect(input('password').value).toBe('')
+  })
+
+  it('clears password inputs but keeps the other values after a validation failure on any form', async () => {
+    const schema = fixture<Form>('auth/valid/profile-password.json')
+    server.route('POST', schema.endpoint, () => ({ redirect: '/profile/password' }))
+    server.route('GET', '/profile/password', () => ({
+      page: {
+        component: 'Test',
+        url: '/profile/password',
+        props: { schema, xk: guest, errors: { password: 'The password confirmation does not match.' } },
+      },
+    }))
+    mounted = await mount(XitekitPage, { schema, xk: guest }, undefined, '/profile/password')
+    type('current_password', 'old-secret')
+    type('password', 'new-secret')
+    type('password_confirmation', 'other')
+    await submit()
+    expect(document.querySelector('[data-xk-field="password"]')?.textContent).toContain('does not match')
+    for (const name of ['current_password', 'password', 'password_confirmation']) {
+      expect(input(name).value, name).toBe('')
+    }
   })
 })
 

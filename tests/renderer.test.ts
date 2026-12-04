@@ -549,6 +549,39 @@ describe('JSON fallback answers', () => {
   })
 })
 
+describe('password inputs after a failed save', () => {
+  async function loginAnswering(status: number, body: unknown, schema = fixture<Form>('auth/valid/login.json')) {
+    vi.spyOn(router, 'visit').mockImplementation((_url, options) => {
+      options?.onHttpException?.({ status, data: JSON.stringify(body), headers: {} })
+    })
+    const page = await render({ schema, xk: guest })
+    for (const [name, value] of [['email', 'user@example.com'], ['password', 'wrong']]) {
+      const input = page.root.querySelector(`input[name="${name}"]`) as HTMLInputElement | null
+      if (input) {
+        input.value = value!
+        input.dispatchEvent(new Event('input'))
+      }
+    }
+    page.root.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    await flush()
+    const value = (name: string) => (page.root.querySelector(`input[name="${name}"]`) as HTMLInputElement).value
+    return { page, value }
+  }
+
+  it('clears the password and keeps the email after a 422', async () => {
+    const { value } = await loginAnswering(422, { errors: { email: ['These credentials do not match our records.'] } })
+    expect(value('email')).toBe('user@example.com')
+    expect(value('password')).toBe('')
+  })
+
+  it('clears the password after another error answer to a login', async () => {
+    const { page, value } = await loginAnswering(429, { message: 'Too many attempts.' })
+    expect(page.root.querySelector('[data-xk="form-alert"]')?.textContent).toContain('Too many attempts.')
+    expect(value('email')).toBe('user@example.com')
+    expect(value('password')).toBe('')
+  })
+})
+
 describe('save endpoint check', () => {
   it.each(['//evil.example/collect', '/\\evil.example', 'https://x.example/a', 'javascript:x', '/a\tb'])(
     'does not send the values to %j and shows an error alert',

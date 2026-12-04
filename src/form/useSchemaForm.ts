@@ -3,7 +3,7 @@ import { useToast } from '@nuxt/ui/composables/useToast'
 import { reactive, ref, watch, type Ref } from 'vue'
 import { useXitekitI18n } from '../context'
 import { safeEndpoint, safeRedirect } from '../security/href'
-import { normalizeErrors, schemaIdentity, type Form, type NormalizedErrors } from '../spec'
+import { isAuthPreset, normalizeErrors, schemaIdentity, type Form, type NormalizedErrors } from '../spec'
 import { initialValues, interpretSaveResponse, saveRequest, saveTarget, sensitiveNames, type SaveOutcome } from './model'
 
 export interface FormAlert {
@@ -19,7 +19,10 @@ export interface FormAlert {
  *   (`validation-error.schema.json`) when the endpoint answers with JSON;
  * - save sends `{values, updatedAt?, locked?}` with `router.visit`;
  * - values are re-initialised when the schema identity (kind, id, model key)
- *   changes, and password values are cleared after a successful save.
+ *   changes;
+ * - password values (and their confirmations) are cleared after a successful
+ *   save, after a validation failure (the other typed values are kept), and
+ *   after any error answer to an `auth.*` form (a failed login).
  */
 export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<string, string | string[]> | undefined>) {
   const { t } = useXitekitI18n()
@@ -99,6 +102,7 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
   function apply(outcome: SaveOutcome): void {
     switch (outcome.type) {
       case 'invalid':
+        clearSensitive()
         errors.value = outcome.errors
         alert.value = outcome.message ? { color: 'error', title: outcome.message } : undefined
         return
@@ -126,6 +130,11 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
         return
       }
       case 'failed':
+        // A failed login (401, 429, ...): do not keep the password typed. A
+        // 2xx that is not a save answer clears nothing (it may be a proxy page).
+        if (outcome.status >= 400 && isAuthPreset(schema.value.preset)) {
+          clearSensitive()
+        }
         alert.value = { color: 'error', title: t('ui.state.error'), description: outcome.message }
     }
   }
@@ -162,6 +171,8 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
         clearSensitive()
       },
       onError: (bag) => {
+        // Owner decision: typed values survive a validation failure, passwords do not.
+        clearSensitive()
         errors.value = normalizeErrors(bag)
       },
       // Auth and form endpoints may answer plain JSON (422 body, auth redirect,

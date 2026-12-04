@@ -37,7 +37,9 @@ props (§5), and `/_xk/auth/*` answers "422 or a redirect" (§8.6).
     URL), whose props carry `errors`. The renderer keys the form on the
     page path, so a redirect to another path mounts a fresh form and the
     typed values are lost. The renderer keeps the typed values only in this
-    case (`preserveState: 'errors'`); on success the next page mounts fresh,
+    case (`preserveState: 'errors'`), except password inputs and their
+    confirmations, which it clears on every form; on success the next page
+    mounts fresh,
     so no typed value, open dialog or revealed password carries over, and
     password values are cleared;
   - an error page (403, 500, ...): an Inertia response (`X-Inertia: true`) for
@@ -45,6 +47,11 @@ props (§5), and `/_xk/auth/*` answers "422 or a redirect" (§8.6).
     Inertia render it;
   - `419` (CSRF token expired): the renderer shows a warning and reloads the
     page props, keeping the typed values.
+- **Password inputs after a failure (decided).** On a validation failure
+  (Inertia `props.errors` or a 422 body) the renderer keeps the typed
+  values except `inputType: password` inputs and their confirmations, which
+  it clears, on every form. After any other error answer (4xx/5xx) to an
+  `auth.*` form, such as a failed login, it clears them too.
 - **Error keys are relative to `values`.** The body nests the fields under
   `values`, but error keys name the field itself: `email`, `name.uk`,
   `items.0.name`, never `values.email`. A backend whose validator reports
@@ -105,8 +112,9 @@ validation (`src/security/href.ts`, `src/security/attrs.ts`):
 renderer has shown are remembered (the last 200, mirrored to
 `sessionStorage`), so a page restored from history with the same props
 does not show them again. Server ids must therefore be unique (§8.9).
-`timeout` is read as milliseconds (the spec does not state the unit yet);
-absent means the Nuxt UI default, `null` keeps the toast until dismissed.
+`timeout` is in **milliseconds** (decided by the owner; the spec does not
+state the unit yet): `4000` shows the toast for 4 s. Absent means the Nuxt
+UI default, `null` keeps the toast until dismissed.
 
 ## Checks to run
 
