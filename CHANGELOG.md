@@ -16,6 +16,7 @@
 ### Fixed
 
 - `check:scrub` passes `rg` an explicit path, so it no longer waits on stdin in non-interactive shells.
+- gitleaks: ignore the `generic-api-key` false positive on the `fixtures/auth` entry in `VENDOR_PATHS` (`.gitleaksignore` for the old commit, inline `gitleaks:allow` on the current line).
 
 ### Previous (R1.1)
 

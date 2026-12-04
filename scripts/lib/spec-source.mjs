@@ -26,7 +26,7 @@ export const VENDOR_PATHS = [
   'i18n/ka.json',
   'i18n/ru.json',
   'i18n/uk.json',
-  'fixtures/auth',
+  'fixtures/auth', // gitleaks:allow (generic-api-key false positive on "auth")
   'fixtures/envelope',
   'fixtures/form',
   'fixtures/i18n',
