@@ -59,7 +59,36 @@ export { default as XitekitDialog } from './overlays/XitekitDialog.vue'
 export { dialogComponent, dialogContentGuards, dialogWidthClass, drawerDirection } from './overlays/dialog'
 export type { DialogComponent, DialogContentGuards } from './overlays/dialog'
 
+export { default as DashboardRenderer } from './dashboard/DashboardRenderer.vue'
+export { default as XitekitStatWidget } from './dashboard/StatWidget.vue'
+export { default as XitekitTableWidget } from './dashboard/TableWidget.vue'
+export { default as ReadonlyTable } from './dashboard/ReadonlyTable.vue'
+export { DECIMAL_PATTERN, TONE_COLORS, formatDelta, formatStatValue, isDecimalString, isMoneyValue, isStatValue } from './dashboard/format'
+export type { FormattedDelta, MoneyValue } from './dashboard/format'
+export {
+  gridClass,
+  gridCols,
+  isDashboardSchema,
+  isRow,
+  isTableData,
+  isTableSchema,
+  isTableWidgetResponse,
+  readonlyColumns,
+  spanClass,
+  widgetSpan,
+  widgetView,
+} from './dashboard/model'
+export type { WidgetView } from './dashboard/model'
+export { loadTableWidget } from './dashboard/lazy'
+export type { LazyWidgetResult, LoadOptions } from './dashboard/lazy'
+export { cellView } from './dashboard/cells'
+export type { BadgeColor, CellView } from './dashboard/cells'
+export { XITEKIT_HEADER, xitekitHeaders } from './http'
+
 export { default as FormRenderer } from './form/FormRenderer.vue'
+export { default as XitekitAuthLinks } from './form/AuthLinks.vue'
+export { authLinks } from './form/authLinks'
+export type { AuthLinkItem } from './form/authLinks'
 export { default as FieldShell } from './form/FieldShell.vue'
 export {
   confirmationName,

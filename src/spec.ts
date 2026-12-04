@@ -2,6 +2,7 @@
 // pinned by spec.lock). Do not redeclare wire shapes here; only add helpers
 // that the renderer needs on top of them.
 import type {
+  Dashboard,
   ErrorBag,
   Field,
   Form,
@@ -14,7 +15,13 @@ import type {
 export type {
   Badge,
   Breadcrumb,
+  Cell,
   ClientAction,
+  Column,
+  Dashboard,
+  DashboardGrid,
+  DashboardWidget,
+  EmbeddedTableWidget,
   ErrorBag,
   ErrorBody,
   Field,
@@ -26,6 +33,8 @@ export type {
   FormSubmit,
   I18NDictionary,
   InertiaPageEnvelope,
+  AuthLinks,
+  LazyTableWidget,
   Layout,
   LayoutBrand,
   Menu,
@@ -36,12 +45,27 @@ export type {
   ModalOptions,
   Option,
   PageChrome,
+  Notification,
+  Row,
   SharedProps,
   SharedUser,
+  StatDelta,
+  StatValue,
+  StatWidget,
   Table,
+  TableData,
+  TableMeta,
+  TableWidget,
+  TableWidgetFeatures,
+  TableWidgetResponse,
   Toast,
+  Tone,
   TopbarItem,
   ValidationError,
+  XitekitPage as XitekitPageEnvelope,
+  XitekitPageErrors,
+  XitekitPagePayload,
+  XitekitPageProps,
 } from '../vendor/xitekit-spec/types/index'
 
 /** Spec field `type` values. */
@@ -49,7 +73,7 @@ export type FieldType = Field['type']
 
 /**
  * A page schema the renderer can dispatch on: an object with a string `kind`.
- * The spec kinds are `form` and `table`; apps may register more.
+ * The spec kinds are `form`, `table` and `dashboard`; apps may register more.
  */
 export interface PageSchema {
   readonly kind: string
@@ -78,6 +102,7 @@ export function schemaValue(schema: PageSchema | undefined, key: string): unknow
 export interface SpecPageSchemas {
   form: Form
   table: Table
+  dashboard: Dashboard
 }
 
 export function isPageSchema(value: unknown): value is PageSchema {

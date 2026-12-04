@@ -13,8 +13,10 @@ export const LAYOUT_NAMES: readonly LayoutName[] = Object.freeze(['guest', 'app'
 /** Props every page-kind component receives. */
 export interface KindComponentProps<S extends PageSchema = PageSchema> {
   schema: S
-  /** Inertia `props.errors` of the page, if any. */
+  /** Inertia `props.errors` of the page, if any (one string per key, D23). */
   errors?: Record<string, string | string[]>
+  /** `props.data` of a table page (D16); only `kind: "table"` components get it. */
+  data?: unknown
 }
 
 export interface RegistryInput {

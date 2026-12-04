@@ -12,6 +12,8 @@ const props = defineProps<{
   shared?: SharedProps
   chrome?: PageChrome
   title?: string
+  /** Dictionary key of the title when the schema has none (`ui.dashboard.title`). */
+  titleKey?: string
 }>()
 
 const { registry } = useXitekit()
@@ -21,6 +23,7 @@ const { translator } = providePageContext(computed(() => props.shared))
 const nuxtLocales = { en, uk, ru, ka }
 const nuxtLocale = computed(() => nuxtLocales[translator.value.locale as keyof typeof nuxtLocales] ?? en)
 const layoutComponent = computed(() => registry.layouts[props.layout])
+const resolvedTitle = computed(() => props.title ?? (props.titleKey ? translator.value.t(props.titleKey) : undefined))
 </script>
 
 <template>
@@ -30,7 +33,7 @@ const layoutComponent = computed(() => registry.layouts[props.layout])
       :is="layoutComponent"
       v-if="layoutComponent"
       :chrome="chrome"
-      :title="title"
+      :title="resolvedTitle"
     >
       <slot />
     </component>
