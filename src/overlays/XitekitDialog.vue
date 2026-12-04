@@ -20,7 +20,9 @@ const props = defineProps<{
 const open = defineModel<boolean>('open', { default: false })
 
 const kind = computed(() => dialogComponent(props.options))
-const content = computed(() => dialogContentGuards(props.options))
+// `data-xk` goes on the content element: UModal/UDrawer render no root
+// element of their own, so a plain attribute on them would be dropped.
+const content = computed(() => ({ ...dialogContentGuards(props.options), 'data-xk': kind.value === 'modal' ? 'dialog' : 'drawer' }))
 const widthClass = computed(() => dialogWidthClass(props.options))
 </script>
 
@@ -32,7 +34,6 @@ const widthClass = computed(() => dialogWidthClass(props.options))
     :description="description"
     :content="content"
     :ui="{ content: widthClass }"
-    data-xk="dialog"
   >
     <slot name="trigger" />
     <template #body>
@@ -53,7 +54,6 @@ const widthClass = computed(() => dialogWidthClass(props.options))
     :direction="drawerDirection(options)"
     :content="content"
     :ui="{ content: widthClass }"
-    data-xk="drawer"
   >
     <slot name="trigger" />
     <template #body>

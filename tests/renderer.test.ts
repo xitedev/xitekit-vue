@@ -434,14 +434,20 @@ describe('modal forms', () => {
     expectClean(page)
     expect(document.querySelector('[data-xk-form="admin.items.create-form"]')).not.toBeNull()
     expect(page.bodyText()).toContain('Name')
-    expect(document.querySelector('[role="dialog"]')).not.toBeNull()
+    const dialog = document.querySelector('[role="dialog"]')
+    expect(dialog?.getAttribute('data-xk')).toBe('dialog')
+    expect(dialog?.hasAttribute('data-vaul-drawer')).toBe(false)
     expect(document.querySelectorAll('[data-xk="unsupported-field"]').length).toBe(3)
   })
 
   it('opens a slideover form in a drawer', async () => {
     const page = await render({ schema: fixture('form/valid/drawer.json'), xk: guest })
     expectClean(page)
-    expect(document.querySelector('[role="dialog"]')).not.toBeNull()
-    expect(document.querySelector('[data-xk-form="admin.items.drawer-form"]')).not.toBeNull()
+    const dialog = document.querySelector('[role="dialog"]')
+    expect(dialog?.getAttribute('data-xk')).toBe('drawer')
+    // vaul (behind UDrawer) marks its content; UModal has no such attribute.
+    expect(dialog?.hasAttribute('data-vaul-drawer')).toBe(true)
+    expect(dialog?.getAttribute('data-vaul-drawer-direction')).toBe(fixture<Form>('form/valid/drawer.json').modal?.side ?? 'right')
+    expect(dialog?.querySelector('[data-xk-form="admin.items.drawer-form"]')).not.toBeNull()
   })
 })
