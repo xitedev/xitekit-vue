@@ -300,7 +300,11 @@ router.get(target, {}, { only: ['data'], preserveState: true, preserveScroll: tr
 - **Answers.** The partial page with `props.data`. A 422 whose body has
   errors (`filter.status`, `filter.created.from`) shows the messages above
   the table and keeps the rows; `props.errors` of the page are shown the
-  same way (a 303 back). 401/419 call `onSessionExpired`. An Inertia error
+  same way (a 303 back). A partial answer may carry `data` alone
+  (`partialProps`: "`data` and/or `errors`"); Inertia then keeps the old
+  `errors` prop, so the renderer stops showing it once newer rows arrive
+  with the same `errors` object. An answer with its own `errors` (even
+  `{}`) is shown as it is. 401/419 call `onSessionExpired`. An Inertia error
   page (403, 500, ...) is rendered by Inertia. Any other failure or a
   network error keeps the rows and shows `ui.state.error` with a retry that
   repeats the same visit. A visit URL that fails the check is not sent.

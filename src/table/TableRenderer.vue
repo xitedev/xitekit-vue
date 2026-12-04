@@ -69,11 +69,25 @@ let lastSent: { target: string; query: TableQuery } | undefined
 /** Number of the latest visit: callbacks of an older (cancelled) one change nothing. */
 let visit = 0
 
+/**
+ * The `errors` prop as it was when newer rows arrived without a new bag. A
+ * partial reload may answer `data` alone (`page.schema.json#/$defs/partialProps`:
+ * "`data` and/or `errors`"), and Inertia then keeps the old `errors` prop
+ * (same object). Those messages were about the rows they came with, so they
+ * are not shown with the new ones; an answer with its own `errors` (a new
+ * object, even `{}`) is shown as it is.
+ */
+const staleErrors = shallowRef<unknown>()
+
 // New rows (a partial reload's answer, back/forward, a full reload) are the
 // server's state: earlier failures, messages and the pending base no longer apply.
 watch(
-  () => props.data,
-  () => {
+  () => [props.data, props.errors] as const,
+  ([data, errors], [oldData, oldErrors]) => {
+    if (data === oldData) {
+      return
+    }
+    staleErrors.value = errors !== undefined && errors === oldErrors ? errors : undefined
     failure.value = undefined
     answerMessages.value = []
     pending.value = undefined
@@ -81,7 +95,7 @@ watch(
 )
 
 const messages = computed(() => {
-  const fromProps = Object.values(normalizeErrors(props.errors ?? {})).flat()
+  const fromProps = props.errors === undefined || props.errors === staleErrors.value ? [] : Object.values(normalizeErrors(props.errors)).flat()
   return [...fromProps, ...answerMessages.value]
 })
 

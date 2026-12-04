@@ -959,6 +959,60 @@ describe('table page failures', () => {
     expect(root().querySelector('[data-xk="table-messages"]')?.textContent).toContain('Status: invalid value.')
   })
 
+  /** A page mounted with `errors` whose partial reloads answer `data` only, or `data` and their own `errors`. */
+  async function renderWithPropsErrors(answer: (params: URLSearchParams) => { data: TableData; errors?: Record<string, string> }, delay = 0): Promise<void> {
+    server = installInertiaServer({ delay })
+    server.route('GET', '/items', (request) => {
+      const url = new URL(request.url, window.location.origin)
+      const result = answer(url.searchParams)
+      const props = result.errors === undefined ? { data: result.data } : { data: result.data, errors: result.errors }
+      return { page: { component: 'Test', url: url.pathname + url.search, props }, omitErrors: result.errors === undefined }
+    })
+    mounted = await mount(XitekitPage, { schema: richTable(), xk: app, errors: { 'filter.status': 'Status: invalid value.' }, data: data(['Alpha']) }, createXitekit(), '/items')
+    await flush(5)
+  }
+
+  it('hides props.errors once newer rows arrive in an answer without errors (Inertia keeps the old prop)', async () => {
+    await renderWithPropsErrors(() => ({ data: data(['Zeta']) }))
+    expect(root().querySelector('[data-xk="table-messages"]')?.textContent).toContain('Status: invalid value.')
+    await submitSearch('ze')
+    expect(requestUrls()).toEqual(['/items?search=ze'])
+    expect(root().textContent).toContain('Zeta')
+    // Inertia merged the old bag into the new page: still a prop, not shown.
+    expect(root().querySelector('[data-xk="table-messages"]')).toBeNull()
+    expect(state()).toBe('ready')
+    // Later answers without errors keep it hidden.
+    await submitSearch('zet')
+    expect(root().querySelector('[data-xk="table-messages"]')).toBeNull()
+  })
+
+  it('keeps props.errors while the visit is on its way and shows the errors an answer brings', async () => {
+    await renderWithPropsErrors((params) => (params.get('search') === 'bad' ? { data: data(['Beta']), errors: { 'filter.status': 'Status: still invalid.' } } : { data: data(['Zeta']) }), 100)
+    const search = async (term: string): Promise<void> => {
+      const input = root().querySelector<HTMLInputElement>('input[name="search"]')!
+      input.value = term
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      root().querySelector<HTMLFormElement>('[data-xk="table-search-form"]')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+      await flush(3)
+    }
+    const settle = async (): Promise<void> => {
+      await new Promise((resolve) => setTimeout(resolve, 300))
+      await flush(15)
+    }
+    await search('ze')
+    expect(server!.sent).toHaveLength(1)
+    expect(root().textContent).not.toContain('Zeta')
+    expect(root().querySelector('[data-xk="table-messages"]')?.textContent).toContain('Status: invalid value.')
+    await settle()
+    expect(root().textContent).toContain('Zeta')
+    expect(root().querySelector('[data-xk="table-messages"]')).toBeNull()
+    await search('bad')
+    await settle()
+    expect(root().textContent).toContain('Beta')
+    expect(root().querySelector('[data-xk="table-messages"]')?.textContent).toContain('Status: still invalid.')
+    expect(root().querySelector('[data-xk="table-messages"]')?.textContent).not.toContain('Status: invalid value.')
+  })
+
   it('shows an error with a retry after a network error; retry sends the same URL', async () => {
     let fail = true
     await renderTable(richTable(), data(['Alpha']), () => (fail ? { network: true } : { data: data(['Zeta']) }))

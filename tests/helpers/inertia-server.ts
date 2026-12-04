@@ -14,7 +14,7 @@ export interface StubRequest {
  * or no answer at all (`networkError`: the XHR fails the way it does offline).
  */
 export type StubAnswer =
-  | { page: { component: string; url: string; props: Record<string, unknown> }; status?: number }
+  | { page: { component: string; url: string; props: Record<string, unknown> }; status?: number; omitErrors?: boolean }
   | { redirect: string }
   | { status: number; body: unknown; headers?: Record<string, string> }
   | { networkError: true }
@@ -74,7 +74,9 @@ export function installInertiaServer(serverOptions: StubServerOptions = {}): Stu
         flash: {},
         component: result.page.component,
         url: result.page.url,
-        props: { errors: {}, ...result.page.props } as Page['props'],
+        // `omitErrors`: an answer without the `errors` key (a partial reload
+        // may send `data` alone); Inertia then keeps the old `errors` prop.
+        props: (result.omitErrors === true ? { ...result.page.props } : { errors: {}, ...result.page.props }) as Page['props'],
       }
       return {
         status: result.status ?? 200,
