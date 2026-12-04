@@ -11,12 +11,17 @@ defineProps<{
 
 const { options } = useXitekit()
 
-function target(item: TopbarItem): { to?: string; onClick?: () => void } {
+// An unsafe `{url}` action leaves the button without a target (disabled).
+function target(item: TopbarItem): { to?: string; onClick?: () => void; disabled?: boolean } {
   const resolved = clientActionTarget(item.action)
   if ('to' in resolved) {
     return { to: resolved.to }
   }
-  return { onClick: () => options.onClientEvent(resolved.event) }
+  if ('event' in resolved) {
+    const event = resolved.event
+    return { onClick: () => options.onClientEvent(event) }
+  }
+  return { disabled: true }
 }
 </script>
 

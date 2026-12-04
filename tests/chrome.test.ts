@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   breadcrumbItems,
+  clientActionTarget,
   dialogComponent,
   dialogContentGuards,
   dialogWidthClass,
@@ -100,6 +101,38 @@ describe('navigationItems', () => {
       { type: 'item', id: 'b', title: 'B', href: '/b' },
     ]
     expect(navigationItems(menu).map((group) => group.map((item) => item.label))).toEqual([['A'], ['B']])
+  })
+})
+
+describe('unsafe server links', () => {
+  const unsafe = ['javascript:x', '//evil.example', '/\\evil.example', 'data:text/html,x', ' /admin']
+
+  it('renders the js-href menu fixture item without a link', () => {
+    expect(navigationItems(fixture<Menu>('menu/invalid/js-href.json'))).toEqual([[{ label: 'A', value: 'a' }]])
+  })
+
+  it.each(unsafe)('drops %j from menu items, nested items, crumbs, back links and client actions', (href) => {
+    const menu = [
+      { type: 'item', id: 'a', title: 'A', href, external: true, target: '_blank' },
+      { type: 'group', id: 'g', title: 'G', children: [{ type: 'item', id: 'b', title: 'B', href }] },
+    ] as Menu
+    expect(navigationItems(menu)).toEqual([
+      [
+        { label: 'A', value: 'a' },
+        { label: 'G', value: 'g', defaultOpen: true, children: [{ label: 'B', value: 'b' }] },
+      ],
+    ])
+    const chrome = pageChrome(undefined, { ...guest, page: { breadcrumbs: [{ title: 'X', href }], back: { href } } })
+    expect(chrome).toEqual({ breadcrumbs: [{ title: 'X' }], back: null })
+    expect(breadcrumbItems([{ title: 'X', href }])).toEqual([{ label: 'X' }])
+    expect(clientActionTarget({ url: href })).toEqual({})
+  })
+
+  it('keeps safe links, external ones marked external', () => {
+    expect(clientActionTarget({ url: 'https://docs.example/x' })).toEqual({ to: 'https://docs.example/x' })
+    expect(navigationItems([{ type: 'item', id: 'm', title: 'M', href: 'mailto:help@example.com' }] as Menu)).toEqual([
+      [{ label: 'M', value: 'm', to: 'mailto:help@example.com', external: true }],
+    ])
   })
 })
 

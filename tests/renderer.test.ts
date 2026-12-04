@@ -236,6 +236,33 @@ describe('auth forms', () => {
   })
 })
 
+describe('hostile server links', () => {
+  it('renders the js-href menu fixture and unsafe chrome links without javascript: hrefs', async () => {
+    const xk: SharedProps = {
+      ...app,
+      menu: [...fixture<NonNullable<SharedProps['menu']>>('menu/invalid/js-href.json'), ...(app.menu ?? [])],
+      layout: {
+        ...app.layout!,
+        brand: { title: 'Example Admin', href: 'javascript:alert(1)', logo: 'javascript:alert(2)' },
+        topbar: [{ id: 'evil', icon: 'i-lucide-bug', action: { url: 'javascript:alert(3)' } }],
+      },
+      page: { breadcrumbs: [{ title: 'Evil crumb', href: '//evil.example' }], back: { href: 'javascript:alert(4)' } },
+      user: { ...app.user!, avatar: 'javascript:alert(5)' },
+    }
+    const page = await render({ schema: fixture('form/valid/create.json'), xk })
+    expectClean(page)
+    const urls = [...document.querySelectorAll('[href], [src]')].map((element) => element.getAttribute('href') ?? element.getAttribute('src') ?? '')
+    expect(urls.filter((url) => /^\s*(javascript|data|vbscript):|^\/\/|^\/\\/i.test(url))).toEqual([])
+    expect(page.root.querySelector('[data-xk="menu"]')?.textContent).toContain('A')
+    expect(page.root.querySelector('[data-xk="menu"]')?.textContent).toContain('Dashboard')
+    expect(page.root.querySelector('[data-xk="breadcrumbs"]')?.textContent).toContain('Evil crumb')
+    expect(page.root.querySelector('[data-xk="back"]')).toBeNull()
+    expect(page.root.querySelector('[data-xk="brand"]')?.tagName).toBe('DIV')
+    expect(page.root.querySelector('[data-xk="brand"] img')).toBeNull()
+    expect((page.root.querySelector('[data-xk-topbar="evil"]') as HTMLButtonElement).disabled).toBe(true)
+  })
+})
+
 describe('hostile field attrs', () => {
   const hostileAttrs = {
     onfocus: 'alert(1)',

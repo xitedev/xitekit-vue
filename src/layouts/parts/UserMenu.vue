@@ -5,6 +5,7 @@ import UDropdownMenu from '@nuxt/ui/components/DropdownMenu.vue'
 import { router } from '@inertiajs/vue3'
 import { computed } from 'vue'
 import { useXitekit, useXitekitI18n } from '../../context'
+import { safeHref } from '../../security/href'
 import type { SharedUser } from '../../spec'
 
 const props = defineProps<{
@@ -26,7 +27,7 @@ const items = computed<DropdownMenuItem[][]>(() => [
   ],
 ])
 
-const avatar = computed(() => ({ src: props.user.avatar, alt: props.user.name }))
+const avatar = computed(() => ({ src: safeHref(props.user.avatar), alt: props.user.name }))
 </script>
 
 <template>
