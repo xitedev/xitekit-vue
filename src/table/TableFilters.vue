@@ -59,17 +59,30 @@ watch(
   { immediate: true, deep: true },
 )
 
+/**
+ * An input's value as URL text. `UInput type="number"` emits numbers (and
+ * `''` when cleared), the others strings.
+ */
+function inputText(value: unknown): string {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? String(value) : ''
+  }
+  return typeof value === 'string' ? value.trim() : ''
+}
+
 function emitValue(control: FilterControl): void {
   const draft = drafts[control.name]
   let value: FilterInput | undefined
   if (control.shape === 'range') {
-    const range = draft as { from: string; to: string }
-    value = range.from.trim() === '' && range.to.trim() === '' ? undefined : { from: range.from.trim(), to: range.to.trim() }
+    const range = draft as { from: unknown; to: unknown }
+    const from = inputText(range.from)
+    const to = inputText(range.to)
+    value = from === '' && to === '' ? undefined : { from, to }
   } else if (control.shape === 'list') {
     const list = (draft as string[]).filter((item) => item !== '')
     value = list.length > 0 ? list : undefined
   } else {
-    const scalar = typeof draft === 'string' ? draft.trim() : ''
+    const scalar = inputText(draft)
     value = scalar === '' ? undefined : scalar
   }
   emit('change', control.name, value)

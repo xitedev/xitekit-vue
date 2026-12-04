@@ -709,6 +709,15 @@ describe('table page requests (Inertia partial visits of the page URL)', () => {
     expect(requestUrls()[1]).toBe('/items?filter[createdAt][from]=2026-01-01')
   })
 
+  it('filters with a number input and a number range (UInput emits numbers)', async () => {
+    await renderTable(richTable(), data(['A']))
+    await setInput('[data-xk-filter="qty"] input', '3')
+    expect(requestUrls()).toEqual(['/items?filter[qty]=3'])
+    await setInput('[data-xk-filter="price"] input[data-xk-range="from"], [data-xk-filter="price"] [data-xk-range="from"] input', '10.5')
+    expect(requestUrls()[1]).toBe('/items?filter[price][from]=10.5')
+    expect(mounted!.errors).toEqual([])
+  })
+
   it('filters with a select: opens the menu and picks a declared option', async () => {
     await renderTable(richTable(), data(['A']))
     root().querySelector<HTMLButtonElement>('[data-xk-filter="status"] button')!.click()
