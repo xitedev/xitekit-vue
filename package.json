@@ -1,0 +1,11 @@
+{
+  "name": "@xitedev/xitekit",
+  "version": "0.0.0",
+  "description": "Vue 3 + Inertia v3 + Nuxt UI v4 renderer for xitekit.",
+  "license": "MIT",
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/xitedev/xitekit-vue.git"
+  }
+}
