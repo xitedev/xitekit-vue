@@ -1,13 +1,18 @@
 <script setup lang="ts">
 import UTextarea from '@nuxt/ui/components/Textarea.vue'
+import { computed } from 'vue'
 import type { Field } from '../../spec'
+import { safeAttrs } from '../../security/attrs'
 import FieldShell from '../FieldShell.vue'
 import type { FieldComponentEmits, FieldComponentProps } from '../types'
 
 type TextareaFieldSpec = Extract<Field, { type: 'textarea' }>
 
-defineProps<FieldComponentProps<TextareaFieldSpec>>()
+const props = defineProps<FieldComponentProps<TextareaFieldSpec>>()
 const emit = defineEmits<FieldComponentEmits>()
+
+// Filtered server attrs, bound before the explicit bindings so those win.
+const extraAttrs = computed(() => safeAttrs(props.field.attrs))
 </script>
 
 <template>
@@ -18,6 +23,7 @@ const emit = defineEmits<FieldComponentEmits>()
     :errors="errors"
   >
     <UTextarea
+      v-bind="extraAttrs"
       :id="`xk-${form.id}-${field.name}`"
       :model-value="typeof values[field.name] === 'string' ? (values[field.name] as string) : ''"
       :name="field.name"
@@ -28,7 +34,6 @@ const emit = defineEmits<FieldComponentEmits>()
       :readonly="field.readonly || field.masked || undefined"
       :maxlength="field.maxLength"
       :aria-invalid="invalid || undefined"
-      v-bind="field.attrs"
       class="w-full"
       @update:model-value="emit('update', field.name, $event)"
     />

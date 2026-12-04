@@ -4,6 +4,7 @@ import UInput from '@nuxt/ui/components/Input.vue'
 import { computed, ref } from 'vue'
 import { useXitekitI18n } from '../../context'
 import type { Field } from '../../spec'
+import { safeAttrs } from '../../security/attrs'
 import FieldShell from '../FieldShell.vue'
 import { confirmationName, hasConfirmation } from '../model'
 import type { FieldComponentEmits, FieldComponentProps } from '../types'
@@ -19,17 +20,9 @@ const isPassword = computed(() => inputType.value === 'password')
 const revealed = ref(false)
 const readonly = computed(() => props.field.readonly === true || props.field.masked === true)
 
-const inputAttrs = computed(() => {
-  const field = props.field
-  const attrs: Record<string, string | number | boolean | undefined> = { ...field.attrs }
-  attrs.readonly = readonly.value || undefined
-  attrs.minlength = field.minLength
-  attrs.maxlength = field.maxLength
-  attrs.min = field.min
-  attrs.max = field.max
-  attrs.step = field.step
-  return attrs
-})
+// Server attrs are filtered (no handlers, style, identity, form wiring or
+// URLs) and bound before the explicit bindings, which therefore always win.
+const extraAttrs = computed(() => safeAttrs(props.field.attrs))
 
 function stringValue(value: unknown): string {
   return typeof value === 'number' ? String(value) : typeof value === 'string' ? value : ''
@@ -54,6 +47,7 @@ function onInput(name: string, value: unknown): void {
       :errors="errors"
     >
       <UInput
+        v-bind="extraAttrs"
         :id="`xk-${form.id}-${field.name}`"
         :model-value="stringValue(values[field.name])"
         :name="field.name"
@@ -62,10 +56,15 @@ function onInput(name: string, value: unknown): void {
         :placeholder="field.placeholder ?? undefined"
         :required="field.required"
         :disabled="field.disabled"
+        :readonly="readonly || undefined"
+        :minlength="field.minLength"
+        :maxlength="field.maxLength"
+        :min="field.min"
+        :max="field.max"
+        :step="field.step"
         :aria-invalid="invalid || undefined"
         :ui="{ trailing: isPassword ? 'pe-1' : undefined }"
         class="w-full"
-        v-bind="inputAttrs"
         @update:model-value="onInput(field.name, $event)"
       >
         <template

@@ -236,6 +236,67 @@ describe('auth forms', () => {
   })
 })
 
+describe('hostile field attrs', () => {
+  const hostileAttrs = {
+    onfocus: 'alert(1)',
+    onFocus: 'alert(2)',
+    style: 'display:none',
+    type: 'text',
+    name: 'other',
+    id: 'other',
+    value: 'injected',
+    form: 'other-form',
+    formaction: 'https://evil.example/collect',
+    autocomplete: 'off',
+    src: 'https://evil.example/x.png',
+    innerHTML: '<img src=x>',
+    inputmode: 'email',
+    'data-test': 'kept',
+  }
+
+  function hostileLogin(): Form {
+    const schema = fixture<Form>('auth/valid/login.json')
+    return {
+      ...schema,
+      fields: schema.fields.map((field) => (field.name === 'email' ? { ...field, attrs: hostileAttrs } : field)) as Form['fields'],
+    }
+  }
+
+  it('drops handlers, style and attributes that override the input bindings', async () => {
+    const page = await render({ schema: hostileLogin(), xk: guest })
+    expectClean(page)
+    const email = page.root.querySelector('[data-xk-field="email"] input') as HTMLInputElement
+    expect(email.getAttribute('onfocus')).toBeNull()
+    expect(email.getAttribute('style')).toBeNull()
+    expect(email.getAttribute('form')).toBeNull()
+    expect(email.getAttribute('formaction')).toBeNull()
+    expect(email.getAttribute('src')).toBeNull()
+    expect(email.getAttribute('type')).toBe('email')
+    expect(email.getAttribute('name')).toBe('email')
+    expect(email.getAttribute('autocomplete')).toBe('username')
+    expect(email.id).toBe('xk-auth.login-email')
+    expect(email.value).toBe('')
+    expect(email.childNodes.length).toBe(0)
+    expect(email.getAttribute('inputmode')).toBe('email')
+    expect(email.getAttribute('data-test')).toBe('kept')
+  })
+
+  it('filters textarea attrs the same way', async () => {
+    const schema = fixture<Form>('form/valid/without-model.json')
+    const withAttrs = {
+      ...schema,
+      fields: schema.fields.map((field) => (field.name === 'message' ? { ...field, attrs: hostileAttrs } : field)) as Form['fields'],
+    }
+    const page = await render({ schema: withAttrs, xk: guest })
+    const message = page.root.querySelector('[data-xk-field="message"] textarea') as HTMLTextAreaElement
+    expect(message.getAttribute('onfocus')).toBeNull()
+    expect(message.getAttribute('formaction')).toBeNull()
+    expect(message.getAttribute('name')).toBe('message')
+    expect(message.value).toBe('')
+    expect(message.getAttribute('data-test')).toBe('kept')
+  })
+})
+
 describe('save redirects', () => {
   async function submitWithRedirect(redirect: string): Promise<{ page: Mounted; visits: string[] }> {
     const visits: string[] = []
