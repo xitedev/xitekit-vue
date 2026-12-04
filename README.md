@@ -129,7 +129,7 @@ npm run check:scrub
 npm run dev:playground
 ```
 
-`playground/vue-mock` is a Vite app with a mock Inertia host. It serves the vendored spec fixtures as pages: `fixtures/auth/valid/login.json` is `/auth/login`, `fixtures/form/valid/create.json` is `/form/create`, and `/` lists them all. Unknown paths answer 404 with the error page.
+`playground/vue-mock` is a Vite app with a mock Inertia host. It serves the vendored spec fixtures as pages: `fixtures/auth/valid/login.json` is `/auth/login`, `fixtures/form/valid/create.json` is `/form/create`, and `/` lists them all. Unknown paths answer 404 with the error page. Saves answer with the canonical Inertia protocol (303, `props.errors` on validation failure); the plain-JSON fallback is served only with `?protocol=json` (see `playground/vue-mock/README.md`).
 
 ## Spec sync
 

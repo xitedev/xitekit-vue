@@ -15,6 +15,13 @@ import type { Connect, Plugin, PreviewServer, ResolvedConfig, ViteDevServer } fr
  * `{schema, xk, errors}`; `xk` is built from the shared-props and layout
  * fixtures plus the vendored i18n dictionary of the current locale.
  * Unknown paths answer 404 with the `XitekitError` page.
+ *
+ * Saves answer with the canonical protocol (docs/inertia-compat.md): a 303
+ * back to the same form page with `props.errors` when validation fails, a
+ * 303 to the next page with an `xk.notify` toast on success. Errors and the
+ * toast travel to that GET in short-lived cookies. The tolerated plain-JSON
+ * answers (422 / 200) are served only on request: `?protocol=json` on the
+ * save URL or the form page URL, or the header `X-Xk-Protocol: json`.
  */
 
 export type JsonObject = Record<string, unknown>
@@ -42,15 +49,34 @@ export type MockRoute = {
 
 export type MockResponse = {
   status: number
-  headers?: Record<string, string>
+  headers?: Record<string, string | string[]>
   body?: string
 }
+
+/** One toast of `xk.notify` (`shared-props.schema.json`). */
+export type MockToast = {
+  id: string
+  type: 'success' | 'info' | 'warning' | 'error'
+  message: string
+}
+
+/** What a save hands to the next GET (cookies `xk_errors` / `xk_flash`). */
+export type MockFlash = {
+  errors?: Record<string, string[]>
+  notify?: MockToast[]
+}
+
+export type SaveProtocol = 'inertia' | 'json'
 
 export const MOCK_VERSION = 'dev'
 export const PAGE_COMPONENT = 'Xitekit'
 export const ERROR_COMPONENT = 'XitekitError'
 export const INDEX_COMPONENT = 'Index'
 export const LOCALE_COOKIE = 'xk_locale'
+export const ERRORS_COOKIE = 'xk_errors'
+export const FLASH_COOKIE = 'xk_flash'
+/** Lifetime of the errors and flash cookies, in seconds: only the next GET reads them. */
+export const FLASH_MAX_AGE = 60
 export const DEFAULT_LOCALE = 'en'
 
 const SPEC_DIR = fileURLToPath(new URL('../../vendor/xitekit-spec/', import.meta.url))
@@ -133,7 +159,7 @@ export function sharedProps(kind: 'app' | 'guest', locale: string): JsonObject {
 /** `/admin` is the menu fixture's dashboard link; it shows the index page. */
 const INDEX_PATHS = new Set(['/', '/admin'])
 
-export function lookupPage(url: string, locale: string = DEFAULT_LOCALE): MockPage | undefined {
+export function lookupPage(url: string, locale: string = DEFAULT_LOCALE, flash: MockFlash = {}): MockPage | undefined {
   const path = pathOf(url)
   if (INDEX_PATHS.has(path)) {
     return {
@@ -146,7 +172,7 @@ export function lookupPage(url: string, locale: string = DEFAULT_LOCALE): MockPa
           preset: route.schema.preset ?? null,
           title: route.schema.title ?? null,
         })),
-        xk: sharedProps('app', locale),
+        xk: withNotify(sharedProps('app', locale), flash.notify),
       },
     }
   }
@@ -158,10 +184,14 @@ export function lookupPage(url: string, locale: string = DEFAULT_LOCALE): MockPa
     component: PAGE_COMPONENT,
     props: {
       schema: route.schema,
-      xk: sharedProps(isAuthSchema(route.schema) ? 'guest' : 'app', locale),
-      errors: {},
+      xk: withNotify(sharedProps(isAuthSchema(route.schema) ? 'guest' : 'app', locale), flash.notify),
+      errors: flash.errors ?? {},
     },
   }
+}
+
+function withNotify(xk: JsonObject, notify: MockToast[] | undefined): JsonObject {
+  return notify && notify.length > 0 ? { ...xk, notify: [...((xk.notify as unknown[] | undefined) ?? []), ...notify] } : xk
 }
 
 function pageObject(page: MockPage, url: string): InertiaPageObject {
@@ -175,8 +205,12 @@ function pageObject(page: MockPage, url: string): InertiaPageObject {
   }
 }
 
-export function buildPageObject(url: string, locale: string = DEFAULT_LOCALE): InertiaPageObject | undefined {
-  const page = lookupPage(url, locale)
+export function buildPageObject(
+  url: string,
+  locale: string = DEFAULT_LOCALE,
+  flash: MockFlash = {},
+): InertiaPageObject | undefined {
+  const page = lookupPage(url, locale, flash)
   return page ? pageObject(page, url) : undefined
 }
 
@@ -196,14 +230,95 @@ export function injectPage(html: string, page: InertiaPageObject): string {
   return html.replace('</body>', () => `    ${script}\n  </body>`)
 }
 
-export function readLocaleCookie(cookieHeader: string | undefined): string {
+export function readCookie(cookieHeader: string | undefined, name: string): string | undefined {
   for (const part of (cookieHeader ?? '').split(';')) {
     const [key, ...rest] = part.trim().split('=')
-    if (key === LOCALE_COOKIE) {
-      return resolveLocale(decodeURIComponent(rest.join('=')))
+    if (key === name) {
+      try {
+        return decodeURIComponent(rest.join('='))
+      } catch {
+        return undefined
+      }
     }
   }
-  return DEFAULT_LOCALE
+  return undefined
+}
+
+export function readLocaleCookie(cookieHeader: string | undefined): string {
+  return resolveLocale(readCookie(cookieHeader, LOCALE_COOKIE))
+}
+
+function flashCookie(name: string, value: unknown): string {
+  return `${name}=${encodeURIComponent(JSON.stringify(value))}; Path=/; Max-Age=${FLASH_MAX_AGE}; HttpOnly; SameSite=Lax`
+}
+
+function clearCookie(name: string): string {
+  return `${name}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax`
+}
+
+function readJsonCookie(cookieHeader: string | undefined, name: string): unknown {
+  const raw = readCookie(cookieHeader, name)
+  if (raw === undefined || raw === '') {
+    return undefined
+  }
+  try {
+    return JSON.parse(raw)
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Reads what the previous save left for this GET: the errors (only on the
+ * form page they belong to) and the flash toasts. Returns the cookies to
+ * clear, so they are read once.
+ */
+export function readFlash(url: string, cookieHeader: string | undefined): { flash: MockFlash; clear: string[] } {
+  const flash: MockFlash = {}
+  const clear: string[] = []
+  const errors = readJsonCookie(cookieHeader, ERRORS_COOKIE) as { path?: unknown; errors?: unknown } | undefined
+  if (readCookie(cookieHeader, ERRORS_COOKIE) !== undefined) {
+    clear.push(clearCookie(ERRORS_COOKIE))
+  }
+  if (errors?.path === pathOf(url) && typeof errors.errors === 'object' && errors.errors !== null) {
+    flash.errors = errors.errors as Record<string, string[]>
+  }
+  const notify = readJsonCookie(cookieHeader, FLASH_COOKIE)
+  if (readCookie(cookieHeader, FLASH_COOKIE) !== undefined) {
+    clear.push(clearCookie(FLASH_COOKIE))
+  }
+  if (Array.isArray(notify)) {
+    flash.notify = notify as MockToast[]
+  }
+  return { flash, clear }
+}
+
+/**
+ * `json` when the client asks for the tolerated plain-JSON answers:
+ * `?protocol=json` on the save URL or on the form page (Referer), or the
+ * header `X-Xk-Protocol: json`. Otherwise the canonical Inertia 303.
+ */
+export function saveProtocol(url: string, headers: { referer?: string; 'x-xk-protocol'?: string | string[] } = {}): SaveProtocol {
+  if (headers['x-xk-protocol'] === 'json') {
+    return 'json'
+  }
+  for (const source of [url, headers.referer]) {
+    if (source && new URL(source, 'http://mock.invalid').searchParams.get('protocol') === 'json') {
+      return 'json'
+    }
+  }
+  return 'inertia'
+}
+
+function seeOther(location: string, cookies: string[] = []): MockResponse {
+  return { status: 303, headers: { Location: location, ...(cookies.length > 0 ? { 'Set-Cookie': cookies } : {}) } }
+}
+
+let toastCounter = 0
+
+function toastId(): string {
+  toastCounter += 1
+  return `mock-${Date.now().toString(36)}-${toastCounter}`
 }
 
 function json(status: number, body: unknown, headers: Record<string, string> = {}): MockResponse {
@@ -245,15 +360,38 @@ function attributeName(field: MockField, messages: Record<string, string>): stri
   return field.label ?? messages[`auth.field.${field.name}`] ?? field.name.replace(/_/g, ' ')
 }
 
+/** Where a successful save goes: `/` after an auth step, else `page.redirectAfterSave` or the form page. */
+function successTarget(route: MockRoute): string {
+  if (isAuthSchema(route.schema)) {
+    return '/'
+  }
+  const after = (route.schema.page as { redirectAfterSave?: unknown } | undefined)?.redirectAfterSave
+  return typeof after === 'string' && after.startsWith('/') && !after.startsWith('//') ? after : route.path
+}
+
 /**
  * Save endpoint of a fixture form (`POST {endpoint}` or `PUT {endpoint}/{key}`).
- * Answers like a backend would, with spec shapes only:
- * - 422 `validation-error` for empty required fields and mismatched confirmations
- *   (messages from the `form.validation.*` dictionary keys);
- * - auth presets: the auth `response` fixture (redirect);
- * - other forms: a `saveResponse` fixture.
+ * Validates like a backend would: empty required fields and mismatched
+ * confirmations (messages from the `form.validation.*` dictionary keys).
+ *
+ * Canonical answer (`protocol: 'inertia'`, the default):
+ * - validation failure: 303 back to the **same** form page; the errors go in
+ *   a short-lived cookie and arrive as `props.errors` of that page's GET;
+ * - success: 303 to the next page (`/` after an auth step, else
+ *   `page.redirectAfterSave` or the form page) with an `xk.notify` toast.
+ *
+ * Tolerated fallback (`protocol: 'json'`), spec shapes only:
+ * - 422 `validation-error`;
+ * - auth presets: 200 with the auth `response` fixture (redirect);
+ * - other forms: 200 with a `saveResponse` fixture.
  */
-export function handleSave(method: string, url: string, body: unknown, locale: string): MockResponse | undefined {
+export function handleSave(
+  method: string,
+  url: string,
+  body: unknown,
+  locale: string,
+  protocol: SaveProtocol = 'inertia',
+): MockResponse | undefined {
   const path = pathOf(url)
   const route = routes.find((entry) => {
     const endpoint = entry.schema.endpoint
@@ -281,6 +419,16 @@ export function handleSave(method: string, url: string, body: unknown, locale: s
     if (field.confirmation && values[field.name] !== values[`${field.name}_confirmation`]) {
       errors[field.name] = [messages['form.validation.confirmed']!.replace('{attribute}', attribute)]
     }
+  }
+  if (protocol === 'inertia') {
+    if (Object.keys(errors).length > 0) {
+      return seeOther(route.path, [flashCookie(ERRORS_COOKIE, { path: route.path, errors })])
+    }
+    const message = isAuthSchema(route.schema)
+      ? readFixture<{ message: string }>('auth/defs/response/valid/redirect.json').message
+      : messages['ui.state.saved']!
+    const toast: MockToast = { id: toastId(), type: 'success', message }
+    return seeOther(successTarget(route), [flashCookie(FLASH_COOKIE, [toast])])
   }
   if (Object.keys(errors).length > 0) {
     return json(422, { errors })
@@ -311,10 +459,11 @@ function send(res: ServerResponse, response: MockResponse): void {
   res.end(response.body ?? '')
 }
 
-function sendInertia(res: ServerResponse, status: number, page: InertiaPageObject): void {
+function sendInertia(res: ServerResponse, status: number, page: InertiaPageObject, headers: MockResponse['headers'] = {}): void {
   send(res, {
     status,
     headers: {
+      ...headers,
       'Content-Type': 'application/json',
       'X-Inertia': 'true',
       Vary: 'X-Inertia',
@@ -341,7 +490,7 @@ async function readBody(req: IncomingMessage): Promise<unknown> {
 
 type HtmlSource = (url: string) => Promise<string>
 
-function mockHostMiddleware(html: HtmlSource) {
+export function mockHostMiddleware(html: HtmlSource) {
   return (req: IncomingMessage, res: ServerResponse, next: Connect.NextFunction): void => {
     const url = req.url ?? '/'
     const method = (req.method ?? 'GET').toUpperCase()
@@ -349,8 +498,14 @@ function mockHostMiddleware(html: HtmlSource) {
 
     if (pathOf(url).startsWith('/_xk/')) {
       void readBody(req).then((body) => {
+        const protocol = saveProtocol(url, {
+          referer: req.headers.referer,
+          'x-xk-protocol': req.headers['x-xk-protocol'],
+        })
         const response =
-          pathOf(url) === '/_xk/locale' && method === 'POST' ? handleLocale(body) : handleSave(method, url, body, locale)
+          pathOf(url) === '/_xk/locale' && method === 'POST'
+            ? handleLocale(body)
+            : handleSave(method, url, body, locale, protocol)
         send(res, response ?? json(404, { message: 'Not Found' }))
       }, next)
       return
@@ -368,19 +523,21 @@ function mockHostMiddleware(html: HtmlSource) {
       return
     }
 
-    const page = buildPageObject(url, locale)
+    const { flash, clear } = readFlash(url, req.headers.cookie)
+    const page = buildPageObject(url, locale, flash)
     const status = page ? 200 : 404
     const resolved = page ?? buildErrorPageObject(url, 404, locale)
+    const cookies: Record<string, string[]> = clear.length > 0 ? { 'Set-Cookie': clear } : {}
 
     if (inertia) {
-      sendInertia(res, status, resolved)
+      sendInertia(res, status, resolved, cookies)
       return
     }
 
     html(url).then((document) => {
       send(res, {
         status,
-        headers: { 'Content-Type': 'text/html; charset=utf-8' },
+        headers: { ...cookies, 'Content-Type': 'text/html; charset=utf-8' },
         body: injectPage(document, resolved),
       })
     }, next)

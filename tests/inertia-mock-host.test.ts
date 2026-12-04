@@ -1,20 +1,28 @@
 import { readdirSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { createServer, request, type IncomingHttpHeaders, type Server } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
+  ERRORS_COOKIE,
   ERROR_COMPONENT,
+  FLASH_COOKIE,
   INDEX_COMPONENT,
   LOCALES,
   PAGE_COMPONENT,
   buildErrorPageObject,
   buildPageObject,
+  dictionary,
   fixtureRoutes,
   handleLocale,
   handleSave,
   injectPage,
   lookupPage,
+  mockHostMiddleware,
   pathOf,
+  readFlash,
   readFixture,
   readLocaleCookie,
+  saveProtocol,
   serializeInertiaPage,
   sharedProps,
 } from '../playground/vue-mock/inertia-mock-host.ts'
@@ -114,14 +122,14 @@ describe('inertia mock host', () => {
     )
   })
 
-  it('answers saves with spec shapes: 422 validation errors, auth redirect, save response', () => {
-    const invalid = handleSave('POST', '/_xk/auth/login', { values: { email: '', password: '' } }, 'en')!
+  it('answers saves on request with the JSON fallback: 422 validation errors, auth redirect, save response', () => {
+    const invalid = handleSave('POST', '/_xk/auth/login', { values: { email: '', password: '' } }, 'en', 'json')!
     expect(invalid.status).toBe(422)
     expect(JSON.parse(invalid.body!)).toEqual({
       errors: { email: ['Email is required.'], password: ['Password is required.'] },
     })
 
-    const ok = handleSave('POST', '/_xk/auth/login', { values: { email: 'a@example.com', password: 'x' } }, 'en')!
+    const ok = handleSave('POST', '/_xk/auth/login', { values: { email: 'a@example.com', password: 'x' } }, 'en', 'json')!
     expect(ok.status).toBe(200)
     expect(JSON.parse(ok.body!)).toMatchObject({ redirect: '/' })
 
@@ -130,12 +138,132 @@ describe('inertia mock host', () => {
       '/_xk/profile/password',
       { values: { current_password: 'a', password: 'b', password_confirmation: 'c' } },
       'en',
+      'json',
     )!
     expect(JSON.parse(mismatch.body!).errors.password[0]).toContain('confirmation does not match')
 
-    const update = handleSave('PUT', '/_xk/form/admin.items.edit-form/12', { values: { name: 'X', brand_id: 3 } }, 'en')!
+    const update = handleSave('PUT', '/_xk/form/admin.items.edit-form/12', { values: { name: 'X', brand_id: 3 } }, 'en', 'json')!
     expect(JSON.parse(update.body!)).toEqual(readFixture('form/defs/saveResponse/valid/updated.json'))
 
     expect(handleSave('POST', '/_xk/form/nope', {}, 'en')).toBeUndefined()
+  })
+
+  it('picks the JSON fallback only when asked for it', () => {
+    expect(saveProtocol('/_xk/auth/login')).toBe('inertia')
+    expect(saveProtocol('/_xk/auth/login', { referer: 'http://localhost:5173/auth/login' })).toBe('inertia')
+    expect(saveProtocol('/_xk/auth/login?protocol=json')).toBe('json')
+    expect(saveProtocol('/_xk/auth/login', { referer: 'http://localhost:5173/auth/login?protocol=json' })).toBe('json')
+    expect(saveProtocol('/_xk/auth/login', { 'x-xk-protocol': 'json' })).toBe('json')
+  })
+
+  it('answers a failed save with a 303 back to the same form page, errors in a short-lived cookie', () => {
+    const invalid = handleSave('POST', '/_xk/auth/login', { values: { email: '', password: '' } }, 'en')!
+    expect(invalid.status).toBe(303)
+    expect(invalid.headers?.Location).toBe('/auth/login')
+    const [cookie] = invalid.headers?.['Set-Cookie'] as string[]
+    expect(cookie).toMatch(new RegExp(`^${ERRORS_COOKIE}=`))
+    expect(cookie).toContain('Max-Age=60')
+    expect(cookie).toContain('HttpOnly')
+
+    const header = cookie!.split(';')[0]
+    const { flash, clear } = readFlash('/auth/login', header)
+    expect(flash.errors).toEqual({ email: ['Email is required.'], password: ['Password is required.'] })
+    expect(clear).toEqual([expect.stringMatching(new RegExp(`^${ERRORS_COOKIE}=; .*Max-Age=0`))])
+    expect(buildPageObject('/auth/login', 'en', flash)?.props.errors).toEqual(flash.errors)
+    // Errors belong to their form page only.
+    expect(readFlash('/form/create', header).flash.errors).toBeUndefined()
+  })
+
+  it('answers a successful save with a 303 to the next page and an xk.notify toast', () => {
+    const login = handleSave('POST', '/_xk/auth/login', { values: { email: 'a@example.com', password: 'x' } }, 'en')!
+    expect(login.status).toBe(303)
+    expect(login.headers?.Location).toBe('/')
+
+    const update = handleSave('PUT', '/_xk/form/admin.items.edit-form/12', { values: { name: 'X', brand_id: 3 } }, 'en')!
+    expect(update.status).toBe(303)
+    expect(update.headers?.Location).toBe('/form/with-model')
+    const [cookie] = update.headers?.['Set-Cookie'] as string[]
+    expect(cookie).toMatch(new RegExp(`^${FLASH_COOKIE}=`))
+    const { flash } = readFlash('/form/with-model', cookie!.split(';')[0])
+    expect(flash.notify).toEqual([{ id: expect.any(String), type: 'success', message: dictionary('en')['ui.state.saved'] }])
+    const xk = buildPageObject('/form/with-model', 'en', flash)?.props.xk as { notify: { id: string }[] }
+    expect(xk.notify.map((toast) => toast.id)).toContain(flash.notify![0]!.id)
+  })
+
+  describe('over HTTP', () => {
+    let server: Server
+    let base: string
+
+    beforeAll(async () => {
+      const middleware = mockHostMiddleware(async () => '<html><body><div id="app"></div></body></html>')
+      server = createServer((req, res) =>
+        middleware(req, res, () => {
+          res.statusCode = 404
+          res.end()
+        }),
+      )
+      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+      base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+    })
+
+    afterAll(async () => {
+      await new Promise((resolve) => server.close(resolve))
+    })
+
+    const inertia = { 'X-Inertia': 'true', 'X-Inertia-Version': 'dev', 'Content-Type': 'application/json' }
+
+    type Answer = { status: number; headers: IncomingHttpHeaders; body: string }
+
+    // node:http, not fetch: tests/setup.ts stubs fetch to keep tests offline.
+    // It does not follow redirects, so each 303 is checked as sent.
+    function send(method: string, path: string, headers: Record<string, string>, body?: unknown): Promise<Answer> {
+      return new Promise((resolve, reject) => {
+        const req = request(`${base}${path}`, { method, headers }, (res) => {
+          let text = ''
+          res.setEncoding('utf8')
+          res.on('data', (chunk: string) => (text += chunk))
+          res.on('end', () => resolve({ status: res.statusCode ?? 0, headers: res.headers, body: text }))
+        })
+        req.on('error', reject)
+        req.end(body === undefined ? undefined : JSON.stringify(body))
+      })
+    }
+
+    function cookiesOf(answer: Answer): string {
+      return (answer.headers['set-cookie'] ?? []).map((cookie) => cookie.split(';')[0]).join('; ')
+    }
+
+    it('carries validation errors through a 303 into props.errors of the next GET', async () => {
+      const post = await send('POST', '/_xk/auth/login', inertia, { values: { email: '', password: '' } })
+      expect(post.status).toBe(303)
+      expect(post.headers.location).toBe('/auth/login')
+      const get = await send('GET', post.headers.location!, { ...inertia, Cookie: cookiesOf(post) })
+      expect(get.headers['x-inertia']).toBe('true')
+      const page = JSON.parse(get.body) as { url: string; props: { errors: unknown } }
+      expect(page.url).toBe('/auth/login')
+      expect(page.props.errors).toEqual({ email: ['Email is required.'], password: ['Password is required.'] })
+      expect(get.headers['set-cookie']?.some((cookie) => cookie.startsWith(`${ERRORS_COOKIE}=;`))).toBe(true)
+      // Read once: the next GET without the cookie has no errors.
+      const again = await send('GET', '/auth/login', inertia)
+      expect((JSON.parse(again.body) as { props: { errors: unknown } }).props.errors).toEqual({})
+    })
+
+    it('redirects a successful save with a toast in xk.notify', async () => {
+      const post = await send('POST', '/_xk/auth/login', inertia, { values: { email: 'a@example.com', password: 'x' } })
+      expect(post.status).toBe(303)
+      expect(post.headers.location).toBe('/')
+      const get = await send('GET', '/', { ...inertia, Cookie: cookiesOf(post) })
+      const page = JSON.parse(get.body) as { props: { xk: { notify: { message: string }[] } } }
+      expect(page.props.xk.notify.map((toast) => toast.message)).toContain('Welcome back.')
+    })
+
+    it('answers plain JSON when asked with X-Xk-Protocol or ?protocol=json', async () => {
+      const header = await send('POST', '/_xk/auth/login', { ...inertia, 'X-Xk-Protocol': 'json' }, { values: { email: '', password: '' } })
+      expect(header.status).toBe(422)
+      expect(JSON.parse(header.body)).toEqual({ errors: { email: ['Email is required.'], password: ['Password is required.'] } })
+      const query = await send('POST', '/_xk/auth/login?protocol=json', inertia, { values: { email: 'a@example.com', password: 'x' } })
+      expect(query.status).toBe(200)
+      expect(JSON.parse(query.body)).toMatchObject({ redirect: '/' })
+    })
   })
 })

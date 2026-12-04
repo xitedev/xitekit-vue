@@ -32,10 +32,13 @@ props (§5), and `/_xk/auth/*` answers "422 or a redirect" (§8.6).
   - success: `303 See Other` to the next page (the edit page, the list, the
     same page, or the form's own `page.redirectAfterSave`); flash toasts go in
     `xk.notify` of that page;
-  - validation failure: `303` back to the form page, whose props carry
-    `errors`. The renderer keeps the typed values only in this case
-    (`preserveState: 'errors'`); on success the next page mounts fresh, so
-    no typed value, open dialog or revealed password carries over, and
+  - validation failure: `303` back to the **same path** as the form page
+    (the path the form was served on, not a canonicalised or different
+    URL), whose props carry `errors`. The renderer keys the form on the
+    page path, so a redirect to another path mounts a fresh form and the
+    typed values are lost. The renderer keeps the typed values only in this
+    case (`preserveState: 'errors'`); on success the next page mounts fresh,
+    so no typed value, open dialog or revealed password carries over, and
     password values are cleared;
   - an error page (403, 500, ...): an Inertia response (`X-Inertia: true`) for
     the `XitekitError` component with the real status. The renderer lets
@@ -144,4 +147,13 @@ absent means the Nuxt UI default, `null` keeps the toast until dismissed.
 A later PR adds a job that starts an `inertia-laravel-rust` 0.1.1 example app
 serving the same vendored fixtures the mock host serves, and runs the same
 assertions as `tests/inertia-mock-host.test.ts` against it over HTTP. Until
-then the mock host is the reference.
+then the mock host is the reference, and it shows the **canonical** path:
+
+- a failed save answers `303` back to the same form path; the mock carries
+  the errors in a short-lived cookie (`xk_errors`, 60 s, read once) into
+  `props.errors` of that GET. A real backend uses its session flash;
+- a successful save answers `303` to the next page with a toast in
+  `xk.notify` (cookie `xk_flash`);
+- the plain-JSON fallback (422 / 200) is served only when asked for:
+  `?protocol=json` on the save URL or the form page, or the header
+  `X-Xk-Protocol: json`. Do not copy it as the default.
