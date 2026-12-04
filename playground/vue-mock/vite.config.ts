@@ -17,6 +17,10 @@ export default defineConfig({
       '@xitedev/xitekit': fileURLToPath(new URL('../../src/index.ts', import.meta.url)),
     },
   },
+  build: {
+    // One chunk with Vue, Inertia and Nuxt UI is fine for a local mock host.
+    chunkSizeWarningLimit: 1500,
+  },
   server: {
     host: '0.0.0.0',
     port: 5173,

@@ -1,2 +1,5 @@
 @import "tailwindcss";
 @import "@nuxt/ui";
+
+/* The playground compiles the library from source; let Tailwind see its classes. */
+@source "../../../../../src";
