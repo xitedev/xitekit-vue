@@ -1,9 +1,68 @@
-export const version = '0.0.0'
+export { version } from './version'
 
-export type Xitekit = {
-  version: string
-}
+export { createXitekit } from './plugin'
+export type { Xitekit, XitekitOptions } from './plugin'
 
-export function createXitekit(): Xitekit {
-  return { version }
-}
+export { defineRegistry, mergeRegistries, resolveField, resolveKind, LAYOUT_NAMES } from './registry'
+export type { KindComponentProps, LayoutName, Registry, RegistryInput } from './registry'
+export { defaultRegistry } from './defaults'
+
+export { XITEKIT_KEY, useXitekit, useXitekitI18n, usePageContext, providePageContext } from './context'
+export type { PageContext, ResolvedXitekitOptions, XitekitContext, XitekitEndpoints } from './context'
+
+export {
+  builtinDictionaries,
+  builtinLocales,
+  createPageTranslator,
+  createTranslator,
+  resolveLocale,
+} from './i18n/translator'
+export type { TranslateParams, Translator } from './i18n/translator'
+
+export { default as XitekitPage } from './components/XitekitPage.vue'
+export { default as XitekitErrorPage } from './components/XitekitErrorPage.vue'
+export { default as XitekitShell } from './components/XitekitShell.vue'
+export { default as UnknownKind } from './components/UnknownKind.vue'
+
+export { default as AppLayout } from './layouts/AppLayout.vue'
+export { default as AuthLayout } from './layouts/AuthLayout.vue'
+export { default as ErrorLayout } from './layouts/ErrorLayout.vue'
+export { default as GuestLayout } from './layouts/GuestLayout.vue'
+export { breadcrumbItems, layoutFlags, navigationItems, pageChrome, pickLayout } from './layouts/chrome'
+export type { LayoutFlags } from './layouts/chrome'
+export { switchLocale } from './layouts/locale'
+export { toNuxtToast } from './layouts/toasts'
+export type { NuxtToastInput } from './layouts/toasts'
+
+export { default as XitekitDialog } from './overlays/XitekitDialog.vue'
+export { dialogComponent, dialogContentGuards, dialogWidthClass, drawerDirection } from './overlays/dialog'
+export type { DialogComponent, DialogContentGuards } from './overlays/dialog'
+
+export { default as FormRenderer } from './form/FormRenderer.vue'
+export { default as FieldShell } from './form/FieldShell.vue'
+export {
+  confirmationName,
+  fieldLabel,
+  formTitle,
+  initialValues,
+  interpretSaveResponse,
+  saveRequest,
+  saveTarget,
+  submitLabel,
+} from './form/model'
+export type { SaveOutcome } from './form/model'
+export { useSchemaForm } from './form/useSchemaForm'
+export type { FormAlert } from './form/useSchemaForm'
+export type { FieldComponentEmits, FieldComponentProps, FormSaveRequestBody } from './form/types'
+
+export {
+  firstError,
+  isAuthPreset,
+  isFormSchema,
+  isPageSchema,
+  isValidationError,
+  normalizeErrors,
+  readSharedProps,
+  schemaValue,
+} from './spec'
+export type * from './spec'
