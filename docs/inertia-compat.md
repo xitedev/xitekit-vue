@@ -10,22 +10,31 @@ This page lists what the check will cover, so a backend built on
 
 ## What the renderer expects today
 
+Spec: `xitekit-spec` 0.3.0-alpha.0 (`0ed35ec`), decisions D16–D25 in its
+`docs/decisions.md`.
+
 | Topic | Expectation | Where |
 | --- | --- | --- |
-| Page component | `Xitekit` for schema pages, `XitekitError` for HTTP error pages (both renamable via `createXitekit({ pageComponent, errorComponent })`) | `src/plugin.ts` |
-| Schema page props | `schema` (object with `kind`), `xk` (`shared-props.schema.json`), `errors` | `src/components/XitekitPage.vue` |
+| Page component | `Xitekit` for every schema page whatever its kind (D16), `XitekitError` for HTTP error pages (both renamable via `createXitekit({ pageComponent, errorComponent })`) | `src/plugin.ts` |
+| Schema page props | `schema` (the page payload, told apart by `kind`: `form`, `table`, `dashboard`), `xk` (`shared-props.schema.json`), `errors` (one string per key, D23) and, on table pages only, `data`. Other props are ignored and never reach the DOM. | `src/components/XitekitPage.vue` |
 | Error page props | `status`, optional `message`, `xk` | `src/components/XitekitErrorPage.vue` |
-| Save responses | Canonical: Inertia 303 redirect, with `props.errors` on validation failure. Tolerated fallback: plain JSON (422 `validation-error`, 409 `conflictResponse`, 2xx auth `response` / `saveResponse`) | `src/form/useSchemaForm.ts`, `src/form/model.ts` |
-| Locale switch | `POST /_xk/locale {locale}` answers 204, then a full reload | `src/layouts/locale.ts` |
+| Layout | `auth` for a form with an `auth.*` preset, always (D18); otherwise `xk.layout.kind` (`app`, `guest`, `auth`); `guest` without a layout (open question 9) | `src/layouts/chrome.ts` |
+| Save responses | Canonical (D20): Inertia 303 back to the form page, with `props.errors` on validation failure. Tolerated fallback: plain JSON (422 `validation-error`, 409 `conflictResponse`, 2xx auth `response` / `saveResponse`) | `src/form/useSchemaForm.ts`, `src/form/model.ts` |
+| Plain-JSON calls under `/_xk/` | `Accept: application/json`, `X-Xitekit: 1` (D24), the `XSRF-TOKEN` cookie echoed as `X-XSRF-TOKEN`; the server answers 400 without `X-Xitekit` | `src/http.ts` |
+| Locale switch | `POST /_xk/locale {locale}` (plain JSON, D24) answers 204, then a full reload | `src/layouts/locale.ts` |
+| Lazy dashboard widgets | `GET {url}` under `/_xk/` (plain JSON, D24) answers the bare `{table, data}`; 403/404 with an empty body or `{message}`; 401/419 go to `onSessionExpired` | `src/dashboard/lazy.ts` |
 
 ## Page forms: save protocol (decided)
 
-These points are decided by the owner where spec `8a5f6a1` is silent. The
-spec itself says page forms save through `router.post/put` with `errors` in
-props (§5), and `/_xk/auth/*` answers "422 or a redirect" (§8.6).
+These points were decided by the owner for R1.3a, where spec `8a5f6a1` was
+silent. Spec 0.3.0-alpha.0 now pins the protocol in D20 (303 back to the
+form page, errors in the next visit, no password echo), D22 (preset
+endpoints speak Inertia first) and D23 (one string per key in
+`props.errors`); the renderer already behaved that way.
 
 - **Component and props.** Every schema page is the Inertia component
-  `Xitekit` with props `schema`, `xk` and `errors`.
+  `Xitekit` with props `schema`, `xk` and `errors` (plus `data` on table
+  pages, D16).
 - **Canonical answer: Inertia 303 + `props.errors`.** The client sends
   `POST {endpoint}` (create) or `PUT {endpoint}/{key}` (update) as an Inertia
   visit with the body `{values, updatedAt?, locked?}`. The backend answers:
@@ -67,8 +76,11 @@ props (§5), and `/_xk/auth/*` answers "422 or a redirect" (§8.6).
   `values`, but error keys name the field itself: `email`, `name.uk`,
   `items.0.name`, never `values.email`. A backend whose validator reports
   `values.email` must strip the `values.` prefix before it fills
-  `props.errors` (or the 422 body). Both `{key: "message"}` and
-  `{key: ["message", ...]}` (spec `ErrorBag`) are accepted.
+  `props.errors` (or the 422 body). `props.errors` has one message string
+  per key (D23); the 422 body has a list per key (Q7). The renderer never
+  joins or splits messages: a list that arrives in `props.errors` anyway
+  (a contract violation) is read like the 422 list, the field shows its
+  first message.
 - **Errors no field shows go to the form alert.** A key that no rendered
   field shows next to itself (an `inputType: hidden` field such as a reset
   `token`, a field the server hid with `visible: false`, `values.email`, a
@@ -115,37 +127,51 @@ props (§5), and `/_xk/auth/*` answers "422 or a redirect" (§8.6).
 The renderer re-checks every server URL instead of trusting the backend's
 validation (`src/security/href.ts`, `src/security/attrs.ts`):
 
-- **Links** (menu items, breadcrumbs, back, brand link and logo, topbar url
-  actions, user avatar) must match the spec `href` pattern
-  `^(/(?![/\\])|\?|#|https?://|mailto:|tel:)` and contain no control
-  characters, backslashes or surrounding whitespace. A failing link is
-  dropped: the item renders as text, the back link is absent, a topbar url
-  action is a disabled button.
-- **Redirects** the renderer follows on its own (save and auth answers,
-  `page.redirectAfterSave`) must also be same-origin: `/path`, `?q`, `#h`, or
-  an absolute `http(s)` URL whose origin equals the page origin (reduced to
-  its path). `//host`, `/\host`, other origins, `mailto:`/`tel:`,
-  `javascript:`, `data:` and `vbscript:` are not followed, nor is a path
-  with a percent-encoded dot, slash, backslash or control character, also
-  double-encoded (`/a/%2e%2e/admin`, `/%2f%2fhost`; the query and fragment
-  may carry them, as in `?next=%2Fadmin`). The form shows an error alert,
-  or, after a successful save, the success toast and a warning alert (see
-  above). A redirect to another site must be a `409` with
-  `X-Inertia-Location` instead.
-- **The save target** must be a same-origin app path. The check runs on
-  `form.endpoint` and on the URL actually sent, after the model key is
-  appended (`{endpoint}/{key}`, the key URL-encoded): `endpoint: "/"` with
-  `model.key: "evil.example"` would otherwise build `//evil.example`. Both
-  must match the spec `endpoint` pattern `^/[^\s?#]*$` and contain no empty
-  segment (`//` anywhere, so no trailing `/` on an endpoint with a model), no
-  dot segment (`.`, `..`), no backslash or control character, and no
-  percent-encoded dot, slash, backslash or control character, also
-  double-encoded (`%2e`, `%2F`, `%5c`, `%252e`, `%0a`, case-insensitive). A
-  model key containing `/`, `\`, `%` followed by such a code, or a control
-  character, or equal to `.` or `..`, therefore cannot be saved. The spec
-  pattern alone admits `//evil.example/collect`. Otherwise the form shows an
-  error alert and sends nothing; the form values, passwords included, go
-  nowhere else.
+- **Display links** (menu items, breadcrumbs, back, brand link and logo,
+  topbar url actions, user avatar, stat cards, table cells) must match the
+  spec `href` pattern (app path, `?query`, `#fragment`, `http(s)://`,
+  `mailto:`, `tel:`; no control character or whitespace anywhere) and
+  contain no backslash; an absolute `http(s)` URL must parse. A failing link
+  is dropped: the item renders as text, the back link is absent, a topbar url
+  action is a disabled button, a stat card is not a link.
+- **Navigation as an action** (save and auth redirects,
+  `page.redirectAfterSave`, client action `url`, notification `url`) must
+  be a spec `localHref`: a path starting with a single `/`, `pchar` segments,
+  never empty, `.` or `..`, an optional query and fragment; no scheme, no
+  `//host` or `/\host`, no backslash, whitespace or control character, and
+  no percent-escape of `.`, `/` or `\` in the path (`%2e`, `%2F`, `%5c`).
+  The renderer also refuses the double-encoded forms (`%252e`, `%252F`,
+  `%255c`) and encoded control characters in the path, which the spec lets
+  through (see the questions file). A redirect that fails is not followed:
+  the form shows an error alert, or, after a successful save, the success
+  toast and a warning alert (see above). A redirect to another site must be
+  a `409` with `X-Inertia-Location` instead. Notification `url` (D21) uses
+  the same rule (`notificationHref`; the renderer has no notifications inbox
+  yet).
+- **Auth links** (`links.forgot`, `links.register`, D21) must be a spec
+  `navHref`: a `localHref`, or an absolute `https://` URL with a plain host
+  (letters, digits, `-`, `.`), optional port, no userinfo. They are rendered
+  as links only, on `auth.*` presets only, and never fetched, submitted to or
+  followed as a redirect. An absent or refused link is not rendered.
+- **The save target** (D25) must be a spec `endpoint`: `/`-separated segments
+  of `A-Z a-z 0-9 . _ ~ -`, never empty, `.` or `..`, no `%`, `\`,
+  whitespace, query or fragment, never `/` and never a trailing `/`. The
+  update target of a form with a `model` is exactly
+  `endpoint + "/" + encodeURIComponent(String(model.key))`, and that whole
+  URL must be a `localHref`. A key that is not a spec key (`.`, `..`, a
+  string with `/` or `\`, a non-safe integer) builds no URL at all.
+  Otherwise the form shows an error alert and sends nothing; the form
+  values, passwords included, go nowhere else.
+- **Lazy widget URLs** must match the spec `widgetUrl`: an `endpoint` whose
+  first segment is exactly `_xk` and whose second starts with `a-z` or
+  `0-9`. A widget with any other `url` (`//host`, `https://...`,
+  `/admin/logout`, `/_xk/a/../../logout`, `/_xk/a/%2e%2e/logout`) shows an
+  error without a retry button and requests nothing. The request does not
+  follow redirects.
+- **Row keys** of widget tables must be spec keys (a safe integer, or a
+  string of 1–191 characters that is not `.` or `..` and has no `/` or `\`).
+  A table answer with any other key is not rendered (the widget shows an
+  error), so no URL can later be built from it.
 - **`field.attrs`** follow the spec name rule (no `on*`, no `style`), and
   only an allowlist of plain input attributes is bound: `aria-*` (except
   `aria-invalid`), `data-*` (except `data-slot`), `inputmode`, `pattern`,
@@ -163,6 +189,52 @@ validation (`src/security/href.ts`, `src/security/attrs.ts`):
   typed value, passwords included. A `masked` field gets no server attrs at
   all: `title`, `aria-*` or `data-*` must not carry its unmasked value into
   the DOM.
+
+## Dashboard pages (D14, D17, D19)
+
+`kind: "dashboard"` renders in the layout `xk.layout` names (servers send
+`app`). The title is `schema.title`, else `ui.dashboard.title`; widgets go on
+a grid of `grid.cols` columns (12 without `grid`), one column on narrow
+screens, each widget `span` columns (without `span`: a quarter row for a
+stat, the full row for a table; open question 12). An empty `widgets` list
+shows `ui.state.empty`. Visibility is the server's: a widget on the wire is
+shown, nothing on the client hides one.
+
+- **Stats** format `value` with the display locale (`xk.locale`) through
+  `Intl.NumberFormat`: an integer, a decimal string kept as a string (no
+  float), money as currency with HALF_UP. A value outside the D19 encodings
+  (`"128"`, `128.5`, `2^53`, a mask string) shows a dash, never the raw
+  value. A delta shows its formatted magnitude, an arrow and the accessible
+  label `ui.dashboard.delta_{up,down,flat}`; its `tone` picks the badge
+  color (`danger` is the `error` color). An invalid delta is not shown.
+- **Table widgets** are read-only in this release: the columns of
+  `table.columns` (action, checkbox and drag-handle columns left out) and
+  the rows of `data.rows`, every cell as escaped text (a masked cell shows
+  its mask only), a badge for badge columns, a link only for a cell `href`
+  that passes the display-link rule. `features` switch on no control yet;
+  search, sort, filters, pagination, selection, row links and row commands
+  come with the `table` kind. Each widget exposes its own `table.id` as
+  `data-xk-table-id` (D17).
+- **Lazy widgets** load after the page renders: `GET {url}`, same-origin,
+  credentials `same-origin`, `redirect: "error"`, headers
+  `Accept: application/json` and `X-Xitekit: 1`, no `X-Inertia`. A 200 must
+  be exactly `{table, data}` (an HTML page, an Inertia page object or extra
+  keys are an error). 403 shows `ui.state.forbidden`, 404
+  `ui.state.not_found`, 5xx, 400, a network error or a bad body
+  `ui.state.error` with a retry button; 401 and 419 call
+  `createXitekit({ onSessionExpired })` (default: `router.reload()`, which a
+  backend answers with its login redirect). One failing widget never blanks
+  the page.
+
+## Auth layout (D18)
+
+A form whose `preset` starts with `auth.` renders in the `auth` layout,
+whatever `xk.layout.kind` says: a centered card with the brand, the locale
+switcher and the theme toggle, no menu, no topbar (topbar items a server
+sends anyway are ignored), no user menu. The server must send
+`layout.kind: "auth"` for these pages; another kind or no layout is a
+contract violation the renderer survives. `profile.*` presets render in the
+layout the server sends (`app`).
 
 ## Flash toasts
 
@@ -189,24 +261,26 @@ renderer uses the Nuxt UI default (5 s).
    and the client does a full reload. An empty version means unversioned.
 3. **Partial reloads.** `X-Inertia-Partial-Component` with
    `X-Inertia-Partial-Data` / `X-Inertia-Partial-Except` returns only the
-   requested props (later: `table.rows`, `table.meta` for tables, §3), shared
-   props included or excluded as Inertia specifies, and `errors` always present.
+   requested props (`only: ["data"]` for tables, D16), shared props included
+   or excluded as Inertia specifies, and `errors` always present.
 4. **Shared props.** `props.xk` is present on every page, filtered per actor,
    and validates against `shared-props.schema.json` (`i18n`, `locale` required;
    `menu`, `layout`, `page`, `notify`, `locales`, `user` optional). Flash
    toasts arrive once in `xk.notify[]` with server ids.
 5. **Errors bag.** After a failed Inertia form visit, `props.errors` uses the
    dotted keys of `validation-error.schema.json` (`name`, `name.uk`,
-   `items.0.name`), relative to `values` (see above). The renderer accepts
-   both `{key: "message"}` (Laravel style) and `{key: ["message", ...]}`
-   (spec `ErrorBag`); which one the backend sends is still to be confirmed. Error bags (`errorBag` option) are
-   not used by xitekit yet.
+   `items.0.name`), relative to `values` (see above), one message string
+   per key (D23). Error bags (`errorBag` option) are not used by xitekit
+   yet.
 6. **Redirects.** `303` after `POST`/`PUT`/`PATCH`/`DELETE` (the canonical
    save answer above), `409` + `X-Inertia-Location` for external redirects,
    and the behaviour of plain JSON answers (auth `response`, 422 body) on an
    `X-Inertia` request: the client handles them in `onHttpException`, so the
    backend must not wrap them in a page object.
-7. **Status codes of error pages.** A 404/403/500 rendered as the
+7. **`X-Xitekit` (D24).** A plain request under `/_xk/` without
+   `X-Xitekit: 1` answers 400 before routing; an Inertia visit
+   (`X-Inertia: true`, page form submits included) does not need it.
+8. **Status codes of error pages.** A 404/403/500 rendered as the
    `XitekitError` page keeps its HTTP status on both the HTML and the
    `X-Inertia` response.
 

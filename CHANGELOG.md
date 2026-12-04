@@ -2,7 +2,33 @@
 
 ## [Unreleased]
 
+### Changed (breaking)
+
+- Spec bumped to `xitekit-spec` 0.3.0-alpha.0 (`0ed35ec`), a breaking release of the contract. `spec.lock` and `vendor/xitekit-spec` are re-pinned; the dashboard, page, table, table-data and common URL fixtures are vendored too. What changes for a backend:
+  - Redirects the renderer follows (save and auth answers, `page.redirectAfterSave`) and client action `url` must be a spec `localHref` (an app path). Bare `?query` / `#fragment` references and same-origin absolute URLs are no longer followed.
+  - Save endpoints must match the segment-wise `endpoint` rule (no `%`, no trailing `/`, never `/`); the update target is exactly `endpoint + "/" + encodeURIComponent(String(model.key))` and must be a `localHref` (D25). A string key with `/` or `\`, `.` or `..` is never put into a URL.
+  - `auth.*` preset forms always render in the `auth` layout (D18), which has no topbar.
+  - `props.errors` carries one string per key (D23); lists are still read.
+  - Notification `url` is `localHref` only (D21).
+  - Preset forms without `submit.label` use the D15 dictionary labels (`auth.register.submit`, `auth.profile.save`, ...) instead of `ui.action.submit`; new-password inputs without `label` use `ui.password.new`.
+
 ### Added
+
+- `dashboard` page kind (D14), registered by default: title or `ui.dashboard.title`, description, grid of `grid.cols` columns, `stat` widgets (D19 values formatted with the display locale, deltas with direction label and tone, safe links) and read-only `table` widgets, embedded or lazy. Lazy widgets load with a plain JSON `GET` under `/_xk/` with `X-Xitekit: 1`, check the URL (`safeWidgetUrl`) before any request and the answer shape (row keys included) after it, and show loading, error with retry, forbidden, not found and empty states. Each widget table keeps its own `table.id` (D17).
+- `createXitekit({ onSessionExpired })`: called when a plain-JSON call answers 401 or 419 (default `router.reload()`).
+- `X-Xitekit: 1` (D24), `Accept: application/json` and the XSRF token on every plain-JSON call the renderer makes (`xitekitHeaders`); the locale switch uses it.
+- Auth links (D21): `links.forgot` / `links.register` on `auth.*` presets, rendered only when present and a `navHref` (app path or `https://` without userinfo), navigation only.
+- URL helpers for the 0.3.0 rules: `safeLocalHref`, `safeNavHref`, `safeWidgetUrl`, `isSafeKey`, `computedTarget` (D25), `notificationHref` (D21).
+- Mock host: dashboard fixtures (`/dashboard/<name>`), whole Xitekit page fixtures (`/page/<name>`), lazy widget endpoints answering the `tableWidgetResponse` fixture, a states dashboard (`/mock/dashboard-states`), 400 for plain `/_xk/` requests without `X-Xitekit: 1`, the `auth` layout for `auth.*` presets, login → dashboard.
+- Tests: every valid dashboard fixture rendered, lazy widget success and failures, missing header, hostile widget URLs and row keys, D17 ids, and every invalid dashboard, page and auth-links fixture rendered without an unsafe request, link or echoed password.
+
+### Fixed
+
+- Page props outside the contract (`old`, `values`, a payload under another name) no longer fall through to the DOM as attributes.
+
+### Earlier in this release (R1.3a)
+
+#### Added
 
 - Pin `xitekit-spec` 0.2.0-alpha.0 (`8a5f6a1`) and vendor its TS types, i18n dictionaries and the fixtures the renderer uses into `vendor/xitekit-spec` (`npm run sync:spec`); `check:spec` also verifies the vendored copy byte for byte.
 - Page renderer: `createXitekit()` Vue plugin with `resolve()` for `createInertiaApp`, an explicit registry (`defineRegistry`), the `Xitekit` page that dispatches on `schema.kind`, and a visible error for unknown kinds or missing schemas.
@@ -14,7 +40,7 @@
 - `docs/inertia-compat.md`: what the pending check against `inertia-laravel-rust` 0.1.1 will cover.
 - Git installs build the library: a `prepare` script runs `vite build`, so `github:xitedev/xitekit-vue#<sha>` ships a usable `dist/`. README covers pinning, peers, `allowScripts`, `ui({ router: 'inertia' })` and the Tailwind `@source`.
 
-### Fixed
+#### Fixed
 
 - Security: save and auth redirects are followed only to same-origin app paths (`safeRedirect`); anything else (`//host`, `/\host`, `javascript:`, `data:`, other origins, control characters) is not followed and shows the form error alert. `window.location.assign` is no longer used.
 - Security: server links (menu, breadcrumbs, back, brand link and logo, topbar url actions, user avatar) are rendered only when they pass the spec `href` rules (`safeHref`); only an allowlist of plain input attributes from `field.attrs` is bound (`aria-*`, `data-*`, `inputmode`, `pattern`, `title`, `spellcheck`, `autocapitalize`, `autocorrect`, `enterkeyhint`, `dir`, `lang`, `tabindex`, `accept`; compared case-insensitively). Handlers, `style`, the attributes the renderer binds itself and the Nuxt UI component props (`as`, `model-modifiers`, `default-value`, ...) are dropped, so attrs can neither override the input bindings nor change the component (for example trim a password). A masked field gets no server attrs at all.
