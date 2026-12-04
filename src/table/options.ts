@@ -24,17 +24,21 @@ function choice(value: unknown): FilterChoice | undefined {
   if (!isRecord(value) || !Object.keys(value).every((key) => OPTION_KEYS.has(key)) || typeof value.label !== 'string') {
     return undefined
   }
+  if (value.disabled !== undefined && typeof value.disabled !== 'boolean') {
+    return undefined
+  }
   const raw = value.value
+  let text: string
   if (typeof raw === 'string') {
-    return { value: raw, label: value.label }
+    text = raw
+  } else if (typeof raw === 'number' && Number.isSafeInteger(raw)) {
+    text = String(raw)
+  } else if (typeof raw === 'boolean') {
+    text = raw ? '1' : '0'
+  } else {
+    return undefined
   }
-  if (typeof raw === 'number' && Number.isSafeInteger(raw)) {
-    return { value: String(raw), label: value.label }
-  }
-  if (typeof raw === 'boolean') {
-    return { value: raw ? '1' : '0', label: value.label }
-  }
-  return undefined
+  return value.disabled === true ? { value: text, label: value.label, disabled: true } : { value: text, label: value.label }
 }
 
 /**

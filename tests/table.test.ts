@@ -166,6 +166,20 @@ describe('table controls (what the client may send)', () => {
     expect(Object.keys(controls.sortKeys)).toEqual(['id', 'name', 'status', 'createdAt'])
   })
 
+  it('keeps option.disabled on declared choices', () => {
+    const table = richTable()
+    ;(table.filters![0] as { options: unknown[] }).options = [
+      { value: 'draft', label: 'Draft' },
+      { value: 'archived', label: 'Archived', disabled: true },
+      { value: 'published', label: 'Published', disabled: false },
+    ]
+    expect(tableControls(table).filters[0]!.choices).toEqual([
+      { value: 'draft', label: 'Draft' },
+      { value: 'archived', label: 'Archived', disabled: true },
+      { value: 'published', label: 'Published' },
+    ])
+  })
+
   it('drops sort keys outside sort.allowed, malformed filters and duplicate names', () => {
     const table = richTable()
     table.sort!.allowed = ['name']
@@ -359,6 +373,27 @@ describe('lazy widget and options targets (D25)', () => {
     expect(optionsTarget('/_xk/table/admin.items', 'brand_id', { limit: 0, cursor: '' })).toBe('/_xk/table/admin.items/options/brand_id')
   })
 
+  it('cuts the options search at 255 code points, never inside a surrogate pair', () => {
+    const emoji = '\u{1F600}'
+    // 128 emoji are 256 UTF-16 code units but 128 code points: kept whole.
+    expect(optionsTarget('/_xk/table/items', 'brand_id', { search: emoji.repeat(128) })).toBe(
+      `/_xk/table/items/options/brand_id?search=${encodeURIComponent(emoji).repeat(128)}`,
+    )
+    // 254 letters and two emoji: the cut falls after the first emoji (255
+    // code points), where a cut by code units would split it in half.
+    expect(optionsTarget('/_xk/table/items', 'brand_id', { search: `${'a'.repeat(254)}${emoji}${emoji}` })).toBe(
+      `/_xk/table/items/options/brand_id?search=${'a'.repeat(254)}${encodeURIComponent(emoji)}`,
+    )
+  })
+
+  it.each(['\uD800', 'a\uDFFFb', `x${'\uD83D'}`])('refuses a value with a lone surrogate (%j) instead of throwing', (value) => {
+    expect(encodePairs([['search', value]])).toBeUndefined()
+    expect(tableVisitTarget('/items', [['search', value]])).toBeUndefined()
+    expect(widgetQueryTarget('/_xk/dashboard/sales/widgets/top', [['filter[code]', value]])).toBeUndefined()
+    expect(optionsTarget('/_xk/table/items', 'brand_id', { search: value })).toBeUndefined()
+    expect(optionsTarget('/_xk/table/items', 'brand_id', { cursor: value })).toBeUndefined()
+  })
+
   it.each([
     ['/', 'brand_id'],
     ['/_xk/table/items/', 'brand_id'],
@@ -437,6 +472,20 @@ describe('async filter options', () => {
     expect(await loadFilterOptions('/_xk/table/items', 'brand_id')).toEqual({ state: 'error', reason: 'invalid' })
     vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('offline'))))
     expect(await loadFilterOptions('/_xk/table/items', 'brand_id')).toEqual({ state: 'error', reason: 'network' })
+  })
+
+  it('keeps option.disabled, and refuses an answer with a non-boolean disabled', () => {
+    expect(
+      readOptionsResponse({ items: [{ value: 1, label: 'Acme' }, { value: 2, label: 'Old Brand', disabled: true }, { value: 3, label: 'C', disabled: false }], hasMore: false }),
+    ).toEqual({
+      items: [
+        { value: '1', label: 'Acme' },
+        { value: '2', label: 'Old Brand', disabled: true },
+        { value: '3', label: 'C' },
+      ],
+      hasMore: false,
+    })
+    expect(readOptionsResponse({ items: [{ value: 1, label: 'A', disabled: 'yes' }], hasMore: false })).toBeUndefined()
   })
 
   it('reads every valid options fixture', () => {
@@ -751,6 +800,98 @@ describe('table page requests (Inertia partial visits of the page URL)', () => {
     option!.click()
     await flush(15)
     expect(requestUrls()).toEqual(['/items?filter[brand_id]=2'])
+  })
+
+  it('shows a disabled declared option that cannot be picked', async () => {
+    const table = richTable()
+    ;(table.filters![0] as { options: unknown[] }).options = [
+      { value: 'draft', label: 'Draft' },
+      { value: 'archived', label: 'Archived', disabled: true },
+    ]
+    await renderTable(table, data(['A']))
+    root().querySelector<HTMLButtonElement>('[data-xk-filter="status"] button')!.click()
+    await flush(10)
+    const option = [...document.body.querySelectorAll<HTMLElement>('[role="option"]')].find((element) => element.textContent?.includes('Archived'))
+    expect(option).toBeDefined()
+    expect(option!.hasAttribute('data-disabled')).toBe(true)
+    option!.click()
+    await flush(15)
+    expect(requestUrls()).toEqual([])
+  })
+
+  it('shows a disabled async option that cannot be picked', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ items: [{ value: 1, label: 'Acme' }, { value: 9, label: 'Old Brand', disabled: true }], hasMore: false }), { status: 200 })),
+    )
+    await renderTable(richTable(), data(['A']))
+    root().querySelector<HTMLButtonElement>('[data-xk-filter="brand_id"] button')!.click()
+    await flush(15)
+    const option = [...document.body.querySelectorAll<HTMLElement>('[role="option"]')].find((element) => element.textContent?.includes('Old Brand'))
+    expect(option).toBeDefined()
+    expect(option!.hasAttribute('data-disabled')).toBe(true)
+    option!.click()
+    await flush(15)
+    expect(requestUrls()).toEqual([])
+  })
+
+  it('loads async options again on reopen after a failed load', async () => {
+    let fail = true
+    const calls: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        calls.push(String(input))
+        return fail ? new Response('{}', { status: 500 }) : new Response(JSON.stringify(fixture('options/valid/page.json')), { status: 200 })
+      }),
+    )
+    await renderTable(richTable(), data(['A']))
+    const trigger = root().querySelector<HTMLButtonElement>('[data-xk-filter="brand_id"] button')!
+    trigger.click()
+    await flush(15)
+    expect(calls).toHaveLength(1)
+    expect(document.body.querySelector('[data-slot="empty"]')?.textContent).toBe('Something went wrong')
+    // Close, then open again: the failed load is tried again.
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flush(10)
+    fail = false
+    trigger.click()
+    await flush(15)
+    expect(calls).toHaveLength(2)
+    expect([...document.body.querySelectorAll('[role="option"]')].map((element) => element.textContent?.trim())).toContain('Acme Parts')
+  })
+
+  it('stops the spinner and requests nothing for an options search with a lone surrogate', async () => {
+    const calls: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        calls.push(String(input))
+        return new Response(JSON.stringify(fixture('options/valid/page.json')), { status: 200 })
+      }),
+    )
+    await renderTable(richTable(), data(['A']))
+    root().querySelector<HTMLButtonElement>('[data-xk-filter="brand_id"] button')!.click()
+    await flush(15)
+    expect(calls).toHaveLength(1)
+    const search = document.body.querySelector<HTMLInputElement>('input[placeholder="Search…"], [role="combobox"] input, input[aria-autocomplete]')
+    expect(search).not.toBeNull()
+    search!.value = 'a\uD800'
+    search!.dispatchEvent(new Event('input', { bubbles: true }))
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    await flush(10)
+    expect(calls).toHaveLength(1)
+    expect(root().querySelector('[data-xk-filter="brand_id"] .animate-spin')).toBeNull()
+    expect(mounted!.errors).toEqual([])
+  })
+
+  it('refuses a table search with a lone surrogate: nothing is sent, no exception', async () => {
+    await renderTable(richTable(), data(['Alpha']))
+    await submitSearch('a\uD800')
+    expect(server!.sent).toEqual([])
+    expect(root().querySelector('[data-xk="table-failure"]')?.getAttribute('data-xk-reason')).toBe('refused')
+    expect(root().textContent).toContain('Alpha')
+    expect(mounted!.errors).toEqual([])
   })
 
   it('clears the filters a filter lists in resetOnChange, and all filters at once', async () => {

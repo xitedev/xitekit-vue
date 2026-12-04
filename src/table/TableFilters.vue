@@ -127,14 +127,21 @@ async function loadChoices(control: FilterControl): Promise<void> {
         seen[item.value] = item.label
       }
     } else {
+      // Nothing loaded: the next open tries again.
       failed[control.name] = true
-      loaded[control.name] = []
+      delete loaded[control.name]
       if (result.state === 'expired') {
         options.onSessionExpired(result.status)
       }
     }
   } catch {
-    // Aborted by a newer search or by unmount.
+    // Aborted by a newer search or by unmount; anything else is a failure
+    // and must not leave the spinner running.
+    if (!controller.signal.aborted) {
+      loading[control.name] = false
+      failed[control.name] = true
+      delete loaded[control.name]
+    }
   }
 }
 
@@ -147,8 +154,9 @@ function onSearchTerm(control: FilterControl, term: string): void {
   )
 }
 
+/** Opening loads the choices once; after a failure, every open tries again. */
 function onOpen(control: FilterControl, open: boolean): void {
-  if (open && control.type === 'async_select' && loaded[control.name] === undefined) {
+  if (open && control.type === 'async_select' && (loaded[control.name] === undefined || failed[control.name] === true)) {
     void loadChoices(control)
   }
 }

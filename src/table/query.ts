@@ -54,6 +54,8 @@ export type FilterShape = 'scalar' | 'list' | 'range'
 export interface FilterChoice {
   value: string
   label: string
+  /** `option.disabled`: shown, but cannot be picked. */
+  disabled?: boolean
 }
 
 /** A filter the client offers: a declared, well-formed filter of an unmasked column. */
@@ -194,7 +196,7 @@ function filterControl(filter: unknown, table: Table, masked: Set<string>, yesNo
   for (const option of Array.isArray(filter.options) ? filter.options : []) {
     const value = isRecord(option) ? choiceValue(option.value) : undefined
     if (value !== undefined && typeof option.label === 'string' && !choices.some((choice) => choice.value === value)) {
-      choices.push({ value, label: option.label })
+      choices.push(option.disabled === true ? { value, label: option.label, disabled: true } : { value, label: option.label })
     }
   }
   if (type === 'boolean' && choices.length === 0) {
@@ -507,9 +509,17 @@ export function queryPairs(query: TableQuery, controls: TableControls): [string,
  * `name=value&...`: values percent-encoded with `encodeURIComponent`; names
  * keep their brackets literal (`filter[status]`, as in §8.1). Names come from
  * `queryPairs` only (spec names and paths), so they need no encoding.
+ * `undefined` when a value cannot be encoded (a lone UTF-16 surrogate): the
+ * request is refused.
  */
-export function encodePairs(pairs: readonly (readonly [string, string])[]): string {
-  return pairs.map(([name, value]) => `${name}=${encodeURIComponent(value)}`).join('&')
+export function encodePairs(pairs: readonly (readonly [string, string])[]): string | undefined {
+  try {
+    return pairs.map(([name, value]) => `${name}=${encodeURIComponent(value)}`).join('&')
+  } catch {
+    // A lone UTF-16 surrogate cannot be encoded (URIError): refuse the
+    // request rather than throw out of a control handler.
+    return undefined
+  }
 }
 
 const TABLE_PARAMS = new Set(['page', 'perPage', 'sort', 'search', 'strict', 'filter'])
@@ -546,7 +556,11 @@ export function tableVisitTarget(pageUrl: unknown, pairs: readonly (readonly [st
   const kept = search
     .split('&')
     .filter((part) => part !== '' && !isTableParam(part.split('=')[0] ?? ''))
-  const query = [...kept, encodePairs(pairs)].filter((part) => part !== '').join('&')
+  const encoded = encodePairs(pairs)
+  if (encoded === undefined) {
+    return undefined
+  }
+  const query = [...kept, encoded].filter((part) => part !== '').join('&')
   return safeLocalHref(query === '' ? path : `${path}?${query}`)
 }
 
@@ -560,7 +574,21 @@ export function widgetQueryTarget(url: unknown, pairs: readonly (readonly [strin
   if (base === undefined) {
     return undefined
   }
-  return pairs.length === 0 ? base : safeLocalHref(`${base}?${encodePairs(pairs)}`)
+  return withQuery(base, pairs)
+}
+
+/** `base?query`, checked as a whole; `base` alone without pairs; `undefined` when refused. */
+function withQuery(base: string, pairs: readonly (readonly [string, string])[]): string | undefined {
+  if (pairs.length === 0) {
+    return base
+  }
+  const encoded = encodePairs(pairs)
+  return encoded === undefined ? undefined : safeLocalHref(`${base}?${encoded}`)
+}
+
+/** At most `max` Unicode code points of `value` (JSON Schema `maxLength` counts code points). */
+export function codePoints(value: string, max: number): string {
+  return Array.from(value).slice(0, max).join('')
 }
 
 /** Request of `GET {endpoint}/options/{name}` (`options.schema.json#/$defs/request`). */
@@ -586,7 +614,7 @@ export function optionsTarget(endpoint: unknown, name: unknown, request: Options
   }
   const pairs: [string, string][] = []
   if (typeof request.search === 'string' && request.search !== '') {
-    pairs.push(['search', request.search.slice(0, 255)])
+    pairs.push(['search', codePoints(request.search, 255)])
   }
   if (typeof request.limit === 'number' && Number.isInteger(request.limit) && request.limit >= 1 && request.limit <= 100) {
     pairs.push(['limit', String(request.limit)])
@@ -594,6 +622,6 @@ export function optionsTarget(endpoint: unknown, name: unknown, request: Options
   if (typeof request.cursor === 'string' && request.cursor !== '' && request.cursor.length <= 512) {
     pairs.push(['cursor', request.cursor])
   }
-  return pairs.length === 0 ? base : safeLocalHref(`${base}?${encodePairs(pairs)}`)
+  return withQuery(base, pairs)
 }
 
