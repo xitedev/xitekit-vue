@@ -67,6 +67,9 @@ describe('safeRedirect', () => {
     ['https://app.example/admin?x=1#y', '/admin?x=1#y'],
     ['/login?next=%2Fadmin%2Fitems', '/login?next=%2Fadmin%2Fitems'],
     ['/admin#a%2Fb', '/admin#a%2Fb'],
+    // Whitespace is refused in the path only: a query or fragment keeps it.
+    ['/search?q=a b', '/search?q=a b'],
+    ['/a%20b', '/a%20b'],
   ])('follows %j as %j', (href, target) => {
     expect(safeRedirect(href, ORIGIN)).toBe(target)
   })
@@ -92,6 +95,13 @@ describe('safeRedirect', () => {
     'https://app.example/a/%252e%252e/admin',
     'mailto:help@example.com',
     'tel:+15550100',
+    '/a b',
+    '/ /evil.example',
+    '/admin /x?y=1',
+    '/a\u00a0b',
+    '/a\u2028b',
+    '/a\u3000b',
+    'https://app.example/a b',
   ])('rejects %j', (href) => {
     expect(safeRedirect(href, ORIGIN)).toBeUndefined()
   })

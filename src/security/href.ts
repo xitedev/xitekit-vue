@@ -78,9 +78,11 @@ function currentOrigin(): string | undefined {
  * `http(s)` URLs whose origin equals `origin` (the page origin by default),
  * which are reduced to their path, query and fragment. Everything else is
  * rejected: other origins, `//host`, `/\host`, `mailto:`, `tel:`, script and
- * data schemes, control characters and backslashes, and a path (not the query
- * or fragment, where `?next=%2Fadmin` is common) with a percent-encoded dot,
- * slash, backslash or control character, also double-encoded.
+ * data schemes, control characters and backslashes, whitespace anywhere in
+ * the path (`/a b`, `/ /x`; the URL parser would encode it, but a same-origin
+ * path never needs it raw), and a path (not the query or fragment, where
+ * `?next=%2Fadmin` is common) with a percent-encoded dot, slash, backslash or
+ * control character, also double-encoded.
  */
 export function safeRedirect(value: unknown, origin: string | undefined = currentOrigin()): string | undefined {
   const href = safeHref(value)
@@ -100,7 +102,14 @@ export function safeRedirect(value: unknown, origin: string | undefined = curren
   if (url.origin !== base.origin || url.pathname.startsWith('//')) {
     return undefined
   }
-  const path = isExternalHref(href) ? url.pathname : (href.split(/[?#]/)[0] ?? '')
+  // The raw href up to its query or fragment: the path as the server sent it
+  // (scheme and host included for an absolute URL, where whitespace is just
+  // as wrong).
+  const rawPath = href.split(/[?#]/)[0] ?? ''
+  if (/\s/.test(rawPath)) {
+    return undefined
+  }
+  const path = isExternalHref(href) ? url.pathname : rawPath
   if (ENCODED_SEPARATOR.test(path) || ENCODED_SEPARATOR.test(url.pathname)) {
     return undefined
   }
