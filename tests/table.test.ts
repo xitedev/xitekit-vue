@@ -837,7 +837,7 @@ describe('table page failures', () => {
 
   it('sends nothing when the page URL is not a localHref', async () => {
     server = installInertiaServer()
-    mounted = await mount(XitekitPage, { schema: richTable(), xk: app, errors: {}, data: data(['A']) }, createXitekit(), '//evil.example/items')
+    mounted = await mount(XitekitPage, { schema: richTable(), xk: app, errors: {}, data: data(['A']) }, createXitekit(), '/admin/%2e%2e/items')
     await submitSearch('x')
     expect(server.requests).toEqual([])
     expect(root().querySelector('[data-xk="table-failure"]')?.getAttribute('data-xk-reason')).toBe('refused')

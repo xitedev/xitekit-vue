@@ -38,7 +38,7 @@ function table(path: string): MockTable {
 function data(path: string, url = path): Data {
   const answer = answerTable(table(path), url)
   expect(answer.status).toBe(200)
-  return (answer as { data: Data }).data
+  return (answer as unknown as { data: Data }).data
 }
 
 function names(result: Data): string[] {
