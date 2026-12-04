@@ -81,6 +81,13 @@ describe('XitekitPage with spec fixtures', () => {
     expect(page.root.querySelector('[data-xk="unknown-kind"]')?.getAttribute('data-xk-kind')).toBe('table')
   })
 
+  it('shows an error, and nothing that could submit, for a form payload without fields', async () => {
+    const page = await render({ schema: fixture('table/invalid/form-kind.json'), xk: guest })
+    expect(page.errors).toEqual([])
+    expect(page.root.querySelector('[data-xk="form-invalid"]')).not.toBeNull()
+    expect(page.root.querySelector('form, [data-xk="submit"], button[type="submit"]')).toBeNull()
+  })
+
   it('renders kinds from an explicit registry', async () => {
     const Report = defineComponent({
       props: { schema: { type: Object, required: true } },

@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import UAlert from '@nuxt/ui/components/Alert.vue'
 import UButton from '@nuxt/ui/components/Button.vue'
 import UCard from '@nuxt/ui/components/Card.vue'
 import { computed, ref, toRef } from 'vue'
 import { usePageHeadingTag, useXitekitI18n } from '../context'
 import XitekitDialog from '../overlays/XitekitDialog.vue'
-import type { Form } from '../spec'
+import { isFormSchema, type Form } from '../spec'
 import AuthLinks from './AuthLinks.vue'
 import FormBody from './FormBody.vue'
 import { formTitle, submitLabel } from './model'
@@ -13,7 +14,8 @@ import { useSchemaForm } from './useSchemaForm'
 /**
  * Page component for `kind: "form"`. `mode: "page"` renders the form in a
  * card; `mode: "modal"` renders it in a XitekitDialog (modal or drawer),
- * opened on load, with a button to reopen it.
+ * opened on load, with a button to reopen it. A payload that is not a form
+ * (no `fields` list) shows `ui.state.error` and nothing that could submit.
  */
 const props = defineProps<{
   schema: Form
@@ -21,7 +23,12 @@ const props = defineProps<{
 }>()
 
 const { t, translator } = useXitekitI18n()
-const schema = toRef(props, 'schema')
+const valid = computed(() => isFormSchema(props.schema))
+// An invalid payload never reaches the form logic: it gets an empty,
+// unsavable form, and the template shows an error instead.
+const schema = computed<Form>(() =>
+  valid.value ? props.schema : ({ $v: 1, kind: 'form', id: 'invalid', mode: 'page', endpoint: '/invalid', fields: [], can: { save: false } } as unknown as Form),
+)
 const form = useSchemaForm(
   schema,
   toRef(props, 'errors'),
@@ -48,8 +55,17 @@ const headingTag = usePageHeadingTag()
 </script>
 
 <template>
+  <UAlert
+    v-if="!valid"
+    color="error"
+    variant="subtle"
+    icon="i-lucide-triangle-alert"
+    :title="t('ui.state.error')"
+    role="alert"
+    data-xk="form-invalid"
+  />
   <UCard
-    v-if="schema.mode === 'page'"
+    v-else-if="schema.mode === 'page'"
     :data-xk-mode="schema.mode"
     :data-xk-preset="schema.preset"
   >
