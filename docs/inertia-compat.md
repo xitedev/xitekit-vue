@@ -238,7 +238,16 @@ shown, nothing on the client hides one.
   display-link rule. On a lazy widget, `features` (D14) turn on search,
   sort, filters and pagination (only a flag that is exactly `true` counts);
   the query goes to `GET {url}?{query}` and the rows stay on screen while
-  it loads. Embedded widgets enable no control (the spec lets them enable
+  it loads. When that query reload fails, the rows and controls stay and
+  the failure shows above them, as on a table page: a 422 shows its
+  messages (`normalizeErrors` of the body, no retry: the same query gets
+  the same answer); a URL that fails the check (an over-long term, a value
+  that cannot be encoded) is not sent and shows a refusal without retry;
+  5xx, 400, a network error, a bad body and 401/419 (which also call
+  `onSessionExpired`) show `ui.state.error` with a retry of that request.
+  The controls go back to the rows on screen, so the query that failed can
+  be changed. 403 and 404 replace the widget as on the first load.
+  Embedded widgets enable no control (the spec lets them enable
   selection only, which is not built yet). Each widget exposes its own
   `table.id` as `data-xk-table-id` (D17).
 - **Lazy widgets** load after the page renders: `GET {url}`, same-origin,
@@ -279,6 +288,15 @@ router.get(target, {}, { only: ['data'], preserveState: true, preserveScroll: tr
   after it cleaned the query), never the client's guess; a new `data` prop
   (the partial reload's answer, back/forward, a full reload) replaces it and
   clears earlier failures. `meta.ignored` is not shown yet.
+- **Rapid changes.** While a visit (or a lazy widget reload) is on its
+  way, its query is the base of the next change: Inertia cancels the
+  earlier visit when the next one starts (a widget aborts its fetch), so
+  the next one carries everything changed so far (two filters picked in a
+  row, a sort then a page). A search term typed but not yet sent (the
+  400 ms debounce) goes with any other change, and its debounce is dropped.
+  Text typed while a visit is on its way stays when that visit's answer
+  arrives, and is searched after the pause. The base goes back to
+  `data.meta` when the answer arrives or the visit fails.
 - **Answers.** The partial page with `props.data`. A 422 whose body has
   errors (`filter.status`, `filter.created.from`) shows the messages above
   the table and keeps the rows; `props.errors` of the page are shown the
@@ -292,7 +310,12 @@ router.get(target, {}, { only: ['data'], preserveState: true, preserveScroll: tr
   `GET {endpoint}/options/{name}?search=&limit=25`, plain JSON with
   `X-Xitekit: 1`, `redirect: "error"`. The answer must be exactly
   `{items, hasMore, cursor?}` with a label and a string, integer or boolean
-  value per item, or the whole answer is refused.
+  value per item, or the whole answer is refused. The option search is cut
+  at 255 code points. A failed load shows `ui.state.error` in the menu and
+  loads again the next time the menu opens. `option.disabled` choices
+  (declared or loaded) are shown but cannot be picked.
+- **Encoding.** A value that cannot be percent-encoded (a lone UTF-16
+  surrogate) refuses the whole URL: nothing is sent.
 
 ## Auth layout (D18)
 
