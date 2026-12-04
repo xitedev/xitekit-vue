@@ -3,7 +3,7 @@ import UAlert from '@nuxt/ui/components/Alert.vue'
 import UButton from '@nuxt/ui/components/Button.vue'
 import UCard from '@nuxt/ui/components/Card.vue'
 import USkeleton from '@nuxt/ui/components/Skeleton.vue'
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import { computed, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
 import { useXitekit, useXitekitI18n } from '../context'
 import type { Table, TableData } from '../spec'
 import { loadTableWidget, type LazyWidgetResult } from './lazy'
@@ -17,6 +17,13 @@ import ReadonlyTable from './ReadonlyTable.vue'
  * not found and empty states are shown in place of the widget; one failing
  * widget never blanks the page. The widget's table has its own `table.id`
  * (D17), exposed as `data-xk-table-id`.
+ *
+ * The widget stays mounted across preserve-state visits to the same
+ * dashboard (`router.reload()`, polling), so it follows `view`: an embedded
+ * table shows the new `table`/`data` at once (no request); a lazy widget
+ * loads again only when its `url` changes. An unchanged URL is never fetched
+ * again on its own: after a 401/419 the default session handling reloads the
+ * page, and a refetch would loop. A user retry is offered instead.
  */
 const props = defineProps<{
   view: Extract<WidgetView, { type: 'table' }>
@@ -42,7 +49,6 @@ function initial(): State {
 }
 
 const state = shallowRef<State>(initial())
-const loads = ref(0)
 let controller: AbortController | undefined
 
 async function load(): Promise<void> {
@@ -53,7 +59,6 @@ async function load(): Promise<void> {
   const current = new AbortController()
   controller = current
   state.value = { state: 'loading' }
-  loads.value += 1
   try {
     const result = await loadTableWidget(props.view.url, { signal: current.signal })
     if (current.signal.aborted) {
@@ -71,6 +76,21 @@ async function load(): Promise<void> {
 onMounted(() => {
   void load()
 })
+
+watch(
+  () => props.view,
+  (view, previous) => {
+    if (view.source === 'lazy') {
+      if (previous?.source !== 'lazy' || previous.url !== view.url) {
+        void load()
+      }
+      return
+    }
+    controller?.abort()
+    controller = undefined
+    state.value = initial()
+  },
+)
 
 onBeforeUnmount(() => {
   controller?.abort()
@@ -97,7 +117,12 @@ const message = computed(() => {
   }
 })
 
-const canRetry = computed(() => state.value.state === 'error' && state.value.retry && props.view.source === 'lazy')
+// A user retry after 401/419 is not a loop: it runs once per click.
+const canRetry = computed(
+  () =>
+    props.view.source === 'lazy' &&
+    ((state.value.state === 'error' && state.value.retry) || state.value.state === 'expired'),
+)
 </script>
 
 <template>

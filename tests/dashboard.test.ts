@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { router } from '@inertiajs/vue3'
 import { useToast } from '@nuxt/ui/composables/useToast'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -17,6 +18,7 @@ import {
   type Xitekit,
 } from '../src/index.ts'
 import { dictionary, fixture, fixtureDir } from './helpers/fixtures.ts'
+import { installInertiaServer, type StubServer } from './helpers/inertia-server.ts'
 import { flush, mount, type Mounted } from './helpers/mount.ts'
 
 const en = dictionary('en')
@@ -512,5 +514,102 @@ describe('lazy table widgets in the page', () => {
     const page = await render(fixture('dashboard/valid/lazy-table-features.json'))
     const widget = page.root.querySelector('[data-xk-widget="top-products"]')
     expect(widget?.querySelector('input[type="checkbox"], [role="checkbox"], input[type="search"]')).toBeNull()
+  })
+})
+
+describe('table widgets follow new props on a preserve-state visit', () => {
+  // The kind component and the widgets stay mounted when Inertia answers a
+  // reload of the same dashboard; the widget must show the new payload.
+  let server: StubServer
+  let schema: Dashboard
+
+  async function renderAt(initial: Dashboard, xitekit: Xitekit = createXitekit()): Promise<Mounted> {
+    server = installInertiaServer()
+    schema = initial
+    server.route('GET', '/admin', () => ({ page: { component: 'Test', url: '/admin', props: { schema, xk: app } } }))
+    mounted = await mount(XitekitPage, { schema, xk: app, errors: {} }, xitekit, '/admin')
+    await flush(10)
+    return mounted
+  }
+
+  async function reloadWith(next: Dashboard): Promise<void> {
+    schema = next
+    router.reload()
+    await flush(20)
+  }
+
+  function widget(): Element | null {
+    return mounted!.root.querySelector('[data-xk="table-widget"]')
+  }
+
+  afterEach(() => {
+    server?.restore()
+  })
+
+  it('shows new embedded data without a request, in the same widget', async () => {
+    const calls = stubFetch(() => json(200, response))
+    const overview = fixture<Dashboard>('dashboard/valid/overview.json')
+    await renderAt(overview)
+    const before = widget()
+    expect(before?.textContent).toContain('ORD-0042')
+    const next = structuredClone(overview)
+    const table = next.widgets.find((entry) => entry.type === 'table') as unknown as {
+      data: { rows: { cells: Record<string, Record<string, unknown>> }[] }
+    }
+    table.data.rows[0]!.cells.number = { v: 'ORD-9001' }
+    table.data.rows[0]!.cells.total = { masked: true, v: '•••' }
+    await reloadWith(next)
+    expect(server.requests.map((request) => request.method)).toEqual(['GET'])
+    expect(widget()).toBe(before)
+    expect(widget()?.textContent).toContain('ORD-9001')
+    expect(widget()?.textContent).not.toContain('ORD-0042')
+    expect(widget()?.textContent).not.toContain('$120.00')
+    expect(calls).toEqual([])
+  })
+
+  it('loads a lazy widget again when its url changes', async () => {
+    const OTHER_URL = '/_xk/dashboard/admin.sales/widgets/other'
+    const other = structuredClone(response) as { data: { rows: { cells: Record<string, unknown> }[] } }
+    other.data.rows[0]!.cells.number = { v: 'ORD-7777' }
+    const calls = stubFetch((url) => json(200, url === OTHER_URL ? other : response))
+    await renderAt(lazyDashboard(LAZY_URL))
+    const before = widget()
+    expect(before?.textContent).toContain('ORD-0042')
+    await reloadWith(lazyDashboard(OTHER_URL))
+    expect(widget()).toBe(before)
+    expect(calls.map((call) => call.url)).toEqual([LAZY_URL, OTHER_URL])
+    expect(widget()?.getAttribute('data-xk-state')).toBe('ready')
+    expect(widget()?.textContent).toContain('ORD-7777')
+  })
+
+  it('does not fetch an unchanged lazy url again', async () => {
+    const calls = stubFetch(() => json(200, response))
+    await renderAt(lazyDashboard(LAZY_URL))
+    const before = widget()
+    await reloadWith(lazyDashboard(LAZY_URL))
+    await reloadWith(lazyDashboard(LAZY_URL))
+    expect(widget()).toBe(before)
+    expect(calls).toHaveLength(1)
+    expect(widget()?.getAttribute('data-xk-state')).toBe('ready')
+  })
+
+  it.each([401, 419])('does not loop after HTTP %i: the reload keeps the widget expired, retry loads it again', async (status) => {
+    let answer = status
+    const calls = stubFetch(() => json(answer, answer === 200 ? response : {}))
+    // The default session-expiry handling: reload the current page.
+    const onSessionExpired = vi.fn(() => router.reload())
+    await renderAt(lazyDashboard(LAZY_URL), createXitekit({ onSessionExpired }))
+    await flush(20)
+    expect(server.requests.length).toBeGreaterThanOrEqual(1)
+    expect(calls).toHaveLength(1)
+    expect(onSessionExpired).toHaveBeenCalledOnce()
+    expect(widget()?.getAttribute('data-xk-state')).toBe('expired')
+    const retry = mounted!.root.querySelector<HTMLButtonElement>('[data-xk="widget-retry"]')
+    expect(retry).not.toBeNull()
+    answer = 200
+    retry!.click()
+    await flush(10)
+    expect(calls).toHaveLength(2)
+    expect(widget()?.getAttribute('data-xk-state')).toBe('ready')
   })
 })
