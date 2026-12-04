@@ -170,6 +170,30 @@ describe('layouts', () => {
     expect(mounted.root.querySelector('[data-xk-layout]')?.getAttribute('data-xk-layout')).toBe('error')
     expect(mounted.root.textContent).toContain('404')
     expect(mounted.root.textContent).toContain(dictionary('en')['ui.state.not_found'])
+    // One <main> landmark, the Nuxt UI "Back to home" link to /, and a document title.
+    expect(mounted.root.querySelectorAll('main').length).toBe(1)
+    const home = mounted.root.querySelector('[data-xk="error-page"] a[href="/"]')
+    expect(home?.textContent).toContain('Back to home')
+    await flush()
+    expect(document.title).toContain(dictionary('en')['ui.state.not_found'])
+  })
+
+  it('has one <h1> and one navigation landmark in the app layout', async () => {
+    const page = await render({ schema: fixture('auth/valid/profile-password.json'), xk: app })
+    expectClean(page)
+    expect(page.root.querySelectorAll('h1').length).toBe(1)
+    expect(page.root.querySelector('[data-xk-mode] h2')?.textContent).toBe(dictionary('en')['auth.profile.password'])
+    const navs = [...page.root.querySelectorAll('nav')].filter((nav) => nav.querySelector('[data-xk="menu"]') || nav.matches('[data-xk="menu"]'))
+    expect(navs.length).toBe(1)
+    expect(navs[0]?.getAttribute('aria-label')).toBe(dictionary('en')['ui.a11y.main_navigation'])
+  })
+
+  it('makes the inputs readonly when the form cannot be saved', async () => {
+    const schema = fixture<Form>('auth/valid/login.json')
+    const page = await render({ schema: { ...schema, can: { save: false } }, xk: guest })
+    expect(page.root.querySelector('[data-xk="submit"]')).toBeNull()
+    expect(page.root.querySelector('input[name="email"]')?.hasAttribute('readonly')).toBe(true)
+    expect((page.root.querySelector('[data-xk-field="remember"] button') as HTMLButtonElement | null)?.disabled).toBe(true)
   })
 })
 

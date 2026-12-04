@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Head } from '@inertiajs/vue3'
 import UError from '@nuxt/ui/components/Error.vue'
 import { computed } from 'vue'
 import { readSharedProps } from '../spec'
@@ -26,13 +27,15 @@ const shared = computed(() => readSharedProps(props.xk))
     :shared="shared"
   >
     <ErrorMessage
-      v-slot="{ statusMessage, home }"
+      v-slot="{ statusMessage }"
       :status="props.status ?? 500"
       :message="message"
     >
+      <Head :title="statusMessage" />
+      <!-- The clear button keeps Nuxt UI's localized "Back to home" label. -->
       <UError
         :error="{ statusCode: props.status ?? 500, statusMessage, message: message ?? '' }"
-        :clear="{ label: home, to: '/' }"
+        :clear="{ to: '/' }"
         redirect="/"
         class="min-h-0"
         data-xk="error-page"

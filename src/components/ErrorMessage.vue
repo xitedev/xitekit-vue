@@ -25,8 +25,5 @@ const statusMessage = computed(() => {
 </script>
 
 <template>
-  <slot
-    :status-message="statusMessage"
-    :home="t('ui.action.back')"
-  />
+  <slot :status-message="statusMessage" />
 </template>

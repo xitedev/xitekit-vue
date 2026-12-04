@@ -49,7 +49,8 @@ const SPANS: Record<number, string> = {
 
 const fields = computed(() =>
   props.schema.fields.filter(isRendered).map((field: Field) => ({
-    field,
+    // Without `can.save` nothing can be saved, so nothing is editable either.
+    field: readonly.value ? ({ ...field, readonly: true } as Field) : field,
     component: resolveField(registry, field.type) ?? UnsupportedField,
     label: fieldLabel(field, translator.value),
     span: SPANS[field.size ?? 12] ?? SPANS[12],

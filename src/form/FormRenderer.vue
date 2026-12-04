@@ -2,7 +2,7 @@
 import UButton from '@nuxt/ui/components/Button.vue'
 import UCard from '@nuxt/ui/components/Card.vue'
 import { computed, ref, toRef } from 'vue'
-import { useXitekitI18n } from '../context'
+import { usePageHeadingTag, useXitekitI18n } from '../context'
 import XitekitDialog from '../overlays/XitekitDialog.vue'
 import type { Form } from '../spec'
 import FormBody from './FormBody.vue'
@@ -31,6 +31,8 @@ const description = computed(() => props.schema.description)
 const open = ref(true)
 const canSave = computed(() => props.schema.can?.save !== false)
 const formId = computed(() => `xk-form-${props.schema.id}`)
+// <h1>, or <h2> when the layout already shows the title as the <h1>.
+const headingTag = usePageHeadingTag()
 </script>
 
 <template>
@@ -43,12 +45,13 @@ const formId = computed(() => `xk-form-${props.schema.id}`)
       v-if="title || description"
       #header
     >
-      <h1
+      <component
+        :is="headingTag"
         v-if="title"
         class="text-lg font-semibold text-highlighted"
       >
         {{ title }}
-      </h1>
+      </component>
       <p
         v-if="description"
         class="mt-1 text-sm text-muted"
@@ -72,12 +75,13 @@ const formId = computed(() => `xk-form-${props.schema.id}`)
     :data-xk-mode="schema.mode"
   >
     <div class="flex items-center justify-between gap-4">
-      <h1
+      <component
+        :is="headingTag"
         v-if="title"
         class="text-lg font-semibold text-highlighted"
       >
         {{ title }}
-      </h1>
+      </component>
       <UButton
         :label="schema.model ? t('ui.action.edit') : t('ui.action.create')"
         :icon="schema.model ? 'i-lucide-pencil' : 'i-lucide-plus'"

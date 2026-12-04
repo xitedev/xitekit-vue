@@ -5,8 +5,8 @@ import UDashboardPanel from '@nuxt/ui/components/DashboardPanel.vue'
 import UDashboardSidebar from '@nuxt/ui/components/DashboardSidebar.vue'
 import UDashboardSidebarCollapse from '@nuxt/ui/components/DashboardSidebarCollapse.vue'
 import UNavigationMenu from '@nuxt/ui/components/NavigationMenu.vue'
-import { computed } from 'vue'
-import { usePageContext, useXitekitI18n } from '../context'
+import { computed, provide } from 'vue'
+import { LAYOUT_HEADING_KEY, usePageContext, useXitekitI18n } from '../context'
 import type { PageChrome } from '../spec'
 import { layoutFlags, navigationItems } from './chrome'
 import Brand from './parts/Brand.vue'
@@ -24,6 +24,8 @@ const { t } = useXitekitI18n()
 const layout = computed(() => shared.value?.layout)
 const flags = computed(() => layoutFlags(layout.value, shared.value?.locales?.length ?? 0))
 const navigation = computed(() => navigationItems(shared.value?.menu))
+// The navbar title is the page's <h1>; page content headings start at <h2>.
+provide(LAYOUT_HEADING_KEY, true)
 </script>
 
 <template>
@@ -45,16 +47,16 @@ const navigation = computed(() => navigationItems(shared.value?.menu))
         />
       </template>
       <template #default="{ collapsed }">
-        <nav :aria-label="t('ui.a11y.main_navigation')">
-          <UNavigationMenu
-            :items="navigation"
-            :collapsed="collapsed"
-            orientation="vertical"
-            tooltip
-            popover
-            data-xk="menu"
-          />
-        </nav>
+        <!-- UNavigationMenu renders the <nav> landmark itself. -->
+        <UNavigationMenu
+          :items="navigation"
+          :collapsed="collapsed"
+          :aria-label="t('ui.a11y.main_navigation')"
+          orientation="vertical"
+          tooltip
+          popover
+          data-xk="menu"
+        />
       </template>
       <template
         v-if="shared?.user"

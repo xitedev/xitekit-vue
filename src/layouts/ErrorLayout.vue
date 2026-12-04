@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import UMain from '@nuxt/ui/components/Main.vue'
 import type { PageChrome } from '../spec'
 import Controls from './parts/Controls.vue'
 
@@ -17,8 +16,9 @@ defineProps<{
     <div class="flex justify-end p-4">
       <Controls />
     </div>
-    <UMain class="flex flex-1 items-center justify-center px-4">
+    <!-- Not UMain: UError renders the <main> landmark itself. -->
+    <div class="flex flex-1 items-center justify-center px-4">
       <slot />
-    </UMain>
+    </div>
   </div>
 </template>

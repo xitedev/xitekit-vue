@@ -78,3 +78,14 @@ export function useXitekitI18n(): {
     translator,
   }
 }
+
+/**
+ * Provided as `true` by a layout that already renders the page title as the
+ * page's `<h1>` (the app layout's navbar). Page content then starts at `<h2>`.
+ */
+export const LAYOUT_HEADING_KEY: InjectionKey<boolean> = Symbol('xitekit-layout-heading')
+
+/** Heading tag for a page title inside the current layout. */
+export function usePageHeadingTag(): 'h1' | 'h2' {
+  return inject(LAYOUT_HEADING_KEY, false) ? 'h2' : 'h1'
+}
