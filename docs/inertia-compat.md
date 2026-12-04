@@ -96,12 +96,20 @@ validation (`src/security/href.ts`, `src/security/attrs.ts`):
   `javascript:`, `data:` and `vbscript:` are not followed; the form shows an
   error alert. A redirect to another site must be a `409` with
   `X-Inertia-Location` instead.
-- **The save target** `form.endpoint` must be a same-origin app path: it
-  matches the spec `endpoint` pattern `^/[^\s?#]*$`, does not start with
-  `//` or `/\`, contains no backslash or control character, and does not
-  resolve to a path starting with `//` (`/.//host`). The spec pattern alone
-  admits `//evil.example/collect`. Otherwise the form shows an error alert
-  and sends nothing; the form values, passwords included, go nowhere else.
+- **The save target** must be a same-origin app path. The check runs on
+  `form.endpoint` and on the URL actually sent, after the model key is
+  appended (`{endpoint}/{key}`, the key URL-encoded): `endpoint: "/"` with
+  `model.key: "evil.example"` would otherwise build `//evil.example`. Both
+  must match the spec `endpoint` pattern `^/[^\s?#]*$` and contain no empty
+  segment (`//` anywhere, so no trailing `/` on an endpoint with a model), no
+  dot segment (`.`, `..`), no backslash or control character, and no
+  percent-encoded dot, slash, backslash or control character, also
+  double-encoded (`%2e`, `%2F`, `%5c`, `%252e`, `%0a`, case-insensitive). A
+  model key containing `/`, `\`, `%` followed by such a code, or a control
+  character, or equal to `.` or `..`, therefore cannot be saved. The spec
+  pattern alone admits `//evil.example/collect`. Otherwise the form shows an
+  error alert and sends nothing; the form values, passwords included, go
+  nowhere else.
 - **`field.attrs`** follow the spec name rule (no `on*`, no `style`) and may
   not set `type`, `name`, `id`, `value`, `form`, `form*`, `src`, `href`,
   `autocomplete` or any other attribute the renderer binds itself.

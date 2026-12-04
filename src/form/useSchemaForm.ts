@@ -145,13 +145,15 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
       return
     }
     const form = schema.value
-    // The values (passwords included) go to `form.endpoint`: only to a
-    // same-origin app path, never to `//host` or `/\host`.
-    if (safeEndpoint(form.endpoint) === undefined) {
+    // The values (passwords included) go only to a same-origin app path,
+    // never to `//host` or `/\host`. Check the URL actually sent, after the
+    // model key is appended: `endpoint: "/"` plus key `evil.example` is
+    // `//evil.example`.
+    const { method, url } = saveTarget(form)
+    if (safeEndpoint(form.endpoint) === undefined || safeEndpoint(url) === undefined) {
       alert.value = { color: 'error', title: t('ui.state.error') }
       return
     }
-    const { method, url } = saveTarget(form)
     alert.value = undefined
     router.visit(url, {
       method,

@@ -99,25 +99,44 @@ export function safeRedirect(value: unknown, origin: string | undefined = curren
 /** The spec `endpoint` pattern (`common.schema.json#/$defs/endpoint`), verbatim. */
 export const SPEC_ENDPOINT_PATTERN = /^\/[^\s?#]*$/
 
+// Percent-encoded dots, slashes and backslashes, also double-encoded
+// (`%252e`, `%25252f`, ...), and encoded control characters. A browser keeps
+// them in the path as they are, but a proxy or router that decodes the path
+// (once or more) reads `%2e%2e` as `..` and `%2f` as `/`: a key such as
+// `..%2f..%2fadmin` would then reach another route.
+const ENCODED_SEPARATOR = /%(?:25)*(?:2e|2f|5c|[01][0-9a-f]|7f)/i
+
 /**
- * The save target (`form.endpoint`) if it is a same-origin app path the
- * renderer may send form values to, else `undefined`.
+ * A save URL (`form.endpoint`, or the URL `saveTarget` builds from it and the
+ * model key) if it is a same-origin app path the renderer may send form
+ * values to, else `undefined`. Check the final URL, not only the endpoint:
+ * `endpoint: "/"` plus `model.key: "evil.example"` builds `//evil.example`.
  *
  * The spec pattern `^/[^\s?#]*$` also admits `//host/...`, which a browser
  * reads as another host, and `/\host`, which it reads the same way. The
  * values sent there include passwords, so on top of the spec pattern the
- * endpoint may not start with `//` or `/\`, contain a backslash or a control
- * character, or resolve (`/.//host`) to a path starting with `//`.
+ * path may not contain:
+ * - an empty segment (`//`, anywhere; the root `/` alone is fine),
+ * - a backslash or a control character,
+ * - a dot segment (`.`, `..`),
+ * - a percent-encoded dot, slash, backslash or control character, also
+ *   double-encoded (`%2e`, `%2F`, `%5c`, `%252e`, `%0a`, ...).
  */
 export function safeEndpoint(value: unknown): string | undefined {
   if (typeof value !== 'string' || value.length > MAX_HREF_LENGTH) {
     return undefined
   }
-  if (UNSAFE_CHARS.test(value) || !SPEC_ENDPOINT_PATTERN.test(value) || /^\/[/\\]/.test(value)) {
+  if (UNSAFE_CHARS.test(value) || !SPEC_ENDPOINT_PATTERN.test(value) || ENCODED_SEPARATOR.test(value)) {
     return undefined
   }
-  // Path only: resolving against any origin tells whether dot segments
-  // collapse it into `//host`.
+  if (value !== '/') {
+    const segments = value.slice(1).split('/')
+    if (segments.some((segment) => segment === '' || segment === '.' || segment === '..')) {
+      return undefined
+    }
+  }
+  // Belt and braces: whatever a URL parser makes of the path, it must not
+  // read as protocol-relative.
   if (new URL(value, 'http://app.invalid').pathname.startsWith('//')) {
     return undefined
   }

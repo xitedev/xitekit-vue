@@ -91,7 +91,7 @@ describe('safeRedirect', () => {
 })
 
 describe('safeEndpoint', () => {
-  it.each(['/_xk/auth/login', '/_xk/form/admin.items.edit-form', '/_xk/form/a%20b', '/'])('accepts %j', (endpoint) => {
+  it.each(['/_xk/auth/login', '/_xk/form/admin.items.edit-form', '/_xk/form/a%20b', '/_xk/form/a%25b', '/_xk/form/x/12', '/_xk/form/café', '/'])('accepts %j', (endpoint) => {
     expect(safeEndpoint(endpoint)).toBe(endpoint)
   })
 
@@ -108,6 +108,23 @@ describe('safeEndpoint', () => {
     '/a\u007fb',
     '/./' + '/evil.example/collect',
     '/a/../' + '/evil.example',
+    '/_xk/form//12',
+    '/_xk/form/',
+    '/_xk/./form',
+    '/_xk/form/..',
+    '/_xk/form/%2e%2e',
+    '/_xk/form/%2E',
+    '/_xk/form/.%2e/x',
+    '/_xk/form/a%2fb',
+    '/_xk/form/a%2Fb',
+    '/_xk/form/a%5cb',
+    '/_xk/form/a%5Cb',
+    '/_xk/form/a%252e%252e',
+    '/_xk/form/a%25252Fb',
+    '/_xk/form/a%255cb',
+    '/_xk/form/a%0ab',
+    '/_xk/form/a%7Fb',
+    '/%2f%2fevil.example',
     '/_xk/form?x=1',
     '/_xk/form#x',
     ' /_xk/form',

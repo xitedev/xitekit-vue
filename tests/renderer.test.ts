@@ -604,6 +604,44 @@ describe('save endpoint check', () => {
       expect(page.root.querySelector('[data-xk="form-alert"]')?.textContent).toContain(dictionary('en')['ui.state.error'])
     },
   )
+
+  // The model key is appended to the endpoint: the URL actually sent is checked.
+  const withModel = { ...fixture<Form>('form/valid/with-model.json'), mode: 'page' } as Form
+  it.each([
+    ['/', 'evil.example'],
+    ['/', 12],
+    ['/_xk/form/', 12],
+    ['/_xk/form/a', '..'],
+    ['/_xk/form/a', '.'],
+    ['/_xk/form/a', '..%2f..%2fadmin'],
+    ['/_xk/form/a', '%2e%2e'],
+    ['/_xk/form/a', '%5Cevil'],
+    ['/_xk/form/a', 'x/../../admin'],
+    ['/_xk/form/a', 'x\\evil'],
+    ['/_xk/form/a', 'a\nb'],
+    ['/_xk/form/%2e%2e', 12],
+    ['/_xk/form/%2F%2Fevil.example', 12],
+    ['/_xk/form/%5c', 12],
+    ['/_xk/form/%252e%252e', 12],
+    ['/_xk/form/./x', 12],
+  ])('does not send the values to endpoint %j with model key %j', async (endpoint, key) => {
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
+    const schema = { ...withModel, endpoint, model: { ...withModel.model!, key } }
+    const page = await render({ schema, xk: guest })
+    page.root.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    await flush()
+    expect(visit).not.toHaveBeenCalled()
+    expect(page.root.querySelector('[data-xk="form-alert"]')?.textContent).toContain(dictionary('en')['ui.state.error'])
+  })
+
+  it('sends a model form to {endpoint}/{key}', async () => {
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
+    const page = await render({ schema: { ...withModel, model: { ...withModel.model!, key: 'item 7' } }, xk: guest })
+    page.root.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    await flush()
+    expect(visit.mock.calls.map(([url]) => url)).toEqual([`${withModel.endpoint}/item%207`])
+    expect(page.root.querySelector('[data-xk="form-alert"]')).toBeNull()
+  })
 })
 
 describe('modal forms', () => {
