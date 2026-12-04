@@ -34,6 +34,7 @@
     "typecheck:playground": "vue-tsc --noEmit -p playground/vue-mock/tsconfig.json",
     "test": "vitest run",
     "build": "vite build",
+    "prepare": "vite build",
     "dev:playground": "npm run dev -w @xitedev/xitekit-playground-vue-mock",
     "check:spec": "node scripts/check-spec-lock.mjs",
     "check:licenses": "node scripts/check-licenses.mjs",
@@ -68,5 +69,8 @@
     "vue": "3.5.47",
     "vue-eslint-parser": "10.5.1",
     "vue-tsc": "3.3.14"
+  },
+  "allowScripts": {
+    "vue-demi@0.14.10": true
   }
 }

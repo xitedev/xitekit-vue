@@ -2,7 +2,7 @@
 
 Vue 3 + Inertia v3 + Nuxt UI v4 renderer for xitekit.
 
-Status: pre-alpha. The package is `@xitedev/xitekit` at `0.0.0` and is not published.
+Status: pre-alpha. The package is `@xitedev/xitekit` at `0.0.0` and is not published to npm; install it from git (see [Install from git](#install-from-git)).
 
 ## Stack
 
@@ -20,6 +20,56 @@ Related repositories:
 - https://github.com/xitedev/xitekit-spec
 - https://github.com/xitedev/xitekit-rs
 - https://github.com/xitedev/xitekit-php
+
+## Install from git
+
+The package is not on npm yet. Pin it as a git dependency by commit SHA (or by a release tag once they exist), never by branch:
+
+```json
+{
+  "dependencies": {
+    "@xitedev/xitekit": "github:xitedev/xitekit-vue#<commit-sha>",
+    "@inertiajs/vue3": "3.11.0",
+    "@nuxt/ui": "4.13.1",
+    "tailwindcss": "4.3.5",
+    "vue": "3.5.47"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "6.1.1",
+    "vite": "8.4.1"
+  },
+  "allowScripts": {
+    "github:xitedev/xitekit-vue": true
+  }
+}
+```
+
+- `dist/` is not committed. On a git install npm clones the repo, installs its dev dependencies and runs the `prepare` script (`vite build`), so the first install takes a while and needs Node 22 or newer. The lockfile records the resolved commit.
+- The peers are pinned exactly: `vue` `3.5.47`, `@inertiajs/vue3` `3.11.0`, `@nuxt/ui` `4.13.1`, `tailwindcss` `4.3.5`. npm installs missing peers on its own, but list them in your `package.json` so the versions stay under your control.
+- `allowScripts` approves the `prepare` build. npm 11 warns about unreviewed install scripts today and will block them in a later release (try it now with `--strict-allow-scripts`). For git dependencies the key is the repository spec (optionally `#<sha-prefix>`), not the package name, so `npm approve-scripts @xitedev/xitekit` does not cover it. Nuxt UI pulls in `vue-demi`, whose `postinstall` needs the same approval in your project.
+- The bundle imports Nuxt UI components from `@nuxt/ui/components/*.vue`, so it has to go through your Vite build with the Nuxt UI plugin. Plain Node cannot import it.
+
+`vite.config.ts`:
+
+```ts
+import vue from '@vitejs/plugin-vue'
+import ui from '@nuxt/ui/vite'
+import { defineConfig } from 'vite'
+
+export default defineConfig({
+  plugins: [vue(), ui({ router: 'inertia' })],
+})
+```
+
+Your main CSS file. The `@source` path is relative to that file and lets Tailwind see the classes in the library bundle:
+
+```css
+@import "tailwindcss";
+@import "@nuxt/ui";
+@source "../node_modules/@xitedev/xitekit/dist";
+```
+
+Then wire it into `createInertiaApp` as shown in [Usage](#usage).
 
 ## Usage
 

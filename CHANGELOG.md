@@ -12,6 +12,7 @@
 - Mock host serves the auth and form fixtures as Inertia pages (`/auth/<name>`, `/form/<name>`), a 404 error page, the locale switch and spec-shaped save answers.
 - Vitest component tests (happy-dom) that mount every valid auth and form fixture.
 - `docs/inertia-compat.md`: what the pending check against `inertia-laravel-rust` 0.1.1 will cover.
+- Git installs build the library: a `prepare` script runs `vite build`, so `github:xitedev/xitekit-vue#<sha>` ships a usable `dist/`. README covers pinning, peers, `allowScripts`, `ui({ router: 'inertia' })` and the Tailwind `@source`.
 
 ### Fixed
 
