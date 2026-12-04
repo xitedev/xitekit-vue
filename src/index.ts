@@ -31,7 +31,7 @@ export { default as GuestLayout } from './layouts/GuestLayout.vue'
 export { brandHref, breadcrumbItems, clientActionTarget, layoutFlags, navigationItems, pageChrome, pickLayout } from './layouts/chrome'
 export type { LayoutFlags } from './layouts/chrome'
 export { switchLocale } from './layouts/locale'
-export { toNuxtToast } from './layouts/toasts'
+export { SHOWN_TOAST_LIMIT, claimToast, forgetShownToasts, toNuxtToast } from './layouts/toasts'
 export type { NuxtToastInput } from './layouts/toasts'
 
 export { SPEC_ATTR_NAME_PATTERN, isAllowedAttrName, safeAttrs } from './security/attrs'

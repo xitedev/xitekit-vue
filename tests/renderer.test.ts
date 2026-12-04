@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { router } from '@inertiajs/vue3'
+import { useToast } from '@nuxt/ui/composables/useToast'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import {
@@ -137,6 +138,30 @@ describe('layouts', () => {
     const page = await render({ schema: fixture('auth/valid/twofactor.json'), xk: app })
     await flush()
     expect(page.bodyText()).toContain('Saved.')
+  })
+
+  it('does not replay a toast when the page is remounted with the same xk.notify (back/forward)', async () => {
+    const xk: SharedProps = { ...guest, notify: [{ id: 'replay-1', type: 'success', message: 'Replayed once.' }] }
+    const first = await render({ schema: fixture('auth/valid/twofactor.json'), xk })
+    expect(first.bodyText()).toContain('Replayed once.')
+    first.unmount()
+    // Nuxt UI keeps toasts in global state; drop them so only new ones show.
+    const clearer = await mount({
+      setup: () => {
+        useToast().clear()
+        return () => null
+      },
+    })
+    clearer.unmount()
+    const second = await render({ schema: fixture('auth/valid/twofactor.json'), xk })
+    expect(second.bodyText()).not.toContain('Replayed once.')
+    second.unmount()
+    mounted = undefined
+    const fresh = await render({
+      schema: fixture('auth/valid/twofactor.json'),
+      xk: { ...xk, notify: [{ id: 'replay-2', type: 'info', message: 'A new one.' }] },
+    })
+    expect(fresh.bodyText()).toContain('A new one.')
   })
 
   it('renders error pages in the error layout', async () => {

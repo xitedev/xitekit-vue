@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
+  SHOWN_TOAST_LIMIT,
   breadcrumbItems,
+  claimToast,
   clientActionTarget,
   dialogComponent,
   dialogContentGuards,
@@ -151,6 +153,35 @@ describe('toasts', () => {
       color: 'error',
       duration: Number.POSITIVE_INFINITY,
     })
+  })
+})
+
+describe('claimToast', () => {
+  it('claims an id once, bounded, and mirrors the ids to sessionStorage', () => {
+    const storage = new Map<string, string>()
+    vi.stubGlobal('sessionStorage', {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => storage.set(key, value),
+      removeItem: (key: string) => storage.delete(key),
+    })
+    try {
+      expect(claimToast('a')).toBe(true)
+      expect(claimToast('a')).toBe(false)
+      for (let i = 0; i < SHOWN_TOAST_LIMIT + 10; i += 1) {
+        claimToast(`n-${i}`)
+      }
+      const stored = JSON.parse(storage.get('xitekit:shown-toasts') ?? '[]') as string[]
+      expect(stored.length).toBe(SHOWN_TOAST_LIMIT)
+      expect(stored).not.toContain('a')
+      expect(claimToast('a')).toBe(true)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('works without sessionStorage', () => {
+    expect(claimToast('no-storage')).toBe(true)
+    expect(claimToast('no-storage')).toBe(false)
   })
 })
 

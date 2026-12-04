@@ -1,4 +1,5 @@
 import { afterEach, vi } from 'vitest'
+import { forgetShownToasts } from '../src/layouts/toasts.ts'
 
 // Tests are offline. Iconify (behind UIcon) fetches icon data through the
 // global fetch; answer 404 for everything. Installed before any test module
@@ -12,6 +13,7 @@ if (typeof window !== 'undefined') {
 }
 
 afterEach(() => {
+  forgetShownToasts()
   if (typeof document !== 'undefined') {
     document.body.innerHTML = ''
   }
