@@ -10,23 +10,42 @@ permissions:
 
 jobs:
   ci:
-    name: empty-pass
-    runs-on: ubuntu-latest
-    steps:
-      - name: Empty pass
-        run: echo "ok"
-
-  license-check:
-    name: license-check
+    name: ci
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Verify MIT LICENSE
-        run: |
-          set -euo pipefail
-          test -f LICENSE
-          grep -q "MIT License" LICENSE
-          grep -q "Copyright (c) 2026 xitedev" LICENSE
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Check spec.lock
+        run: npm run check:spec
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test
+
+      - name: Build library
+        run: npm run build
+
+      - name: License check
+        run: npm run check:licenses
+
+      - name: Install ripgrep
+        run: sudo apt-get update && sudo apt-get install -y ripgrep
+
+      - name: Scrub
+        run: npm run check:scrub
 
   gitleaks:
     name: gitleaks

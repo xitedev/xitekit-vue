@@ -4,8 +4,65 @@
   "description": "Vue 3 + Inertia v3 + Nuxt UI v4 renderer for xitekit.",
   "license": "MIT",
   "private": true,
+  "type": "module",
   "repository": {
     "type": "git",
     "url": "https://github.com/xitedev/xitekit-vue.git"
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "workspaces": [
+    "playground/vue-mock"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "vue-tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "build": "vite build",
+    "dev:playground": "npm run dev -w @xitedev/xitekit-playground-vue-mock",
+    "check:spec": "node scripts/check-spec-lock.mjs",
+    "check:licenses": "node scripts/check-licenses.mjs",
+    "check:scrub": "bash scripts/check-scrub.sh"
+  },
+  "peerDependencies": {
+    "@inertiajs/vue3": "3.11.0",
+    "@nuxt/ui": "4.13.1",
+    "tailwindcss": "4.3.5",
+    "vue": "3.5.47"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@inertiajs/vue3": "3.11.0",
+    "@nuxt/ui": "4.13.1",
+    "@types/node": "22.20.7",
+    "@vitejs/plugin-vue": "6.1.1",
+    "@vue/tsconfig": "0.9.1",
+    "eslint": "10.16.0",
+    "eslint-plugin-vue": "10.13.0",
+    "globals": "17.15.0",
+    "license-checker-rseidelsohn": "4.4.2",
+    "tailwindcss": "4.3.5",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.74.0",
+    "vite": "8.4.1",
+    "vite-plugin-dts": "5.1.2",
+    "vitest": "5.1.2",
+    "vue": "3.5.47",
+    "vue-eslint-parser": "10.5.1",
+    "vue-tsc": "3.3.14"
   }
 }

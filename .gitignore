@@ -7,3 +7,11 @@ dist
 *.local
 *.pem
 *.key
+coverage
+*.tsbuildinfo
+.nuxt-ui
+auto-imports.d.ts
+components.d.ts
+playground/**/auto-imports.d.ts
+playground/**/components.d.ts
+.vite
