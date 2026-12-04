@@ -54,6 +54,20 @@ export interface PageSchema {
   readonly kind: string
 }
 
+/**
+ * Identity of a page schema: kind, `id` and `model.key`. Two pages with the
+ * same identity show the same record of the same schema; anything else must
+ * not share client state (typed values, open dialogs, revealed passwords).
+ */
+export function schemaIdentity(schema: PageSchema | undefined): string {
+  if (!schema) {
+    return ''
+  }
+  const id = schemaValue(schema, 'id')
+  const model = schemaValue(schema, 'model') as { key?: unknown } | null | undefined
+  return JSON.stringify([schema.kind, id ?? null, model?.key ?? null])
+}
+
 /** Reads one top-level key of a page schema without assuming its kind. */
 export function schemaValue(schema: PageSchema | undefined, key: string): unknown {
   return schema ? (schema as unknown as Record<string, unknown>)[key] : undefined

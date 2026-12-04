@@ -37,6 +37,24 @@ export function initialValues(form: Form): Record<string, unknown> {
 }
 
 /**
+ * Names of values that must not outlive a successful save: password inputs
+ * (current, new and their confirmation values).
+ */
+export function sensitiveNames(form: Form): string[] {
+  const names: string[] = []
+  for (const field of form.fields) {
+    if (field.type !== 'text' || field.inputType !== 'password') {
+      continue
+    }
+    names.push(field.name)
+    if (hasConfirmation(field)) {
+      names.push(confirmationName(field.name))
+    }
+  }
+  return names
+}
+
+/**
  * Save request (`form.schema.json#/$defs/saveRequest`): `{values, updatedAt?, locked?}`.
  * Only submitted fields (and their confirmation values) are included; the
  * server ignores everything else anyway (§6a.6). Values are never trimmed here.

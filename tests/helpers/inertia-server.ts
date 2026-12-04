@@ -1,0 +1,135 @@
+import type { Page } from '@inertiajs/core'
+import { vi } from 'vitest'
+
+/** A request as the stub server sees it (after a redirect: the follow-up GET). */
+export interface StubRequest {
+  method: string
+  url: string
+  headers: Record<string, string>
+  body: unknown
+}
+
+/** What a stub route answers: an Inertia page, a 303 redirect or a raw response. */
+export type StubAnswer =
+  | { page: { component: string; url: string; props: Record<string, unknown> } }
+  | { redirect: string }
+  | { status: number; body: unknown; headers?: Record<string, string> }
+
+export type StubRoute = (request: StubRequest) => StubAnswer
+
+export interface StubServer {
+  /** Every request the client sent, redirect follow-ups included. */
+  requests: StubRequest[]
+  route(method: string, path: string, handler: StubRoute): void
+  restore(): void
+}
+
+const VERSION = 'test'
+
+/**
+ * Replaces the global XMLHttpRequest that @inertiajs/core 3.x uses for visits
+ * with an in-memory server. Redirects (303) are followed with a GET the way
+ * the browser's XHR does, so the client only sees the final page, exactly as
+ * with a real backend.
+ */
+export function installInertiaServer(): StubServer {
+  const routes = new Map<string, StubRoute>()
+  const requests: StubRequest[] = []
+
+  function answer(request: StubRequest, hops = 0): { status: number; body: string; headers: Record<string, string> } {
+    requests.push(request)
+    const path = new URL(request.url, window.location.origin).pathname
+    const handler = routes.get(`${request.method.toUpperCase()} ${path}`)
+    if (!handler) {
+      return { status: 404, body: 'not found', headers: { 'content-type': 'text/plain' } }
+    }
+    const result = handler(request)
+    if ('redirect' in result) {
+      if (hops > 5) {
+        throw new Error('redirect loop')
+      }
+      return answer({ method: 'GET', url: result.redirect, headers: request.headers, body: undefined }, hops + 1)
+    }
+    if ('page' in result) {
+      const page: Omit<Page, 'rememberedState'> = {
+        version: VERSION,
+        encryptHistory: false,
+        clearHistory: false,
+        rescuedProps: [],
+        flash: {},
+        component: result.page.component,
+        url: result.page.url,
+        props: { errors: {}, ...result.page.props } as Page['props'],
+      }
+      return {
+        status: 200,
+        body: JSON.stringify(page),
+        headers: { 'content-type': 'application/json', 'x-inertia': 'true', vary: 'X-Inertia' },
+      }
+    }
+    return {
+      status: result.status,
+      body: typeof result.body === 'string' ? result.body : JSON.stringify(result.body),
+      headers: { 'content-type': 'application/json', ...result.headers },
+    }
+  }
+
+  class StubXMLHttpRequest {
+    status = 0
+    responseText = ''
+    upload: { onprogress?: unknown } = {}
+    onload: (() => void) | null = null
+    onerror: (() => void) | null = null
+    onabort: (() => void) | null = null
+    private method = 'GET'
+    private url = ''
+    private requestHeaders: Record<string, string> = {}
+    private responseHeaders: Record<string, string> = {}
+    private aborted = false
+
+    open(method: string, url: string): void {
+      this.method = method
+      this.url = url
+    }
+
+    setRequestHeader(name: string, value: string): void {
+      this.requestHeaders[name.toLowerCase()] = value
+    }
+
+    getAllResponseHeaders(): string {
+      return Object.entries(this.responseHeaders)
+        .map(([name, value]) => `${name}: ${value}`)
+        .join('\r\n')
+    }
+
+    send(body: unknown): void {
+      setTimeout(() => {
+        if (this.aborted) {
+          return
+        }
+        const parsed = typeof body === 'string' && body.length > 0 ? (JSON.parse(body) as unknown) : body
+        const result = answer({ method: this.method, url: this.url, headers: this.requestHeaders, body: parsed })
+        this.status = result.status
+        this.responseText = result.body
+        this.responseHeaders = result.headers
+        this.onload?.()
+      }, 0)
+    }
+
+    abort(): void {
+      this.aborted = true
+      this.onabort?.()
+    }
+  }
+
+  vi.stubGlobal('XMLHttpRequest', StubXMLHttpRequest)
+  return {
+    requests,
+    route(method, path, handler) {
+      routes.set(`${method.toUpperCase()} ${path}`, handler)
+    },
+    restore() {
+      vi.unstubAllGlobals()
+    },
+  }
+}

@@ -9,6 +9,8 @@ import {
   normalizeErrors,
   saveRequest,
   saveTarget,
+  schemaIdentity,
+  sensitiveNames,
   submitLabel,
   type Form,
 } from '../src/index.ts'
@@ -129,5 +131,28 @@ describe('labels and titles', () => {
     expect(fieldLabel(code!, en)).toBe('Code')
     expect(fieldLabel({ type: 'text', name: 'first_name' }, en)).toBe('First name')
     expect(fieldLabel({ type: 'text', name: 'x', label: 'Given' }, en)).toBe('Given')
+  })
+})
+
+describe('form identity and sensitive values', () => {
+  it('lists password values, including confirmation values', () => {
+    expect(sensitiveNames(fixture<Form>('auth/valid/profile-password.json'))).toEqual([
+      'current_password',
+      'password',
+      'password_confirmation',
+    ])
+    expect(sensitiveNames(fixture<Form>('auth/valid/login.json'))).toEqual(['password'])
+    expect(sensitiveNames(fixture<Form>('auth/valid/twofactor.json'))).toEqual([])
+  })
+
+  it('identifies a schema by kind, id and model key', () => {
+    const edit = fixture<Form>('form/valid/with-model.json')
+    const otherValues: Form = { ...edit, values: {} }
+    const otherRecord: Form = { ...edit, model: { ...edit.model!, key: 13 } }
+    const otherForm: Form = { ...edit, id: 'admin.items.other-form' }
+    expect(schemaIdentity(edit)).toBe(schemaIdentity(otherValues))
+    expect(schemaIdentity(edit)).not.toBe(schemaIdentity(otherRecord))
+    expect(schemaIdentity(edit)).not.toBe(schemaIdentity(otherForm))
+    expect(schemaIdentity(undefined)).toBe('')
   })
 })

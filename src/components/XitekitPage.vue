@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import { usePage } from '@inertiajs/vue3'
 import { computed } from 'vue'
 import { useXitekit } from '../context'
 import { pageChrome, pickLayout } from '../layouts/chrome'
 import { resolveKind } from '../registry'
-import { isPageSchema, readSharedProps, schemaValue } from '../spec'
+import { isPageSchema, readSharedProps, schemaIdentity, schemaValue } from '../spec'
 import UnknownKind from './UnknownKind.vue'
 import XitekitShell from './XitekitShell.vue'
 
@@ -31,6 +32,13 @@ const title = computed(() => {
   return typeof value === 'string' ? value : undefined
 })
 const registered = computed(() => Object.keys(registry.kinds))
+const page = usePage()
+// A new schema, record or page path mounts a fresh kind component, so no form
+// state (values, open dialogs, revealed passwords) carries over between pages.
+// The query is left out: it is page state (table filters, pagination), not a
+// different page.
+const pagePath = computed(() => (page?.url ?? '').split(/[?#]/)[0])
+const kindKey = computed(() => `${schemaIdentity(schema.value)}@${pagePath.value}`)
 </script>
 
 <template>
@@ -43,6 +51,7 @@ const registered = computed(() => Object.keys(registry.kinds))
     <component
       :is="component"
       v-if="component && schema"
+      :key="kindKey"
       :schema="schema"
       :errors="errors"
     />

@@ -3,8 +3,8 @@ import { useToast } from '@nuxt/ui/composables/useToast'
 import { reactive, ref, watch, type Ref } from 'vue'
 import { useXitekitI18n } from '../context'
 import { safeRedirect } from '../security/href'
-import { normalizeErrors, type Form, type NormalizedErrors } from '../spec'
-import { initialValues, interpretSaveResponse, saveRequest, saveTarget, type SaveOutcome } from './model'
+import { normalizeErrors, schemaIdentity, type Form, type NormalizedErrors } from '../spec'
+import { initialValues, interpretSaveResponse, saveRequest, saveTarget, sensitiveNames, type SaveOutcome } from './model'
 
 export interface FormAlert {
   color: 'error' | 'warning'
@@ -17,7 +17,9 @@ export interface FormAlert {
  * - values start from `schema.values` (plus empty confirmation values);
  * - errors come from the Inertia `errors` prop, or from a 422 body
  *   (`validation-error.schema.json`) when the endpoint answers with JSON;
- * - save sends `{values, updatedAt?, locked?}` with `router.visit`.
+ * - save sends `{values, updatedAt?, locked?}` with `router.visit`;
+ * - values are re-initialised when the schema identity (kind, id, model key)
+ *   changes, and password values are cleared after a successful save.
  */
 export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<string, string | string[]> | undefined>) {
   const { t } = useXitekitI18n()
@@ -30,6 +32,32 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
   watch(inertiaErrors, (next) => {
     errors.value = normalizeErrors(next)
   })
+
+  // The same component may be reused for another schema (a host that keeps
+  // component state across visits): start over from that schema's values.
+  watch(
+    () => schemaIdentity(schema.value),
+    () => {
+      replaceValues(initialValues(schema.value))
+      errors.value = normalizeErrors(inertiaErrors.value)
+      alert.value = undefined
+    },
+  )
+
+  function replaceValues(next: Record<string, unknown>): void {
+    for (const key of Object.keys(values)) {
+      delete values[key]
+    }
+    Object.assign(values, next)
+  }
+
+  function clearSensitive(): void {
+    for (const name of sensitiveNames(schema.value)) {
+      if (name in values) {
+        values[name] = ''
+      }
+    }
+  }
 
   function update(name: string, value: unknown): void {
     values[name] = value
@@ -66,9 +94,11 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
         alert.value = { color: 'warning', title: outcome.message ?? t('ui.state.conflict') }
         return
       case 'redirect':
+        clearSensitive()
         follow(outcome.href, outcome.message)
         return
       case 'saved':
+        clearSensitive()
         toast.add({ title: outcome.message ?? t('ui.state.saved'), color: 'success' })
         return
       case 'failed':
@@ -87,7 +117,10 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
       method,
       data: saveRequest(form, values) as never,
       preserveScroll: true,
-      preserveState: true,
+      // Keep component state only when the answer carries validation errors
+      // (the user fixes the typed values). A successful save that redirects
+      // (303 -> GET) mounts the next page fresh, even with the same component.
+      preserveState: 'errors',
       onStart: () => {
         processing.value = true
       },
@@ -96,6 +129,7 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
       },
       onSuccess: () => {
         errors.value = {}
+        clearSensitive()
       },
       onError: (bag) => {
         errors.value = normalizeErrors(bag)

@@ -50,6 +50,7 @@ export {
   interpretSaveResponse,
   saveRequest,
   saveTarget,
+  sensitiveNames,
   submitLabel,
 } from './form/model'
 export type { SaveOutcome } from './form/model'
@@ -65,6 +66,7 @@ export {
   isValidationError,
   normalizeErrors,
   readSharedProps,
+  schemaIdentity,
   schemaValue,
 } from './spec'
 export type * from './spec'
