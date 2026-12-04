@@ -206,7 +206,11 @@ shown, nothing on the client hides one.
   (`"128"`, `128.5`, `2^53`, a mask string) shows a dash, never the raw
   value. A delta shows its formatted magnitude, an arrow and the accessible
   label `ui.dashboard.delta_{up,down,flat}`; its `tone` picks the badge
-  color (`danger` is the `error` color). An invalid delta is not shown.
+  color (`danger` is the `error` color). An invalid delta is not shown; a
+  zero `up`/`down` delta (invalid) is shown as `flat`, without an arrow.
+  A stat has no masked form: a stat that carries a `masked` key anyway (any
+  value) shows a dash and no delta, never its figure. A dashboard without a
+  `widgets` list shows `ui.state.error`; an empty title counts as none.
 - **Table widgets** are read-only in this release: the columns of
   `table.columns` (action, checkbox and drag-handle columns left out) and
   the rows of `data.rows`, every cell as escaped text (a masked cell shows
@@ -223,8 +227,14 @@ shown, nothing on the client hides one.
   `ui.state.not_found`, 5xx, 400, a network error or a bad body
   `ui.state.error` with a retry button; 401 and 419 call
   `createXitekit({ onSessionExpired })` (default: `router.reload()`, which a
-  backend answers with its login redirect). One failing widget never blanks
-  the page.
+  backend answers with its login redirect) and leave a retry button. One
+  failing widget never blanks the page.
+- **Widgets follow the page props.** A preserve-state visit to the same
+  dashboard (`router.reload()`, polling) keeps the widgets mounted: an
+  embedded widget shows the new `table`/`data` at once, without a request;
+  a lazy widget loads again only when its `url` changes. An unchanged URL is
+  never fetched again by itself, so a 401/419 followed by the default
+  reload cannot loop; the user can retry.
 
 ## Auth layout (D18)
 
@@ -232,8 +242,11 @@ A form whose `preset` starts with `auth.` renders in the `auth` layout,
 whatever `xk.layout.kind` says: a centered card with the brand, the locale
 switcher and the theme toggle, no menu, no topbar (topbar items a server
 sends anyway are ignored), no user menu. The server must send
-`layout.kind: "auth"` for these pages; another kind or no layout is a
-contract violation the renderer survives. `profile.*` presets render in the
+`layout.kind: "auth"` for these pages; a page without a layout falls back
+to `auth`. Another kind (`app`, `guest`) is an invalid payload: the preset
+still wins (owner decision, fails safe), and development builds of the host
+(`import.meta.env.DEV`) log one `console.warn` naming the preset and the
+kind the server sent. `profile.*` presets render in the
 layout the server sends (`app`).
 
 ## Flash toasts

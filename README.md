@@ -109,7 +109,7 @@ What the server sends:
 | `Xitekit` | `schema` (the page payload, told apart by `kind`: `form`, `table`, `dashboard`), `xk` (`shared-props.schema.json`), `errors` (one string per key), `data` (table pages only) |
 | `XitekitError` | `status`, optional `message`, `xk` |
 
-`XitekitPage` picks the component for `schema.kind` from the registry (an unknown kind shows a visible error, it does not throw) and a layout: `auth` for forms with an `auth.*` preset, always (D18), otherwise `shared.xk.layout.kind` (`app`, `guest` or `auth`). Texts come from the spec dictionaries (`en`, `uk`, `ru`, `ka`), overridden by `xk.i18n` from the server. Layers, lowest first: built-in `en`, app `en` (`createXitekit({ messages })`), built-in locale, app locale, `xk.i18n`.
+`XitekitPage` picks the component for `schema.kind` from the registry (an unknown kind shows a visible error, it does not throw) and a layout: `auth` for forms with an `auth.*` preset, always (D18; development builds warn when the server sends another layout kind for one), otherwise `shared.xk.layout.kind` (`app`, `guest` or `auth`). Texts come from the spec dictionaries (`en`, `uk`, `ru`, `ka`), overridden by `xk.i18n` from the server. Layers, lowest first: built-in `en`, app `en` (`createXitekit({ messages })`), built-in locale, app locale, `xk.i18n`.
 
 Page forms save with an Inertia visit; the canonical answer is a 303 redirect, with `props.errors` (keys relative to `values`: `email`, not `values.email`) when validation fails. Details, the tolerated plain-JSON fallback and what the renderer refuses (unsafe links and redirects, `field.attrs` outside an allowlist) are in [`docs/inertia-compat.md`](docs/inertia-compat.md).
 
@@ -118,7 +118,7 @@ Plain-JSON requests the renderer makes itself under `/_xk/` (lazy widgets, the l
 Built in today:
 
 - the `form` kind (page forms, plus modal/drawer forms through `XitekitDialog`) with `text`, `textarea`, `boolean`, `checkbox` and `radio` fields; preset titles, submit labels and field labels from the dictionaries (D15);
-- the `dashboard` kind (D14): title (or `ui.dashboard.title`), description, a grid of `grid.cols` columns; `stat` widgets (value formatted with the display locale, D19; delta with arrow, accessible direction label and tone; optional safe link); read-only `table` widgets, embedded (`table` + `data`) or lazy (`GET {url}` under `/_xk/` with `X-Xitekit: 1`), with loading, error-with-retry, forbidden, not-found and empty states, each with its own `table.id` (D17);
+- the `dashboard` kind (D14): title (or `ui.dashboard.title`), description, a grid of `grid.cols` columns; `stat` widgets (value formatted with the display locale, D19; delta with arrow, accessible direction label and tone; optional safe link); read-only `table` widgets, embedded (`table` + `data`) or lazy (`GET {url}` under `/_xk/` with `X-Xitekit: 1`), with loading, error-with-retry, forbidden, not-found and empty states, each with its own `table.id` (D17); widgets follow new props on a preserve-state reload (a lazy widget refetches only when its `url` changes);
 - the `guest`, `app`, `auth` and `error` layouts; `auth.*` presets always render in `auth` (D18), with the `links.forgot` / `links.register` auth links when present (D21: app path or `https://`, navigation only);
 - URL checks for every server URL (`safeHref`, `safeLocalHref`, `safeNavHref`, `safeEndpoint`, `safeWidgetUrl`, `computedTarget` for D25, `notificationHref`), see [`docs/inertia-compat.md`](docs/inertia-compat.md).
 

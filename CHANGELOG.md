@@ -22,9 +22,14 @@
 - Mock host: dashboard fixtures (`/dashboard/<name>`), whole Xitekit page fixtures (`/page/<name>`), lazy widget endpoints answering the `tableWidgetResponse` fixture, a states dashboard (`/mock/dashboard-states`), 400 for plain `/_xk/` requests without `X-Xitekit: 1`, the `auth` layout for `auth.*` presets, login → dashboard.
 - Tests: every valid dashboard fixture rendered, lazy widget success and failures, missing header, hostile widget URLs and row keys, D17 ids, and every invalid dashboard, page and auth-links fixture rendered without an unsafe request, link or echoed password.
 
+- Development builds of the host (`import.meta.env.DEV`, kept as is in `dist`) warn once when an `auth.*` preset arrives with another layout kind; the page still renders in `auth` (D18).
+
 ### Fixed
 
 - Page props outside the contract (`old`, `values`, a payload under another name) no longer fall through to the DOM as attributes.
+- Dashboard table widgets follow new props on a preserve-state visit (`router.reload()`, polling): embedded widgets show the new rows (and newly masked cells) without a request; lazy widgets load again only when their `url` changes, so the session-expiry reload cannot loop. The expired state offers a retry.
+- Security: a stat carrying a `masked` key (invalid per spec) shows a dash and no delta, never its figure.
+- Dashboard: an empty `title` falls back to `ui.dashboard.title`; a zero `up`/`down` delta is shown as flat without an arrow; a payload without `widgets` shows an error instead of the empty state.
 
 ### Earlier in this release (R1.3a)
 
