@@ -124,8 +124,10 @@ export function saveTarget(form: Form): { method: 'post' | 'put'; url: string } 
 export type SaveOutcome =
   | { type: 'invalid'; errors: NormalizedErrors; message?: string }
   | { type: 'conflict'; message?: string }
+  /** An auth `response` (login, register, ...): go to `href`. */
   | { type: 'redirect'; href: string; message?: string }
-  | { type: 'saved'; message?: string; updatedAt?: string }
+  /** A `saveResponse` or an empty 204: the values were saved; `redirect` is where to go next. */
+  | { type: 'saved'; message?: string; updatedAt?: string; redirect?: string }
   | { type: 'failed'; status: number; message?: string }
 
 function messageOf(data: unknown): string | undefined {
@@ -195,9 +197,10 @@ function isEmptyBody(data: unknown): boolean {
  * Interprets a non-Inertia response of a save:
  * - 422 `validation-error` -> field errors,
  * - 409 `conflictResponse`,
- * - 2xx `saveResponse` (any form) or auth `response` (a form with a `preset`,
- *   which posts to `/_xk/auth|profile/*`) with `redirect` -> redirect,
- * - 2xx `saveResponse` without redirect, or an empty 204 -> saved,
+ * - 2xx `saveResponse` (any form), or an empty 204 -> saved (with the
+ *   `redirect` of the answer, if any),
+ * - 2xx auth `response` (a form with a `preset`, which posts to
+ *   `/_xk/auth|profile/*`) -> redirect,
  * - anything else -> failed. A 2xx that is not one of these bodies (an HTML
  *   login page from an expired session, `{}`, extra keys) is a failure: the
  *   UI must not claim the values were saved.
@@ -213,11 +216,14 @@ export function interpretSaveResponse(status: number, data: unknown, form?: Pick
   }
   if (status >= 200 && status < 300) {
     if (isSaveResponse(data)) {
-      if (data.redirect !== undefined) {
-        return withMessage({ type: 'redirect', href: data.redirect })
+      const outcome: SaveOutcome = { type: 'saved' }
+      if (data.model?.updatedAt) {
+        outcome.updatedAt = data.model.updatedAt
       }
-      const updatedAt = data.model?.updatedAt
-      return withMessage(updatedAt ? { type: 'saved', updatedAt } : { type: 'saved' })
+      if (data.redirect !== undefined) {
+        outcome.redirect = data.redirect
+      }
+      return withMessage(outcome)
     }
     if (form?.preset !== undefined && isAuthResponse(data)) {
       return withMessage({ type: 'redirect', href: data.redirect })

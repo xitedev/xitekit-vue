@@ -87,18 +87,18 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
 
   /**
    * Follows a server redirect only when it is a same-origin app path
-   * (`safeRedirect`); anything else is not followed and shows an error alert.
+   * (`safeRedirect`). Returns false (and does not navigate) otherwise.
    */
-  function follow(href: string, message?: string): void {
+  function follow(href: string, message?: string): boolean {
     const target = safeRedirect(href)
     if (target === undefined) {
-      alert.value = { color: 'error', title: t('ui.state.error') }
-      return
+      return false
     }
     if (message) {
       toast.add({ title: message, color: 'success' })
     }
     router.visit(target)
+    return true
   }
 
   function apply(outcome: SaveOutcome): void {
@@ -113,21 +113,31 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
         alert.value = { color: 'warning', title: outcome.message ?? t('ui.state.conflict') }
         return
       case 'redirect':
-        follow(outcome.href, outcome.message)
+        // An auth answer whose redirect is refused: nothing to show as done.
+        if (!follow(outcome.href, outcome.message)) {
+          alert.value = { color: 'error', title: t('ui.state.error') }
+        }
         return
       case 'saved': {
         if (outcome.updatedAt) {
           updatedAt.value = outcome.updatedAt
         }
-        // Spec §4 `page.redirectAfterSave`: where the form page goes after a
-        // save whose answer carries no redirect of its own. (Every form this
-        // composable serves is rendered as an Inertia page for now.)
-        const after = schema.value.page?.redirectAfterSave
-        if (after) {
-          follow(after, outcome.message ?? t('ui.state.saved'))
+        const saved = outcome.message ?? t('ui.state.saved')
+        // The answer's own redirect, else spec §4 `page.redirectAfterSave`:
+        // where the form page goes after a save. (Every form this composable
+        // serves is rendered as an Inertia page for now.)
+        const next = outcome.redirect ?? schema.value.page?.redirectAfterSave
+        if (!next) {
+          toast.add({ title: saved, color: 'success' })
           return
         }
-        toast.add({ title: outcome.message ?? t('ui.state.saved'), color: 'success' })
+        if (!follow(next, saved)) {
+          // The values were saved; only the navigation is skipped. Say so,
+          // and keep it on the form (a warning, not the error alert), so the
+          // user does not submit again and create a duplicate.
+          toast.add({ title: saved, color: 'success' })
+          alert.value = { color: 'warning', title: t('ui.state.saved') }
+        }
         return
       }
       case 'failed':

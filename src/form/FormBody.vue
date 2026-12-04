@@ -77,6 +77,7 @@ const readonly = computed(() => props.schema.can?.save === false)
       :description="alert.description"
       role="alert"
       data-xk="form-alert"
+      :data-xk-level="alert.color"
     />
     <div class="grid grid-cols-12 gap-4">
       <div

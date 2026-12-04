@@ -84,6 +84,15 @@ props (§5), and `/_xk/auth/*` answers "422 or a redirect" (§8.6).
   itself; the renderer does not navigate a second time. The renderer reads
   it only on the JSON fallback, after a 2xx answer without its own
   `redirect`.
+- **A refused redirect after a successful save.** When a save succeeded (a
+  `saveResponse` or an empty 204) but the renderer refuses where it should
+  go next (the answer's own `redirect` or `page.redirectAfterSave`, see the
+  next section), the values *were* saved: the renderer shows the success
+  toast and a warning alert titled `ui.state.saved` on the form, and stays
+  on the page. It does not show the error alert, which would invite a
+  second submit (a duplicate on a create form). The spec dictionaries have
+  no key that says "saved, but not redirected"; see the questions file. An
+  auth answer whose redirect is refused still shows the error alert.
 
 ## Links and redirects the renderer refuses
 
@@ -103,7 +112,9 @@ validation (`src/security/href.ts`, `src/security/attrs.ts`):
   `javascript:`, `data:` and `vbscript:` are not followed, nor is a path
   with a percent-encoded dot, slash, backslash or control character, also
   double-encoded (`/a/%2e%2e/admin`, `/%2f%2fhost`; the query and fragment
-  may carry them, as in `?next=%2Fadmin`); the form shows an error alert. A redirect to another site must be a `409` with
+  may carry them, as in `?next=%2Fadmin`). The form shows an error alert,
+  or, after a successful save, the success toast and a warning alert (see
+  above). A redirect to another site must be a `409` with
   `X-Inertia-Location` instead.
 - **The save target** must be a same-origin app path. The check runs on
   `form.endpoint` and on the URL actually sent, after the model key is

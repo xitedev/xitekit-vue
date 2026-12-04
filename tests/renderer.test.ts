@@ -34,6 +34,8 @@ afterEach(() => {
   mounted?.unmount()
   mounted = undefined
   vi.restoreAllMocks()
+  // Toasts live in shared state: one test's toasts must not leak into the next.
+  useToast().clear()
 })
 
 const pageFixtures = [...fixtureDir<Form>('auth/valid'), ...fixtureDir<Form>('form/valid')]
@@ -544,16 +546,53 @@ describe('redirectAfterSave', () => {
     expect(visits).toEqual(['/_xk/form/public.contact', answer.redirect])
   })
 
-  it('does not follow an unsafe page.redirectAfterSave', async () => {
-    const { page, visits } = await saveWith('javascript:alert(1)', fixture('form/defs/saveResponse/valid/updated.json'))
+  function expectSavedNotFollowed(page: Mounted, message: string): void {
+    const alert = page.root.querySelector('[data-xk="form-alert"]')
+    expect(alert?.getAttribute('data-xk-level')).toBe('warning')
+    expect(alert?.textContent).toContain(dictionary('en')['ui.state.saved'])
+    expect(alert?.textContent).not.toContain(dictionary('en')['ui.state.error'])
+    expect(useToast().toasts.value.map((entry) => [entry.title, entry.color])).toEqual([[message, 'success']])
+  }
+
+  it.each(['javascript:alert(1)', '//evil.example/x', '/a/%2e%2e/admin', 'https://other.example/x'])(
+    'shows a successful save as saved, with a warning and without navigating, when page.redirectAfterSave %j is refused',
+    async (redirectAfterSave) => {
+      const { page, visits } = await saveWith(redirectAfterSave, fixture('form/defs/saveResponse/valid/updated.json'))
+      expect(visits).toEqual(['/_xk/form/public.contact'])
+      expectSavedNotFollowed(page, 'Saved.')
+    },
+  )
+
+  it.each(['https://other.example/x', 'mailto:someone@example.com', '/%2f%2fevil.example'])(
+    'shows a successful save as saved when the redirect %j of the save answer is refused',
+    async (redirect) => {
+      const answer = { ...fixture<Record<string, unknown>>('form/defs/saveResponse/valid/redirect.json'), redirect }
+      const { page, visits } = await saveWith('/admin/items', answer)
+      expect(visits).toEqual(['/_xk/form/public.contact'])
+      expectSavedNotFollowed(page, dictionary('en')['ui.state.saved']!)
+    },
+  )
+
+  it('shows an empty 204 with a refused page.redirectAfterSave as saved', async () => {
+    const visits: string[] = []
+    vi.spyOn(router, 'visit').mockImplementation((url, options) => {
+      visits.push(String(url))
+      options?.onHttpException?.({ status: 204, data: '', headers: {} })
+    })
+    const schema = fixture<Form>('form/valid/without-model.json')
+    const page = await render({ schema: { ...schema, page: { ...schema.page, redirectAfterSave: '//evil.example' } }, xk: guest })
+    page.root.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    await flush()
     expect(visits).toEqual(['/_xk/form/public.contact'])
-    expect(page.root.querySelector('[data-xk="form-alert"]')).not.toBeNull()
+    expectSavedNotFollowed(page, dictionary('en')['ui.state.saved']!)
   })
 
-  it('does not follow the js-redirect saveResponse fixture', async () => {
+  it('still shows an error for the js-redirect saveResponse fixture (not a save answer)', async () => {
     const { page, visits } = await saveWith('/admin/items', fixture('form/defs/saveResponse/invalid/js-redirect.json'))
     expect(visits).toEqual(['/_xk/form/public.contact'])
-    expect(page.root.querySelector('[data-xk="form-alert"]')).not.toBeNull()
+    const alert = page.root.querySelector('[data-xk="form-alert"]')
+    expect(alert?.getAttribute('data-xk-level')).toBe('error')
+    expect(useToast().toasts.value).toEqual([])
   })
 })
 

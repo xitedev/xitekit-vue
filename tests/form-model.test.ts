@@ -102,8 +102,8 @@ describe('save responses', () => {
       message: 'Welcome back.',
     })
     expect(interpretSaveResponse(201, fixture('form/defs/saveResponse/valid/redirect.json'))).toEqual({
-      type: 'redirect',
-      href: '/admin/items/13',
+      type: 'saved',
+      redirect: '/admin/items/13',
     })
     expect(interpretSaveResponse(200, fixture('form/defs/saveResponse/valid/updated.json'))).toEqual({
       type: 'saved',
