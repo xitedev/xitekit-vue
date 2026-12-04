@@ -31,6 +31,17 @@ const description = computed(() => props.schema.description)
 const open = ref(true)
 const canSave = computed(() => props.schema.can?.save !== false)
 const formId = computed(() => `xk-form-${props.schema.id}`)
+// Reopens a modal form. Without `can.save` a create form (no `model`) has
+// nothing the user can do, so there is no button; an edit form opens a
+// read-only view, so the button says "Show", not "Edit".
+const openButton = computed(() => {
+  if (props.schema.model) {
+    return canSave.value
+      ? { label: t('ui.action.edit'), icon: 'i-lucide-pencil' }
+      : { label: t('ui.action.reveal'), icon: 'i-lucide-eye' }
+  }
+  return canSave.value ? { label: t('ui.action.create'), icon: 'i-lucide-plus' } : undefined
+})
 // <h1>, or <h2> when the layout already shows the title as the <h1>.
 const headingTag = usePageHeadingTag()
 </script>
@@ -83,8 +94,9 @@ const headingTag = usePageHeadingTag()
         {{ title }}
       </component>
       <UButton
-        :label="schema.model ? t('ui.action.edit') : t('ui.action.create')"
-        :icon="schema.model ? 'i-lucide-pencil' : 'i-lucide-plus'"
+        v-if="openButton"
+        :label="openButton.label"
+        :icon="openButton.icon"
         data-xk="open-dialog"
         @click="open = true"
       />

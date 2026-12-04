@@ -898,3 +898,30 @@ describe('masked choice fields', () => {
     expect(seen).toContainEqual(['active', undefined])
   })
 })
+
+describe('modal forms without can.save', () => {
+  const create = fixture<Form>('form/valid/create.json')
+  const edit = fixture<Form>('form/valid/with-model.json')
+
+  it('has no open button on a create form', async () => {
+    await render({ schema: { ...create, can: { ...create.can, save: false } }, xk: guest })
+    expect(document.querySelector('[data-xk="open-dialog"]')).toBeNull()
+    expect(document.querySelector('[data-xk="submit"]')).toBeNull()
+  })
+
+  it('labels the open button of an edit form "Show", not "Edit"', async () => {
+    await render({ schema: { ...edit, mode: 'modal', can: { ...edit.can, save: false } }, xk: guest })
+    const button = document.querySelector('[data-xk="open-dialog"]')
+    expect(button?.textContent).toContain(dictionary('en')['ui.action.reveal'])
+    expect(button?.textContent).not.toContain(dictionary('en')['ui.action.edit'])
+  })
+
+  it('keeps Create and Edit when the form can be saved', async () => {
+    const page = await render({ schema: create, xk: guest })
+    expect(document.querySelector('[data-xk="open-dialog"]')?.textContent).toContain(dictionary('en')['ui.action.create'])
+    page.unmount()
+    mounted = undefined
+    await render({ schema: { ...edit, mode: 'modal' }, xk: guest })
+    expect(document.querySelector('[data-xk="open-dialog"]')?.textContent).toContain(dictionary('en')['ui.action.edit'])
+  })
+})
