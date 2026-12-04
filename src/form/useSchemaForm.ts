@@ -97,10 +97,19 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
         clearSensitive()
         follow(outcome.href, outcome.message)
         return
-      case 'saved':
+      case 'saved': {
         clearSensitive()
+        // Spec §4 `page.redirectAfterSave`: where the form page goes after a
+        // save whose answer carries no redirect of its own. (Every form this
+        // composable serves is rendered as an Inertia page for now.)
+        const after = schema.value.page?.redirectAfterSave
+        if (after) {
+          follow(after, outcome.message ?? t('ui.state.saved'))
+          return
+        }
         toast.add({ title: outcome.message ?? t('ui.state.saved'), color: 'success' })
         return
+      }
       case 'failed':
         alert.value = { color: 'error', title: t('ui.state.error'), description: outcome.message }
     }

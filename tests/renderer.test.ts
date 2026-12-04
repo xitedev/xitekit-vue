@@ -363,6 +363,46 @@ describe('save redirects', () => {
   })
 })
 
+describe('redirectAfterSave', () => {
+  async function saveWith(redirectAfterSave: string, answer: unknown): Promise<{ page: Mounted; visits: string[] }> {
+    const visits: string[] = []
+    vi.spyOn(router, 'visit').mockImplementation((url, options) => {
+      visits.push(String(url))
+      if (visits.length === 1) {
+        options?.onHttpException?.({ status: 200, data: JSON.stringify(answer), headers: {} })
+      }
+    })
+    const schema = fixture<Form>('form/valid/without-model.json')
+    const page = await render({ schema: { ...schema, page: { ...schema.page, redirectAfterSave } }, xk: guest })
+    page.root.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    await flush()
+    return { page, visits }
+  }
+
+  it('follows page.redirectAfterSave when the save answer has no redirect', async () => {
+    const { visits } = await saveWith('/admin/items', fixture('form/defs/saveResponse/valid/updated.json'))
+    expect(visits).toEqual(['/_xk/form/public.contact', '/admin/items'])
+  })
+
+  it('prefers the redirect of the save answer', async () => {
+    const answer = fixture<{ redirect: string }>('form/defs/saveResponse/valid/redirect.json')
+    const { visits } = await saveWith('/admin/items', answer)
+    expect(visits).toEqual(['/_xk/form/public.contact', answer.redirect])
+  })
+
+  it('does not follow an unsafe page.redirectAfterSave', async () => {
+    const { page, visits } = await saveWith('javascript:alert(1)', fixture('form/defs/saveResponse/valid/updated.json'))
+    expect(visits).toEqual(['/_xk/form/public.contact'])
+    expect(page.root.querySelector('[data-xk="form-alert"]')).not.toBeNull()
+  })
+
+  it('does not follow the js-redirect saveResponse fixture', async () => {
+    const { page, visits } = await saveWith('/admin/items', fixture('form/defs/saveResponse/invalid/js-redirect.json'))
+    expect(visits).toEqual(['/_xk/form/public.contact'])
+    expect(page.root.querySelector('[data-xk="form-alert"]')).not.toBeNull()
+  })
+})
+
 describe('modal forms', () => {
   it('opens a modal form in a UModal with its fields and footer actions', async () => {
     const page = await render({ schema: fixture('form/valid/create.json'), xk: guest })
