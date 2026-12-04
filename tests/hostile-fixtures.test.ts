@@ -9,11 +9,16 @@ import {
   isStatValue,
   safeHref,
   safeNavHref,
+  safeEndpoint,
+  safeLocalHref,
   safeWidgetUrl,
   type Dashboard,
+  type Table,
+  type TableData,
   type Form,
   type SharedProps,
 } from '../src/index.ts'
+import { optionsTarget } from '../src/table/query.ts'
 import { fixture, fixtureDir } from './helpers/fixtures.ts'
 import { flush, mount, type Mounted } from './helpers/mount.ts'
 
@@ -62,6 +67,48 @@ function expectSafeDom(root: HTMLElement): void {
   expect(html).not.toContain('javascript:')
   expect(html).not.toContain('evil.example')
   expect(html).not.toContain('<script')
+}
+
+/** Every string and number leaf of a value, as it could appear in the DOM. */
+function leaves(value: unknown): string[] {
+  if (typeof value === 'string') {
+    return [value]
+  }
+  if (typeof value === 'number') {
+    return [String(value)]
+  }
+  if (value !== null && typeof value === 'object') {
+    return Object.values(value).flatMap(leaves)
+  }
+  return []
+}
+
+/** Every masked cell of `data` shows its mask `v` only: nothing else it carries reaches the DOM. */
+function expectNoMaskedLeak(path: string, data: { rows?: { cells?: Record<string, Record<string, unknown>> }[] }, root: HTMLElement): void {
+  for (const row of data.rows ?? []) {
+    for (const [name, cell] of Object.entries(row.cells ?? {})) {
+      if (cell.masked === undefined || cell.masked === false) {
+        continue
+      }
+      // A masked cell shows its mask string `v` only: nothing else it carries
+      // (text, formatted, href, tooltip, copy, a structured `v`) reaches the DOM.
+      const mask = typeof cell.v === 'string' ? cell.v : undefined
+      const unmasked = Object.entries(cell)
+        .filter(([key]) => key !== 'masked' && key !== 'format' && !(key === 'v' && mask !== undefined))
+        .flatMap(([, value]) => leaves(value))
+        .filter((value) => value.length >= 4)
+      if (/masked-(with-(text|formatted|href|tooltip|copy)|structured)\.json$/.test(path)) {
+        // These fixtures put an unmasked value next to the mask: the sweep must check it.
+        expect(unmasked.length, name).toBeGreaterThan(0)
+      }
+      for (const value of unmasked) {
+        expect(root.innerHTML, `${name}: ${value}`).not.toContain(value)
+      }
+      if (mask !== undefined) {
+        expect(root.textContent).toContain(mask)
+      }
+    }
+  }
 }
 
 describe('invalid dashboard fixtures', () => {
@@ -115,20 +162,6 @@ describe('invalid dashboard fixtures', () => {
 describe('invalid table-data fixtures embedded as widget data', () => {
   type TableData = { rows?: { cells?: Record<string, Record<string, unknown>> }[] }
 
-  /** Every string and number leaf of a value, as it could appear in the DOM. */
-  function leaves(value: unknown): string[] {
-    if (typeof value === 'string') {
-      return [value]
-    }
-    if (typeof value === 'number') {
-      return [String(value)]
-    }
-    if (value !== null && typeof value === 'object') {
-      return Object.values(value).flatMap(leaves)
-    }
-    return []
-  }
-
   /** A dashboard with one table widget that embeds `data`, one text column per cell name in it. */
   function dashboardWith(data: TableData): Dashboard {
     const cells = [...new Set((data.rows ?? []).flatMap((row) => Object.keys(row.cells ?? {})))]
@@ -170,30 +203,7 @@ describe('invalid table-data fixtures embedded as widget data', () => {
     expect(widget?.querySelectorAll('tbody > tr[data-slot="tr"]').length).toBe((data.rows ?? []).length)
     expectSafeDom(mounted.root)
     expect(mounted.root.querySelector('[data-xk="table-widget"] img, [data-xk="table-widget"] script, [data-xk="table-widget"] b')).toBeNull()
-    for (const row of data.rows ?? []) {
-      for (const [name, cell] of Object.entries(row.cells ?? {})) {
-        if (cell.masked === undefined || cell.masked === false) {
-          continue
-        }
-        // A masked cell shows its mask string `v` only: nothing else it carries
-        // (text, formatted, href, tooltip, copy, a structured `v`) reaches the DOM.
-        const mask = typeof cell.v === 'string' ? cell.v : undefined
-        const unmasked = Object.entries(cell)
-          .filter(([key]) => key !== 'masked' && key !== 'format' && !(key === 'v' && mask !== undefined))
-          .flatMap(([, value]) => leaves(value))
-          .filter((value) => value.length >= 4)
-        if (/masked-(with-(text|formatted|href|tooltip|copy)|structured)\.json$/.test(path)) {
-          // These fixtures put an unmasked value next to the mask: the sweep must check it.
-          expect(unmasked.length, name).toBeGreaterThan(0)
-        }
-        for (const value of unmasked) {
-          expect(mounted.root.innerHTML, `${name}: ${value}`).not.toContain(value)
-        }
-        if (mask !== undefined) {
-          expect(mounted.root.textContent).toContain(mask)
-        }
-      }
-    }
+    expectNoMaskedLeak(path, data, mounted.root)
   })
 
   it('renders an html cell as text, never as markup (html-cell)', async () => {
@@ -274,4 +284,68 @@ describe('invalid auth links fixtures (D21)', () => {
       expect(html).not.toMatch(/href="\/\//)
     },
   )
+})
+
+describe('invalid table fixtures as table pages', () => {
+  const rows = fixture<TableData>('table-data/valid/full.json')
+
+  it.each(fixtureDir<Table>('table/invalid'))('%s: no crash, no unsafe link, no request outside a computed localHref', async (_path, table) => {
+    stubFetch()
+    const fetched: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        fetched.push(String(input))
+        return new Response(JSON.stringify({ items: [], hasMore: false }), { status: 200 })
+      }),
+    )
+    mounted = await mount(XitekitPage, { schema: table, xk: app, errors: {}, data: rows }, createXitekit(), '/items')
+    await flush(5)
+    expect(mounted.errors).toEqual([])
+    expectSafeDom(mounted.root)
+    // Open every async filter: its options URL is computed from the endpoint
+    // (D25) and requested only when the whole URL is a localHref.
+    for (const trigger of mounted.root.querySelectorAll<HTMLButtonElement>('[data-xk-filter-type="async_select"] button')) {
+      trigger.click()
+      await flush(5)
+    }
+    const allowed = (table.filters ?? []).map((filter) => optionsTarget(table.endpoint, filter.source?.options, { limit: 25 }))
+    for (const url of fetched.filter((entry) => !entry.startsWith('https://api.iconify.design'))) {
+      expect(safeLocalHref(url), url).toBe(url)
+      expect(allowed).toContain(url)
+    }
+    if (typeof table.endpoint === 'string' && safeEndpoint(table.endpoint) === undefined) {
+      expect(fetched.filter((entry) => entry.includes('/options/'))).toEqual([])
+    }
+  })
+})
+
+describe('invalid table-data fixtures as table page data', () => {
+  type Rows = { rows?: { key?: unknown; cells?: Record<string, Record<string, unknown>> }[] }
+
+  function tableFor(data: Rows): Table {
+    const cells = [...new Set((data.rows ?? []).flatMap((row) => Object.keys(row.cells ?? {})))]
+    const names = cells.length > 0 ? cells : ['name']
+    return {
+      $v: 1,
+      kind: 'table',
+      id: 'admin.hostile',
+      endpoint: '/_xk/table/admin.hostile',
+      columns: names.map((name) => ({ name, title: `Column ${name}`, type: 'text' })),
+    } as unknown as Table
+  }
+
+  it.each(fixtureDir<Rows>('table-data/invalid'))('%s: rendered with its rows, no unmasked value, no unsafe link, no markup', async (path, data) => {
+    stubFetch()
+    mounted = await mount(XitekitPage, { schema: tableFor(data), xk: app, errors: {}, data }, createXitekit(), '/items')
+    await flush(5)
+    expect(mounted.errors).toEqual([])
+    expect(calls).toEqual([])
+    const page = mounted.root.querySelector('[data-xk="table-page"]')
+    expect(page?.getAttribute('data-xk-state')).toBe('ready')
+    expect(page?.querySelectorAll('tbody > tr[data-slot="tr"]').length).toBe((data.rows ?? []).length)
+    expectSafeDom(mounted.root)
+    expect(page?.querySelector('img, script, b')).toBeNull()
+    expectNoMaskedLeak(path, data as never, mounted.root)
+  })
 })

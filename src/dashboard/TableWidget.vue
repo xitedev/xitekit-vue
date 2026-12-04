@@ -6,17 +6,25 @@ import USkeleton from '@nuxt/ui/components/Skeleton.vue'
 import { computed, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
 import { useXitekit, useXitekitI18n } from '../context'
 import type { Table, TableData } from '../spec'
+import { featureGates, NO_FEATURES, queryFromMeta, queryPairs, tableControls, type TableQuery } from '../table/query'
+import TableView from '../table/TableView.vue'
 import { loadTableWidget, type LazyWidgetResult } from './lazy'
 import type { WidgetView } from './model'
-import ReadonlyTable from './ReadonlyTable.vue'
 
 /**
- * A `table` widget, read-only (PR A): an embedded table (`table` + `data`)
- * or a lazy one, loaded after the page renders with a plain JSON `GET` of
- * its `url` (`loadTableWidget`). Loading, error (with retry), forbidden,
- * not found and empty states are shown in place of the widget; one failing
- * widget never blanks the page. The widget's table has its own `table.id`
- * (D17), exposed as `data-xk-table-id`.
+ * A `table` widget: an embedded table (`table` + `data`) or a lazy one,
+ * loaded after the page renders with a plain JSON `GET` of its `url`
+ * (`loadTableWidget`). Loading, error (with retry), forbidden, not found and
+ * empty states are shown in place of the widget; one failing widget never
+ * blanks the page. The widget's table has its own `table.id` (D17), exposed
+ * as `data-xk-table-id`.
+ *
+ * Controls are opt-in (`features`, D14): a lazy widget shows search, sort,
+ * filters and pagination only for the flags that are `true` (and only what
+ * its table offers), and each change reloads the widget with the table
+ * parameters on its `url` (`widgetQueryTarget`: the widget URL is checked,
+ * then the whole URL with the query). Embedded widgets may only enable
+ * `selection` (not built yet), so they show no controls.
  *
  * The widget stays mounted across preserve-state visits to the same
  * dashboard (`router.reload()`, polling), so it follows `view`: an embedded
@@ -49,6 +57,10 @@ function initial(): State {
 }
 
 const state = shallowRef<State>(initial())
+/** A query reload is running: the current rows stay, marked busy. */
+const refreshing = shallowRef(false)
+/** Table parameters of the last load (a lazy widget with `features`). */
+let lastQuery: [string, string][] = []
 let controller: AbortController | undefined
 
 async function load(): Promise<void> {
@@ -58,12 +70,17 @@ async function load(): Promise<void> {
   controller?.abort()
   const current = new AbortController()
   controller = current
-  state.value = { state: 'loading' }
+  if (state.value.state === 'ready' && lastQuery.length > 0) {
+    refreshing.value = true
+  } else {
+    state.value = { state: 'loading' }
+  }
   try {
-    const result = await loadTableWidget(props.view.url, { signal: current.signal })
+    const result = await loadTableWidget(props.view.url, { signal: current.signal, query: lastQuery })
     if (current.signal.aborted) {
       return
     }
+    refreshing.value = false
     state.value = result
     if (result.state === 'expired') {
       options.onSessionExpired(result.status)
@@ -82,12 +99,15 @@ watch(
   (view, previous) => {
     if (view.source === 'lazy') {
       if (previous?.source !== 'lazy' || previous.url !== view.url) {
+        lastQuery = []
         void load()
       }
       return
     }
     controller?.abort()
     controller = undefined
+    refreshing.value = false
+    lastQuery = []
     state.value = initial()
   },
 )
@@ -95,6 +115,21 @@ watch(
 onBeforeUnmount(() => {
   controller?.abort()
 })
+
+const gates = computed(() => (props.view.source === 'lazy' ? featureGates(props.view.features) : NO_FEATURES))
+const controls = computed(() =>
+  state.value.state === 'ready' ? tableControls(state.value.table, gates.value, [t('ui.common.yes'), t('ui.common.no')]) : undefined,
+)
+const query = computed(() => (state.value.state === 'ready' && controls.value ? queryFromMeta(state.value.data.meta, controls.value) : undefined))
+
+/** A control changed: reload the lazy widget with the new table parameters. */
+function change(next: TableQuery): void {
+  if (props.view.source !== 'lazy' || !controls.value) {
+    return
+  }
+  lastQuery = queryPairs(next, controls.value)
+  void load()
+}
 
 const heading = computed(() => {
   if (props.title) {
@@ -133,7 +168,7 @@ const canRetry = computed(
     :data-xk-source="view.source"
     :data-xk-state="state.state"
     :data-xk-table-id="state.state === 'ready' ? state.table.id : undefined"
-    :aria-busy="state.state === 'loading' ? 'true' : undefined"
+    :aria-busy="state.state === 'loading' || refreshing ? 'true' : undefined"
   >
     <template
       v-if="heading"
@@ -143,10 +178,14 @@ const canRetry = computed(
         {{ heading }}
       </h2>
     </template>
-    <ReadonlyTable
-      v-if="state.state === 'ready'"
+    <TableView
+      v-if="state.state === 'ready' && controls && query"
       :table="state.table"
       :data="state.data"
+      :controls="controls"
+      :query="query"
+      :loading="refreshing"
+      @change="change"
     />
     <div
       v-else-if="state.state === 'loading'"

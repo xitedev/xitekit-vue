@@ -76,9 +76,12 @@ describe('XitekitPage with spec fixtures', () => {
     expect(alert?.textContent).toContain('"form"')
   })
 
-  it('treats the spec table kind as unregistered until a table renderer exists', async () => {
+  it('renders the spec table kind; a table payload that breaks the contract shows an error, no rows', async () => {
     const page = await render({ schema: fixture('../fixtures/form/invalid/table-kind.json'), xk: guest })
-    expect(page.root.querySelector('[data-xk="unknown-kind"]')?.getAttribute('data-xk-kind')).toBe('table')
+    expect(page.root.querySelector('[data-xk="unknown-kind"]')).toBeNull()
+    expect(page.root.querySelector('[data-xk="table-page"]')?.getAttribute('data-xk-state')).toBe('error')
+    expect(page.root.querySelector('[data-xk="table-invalid"]')).not.toBeNull()
+    expect(page.root.querySelector('table')).toBeNull()
   })
 
   it('shows an error, and nothing that could submit, for a form payload without fields', async () => {

@@ -1,0 +1,427 @@
+<script setup lang="ts">
+import type { TableColumn } from '@nuxt/ui'
+import UAlert from '@nuxt/ui/components/Alert.vue'
+import UButton from '@nuxt/ui/components/Button.vue'
+import UCheckbox from '@nuxt/ui/components/Checkbox.vue'
+import UInput from '@nuxt/ui/components/Input.vue'
+import UPagination from '@nuxt/ui/components/Pagination.vue'
+import USelect from '@nuxt/ui/components/Select.vue'
+import UTable from '@nuxt/ui/components/Table.vue'
+import { computed, h, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { useXitekitI18n } from '../context'
+import { cellView, type CellLabels } from '../dashboard/cells'
+import TableCell from '../dashboard/TableCell.vue'
+import { readonlyColumns } from '../dashboard/model'
+import type { Column, Row, Table, TableData } from '../spec'
+import { isNarrowed, type FilterInput, type TableControls, type TableQuery } from './query'
+import TableFilters from './TableFilters.vue'
+
+/**
+ * One table, as a page (`kind: "table"`) or inside a dashboard widget: a
+ * toolbar (search, `search[key]` inputs, strict toggle, filters), the rows,
+ * and pagination. It shows exactly the controls `controls` offers (the
+ * schema's, minus masked columns, minus what a widget's `features` switch
+ * off) and never requests anything itself: every change is emitted as the
+ * next `TableQuery`, and the owner turns it into a request (an Inertia visit
+ * for a page, a plain-JSON load for a lazy widget). New `query` props (the
+ * effective state of the next answer) replace whatever was typed.
+ *
+ * Action, checkbox and drag-handle columns are left out (row commands,
+ * selection and reorder are not built yet). Cells are escaped text, badges,
+ * safe links, relation items or media; a masked cell shows its mask only.
+ */
+const props = defineProps<{
+  table: Table
+  data: TableData
+  controls: TableControls
+  query: TableQuery
+  loading?: boolean
+  /** Messages to show above the rows (a 422 on a filter, `props.errors`). Plain text. */
+  messages?: readonly string[]
+}>()
+
+const emit = defineEmits<{
+  change: [query: TableQuery]
+}>()
+
+const { t, locale } = useXitekitI18n()
+const labels = computed<CellLabels>(() => ({ yes: t('ui.common.yes'), no: t('ui.common.no') }))
+
+function next(patch: Partial<TableQuery>): TableQuery {
+  return { ...props.query, fields: { ...props.query.fields }, filters: { ...props.query.filters }, ...patch }
+}
+
+// ---- search ---------------------------------------------------------------
+const term = ref('')
+const fields = reactive<Record<string, string>>({})
+const strict = ref(false)
+let searchTimer: ReturnType<typeof setTimeout> | undefined
+
+watch(
+  () => props.query,
+  (query) => {
+    clearTimeout(searchTimer)
+    term.value = query.search
+    strict.value = query.strict
+    for (const key of Object.keys(fields)) {
+      delete fields[key]
+    }
+    for (const field of props.controls.searchFields) {
+      fields[field.key] = query.fields[field.key] ?? ''
+    }
+  },
+  { immediate: true },
+)
+
+function searchChanged(): boolean {
+  if (term.value !== props.query.search || strict.value !== props.query.strict) {
+    return true
+  }
+  return props.controls.searchFields.some((field) => (fields[field.key] ?? '') !== (props.query.fields[field.key] ?? ''))
+}
+
+function applySearch(): void {
+  clearTimeout(searchTimer)
+  if (!searchChanged()) {
+    return
+  }
+  const nextFields: Record<string, string> = {}
+  for (const field of props.controls.searchFields) {
+    const value = fields[field.key] ?? ''
+    if (value.trim() !== '') {
+      nextFields[field.key] = value
+    }
+  }
+  emit('change', next({ page: 1, search: term.value, fields: nextFields, strict: strict.value }))
+}
+
+/** Typing applies the search after a pause; Enter or the button at once. */
+function scheduleSearch(): void {
+  clearTimeout(searchTimer)
+  searchTimer = setTimeout(applySearch, 400)
+}
+
+onBeforeUnmount(() => clearTimeout(searchTimer))
+
+// ---- filters --------------------------------------------------------------
+function changeFilter(name: string, value: FilterInput | undefined): void {
+  const control = props.controls.filters.find((filter) => filter.name === name)
+  if (!control) {
+    return
+  }
+  const filters = { ...props.query.filters }
+  if (value === undefined) {
+    delete filters[name]
+  } else {
+    filters[name] = value
+  }
+  for (const reset of control.resetOnChange) {
+    delete filters[reset]
+  }
+  emit('change', next({ page: 1, filters }))
+}
+
+function clearFilters(): void {
+  emit('change', next({ page: 1, filters: {} }))
+}
+
+// ---- sort -----------------------------------------------------------------
+type Direction = 'asc' | 'desc' | undefined
+
+function direction(name: string): Direction {
+  const key = props.controls.sortKeys[name]
+  const first = (props.query.sort || props.controls.sortDefault).split(',')[0] ?? ''
+  if (key === undefined || first === '') {
+    return undefined
+  }
+  if (first === key) {
+    return 'asc'
+  }
+  return first === `-${key}` ? 'desc' : undefined
+}
+
+/** Sort by a column: ascending first, then it toggles. */
+function toggleSort(name: string): void {
+  const key = props.controls.sortKeys[name]
+  if (key === undefined) {
+    return
+  }
+  emit('change', next({ page: 1, sort: direction(name) === 'asc' ? `-${key}` : key }))
+}
+
+const SORT_ICONS = { asc: 'i-lucide-arrow-up-narrow-wide', desc: 'i-lucide-arrow-down-wide-narrow' } as const
+
+// ---- columns --------------------------------------------------------------
+const STACK_DEPTH = 3
+
+function flagClass(column: Partial<Column>): string | undefined {
+  const classes = [
+    column.center === true ? 'text-center' : '',
+    column.noWrap === true ? 'whitespace-nowrap' : '',
+    column.bold === true ? 'font-semibold' : '',
+    column.small === true ? 'text-xs' : '',
+  ].filter((name) => name !== '')
+  return classes.length > 0 ? classes.join(' ') : undefined
+}
+
+function renderCell(column: Column, row: Row, depth = 0): ReturnType<typeof h> {
+  if (column.type === 'stack' && depth < STACK_DEPTH) {
+    const children = readonlyColumns({ columns: (column as { columns?: unknown }).columns } as Table)
+    return h(
+      'div',
+      { class: (column as { asRow?: unknown }).asRow === true ? 'flex flex-wrap items-center gap-2' : 'flex flex-col gap-0.5', 'data-xk': 'cell-stack' },
+      children.map((child) => renderCell(child, row, depth + 1)),
+    )
+  }
+  return h(TableCell, { view: cellView(column, row.cells[column.name], locale.value, labels.value) })
+}
+
+function header(column: Column): string | (() => ReturnType<typeof h>) {
+  const title = typeof column.title === 'string' ? column.title : ''
+  if (props.controls.sortKeys[column.name] === undefined) {
+    return title
+  }
+  return () => {
+    const current = direction(column.name)
+    return h(UButton, {
+      color: 'neutral',
+      variant: 'ghost',
+      size: 'xs',
+      label: title,
+      trailingIcon: current ? SORT_ICONS[current] : 'i-lucide-arrow-up-down',
+      class: '-mx-2.5',
+      'aria-label': `${title}: ${t(current === 'asc' ? 'ui.table.sort_desc' : 'ui.table.sort_asc')}`,
+      'data-xk-sort': column.name,
+      'data-xk-sort-dir': current ?? '',
+      onClick: () => toggleSort(column.name),
+    })
+  }
+}
+
+const columns = computed<TableColumn<Row>[]>(() =>
+  readonlyColumns(props.table).map((column) => {
+    const flags = flagClass(column)
+    return {
+      id: column.name,
+      header: header(column),
+      cell: ({ row }) => renderCell(column, row.original),
+      meta: flags ? { class: { th: flags, td: flags } } : undefined,
+    }
+  }),
+)
+
+// ---- pagination -----------------------------------------------------------
+function positive(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 1 ? value : undefined
+}
+
+/** Page numbers of `meta`, when they are usable. */
+const paging = computed(() => {
+  const meta = props.data.meta as unknown as Record<string, unknown>
+  const page = positive(meta.page)
+  const lastPage = positive(meta.lastPage)
+  const perPage = positive(meta.perPage)
+  const total = typeof meta.total === 'number' && Number.isSafeInteger(meta.total) && meta.total >= 0 ? meta.total : undefined
+  if (page === undefined || lastPage === undefined || perPage === undefined || total === undefined) {
+    return undefined
+  }
+  return { page, lastPage, perPage, total }
+})
+
+const range = computed(() => {
+  const paged = paging.value
+  if (!paged || paged.total === 0) {
+    return undefined
+  }
+  const from = (paged.page - 1) * paged.perPage + 1
+  const to = Math.min(paged.page * paged.perPage, paged.total)
+  return from <= to ? t('ui.pagination.range', { from, to, total: paged.total }) : undefined
+})
+
+function goTo(page: number): void {
+  const paged = paging.value
+  if (!paged || !Number.isSafeInteger(page) || page < 1 || page > paged.lastPage || page === paged.page) {
+    return
+  }
+  emit('change', next({ page }))
+}
+
+const perPageItems = computed(() => {
+  const sizes = [...props.controls.perPageOptions]
+  if (props.controls.perPage !== undefined && !sizes.includes(props.controls.perPage)) {
+    sizes.unshift(props.controls.perPage)
+  }
+  return sizes.sort((a, b) => a - b).map((size) => ({ label: String(size), value: size }))
+})
+
+function changePerPage(value: unknown): void {
+  if (typeof value !== 'number' || !perPageItems.value.some((item) => item.value === value)) {
+    return
+  }
+  emit('change', next({ page: 1, perPage: value === props.controls.perPage ? undefined : value }))
+}
+
+// ---- states ---------------------------------------------------------------
+const hasToolbar = computed(() => props.controls.search || props.controls.filters.length > 0)
+const empty = computed(() => (isNarrowed(props.query) ? t('ui.state.no_results') : t('ui.state.empty')))
+</script>
+
+<template>
+  <div
+    class="space-y-3"
+    data-xk="table-view"
+  >
+    <div
+      v-if="hasToolbar"
+      class="space-y-3 px-4 pt-4"
+    >
+      <form
+        v-if="controls.search"
+        class="flex flex-wrap items-center gap-2"
+        role="search"
+        data-xk="table-search-form"
+        @submit.prevent="applySearch"
+      >
+        <UInput
+          v-model="term"
+          type="search"
+          name="search"
+          icon="i-lucide-search"
+          :placeholder="controls.searchPlaceholder ?? t('ui.search.placeholder')"
+          :aria-label="t('ui.action.search')"
+          class="min-w-56 flex-1"
+          data-xk="table-search"
+          @update:model-value="scheduleSearch"
+        />
+        <UInput
+          v-for="field in controls.searchFields"
+          :key="field.key"
+          v-model="fields[field.key]"
+          type="search"
+          :placeholder="field.label"
+          :aria-label="`${t('ui.action.search')}: ${field.label}`"
+          :data-xk-search-field="field.key"
+          @update:model-value="scheduleSearch"
+        />
+        <UCheckbox
+          v-if="controls.strict"
+          v-model="strict"
+          :label="t('ui.search.strict')"
+          data-xk="table-strict"
+          @update:model-value="applySearch"
+        />
+        <UButton
+          type="submit"
+          :label="t('ui.action.search')"
+          color="neutral"
+          variant="outline"
+          data-xk="table-search-submit"
+        />
+      </form>
+      <TableFilters
+        v-if="controls.filters.length > 0"
+        :filters="controls.filters"
+        :values="query.filters"
+        :endpoint="table.endpoint"
+        @change="changeFilter"
+        @clear="clearFilters"
+      />
+    </div>
+    <div
+      v-if="messages && messages.length > 0"
+      class="px-4"
+    >
+      <UAlert
+        color="error"
+        variant="subtle"
+        icon="i-lucide-triangle-alert"
+        :title="t('ui.state.error')"
+        role="alert"
+        data-xk="table-messages"
+      >
+        <template #description>
+          <ul class="list-disc ps-4">
+            <li
+              v-for="(message, index) in messages"
+              :key="index"
+            >
+              {{ message }}
+            </li>
+          </ul>
+        </template>
+      </UAlert>
+    </div>
+    <UTable
+      :data="data.rows"
+      :columns="columns"
+      :empty="empty"
+      :loading="loading"
+      :data-xk-table="table.id"
+    />
+    <div
+      v-if="controls.pagination && paging"
+      class="flex flex-wrap items-center justify-between gap-3 px-4 pb-4"
+      data-xk="table-pagination"
+      :data-xk-page="paging.page"
+      :data-xk-last-page="paging.lastPage"
+    >
+      <span
+        class="text-sm text-muted"
+        data-xk="table-range"
+      >{{ range }}</span>
+      <div class="flex flex-wrap items-center gap-3">
+        <label
+          v-if="perPageItems.length > 1"
+          class="flex items-center gap-2 text-sm text-muted"
+        >
+          {{ t('ui.pagination.per_page') }}
+          <USelect
+            :model-value="paging.perPage"
+            :items="perPageItems"
+            size="sm"
+            class="w-20"
+            data-xk="table-per-page"
+            @update:model-value="changePerPage"
+          />
+        </label>
+        <div
+          v-if="controls.simple"
+          class="flex items-center gap-2"
+        >
+          <UButton
+            :label="t('ui.pagination.previous')"
+            icon="i-lucide-chevron-left"
+            color="neutral"
+            variant="outline"
+            size="sm"
+            :disabled="paging.page <= 1"
+            data-xk="table-prev"
+            @click="goTo(paging.page - 1)"
+          />
+          <span class="text-sm text-muted">{{ t('ui.pagination.page', { page: paging.page, pages: paging.lastPage }) }}</span>
+          <UButton
+            :label="t('ui.pagination.next')"
+            trailing-icon="i-lucide-chevron-right"
+            color="neutral"
+            variant="outline"
+            size="sm"
+            :disabled="paging.page >= paging.lastPage"
+            data-xk="table-next"
+            @click="goTo(paging.page + 1)"
+          />
+        </div>
+        <UPagination
+          v-else-if="paging.lastPage > 1"
+          :page="paging.page"
+          :total="paging.total"
+          :items-per-page="paging.perPage"
+          :sibling-count="1"
+          show-edges
+          size="sm"
+          data-xk="table-pages"
+          @update:page="goTo"
+        />
+      </div>
+    </div>
+  </div>
+</template>

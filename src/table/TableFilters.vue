@@ -1,0 +1,262 @@
+<script setup lang="ts">
+import UButton from '@nuxt/ui/components/Button.vue'
+import UFormField from '@nuxt/ui/components/FormField.vue'
+import UInput from '@nuxt/ui/components/Input.vue'
+import USelectMenu from '@nuxt/ui/components/SelectMenu.vue'
+import { computed, onBeforeUnmount, reactive, watch } from 'vue'
+import { useXitekit, useXitekitI18n } from '../context'
+import { loadFilterOptions } from './options'
+import type { FilterChoice, FilterControl, FilterInput } from './query'
+
+/**
+ * The filters of a table, one control per declared filter type: text,
+ * number and date inputs, `{from, to}` ranges, select and boolean choices,
+ * and async selects whose choices load from `GET {endpoint}/options/{name}`
+ * (plain JSON with `X-Xitekit: 1`, URL computed and checked by
+ * `optionsTarget`). A change emits the new value of one filter; the table
+ * clears the filters it lists in `resetOnChange` and goes back to page 1.
+ */
+const props = defineProps<{
+  filters: FilterControl[]
+  values: Readonly<Record<string, FilterInput>>
+  /** Table `endpoint`, for async options. */
+  endpoint: string
+}>()
+
+const emit = defineEmits<{
+  change: [name: string, value: FilterInput | undefined]
+  clear: []
+}>()
+
+const { t } = useXitekitI18n()
+const { options } = useXitekit()
+
+type Draft = string | string[] | { from: string; to: string }
+
+const drafts = reactive<Record<string, Draft>>({})
+
+function draftOf(control: FilterControl, value: FilterInput | undefined): Draft {
+  if (control.shape === 'range') {
+    return typeof value === 'object' && !Array.isArray(value) ? { from: value.from, to: value.to } : { from: '', to: '' }
+  }
+  if (control.shape === 'list') {
+    return Array.isArray(value) ? [...value] : []
+  }
+  return typeof value === 'string' ? value : ''
+}
+
+// New server state (new props) replaces every draft.
+watch(
+  () => [props.filters, props.values] as const,
+  () => {
+    for (const key of Object.keys(drafts)) {
+      delete drafts[key]
+    }
+    for (const control of props.filters) {
+      drafts[control.name] = draftOf(control, props.values[control.name])
+    }
+  },
+  { immediate: true, deep: true },
+)
+
+function emitValue(control: FilterControl): void {
+  const draft = drafts[control.name]
+  let value: FilterInput | undefined
+  if (control.shape === 'range') {
+    const range = draft as { from: string; to: string }
+    value = range.from.trim() === '' && range.to.trim() === '' ? undefined : { from: range.from.trim(), to: range.to.trim() }
+  } else if (control.shape === 'list') {
+    const list = (draft as string[]).filter((item) => item !== '')
+    value = list.length > 0 ? list : undefined
+  } else {
+    const scalar = typeof draft === 'string' ? draft.trim() : ''
+    value = scalar === '' ? undefined : scalar
+  }
+  emit('change', control.name, value)
+}
+
+function inputType(control: FilterControl): 'text' | 'number' | 'date' {
+  return control.type === 'number' || control.type === 'number_range' ? 'number' : control.type === 'date' || control.type === 'date_range' ? 'date' : 'text'
+}
+
+function isChoice(control: FilterControl): boolean {
+  return control.type === 'select' || control.type === 'boolean' || control.type === 'async_select'
+}
+
+// Async choices: what each async filter loaded, plus labels seen so far.
+const loaded = reactive<Record<string, FilterChoice[]>>({})
+const labels = reactive<Record<string, Record<string, string>>>({})
+const loading = reactive<Record<string, boolean>>({})
+const failed = reactive<Record<string, boolean>>({})
+const searchTerms = reactive<Record<string, string>>({})
+const controllers = new Map<string, AbortController>()
+const timers = new Map<string, ReturnType<typeof setTimeout>>()
+
+async function loadChoices(control: FilterControl): Promise<void> {
+  if (control.type !== 'async_select') {
+    return
+  }
+  controllers.get(control.name)?.abort()
+  const controller = new AbortController()
+  controllers.set(control.name, controller)
+  loading[control.name] = true
+  try {
+    const result = await loadFilterOptions(props.endpoint, control.source, { search: searchTerms[control.name] ?? '', limit: 25 }, { signal: controller.signal })
+    if (controller.signal.aborted) {
+      return
+    }
+    loading[control.name] = false
+    if (result.state === 'ready') {
+      failed[control.name] = false
+      loaded[control.name] = result.items
+      const seen = (labels[control.name] ??= {})
+      for (const item of result.items) {
+        seen[item.value] = item.label
+      }
+    } else {
+      failed[control.name] = true
+      loaded[control.name] = []
+      if (result.state === 'expired') {
+        options.onSessionExpired(result.status)
+      }
+    }
+  } catch {
+    // Aborted by a newer search or by unmount.
+  }
+}
+
+function onSearchTerm(control: FilterControl, term: string): void {
+  searchTerms[control.name] = term
+  clearTimeout(timers.get(control.name))
+  timers.set(
+    control.name,
+    setTimeout(() => void loadChoices(control), 250),
+  )
+}
+
+function onOpen(control: FilterControl, open: boolean): void {
+  if (open && control.type === 'async_select' && loaded[control.name] === undefined) {
+    void loadChoices(control)
+  }
+}
+
+onBeforeUnmount(() => {
+  for (const controller of controllers.values()) {
+    controller.abort()
+  }
+  for (const timer of timers.values()) {
+    clearTimeout(timer)
+  }
+})
+
+/** Choices of a choice filter: declared ones, or loaded ones plus the selected values not among them. */
+function choicesOf(control: FilterControl): FilterChoice[] {
+  if (control.type !== 'async_select') {
+    return control.choices
+  }
+  const items = [...(loaded[control.name] ?? [])]
+  const draft = drafts[control.name]
+  const selected = Array.isArray(draft) ? draft : typeof draft === 'string' && draft !== '' ? [draft] : []
+  for (const value of selected) {
+    if (!items.some((item) => item.value === value)) {
+      items.push({ value, label: labels[control.name]?.[value] ?? value })
+    }
+  }
+  return items
+}
+
+function onChoice(control: FilterControl, value: unknown): void {
+  if (control.shape === 'list') {
+    drafts[control.name] = Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []
+  } else {
+    drafts[control.name] = typeof value === 'string' ? value : ''
+  }
+  emitValue(control)
+}
+
+const active = computed(() => props.filters.some((control) => props.values[control.name] !== undefined))
+</script>
+
+<template>
+  <div
+    class="flex flex-wrap items-end gap-3"
+    data-xk="table-filters"
+  >
+    <UFormField
+      v-for="control in filters"
+      :key="control.name"
+      :label="control.label"
+      size="sm"
+      :data-xk-filter="control.name"
+      :data-xk-filter-type="control.type"
+    >
+      <USelectMenu
+        v-if="isChoice(control)"
+        :model-value="drafts[control.name] as never"
+        :items="choicesOf(control)"
+        value-key="value"
+        label-key="label"
+        :multiple="control.shape === 'list'"
+        :placeholder="control.placeholder ?? t('ui.filter.any')"
+        :search-input="control.type === 'async_select' ? { placeholder: t('ui.search.placeholder') } : false"
+        :ignore-filter="control.type === 'async_select'"
+        :loading="loading[control.name] === true"
+        :clear="true"
+        class="min-w-40"
+        :aria-label="control.label"
+        @update:search-term="(term: string) => onSearchTerm(control, term)"
+        @update:open="(open: boolean) => onOpen(control, open)"
+        @update:model-value="(value: unknown) => onChoice(control, value)"
+      >
+        <template
+          v-if="failed[control.name]"
+          #empty
+        >
+          {{ t('ui.state.error') }}
+        </template>
+      </USelectMenu>
+      <div
+        v-else-if="control.shape === 'range'"
+        class="flex items-center gap-2"
+      >
+        <UInput
+          v-model="(drafts[control.name] as { from: string; to: string }).from"
+          :type="inputType(control)"
+          :placeholder="t('ui.filter.from')"
+          :aria-label="`${control.label}: ${t('ui.filter.from')}`"
+          data-xk-range="from"
+          size="sm"
+          @change="emitValue(control)"
+        />
+        <UInput
+          v-model="(drafts[control.name] as { from: string; to: string }).to"
+          :type="inputType(control)"
+          :placeholder="t('ui.filter.to')"
+          :aria-label="`${control.label}: ${t('ui.filter.to')}`"
+          data-xk-range="to"
+          size="sm"
+          @change="emitValue(control)"
+        />
+      </div>
+      <UInput
+        v-else
+        v-model="drafts[control.name] as string"
+        :type="inputType(control)"
+        :placeholder="control.placeholder"
+        :aria-label="control.label"
+        size="sm"
+        @change="emitValue(control)"
+      />
+    </UFormField>
+    <UButton
+      v-if="active"
+      :label="t('ui.filter.clear_all')"
+      color="neutral"
+      variant="ghost"
+      size="sm"
+      icon="i-lucide-x"
+      data-xk="table-filters-clear"
+      @click="emit('clear')"
+    />
+  </div>
+</template>
