@@ -15,6 +15,10 @@ import XitekitShell from './XitekitShell.vue'
  * `kind`), `xk` (shared props), the Inertia `errors` bag (one string per key,
  * D23) and, on table pages only, `data` (the first page of rows).
  */
+// Page props other than the declared ones (`old`, `values`, a payload under
+// another name) are not part of the contract: never fall through to the DOM.
+defineOptions({ inheritAttrs: false })
+
 const props = defineProps<{
   schema?: unknown
   xk?: unknown

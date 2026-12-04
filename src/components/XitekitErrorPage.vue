@@ -10,6 +10,10 @@ import XitekitShell from './XitekitShell.vue'
  * Inertia page component for HTTP error pages (404, 403, 500, ...).
  * Page props: `status`, optional `message` (the spec error body text) and `xk`.
  */
+// Page props other than the declared ones (`old`, `values`, a payload under
+// another name) are not part of the contract: never fall through to the DOM.
+defineOptions({ inheritAttrs: false })
+
 const props = defineProps<{
   status?: number
   message?: string
