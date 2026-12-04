@@ -109,7 +109,9 @@ What the server sends:
 | `Xitekit` | `schema` (a page schema with `kind`, e.g. a `form.schema.json` form), `xk` (`shared-props.schema.json`), `errors` |
 | `XitekitError` | `status`, optional `message`, `xk` |
 
-`XitekitPage` picks the component for `schema.kind` from the registry (an unknown kind shows a visible error, it does not throw) and a layout: `auth` for forms with an `auth.*` preset, otherwise `shared.xk.layout.kind` (`app` or `guest`). Texts come from the spec dictionaries (`en`, `uk`, `ru`, `ka`), overridden by `xk.i18n` from the server.
+`XitekitPage` picks the component for `schema.kind` from the registry (an unknown kind shows a visible error, it does not throw) and a layout: `auth` for forms with an `auth.*` preset, otherwise `shared.xk.layout.kind` (`app` or `guest`). Texts come from the spec dictionaries (`en`, `uk`, `ru`, `ka`), overridden by `xk.i18n` from the server. Layers, lowest first: built-in `en`, app `en` (`createXitekit({ messages })`), built-in locale, app locale, `xk.i18n`.
+
+Page forms save with an Inertia visit; the canonical answer is a 303 redirect, with `props.errors` (keys relative to `values`: `email`, not `values.email`) when validation fails. Details, the tolerated plain-JSON fallback and what the renderer refuses (unsafe links and redirects, unsafe `field.attrs`) are in [`docs/inertia-compat.md`](docs/inertia-compat.md).
 
 Built in today: the `form` kind (page forms, plus modal/drawer forms through `XitekitDialog`) with `text`, `textarea`, `boolean`, `checkbox` and `radio` fields, and the `guest`, `app`, `auth` and `error` layouts. Other field types and the `table` kind render a "not registered" notice until they land.
 

@@ -16,6 +16,14 @@
 
 ### Fixed
 
+- Security: save and auth redirects are followed only to same-origin app paths (`safeRedirect`); anything else (`//host`, `/\host`, `javascript:`, `data:`, other origins, control characters) is not followed and shows the form error alert. `window.location.assign` is no longer used.
+- Security: server links (menu, breadcrumbs, back, brand link and logo, topbar url actions, user avatar) are rendered only when they pass the spec `href` rules (`safeHref`); `field.attrs` are filtered (no `on*`, `style`, `type`, `name`, `id`, `value`, `form*`, `src`, `href`, `autocomplete`, ...) and can no longer override the renderer's own bindings.
+- Forms: no form state carries over between pages. Save visits use `preserveState: 'errors'`, the kind component is keyed on the schema identity and page path, values are re-initialised when the schema changes, and passwords are cleared after a successful save.
+- Forms: `page.redirectAfterSave` is followed after a save answer without a redirect; Inertia error pages returned by a save are rendered; a 419 reloads the page props.
+- i18n: an app's `en` messages no longer hide the built-in translation of the user's locale.
+- Toasts from `xk.notify` are shown once per tab (bounded id set, mirrored to `sessionStorage`), not again on back/forward.
+- Accessibility: no nested `<nav>` or `<main>`, one `<h1>` per app page; error pages set the document title and keep Nuxt UI's "Back to home" label. Forms without `can.save` are readonly.
+- Mock host: page JSON containing `$'` / `$&` is injected verbatim.
 - `check:scrub` passes `rg` an explicit path, so it no longer waits on stdin in non-interactive shells.
 - gitleaks: ignore the `generic-api-key` false positive on the `fixtures/auth` entry in `VENDOR_PATHS` (`.gitleaksignore` for the old commit, inline `gitleaks:allow` on the current line).
 

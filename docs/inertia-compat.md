@@ -15,8 +15,83 @@ This page lists what the check will cover, so a backend built on
 | Page component | `Xitekit` for schema pages, `XitekitError` for HTTP error pages (both renamable via `createXitekit({ pageComponent, errorComponent })`) | `src/plugin.ts` |
 | Schema page props | `schema` (object with `kind`), `xk` (`shared-props.schema.json`), `errors` | `src/components/XitekitPage.vue` |
 | Error page props | `status`, optional `message`, `xk` | `src/components/XitekitErrorPage.vue` |
-| Save responses | Inertia page with `props.errors`, or plain JSON: 422 `validation-error`, 409 `conflictResponse`, 2xx auth `response` / `saveResponse` | `src/form/useSchemaForm.ts`, `src/form/model.ts` |
+| Save responses | Canonical: Inertia 303 redirect, with `props.errors` on validation failure. Tolerated fallback: plain JSON (422 `validation-error`, 409 `conflictResponse`, 2xx auth `response` / `saveResponse`) | `src/form/useSchemaForm.ts`, `src/form/model.ts` |
 | Locale switch | `POST /_xk/locale {locale}` answers 204, then a full reload | `src/layouts/locale.ts` |
+
+## Page forms: save protocol (decided)
+
+These points are decided by the owner where spec `8a5f6a1` is silent. The
+spec itself says page forms save through `router.post/put` with `errors` in
+props (§5), and `/_xk/auth/*` answers "422 or a redirect" (§8.6).
+
+- **Component and props.** Every schema page is the Inertia component
+  `Xitekit` with props `schema`, `xk` and `errors`.
+- **Canonical answer: Inertia 303 + `props.errors`.** The client sends
+  `POST {endpoint}` (create) or `PUT {endpoint}/{key}` (update) as an Inertia
+  visit with the body `{values, updatedAt?, locked?}`. The backend answers:
+  - success: `303 See Other` to the next page (the edit page, the list, the
+    same page, or the form's own `page.redirectAfterSave`); flash toasts go in
+    `xk.notify` of that page;
+  - validation failure: `303` back to the form page, whose props carry
+    `errors`. The renderer keeps the typed values only in this case
+    (`preserveState: 'errors'`); on success the next page mounts fresh, so
+    no typed value, open dialog or revealed password carries over, and
+    password values are cleared;
+  - an error page (403, 500, ...): an Inertia response (`X-Inertia: true`) for
+    the `XitekitError` component with the real status. The renderer lets
+    Inertia render it;
+  - `419` (CSRF token expired): the renderer shows a warning and reloads the
+    page props, keeping the typed values.
+- **Error keys are relative to `values`.** The body nests the fields under
+  `values`, but error keys name the field itself: `email`, `name.uk`,
+  `items.0.name`, never `values.email`. A backend whose validator reports
+  `values.email` must strip the `values.` prefix before it fills
+  `props.errors` (or the 422 body). Both `{key: "message"}` and
+  `{key: ["message", ...]}` (spec `ErrorBag`) are accepted.
+- **Tolerated fallback: plain JSON.** A save endpoint may still answer the
+  Inertia visit with plain JSON, without `X-Inertia`; the renderer handles it
+  in `onHttpException`: 422 `validation-error` goes to the fields (and
+  `message` to an alert), 409 `conflictResponse` to an alert, a 2xx with
+  `redirect` navigates, any other 2xx shows a toast and then follows
+  `page.redirectAfterSave` when the form has one. New backends should use
+  the canonical answer; this path exists for endpoints shared with modal
+  forms (`GET`/JSON protocol, §5).
+- **`page.redirectAfterSave`** (spec §4). On the canonical path the server's
+  303 decides where the client goes, so the backend should redirect there
+  itself; the renderer does not navigate a second time. The renderer reads
+  it only on the JSON fallback, after a 2xx answer without its own
+  `redirect`.
+
+## Links and redirects the renderer refuses
+
+The renderer re-checks every server URL instead of trusting the backend's
+validation (`src/security/href.ts`, `src/security/attrs.ts`):
+
+- **Links** (menu items, breadcrumbs, back, brand link and logo, topbar url
+  actions, user avatar) must match the spec `href` pattern
+  `^(/(?![/\\])|\?|#|https?://|mailto:|tel:)` and contain no control
+  characters, backslashes or surrounding whitespace. A failing link is
+  dropped: the item renders as text, the back link is absent, a topbar url
+  action is a disabled button.
+- **Redirects** the renderer follows on its own (save and auth answers,
+  `page.redirectAfterSave`) must also be same-origin: `/path`, `?q`, `#h`, or
+  an absolute `http(s)` URL whose origin equals the page origin (reduced to
+  its path). `//host`, `/\host`, other origins, `mailto:`/`tel:`,
+  `javascript:`, `data:` and `vbscript:` are not followed; the form shows an
+  error alert. A redirect to another site must be a `409` with
+  `X-Inertia-Location` instead.
+- **`field.attrs`** follow the spec name rule (no `on*`, no `style`) and may
+  not set `type`, `name`, `id`, `value`, `form`, `form*`, `src`, `href`,
+  `autocomplete` or any other attribute the renderer binds itself.
+
+## Flash toasts
+
+`xk.notify[]` toasts are shown once per id in a browser tab. The ids the
+renderer has shown are remembered (the last 200, mirrored to
+`sessionStorage`), so a page restored from history with the same props
+does not show them again. Server ids must therefore be unique (§8.9).
+`timeout` is read as milliseconds (the spec does not state the unit yet);
+absent means the Nuxt UI default, `null` keeps the toast until dismissed.
 
 ## Checks to run
 
@@ -39,15 +114,15 @@ This page lists what the check will cover, so a backend built on
    toasts arrive once in `xk.notify[]` with server ids.
 5. **Errors bag.** After a failed Inertia form visit, `props.errors` uses the
    dotted keys of `validation-error.schema.json` (`name`, `name.uk`,
-   `items.0.name`). The renderer accepts both `{key: "message"}` (Laravel
-   style) and `{key: ["message", ...]}` (spec `ErrorBag`); which one the
-   backend sends is still to be confirmed. Error bags (`errorBag` option) are
+   `items.0.name`), relative to `values` (see above). The renderer accepts
+   both `{key: "message"}` (Laravel style) and `{key: ["message", ...]}`
+   (spec `ErrorBag`); which one the backend sends is still to be confirmed. Error bags (`errorBag` option) are
    not used by xitekit yet.
-6. **Redirects.** `303` after `PUT`/`PATCH`/`DELETE`, `409` +
-   `X-Inertia-Location` for external redirects, and the behaviour of plain JSON
-   answers (auth `response`, 422 body) on an `X-Inertia` request: the client
-   handles them in `onHttpException`, so the backend must not wrap them in a
-   page object.
+6. **Redirects.** `303` after `POST`/`PUT`/`PATCH`/`DELETE` (the canonical
+   save answer above), `409` + `X-Inertia-Location` for external redirects,
+   and the behaviour of plain JSON answers (auth `response`, 422 body) on an
+   `X-Inertia` request: the client handles them in `onHttpException`, so the
+   backend must not wrap them in a page object.
 7. **Status codes of error pages.** A 404/403/500 rendered as the
    `XitekitError` page keeps its HTTP status on both the HTML and the
    `X-Inertia` response.
