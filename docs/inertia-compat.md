@@ -188,7 +188,10 @@ validation (`src/security/href.ts`, `src/security/attrs.ts`):
   replaces the element that wraps the input, and `model-modifiers` trims the
   typed value, passwords included. A `masked` field gets no server attrs at
   all: `title`, `aria-*` or `data-*` must not carry its unmasked value into
-  the DOM.
+  the DOM. `masked` fails closed everywhere (fields, table cells): any value
+  other than `false` or absent (`1`, `"true"`, `null`, invalid per spec)
+  counts as masked (`isMasked`), so the field is readonly, never sent and
+  gets no attrs, and the cell shows its mask only.
 
 ## Dashboard pages (D14, D17, D19)
 
@@ -204,7 +207,7 @@ shown, nothing on the client hides one.
   `Intl.NumberFormat`: an integer, a decimal string kept as a string (no
   float), money as currency with HALF_UP. A value outside the D19 encodings
   (`"128"`, `128.5`, `2^53`, a mask string) shows a dash, never the raw
-  value. A delta shows its formatted magnitude, an arrow and the accessible
+  value, and no delta: a delta is shown only next to a formatted value. A delta shows its formatted magnitude, an arrow and the accessible
   label `ui.dashboard.delta_{up,down,flat}`; its `tone` picks the badge
   color (`danger` is the `error` color). An invalid delta is not shown; a
   zero `up`/`down` delta (invalid) is shown as `flat`, without an arrow.
