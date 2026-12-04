@@ -45,15 +45,36 @@ function draftOf(control: FilterControl, value: FilterInput | undefined): Draft 
   return typeof value === 'string' ? value : ''
 }
 
-// New server state (new props) replaces every draft.
+function sameValue(a: FilterInput | undefined, b: FilterInput | undefined): boolean {
+  return JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
+}
+
+// New state (new controls, the server's answer, a pending change) replaces
+// the drafts of the filters whose value changed. The others keep what is
+// typed in them: text, number and date inputs only emit on `change`, so a
+// value typed while a visit is on its way survives that visit's answer.
 watch(
   () => [props.filters, props.values] as const,
-  () => {
+  ([filters, values], old) => {
+    const [oldFilters, oldValues] = old ?? [undefined, undefined]
+    const names = new Set(filters.map((control) => control.name))
     for (const key of Object.keys(drafts)) {
-      delete drafts[key]
+      if (!names.has(key)) {
+        delete drafts[key]
+      }
     }
-    for (const control of props.filters) {
-      drafts[control.name] = draftOf(control, props.values[control.name])
+    for (const control of filters) {
+      const before = oldFilters?.find((item) => item.name === control.name)
+      if (
+        !(control.name in drafts) ||
+        before === undefined ||
+        before.type !== control.type ||
+        before.shape !== control.shape ||
+        oldValues === undefined ||
+        !sameValue(oldValues[control.name], values[control.name])
+      ) {
+        drafts[control.name] = draftOf(control, values[control.name])
+      }
     }
   },
   { immediate: true, deep: true },
@@ -85,7 +106,30 @@ function emitValue(control: FilterControl): void {
     const scalar = inputText(draft)
     value = scalar === '' ? undefined : scalar
   }
+  // The table clears the filters this one resets: text typed in them goes too.
+  for (const reset of control.resetOnChange) {
+    dropTyped(reset)
+  }
   emit('change', control.name, value)
+}
+
+/**
+ * Drops text typed (not applied) in a filter without a value. A filter with
+ * a value gets its draft back from the new value when the change is sent,
+ * and keeps it if the change is refused.
+ */
+function dropTyped(name: string): void {
+  const control = props.filters.find((item) => item.name === name)
+  if (control && props.values[name] === undefined) {
+    drafts[name] = draftOf(control, undefined)
+  }
+}
+
+function clearAll(): void {
+  for (const control of props.filters) {
+    dropTyped(control.name)
+  }
+  emit('clear')
 }
 
 function inputType(control: FilterControl): 'text' | 'number' | 'date' {
@@ -277,7 +321,7 @@ const active = computed(() => props.filters.some((control) => props.values[contr
       size="sm"
       icon="i-lucide-x"
       data-xk="table-filters-clear"
-      @click="emit('clear')"
+      @click="clearAll"
     />
   </div>
 </template>

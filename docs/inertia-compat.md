@@ -295,7 +295,10 @@ router.get(target, {}, { only: ['data'], preserveState: true, preserveScroll: tr
   row, a sort then a page). A search term typed but not yet sent (the
   400 ms debounce) goes with any other change, and its debounce is dropped.
   Text typed while a visit is on its way stays when that visit's answer
-  arrives, and is searched after the pause. The base goes back to
+  arrives, and is searched after the pause. Text typed (not yet applied)
+  in a text, number or date filter stays too: an answer rebuilds only the
+  filters whose value it changes. "Clear all" and a filter's
+  `resetOnChange` drop the typed text of the filters they clear. The base goes back to
   `data.meta` when the answer arrives or the visit fails.
 - **Answers.** The partial page with `props.data`. A 422 whose body has
   errors (`filter.status`, `filter.created.from`) shows the messages above

@@ -1143,6 +1143,80 @@ describe('table page: rapid changes build on the visit on its way', () => {
     expect(requestUrls()).toEqual(['/items?filter[code]=x', '/items?search=late&filter[code]=x'])
   })
 
+  /** Types into an input without committing it (no `change` event yet). */
+  async function typeOnly(selector: string, value: string): Promise<void> {
+    const input = root().querySelector<HTMLInputElement>(selector)!
+    input.value = value
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await flush(2)
+  }
+
+  it('text typed in text, number and date filters while a visit is on its way survives its answer', async () => {
+    await renderTable(richTable(), data(['A']), (_request, params) => ({ data: echo(params) }), '/items', createXitekit(), DELAY)
+    await quickInput('[data-xk-filter="code"] input', 'x')
+    await typeOnly('[data-xk-filter="qty"] input', '7')
+    await typeOnly('[data-xk-filter="day"] input', '2026-01-02')
+    await typeOnly('[data-xk-filter="price"] input', '5')
+    await settle()
+    expect(requestUrls()).toEqual(['/items?filter[code]=x'])
+    expect(root().querySelector<HTMLInputElement>('[data-xk-filter="code"] input')!.value).toBe('x')
+    expect(root().querySelector<HTMLInputElement>('[data-xk-filter="qty"] input')!.value).toBe('7')
+    expect(root().querySelector<HTMLInputElement>('[data-xk-filter="day"] input')!.value).toBe('2026-01-02')
+    expect(root().querySelector<HTMLInputElement>('[data-xk-filter="price"] input')!.value).toBe('5')
+    // Committing one now sends it with what the answer brought.
+    root().querySelector<HTMLInputElement>('[data-xk-filter="qty"] input')!.dispatchEvent(new Event('change', { bubbles: true }))
+    await flush(3)
+    await settle()
+    expect(requestUrls()).toEqual(['/items?filter[code]=x', '/items?filter[code]=x&filter[qty]=7'])
+    expect(root().querySelector<HTMLInputElement>('[data-xk-filter="day"] input')!.value).toBe('2026-01-02')
+  })
+
+  it('a filter whose value the answer changes shows the new value, not the typed text', async () => {
+    // The server drops `code` (an ignored value): its input follows the answer.
+    await renderTable(
+      richTable(),
+      data(['A'], { filters: { code: 'old' } }),
+      (_request, params) => {
+        params.delete('filter[code]')
+        return { data: echo(params) }
+      },
+      '/items',
+      createXitekit(),
+      DELAY,
+    )
+    expect(root().querySelector<HTMLInputElement>('[data-xk-filter="code"] input')!.value).toBe('old')
+    await quickInput('[data-xk-filter="qty"] input', '3')
+    await typeOnly('[data-xk-filter="code"] input', 'typed')
+    await settle()
+    expect(root().querySelector<HTMLInputElement>('[data-xk-filter="code"] input')!.value).toBe('')
+    expect(root().querySelector<HTMLInputElement>('[data-xk-filter="qty"] input')!.value).toBe('3')
+  })
+
+  it('clear all drops text typed in filters', async () => {
+    await renderTable(richTable(), data(['A'], { filters: { code: 'x' } }), (_request, params) => ({ data: echo(params) }), '/items', createXitekit(), DELAY)
+    await typeOnly('[data-xk-filter="qty"] input', '7')
+    root().querySelector<HTMLButtonElement>('[data-xk="table-filters-clear"]')!.click()
+    await flush(3)
+    expect(root().querySelector<HTMLInputElement>('[data-xk-filter="qty"] input')!.value).toBe('')
+    await settle()
+    expect(requestUrls()).toEqual(['/items'])
+    expect(root().querySelector<HTMLInputElement>('[data-xk-filter="code"] input')!.value).toBe('')
+    expect(root().querySelector<HTMLInputElement>('[data-xk-filter="qty"] input')!.value).toBe('')
+  })
+
+  it('a filter reset by another one loses its typed text with it', async () => {
+    const table = richTable()
+    const qty = table.filters!.find((filter) => filter.name === 'qty') as unknown as Record<string, unknown>
+    qty.resetOnChange = ['code']
+    await renderTable(table, data(['A']), (_request, params) => ({ data: echo(params) }), '/items', createXitekit(), DELAY)
+    await typeOnly('[data-xk-filter="code"] input', 'typed')
+    await quickInput('[data-xk-filter="qty"] input', '3')
+    expect(root().querySelector<HTMLInputElement>('[data-xk-filter="code"] input')!.value).toBe('')
+    await settle()
+    expect(requestUrls()).toEqual(['/items?filter[qty]=3'])
+    expect(root().querySelector<HTMLInputElement>('[data-xk-filter="code"] input')!.value).toBe('')
+  })
+
   it('a sort, then a page before the answer: the page visit keeps the sort', async () => {
     const table = richTable()
     table.pagination = { perPage: 25, mode: 'simple' }
