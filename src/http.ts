@@ -41,3 +41,56 @@ export function xitekitHeaders(extra: Readonly<Record<string, string>> = {}): Re
   }
   return headers
 }
+
+/** Answer of `getJson`: the status and the parsed body (`undefined` when it is not JSON). */
+export interface JsonAnswer {
+  status: number
+  body: unknown
+  /** The body parsed as JSON. */
+  json: boolean
+}
+
+export interface GetJsonOptions {
+  signal?: AbortSignal
+  /** `fetch` to use; the global one by default. */
+  fetch?: typeof fetch
+}
+
+/**
+ * A plain-JSON `GET` the renderer makes itself (lazy widgets, async filter
+ * options): same-origin with credentials, `Accept: application/json` and
+ * `X-Xitekit: 1` (D24), no `X-Inertia`, and no redirect followed
+ * (`redirect: "error"`: these endpoints never answer one, and a redirect
+ * could lead anywhere). `target` must already be checked by the caller.
+ * Returns `"network"` when no answer arrived; throws only when `signal`
+ * aborts.
+ */
+export async function getJson(target: string, options: GetJsonOptions = {}): Promise<JsonAnswer | 'network'> {
+  const request = options.fetch ?? fetch
+  let response: Response
+  try {
+    response = await request(target, {
+      method: 'GET',
+      credentials: 'same-origin',
+      redirect: 'error',
+      headers: xitekitHeaders(),
+      signal: options.signal,
+    })
+  } catch (error) {
+    if (options.signal?.aborted) {
+      throw error
+    }
+    return 'network'
+  }
+  if (response.status !== 200) {
+    return { status: response.status, body: undefined, json: false }
+  }
+  try {
+    return { status: 200, body: JSON.parse(await response.text()) as unknown, json: true }
+  } catch (error) {
+    if (options.signal?.aborted) {
+      throw error
+    }
+    return { status: 200, body: undefined, json: false }
+  }
+}

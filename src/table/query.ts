@@ -1,0 +1,599 @@
+import { isMasked } from '../security/masked'
+import { computedTarget, safeLocalHref, safeWidgetUrl } from '../security/href'
+import type { Column, Table, TableWidgetFeatures } from '../spec'
+
+/**
+ * Table state on the wire (§3, §8.1, §8.14): what the client may ask for,
+ * read from the table schema, and the query string it sends.
+ *
+ * The URL contract is Spatie style: `page`, `perPage`, `sort=-id,name`,
+ * `search=`, `search[key]=`, `strict=1`, `filter[x]=v`, `filter[x][]=a`,
+ * `filter[x][from]=..&filter[x][to]=..`. The client only ever sends keys the
+ * schema offers to this actor: sort keys of visible, unmasked, sortable
+ * columns that are in `sort.allowed`; the SearchSpec allowlist; the declared
+ * filters. Hidden columns are absent from the schema, so they cannot be
+ * named; masked columns are skipped even when the schema (against the
+ * contract) marks them sortable, filterable or searchable. A key or value the
+ * server echoes in `meta` that the schema does not offer is not sent back.
+ *
+ * Bracketed parameter names are built from names that match the spec `name`
+ * (`[A-Za-z_][A-Za-z0-9_]*`) or `path` pattern only, so a name can never add
+ * a `&`, `=`, `#` or another bracket. Values are `encodeURIComponent`-encoded.
+ * The final URL is checked as a whole (`safeLocalHref`) before any request.
+ */
+
+type JsonRecord = Record<string, unknown>
+
+function isRecord(value: unknown): value is JsonRecord {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/** `common.schema.json#/$defs/name`. */
+const NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
+/** `common.schema.json#/$defs/path`. */
+const PATH = /^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$/
+/** `table.schema.json#/$defs/sortExpression`. */
+const SORT_EXPRESSION = /^-?[A-Za-z_][A-Za-z0-9_.]*(,-?[A-Za-z_][A-Za-z0-9_.]*)*$/
+
+export function isName(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= 128 && NAME.test(value)
+}
+
+export function isPath(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= 255 && PATH.test(value)
+}
+
+/** Filter types of `filter.schema.json`. */
+export const FILTER_TYPES = ['text', 'number', 'boolean', 'select', 'async_select', 'date', 'date_range', 'number_range'] as const
+export type FilterType = (typeof FILTER_TYPES)[number]
+
+/** Shape of a filter value: one string, a list, or a `{from, to}` range. */
+export type FilterShape = 'scalar' | 'list' | 'range'
+
+/** A choice of a `select` (or `boolean`) filter, value as it goes into the URL. */
+export interface FilterChoice {
+  value: string
+  label: string
+}
+
+/** A filter the client offers: a declared, well-formed filter of an unmasked column. */
+export interface FilterControl {
+  name: string
+  type: FilterType
+  shape: FilterShape
+  label: string
+  placeholder?: string
+  /** `select` choices (declared options); empty for other types. */
+  choices: FilterChoice[]
+  /** `async_select`: `options` name for `GET {endpoint}/options/{name}`. */
+  source?: string
+  /** Filters cleared when this one changes (declared filters only). */
+  resetOnChange: string[]
+}
+
+/** One `search[key]=` input of the SearchSpec allowlist. */
+export interface SearchFieldControl {
+  key: string
+  label: string
+}
+
+/** What a table lets the user change, after the feature gates. */
+export interface TableControls {
+  /** `search=` (SearchSpec `enabled`). */
+  search: boolean
+  searchPlaceholder?: string
+  /** `search[key]=`: allowlist keys that are not masked columns. */
+  searchFields: SearchFieldControl[]
+  /** `strict=1` (`strictToggle`). */
+  strict: boolean
+  /** Sort key by column name: sortable, unmasked columns whose key is in `sort.allowed`. */
+  sortKeys: Record<string, string>
+  /** `sort.default`, or `''`. */
+  sortDefault: string
+  filters: FilterControl[]
+  /** Page links and page size. */
+  pagination: boolean
+  /** Default page size (`pagination.perPage`), if the schema declares one. */
+  perPage?: number
+  /** Page sizes the user may pick (`perPageOptions`). */
+  perPageOptions: number[]
+  /** `pagination.mode: "simple"`: previous / next only. */
+  simple: boolean
+}
+
+/** Controls switched on: every one for a table page; a dashboard widget opts in (`features`, D14). */
+export type TableFeatures = Required<Pick<TableWidgetFeatures, 'search' | 'sort' | 'filters' | 'pagination'>>
+
+export const ALL_FEATURES: TableFeatures = Object.freeze({ search: true, sort: true, filters: true, pagination: true })
+export const NO_FEATURES: TableFeatures = Object.freeze({ search: false, sort: false, filters: false, pagination: false })
+
+/** Widget `features` as gates: only a flag that is exactly `true` switches a control on. */
+export function featureGates(features: unknown): TableFeatures {
+  if (!isRecord(features)) {
+    return NO_FEATURES
+  }
+  return {
+    search: features.search === true,
+    sort: features.sort === true,
+    filters: features.filters === true,
+    pagination: features.pagination === true,
+  }
+}
+
+function eachColumn(columns: unknown, visit: (column: JsonRecord) => void, depth = 0): void {
+  if (!Array.isArray(columns) || depth > 4) {
+    return
+  }
+  for (const column of columns) {
+    if (isRecord(column)) {
+      visit(column)
+      eachColumn(column.columns, visit, depth + 1)
+    }
+  }
+}
+
+/**
+ * Names a masked column could be reached by: its `name`, its `sortable` path
+ * and its `filterable` filter name. None of them is ever sent (§6a.3).
+ */
+export function maskedNames(table: Pick<Table, 'columns'>): Set<string> {
+  const names = new Set<string>()
+  eachColumn(table.columns, (column) => {
+    if (!isMasked(column.masked)) {
+      return
+    }
+    for (const value of [column.name, column.sortable, column.filterable]) {
+      if (typeof value === 'string') {
+        names.add(value)
+      }
+    }
+  })
+  return names
+}
+
+/** The sort key of a column: `name` for `sortable: true`, the path for a string. */
+export function columnSortKey(column: Pick<Column, 'name' | 'sortable'>): string | undefined {
+  if (column.sortable === true) {
+    return isPath(column.name) ? column.name : undefined
+  }
+  return isPath(column.sortable) ? column.sortable : undefined
+}
+
+function pageSize(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 500 ? value : undefined
+}
+
+function choiceValue(value: unknown): string | undefined {
+  if (typeof value === 'string') {
+    return value
+  }
+  if (typeof value === 'number' && Number.isSafeInteger(value)) {
+    return String(value)
+  }
+  if (typeof value === 'boolean') {
+    return value ? '1' : '0'
+  }
+  return undefined
+}
+
+function filterControl(filter: unknown, table: Table, masked: Set<string>, yesNo: [string, string]): FilterControl | undefined {
+  if (!isRecord(filter) || !isName(filter.name) || masked.has(filter.name)) {
+    return undefined
+  }
+  const type = filter.type
+  if (typeof type !== 'string' || !(FILTER_TYPES as readonly string[]).includes(type)) {
+    return undefined
+  }
+  const shape: FilterShape =
+    type === 'date_range' || type === 'number_range' || filter.state === 'range'
+      ? 'range'
+      : filter.state === 'list' || filter.multiple === true
+        ? 'list'
+        : 'scalar'
+  const choices: FilterChoice[] = []
+  for (const option of Array.isArray(filter.options) ? filter.options : []) {
+    const value = isRecord(option) ? choiceValue(option.value) : undefined
+    if (value !== undefined && typeof option.label === 'string' && !choices.some((choice) => choice.value === value)) {
+      choices.push({ value, label: option.label })
+    }
+  }
+  if (type === 'boolean' && choices.length === 0) {
+    choices.push({ value: '1', label: yesNo[0] }, { value: '0', label: yesNo[1] })
+  }
+  const control: FilterControl = {
+    name: filter.name,
+    type: type as FilterType,
+    shape: (type === 'boolean' || type === 'text' || type === 'date' || type === 'number') && shape === 'list' ? 'scalar' : shape,
+    label: typeof filter.title === 'string' && filter.title !== '' ? filter.title : columnTitle(table, filter.name) ?? filter.name,
+    choices,
+    resetOnChange: Array.isArray(filter.resetOnChange) ? filter.resetOnChange.filter(isName) : [],
+  }
+  if (typeof filter.placeholder === 'string') {
+    control.placeholder = filter.placeholder
+  }
+  if (type === 'async_select') {
+    const source = isRecord(filter.source) ? filter.source.options : undefined
+    if (!isName(source)) {
+      // An async select without a usable source cannot load choices.
+      return undefined
+    }
+    control.source = source
+  }
+  if (type === 'select' && choices.length === 0) {
+    return undefined
+  }
+  return control
+}
+
+function columnTitle(table: Pick<Table, 'columns'>, name: string): string | undefined {
+  let title: string | undefined
+  eachColumn(table.columns, (column) => {
+    if (title === undefined && column.name === name && typeof column.title === 'string' && column.title !== '') {
+      title = column.title
+    }
+  })
+  return title
+}
+
+/**
+ * The controls a table offers: every one the schema declares, minus masked
+ * columns, minus what `features` switches off. `yesNo` labels a `boolean`
+ * filter without declared options.
+ */
+export function tableControls(table: Table, features: TableFeatures = ALL_FEATURES, yesNo: [string, string] = ['Yes', 'No']): TableControls {
+  const masked = maskedNames(table)
+  const search = isRecord(table.search) && table.search.enabled === true && features.search ? table.search : undefined
+  const searchFields: SearchFieldControl[] = []
+  for (const key of Array.isArray(search?.allowlist) ? search.allowlist : []) {
+    if (isPath(key) && !masked.has(key) && !searchFields.some((field) => field.key === key)) {
+      searchFields.push({ key, label: columnTitle(table, key) ?? key })
+    }
+  }
+
+  const sortKeys: Record<string, string> = {}
+  const allowed = new Set(isRecord(table.sort) && Array.isArray(table.sort.allowed) ? table.sort.allowed.filter(isPath) : [])
+  if (features.sort) {
+    for (const column of Array.isArray(table.columns) ? table.columns : []) {
+      if (!isRecord(column) || !isName(column.name) || isMasked(column.masked)) {
+        continue
+      }
+      const key = columnSortKey(column)
+      if (key !== undefined && allowed.has(key) && !masked.has(key)) {
+        sortKeys[column.name] = key
+      }
+    }
+  }
+  const sortDefault = isRecord(table.sort) && typeof table.sort.default === 'string' && SORT_EXPRESSION.test(table.sort.default) ? table.sort.default : ''
+
+  const filters: FilterControl[] = []
+  if (features.filters) {
+    for (const filter of Array.isArray(table.filters) ? (table.filters as unknown[]) : []) {
+      const control = filterControl(filter, table, masked, yesNo)
+      if (control && !filters.some((existing) => existing.name === control.name)) {
+        filters.push(control)
+      }
+    }
+  }
+  const declared = new Set(filters.map((filter) => filter.name))
+  for (const filter of filters) {
+    filter.resetOnChange = filter.resetOnChange.filter((name) => declared.has(name) && name !== filter.name)
+  }
+
+  const pagination = isRecord(table.pagination) ? table.pagination : undefined
+  const perPage = pageSize(pagination?.perPage)
+  const perPageOptions = [...new Set((Array.isArray(pagination?.perPageOptions) ? pagination.perPageOptions : []).map(pageSize))].filter(
+    (size): size is number => size !== undefined,
+  )
+  const controls: TableControls = {
+    search: search !== undefined,
+    searchFields,
+    strict: search?.strictToggle === true,
+    sortKeys,
+    sortDefault,
+    filters,
+    pagination: features.pagination,
+    perPageOptions: features.pagination ? perPageOptions : [],
+    simple: pagination?.mode === 'simple',
+  }
+  if (perPage !== undefined) {
+    controls.perPage = perPage
+  }
+  if (search && typeof search.placeholder === 'string' && search.placeholder !== '') {
+    controls.searchPlaceholder = search.placeholder
+  }
+  return controls
+}
+
+/** The value of one filter in the client state. */
+export type FilterInput = string | string[] | { from: string; to: string }
+
+/**
+ * Table state the client asks for. Strings throughout: that is what goes
+ * into the URL. `sort: ''` and an absent `perPage` mean "the table default"
+ * (the parameter is not sent).
+ */
+export interface TableQuery {
+  page: number
+  perPage?: number
+  sort: string
+  search: string
+  fields: Record<string, string>
+  strict: boolean
+  filters: Record<string, FilterInput>
+}
+
+export function emptyQuery(): TableQuery {
+  return { page: 1, sort: '', search: '', fields: {}, strict: false, filters: {} }
+}
+
+function scalarString(value: unknown): string | undefined {
+  if (typeof value === 'string') {
+    return value
+  }
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return String(value)
+  }
+  if (typeof value === 'boolean') {
+    return value ? '1' : '0'
+  }
+  return undefined
+}
+
+function filterInput(value: unknown, control: FilterControl): FilterInput | undefined {
+  if (control.shape === 'range') {
+    if (!isRecord(value)) {
+      return undefined
+    }
+    const from = scalarString(value.from) ?? ''
+    const to = scalarString(value.to) ?? ''
+    return from === '' && to === '' ? undefined : { from, to }
+  }
+  if (control.shape === 'list') {
+    const items = (Array.isArray(value) ? value : [value]).map(scalarString).filter((item): item is string => item !== undefined && item !== '')
+    return items.length > 0 ? items : undefined
+  }
+  const scalar = scalarString(value)
+  return scalar === undefined || scalar === '' ? undefined : scalar
+}
+
+/**
+ * The state the server applied (`data.meta`, the effective state after it
+ * cleaned the query), as client state. Only what the controls offer is kept:
+ * a filter, search key or page size the schema does not offer is dropped.
+ * A sort equal to `sort.default` is the default (`''`).
+ */
+export function queryFromMeta(meta: unknown, controls: TableControls): TableQuery {
+  const query = emptyQuery()
+  if (!isRecord(meta)) {
+    return query
+  }
+  if (controls.pagination && typeof meta.page === 'number' && Number.isSafeInteger(meta.page) && meta.page >= 1) {
+    query.page = meta.page
+  }
+  const perPage = pageSize(meta.perPage)
+  if (controls.pagination && perPage !== undefined && perPage !== controls.perPage && controls.perPageOptions.includes(perPage)) {
+    query.perPage = perPage
+  }
+  if (Object.keys(controls.sortKeys).length > 0 && typeof meta.sort === 'string' && meta.sort !== controls.sortDefault) {
+    query.sort = sanitizeSort(meta.sort, controls)
+  }
+  const search = isRecord(meta.search) ? meta.search : undefined
+  if (controls.search && search) {
+    if (typeof search.term === 'string') {
+      query.search = search.term
+    }
+    if (isRecord(search.fields)) {
+      for (const field of controls.searchFields) {
+        const value = search.fields[field.key]
+        if (typeof value === 'string' && value !== '') {
+          query.fields[field.key] = value
+        }
+      }
+    }
+    query.strict = controls.strict && search.strict === true
+  }
+  if (isRecord(meta.filters)) {
+    for (const control of controls.filters) {
+      if (!Object.prototype.hasOwnProperty.call(meta.filters, control.name)) {
+        continue
+      }
+      const input = filterInput(meta.filters[control.name], control)
+      if (input !== undefined) {
+        query.filters[control.name] = input
+      }
+    }
+  }
+  return query
+}
+
+/** The keys of a sort expression the controls allow, in order, each once; `''` when none. */
+export function sanitizeSort(sort: string, controls: Pick<TableControls, 'sortKeys'>): string {
+  if (!SORT_EXPRESSION.test(sort)) {
+    return ''
+  }
+  const allowed = new Set(Object.values(controls.sortKeys))
+  const seen = new Set<string>()
+  const keys: string[] = []
+  for (const part of sort.split(',')) {
+    const key = part.startsWith('-') ? part.slice(1) : part
+    if (allowed.has(key) && !seen.has(key)) {
+      seen.add(key)
+      keys.push(part)
+    }
+  }
+  return keys.join(',')
+}
+
+/** Whether a search or filter narrows the rows (for "no results" vs "empty"). */
+export function isNarrowed(query: TableQuery): boolean {
+  return (
+    query.search.trim() !== '' ||
+    Object.values(query.fields).some((value) => value.trim() !== '') ||
+    Object.keys(query.filters).length > 0
+  )
+}
+
+function choiceAllowed(control: FilterControl, value: string): boolean {
+  return control.type !== 'select' && control.type !== 'boolean' ? true : control.choices.some((choice) => choice.value === value)
+}
+
+/**
+ * Query parameters for a state, in the order of §8.1: `page`, `perPage`,
+ * `sort`, `search`, `search[key]`, `strict`, `filter[...]`. Only what the
+ * controls offer is emitted; defaults are left out (`page=1`, the default
+ * page size and sort, empty values).
+ */
+export function queryPairs(query: TableQuery, controls: TableControls): [string, string][] {
+  const pairs: [string, string][] = []
+  if (controls.pagination && Number.isSafeInteger(query.page) && query.page > 1) {
+    pairs.push(['page', String(query.page)])
+  }
+  if (
+    controls.pagination &&
+    query.perPage !== undefined &&
+    query.perPage !== controls.perPage &&
+    controls.perPageOptions.includes(query.perPage)
+  ) {
+    pairs.push(['perPage', String(query.perPage)])
+  }
+  const sort = sanitizeSort(query.sort, controls)
+  if (sort !== '' && sort !== controls.sortDefault) {
+    pairs.push(['sort', sort])
+  }
+  if (controls.search) {
+    if (query.search.trim() !== '') {
+      pairs.push(['search', query.search])
+    }
+    for (const field of controls.searchFields) {
+      const value = query.fields[field.key]
+      if (typeof value === 'string' && value.trim() !== '') {
+        pairs.push([`search[${field.key}]`, value])
+      }
+    }
+    if (controls.strict && query.strict) {
+      pairs.push(['strict', '1'])
+    }
+  }
+  for (const control of controls.filters) {
+    const value = query.filters[control.name]
+    if (value === undefined) {
+      continue
+    }
+    const name = `filter[${control.name}]`
+    if (control.shape === 'range') {
+      if (isRecord(value) && !Array.isArray(value)) {
+        if (typeof value.from === 'string' && value.from !== '') {
+          pairs.push([`${name}[from]`, value.from])
+        }
+        if (typeof value.to === 'string' && value.to !== '') {
+          pairs.push([`${name}[to]`, value.to])
+        }
+      }
+    } else if (control.shape === 'list') {
+      const items = Array.isArray(value) ? value : []
+      for (const item of new Set(items)) {
+        if (typeof item === 'string' && item !== '' && choiceAllowed(control, item)) {
+          pairs.push([`${name}[]`, item])
+        }
+      }
+    } else if (typeof value === 'string' && value !== '' && choiceAllowed(control, value)) {
+      pairs.push([name, value])
+    }
+  }
+  return pairs
+}
+
+/**
+ * `name=value&...`: values percent-encoded with `encodeURIComponent`; names
+ * keep their brackets literal (`filter[status]`, as in §8.1). Names come from
+ * `queryPairs` only (spec names and paths), so they need no encoding.
+ */
+export function encodePairs(pairs: readonly (readonly [string, string])[]): string {
+  return pairs.map(([name, value]) => `${name}=${encodeURIComponent(value)}`).join('&')
+}
+
+const TABLE_PARAMS = new Set(['page', 'perPage', 'sort', 'search', 'strict', 'filter'])
+
+/** A query parameter that belongs to the table (`page`, `filter[x]`, ...), by its raw name. */
+function isTableParam(rawName: string): boolean {
+  let name: string
+  try {
+    name = decodeURIComponent(rawName.replace(/\+/g, ' '))
+  } catch {
+    // Undecodable: drop it rather than send it on.
+    return true
+  }
+  const base = name.split('[')[0] ?? name
+  return TABLE_PARAMS.has(base)
+}
+
+/**
+ * The URL of a table page visit: the current page path, the page's own
+ * non-table query parameters (kept as they are), then the table parameters.
+ * Returns `undefined`, and nothing is requested, unless the whole URL is a
+ * `localHref` (same-origin path; no `//`, `/\`, scheme, backslash,
+ * whitespace, control character or encoded separator in the path).
+ */
+export function tableVisitTarget(pageUrl: unknown, pairs: readonly (readonly [string, string])[]): string | undefined {
+  if (typeof pageUrl !== 'string') {
+    return undefined
+  }
+  const withoutFragment = pageUrl.split('#')[0] ?? ''
+  const [path = '', search = ''] = withoutFragment.split(/\?(.*)/s)
+  if (safeLocalHref(path) === undefined) {
+    return undefined
+  }
+  const kept = search
+    .split('&')
+    .filter((part) => part !== '' && !isTableParam(part.split('=')[0] ?? ''))
+  const query = [...kept, encodePairs(pairs)].filter((part) => part !== '').join('&')
+  return safeLocalHref(query === '' ? path : `${path}?${query}`)
+}
+
+/**
+ * URL of a lazy widget load with table parameters (`features`, D14): the
+ * widget `url` (a spec `widgetUrl`, checked first) plus the query, then the
+ * whole URL checked as a `localHref`.
+ */
+export function widgetQueryTarget(url: unknown, pairs: readonly (readonly [string, string])[]): string | undefined {
+  const base = safeWidgetUrl(url)
+  if (base === undefined) {
+    return undefined
+  }
+  return pairs.length === 0 ? base : safeLocalHref(`${base}?${encodePairs(pairs)}`)
+}
+
+/** Request of `GET {endpoint}/options/{name}` (`options.schema.json#/$defs/request`). */
+export interface OptionsRequest {
+  search?: string
+  limit?: number
+  cursor?: string
+}
+
+/**
+ * Target of an async filter's options (D25): exactly
+ * `endpoint + "/options/" + encodeURIComponent(name)`, then `?search=&limit=&cursor=`,
+ * the whole URL a `localHref`. `undefined` (nothing requested) for a bad
+ * endpoint or name, or a result that is not a `localHref`.
+ */
+export function optionsTarget(endpoint: unknown, name: unknown, request: OptionsRequest = {}): string | undefined {
+  if (!isName(name)) {
+    return undefined
+  }
+  const base = computedTarget(endpoint, 'options', name)
+  if (base === undefined) {
+    return undefined
+  }
+  const pairs: [string, string][] = []
+  if (typeof request.search === 'string' && request.search !== '') {
+    pairs.push(['search', request.search.slice(0, 255)])
+  }
+  if (typeof request.limit === 'number' && Number.isInteger(request.limit) && request.limit >= 1 && request.limit <= 100) {
+    pairs.push(['limit', String(request.limit)])
+  }
+  if (typeof request.cursor === 'string' && request.cursor !== '' && request.cursor.length <= 512) {
+    pairs.push(['cursor', request.cursor])
+  }
+  return pairs.length === 0 ? base : safeLocalHref(`${base}?${encodePairs(pairs)}`)
+}
+
