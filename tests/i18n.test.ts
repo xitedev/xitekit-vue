@@ -53,7 +53,7 @@ describe('translator', () => {
     expect(resolveLocale(undefined)).toBe('en')
   })
 
-  it('layers en < locale < app messages < server dictionary for a page', () => {
+  it('layers built-in en < app en < built-in locale < app locale < server for a page', () => {
     const t = createPageTranslator('ru', { 'ui.action.save': 'server' }, {
       en: { 'app.only': 'app en', 'ui.action.cancel': 'app cancel en' },
       ru: { 'ui.action.cancel': 'app cancel ru', 'ui.action.save': 'app save ru' },
@@ -63,6 +63,13 @@ describe('translator', () => {
     expect(t.t('ui.action.cancel')).toBe('app cancel ru')
     expect(t.t('app.only')).toBe('app en')
     expect(t.t('ui.action.back')).toBe(dictionary('ru')['ui.action.back'])
+  })
+
+  it('keeps the built-in translation when an app overrides a key only in en', () => {
+    const messages = { en: { 'ui.action.cancel': 'Dismiss' } }
+    expect(createPageTranslator('ru', undefined, messages).t('ui.action.cancel')).toBe(dictionary('ru')['ui.action.cancel'])
+    expect(createPageTranslator('en', undefined, messages).t('ui.action.cancel')).toBe('Dismiss')
+    expect(createPageTranslator('de', undefined, messages).t('ui.action.cancel')).toBe('Dismiss')
   })
 
   it('accepts the shared-props fixture dictionaries', () => {

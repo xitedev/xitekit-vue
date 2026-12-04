@@ -84,10 +84,10 @@ export function createTranslator(locale: string, ...layers: (I18NDictionary | un
 }
 
 /**
- * Translator for a page, lowest priority first: the built-in English
- * dictionary, the built-in dictionary of the resolved locale, app messages
- * from `createXitekit({ messages })`, and finally `shared.xk.i18n` from the
- * server (the server always wins).
+ * Translator for a page, lowest priority first:
+ * built-in `en` < app `en` < built-in locale < app locale < `shared.xk.i18n`.
+ * English is only the fallback: an app's English override never hides the
+ * built-in translation of the user's locale. The server always wins.
  */
 export function createPageTranslator(
   locale: string | undefined,
@@ -99,8 +99,8 @@ export function createPageTranslator(
   return createTranslator(
     resolved,
     builtinDictionaries[FALLBACK_LOCALE],
-    localized ? builtinDictionaries[resolved] : undefined,
     messages?.[FALLBACK_LOCALE],
+    localized ? builtinDictionaries[resolved] : undefined,
     localized ? messages?.[resolved] : undefined,
     shared,
   )
