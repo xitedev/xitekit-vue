@@ -69,6 +69,18 @@ props (§5), and `/_xk/auth/*` answers "422 or a redirect" (§8.6).
   `values.email` must strip the `values.` prefix before it fills
   `props.errors` (or the 422 body). Both `{key: "message"}` and
   `{key: ["message", ...]}` (spec `ErrorBag`) are accepted.
+- **Errors no field shows go to the form alert.** A key that no rendered
+  field shows next to itself (an `inputType: hidden` field such as a reset
+  `token`, a field the server hid with `visible: false`, `values.email`, a
+  locale a translatable field does not list, an unknown key) is not
+  dropped: its messages are listed, as plain text, in the form's error
+  alert. Only the messages are shown, never the key or a value.
+- **`translatable` fields are not editable yet.** A `text` or `textarea`
+  field (or any other built-in field type) with a non-empty `translatable`
+  list renders a visible "not supported yet" notice instead of an input.
+  Its `{locale: text}` value is sent back exactly as it came, and errors on
+  `name` and `name.<locale>` are shown under the notice. A host component
+  registered for the type gets the field as it is.
 - **Tolerated fallback: plain JSON.** A save endpoint may still answer the
   Inertia visit with plain JSON, without `X-Inertia`; the renderer handles it
   in `onHttpException`: 422 `validation-error` goes to the fields (and

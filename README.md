@@ -115,6 +115,14 @@ Page forms save with an Inertia visit; the canonical answer is a 303 redirect, w
 
 Built in today: the `form` kind (page forms, plus modal/drawer forms through `XitekitDialog`) with `text`, `textarea`, `boolean`, `checkbox` and `radio` fields, and the `guest`, `app`, `auth` and `error` layouts. Other field types and the `table` kind render a "not registered" notice until they land.
 
+Not built in yet (deferred to later releases):
+
+- `translatable` fields: a field with a non-empty `translatable` list shows a visible "not supported yet" notice, its `{locale: text}` value is sent back unchanged, and its `name.<locale>` errors are shown under the notice. A host component registered for the field type can support it.
+- Dependent fields: `dependsOn`, `disableUntilDependenciesSet` and `POST {endpoint}/resolve` are not implemented. Nothing calls `/resolve`, so a field the server hides (`visible: false`) does not appear when another value changes.
+- Sensitive values: `revealable` and `POST {endpoint}/reveal` are not implemented. Masked fields stay masked and readonly, and are never sent.
+
+Validation errors that no rendered field shows (a hidden input such as a reset `token`, a hidden field, an unknown key) are listed in the form's error alert.
+
 ## Scripts
 
 ```bash
