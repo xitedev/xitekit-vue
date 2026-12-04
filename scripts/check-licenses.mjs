@@ -24,9 +24,18 @@ const ALLOWED = new Set([
   '(MIT AND CC-BY-3.0)',
 ])
 
-const VAUL_VUE_ID = 'vaul-vue@0.4.1'
-const VAUL_VUE_LICENSE_COMMIT = 'fafb0507c8845c34d232ebed51068428685329f1'
-const VAUL_VUE_LICENSE_SHA256 = 'ba02930e278b4ed6b564150a261b50319b5cef2a965b7470ae13498ece835944'
+// Per-package exceptions. These IDs stay in the checker inventory; they are
+// never passed to --excludePackages. A future UNKNOWN package still fails.
+const PACKAGE_EXCEPTIONS = {
+  'vaul-vue@0.4.1': {
+    allowUnknown: true,
+    reason:
+      'Published tarball omits the license field. Upstream LICENSE is MIT (unovue/vaul-vue@fafb0507c8845c34d232ebed51068428685329f1).',
+    licenseUrl:
+      'https://raw.githubusercontent.com/unovue/vaul-vue/fafb0507c8845c34d232ebed51068428685329f1/LICENSE',
+    licenseSha256: 'ba02930e278b4ed6b564150a261b50319b5cef2a965b7470ae13498ece835944',
+  },
+}
 
 const licenseText = await readFile(join(ROOT, 'LICENSE'), 'utf8')
 if (!licenseText.includes('MIT License') || !licenseText.includes('Copyright (c) 2026 xitedev')) {
@@ -43,24 +52,27 @@ function licenseNames(value) {
   return [value]
 }
 
+function isLightningcss(id) {
+  return id.startsWith('lightningcss@') || id.startsWith('lightningcss-')
+}
+
 function isAllowed(id, licenses) {
-  if (id.startsWith('lightningcss@') || id.startsWith('lightningcss-')) {
+  if (isLightningcss(id)) {
     return licenses.length === 1 && licenses[0] === 'MPL-2.0'
   }
   return licenses.length > 0 && licenses.every((license) => ALLOWED.has(license))
 }
 
-async function verifyVaulVueMit() {
-  const url = `https://raw.githubusercontent.com/unovue/vaul-vue/${VAUL_VUE_LICENSE_COMMIT}/LICENSE`
-  const response = await fetch(url)
+async function verifyPinnedMit(exception) {
+  const response = await fetch(exception.licenseUrl)
   if (!response.ok) {
-    throw new Error(`Failed to fetch ${VAUL_VUE_ID} LICENSE (${response.status})`)
+    throw new Error(`Failed to fetch exception LICENSE (${response.status}): ${exception.licenseUrl}`)
   }
   const hash = createHash('sha256')
     .update(Buffer.from(await response.arrayBuffer()))
     .digest('hex')
-  if (hash !== VAUL_VUE_LICENSE_SHA256) {
-    throw new Error(`${VAUL_VUE_ID} LICENSE hash ${hash} does not match pinned MIT text`)
+  if (hash !== exception.licenseSha256) {
+    throw new Error(`Exception LICENSE hash ${hash} does not match pinned MIT text ${exception.licenseSha256}`)
   }
 }
 
@@ -84,14 +96,18 @@ if (result.status !== 0) {
 
 const inventory = JSON.parse(result.stdout)
 const rejected = []
-let vaulVueUnknown = false
+const appliedExceptions = []
 
 for (const [id, info] of Object.entries(inventory)) {
   const licenses = licenseNames(info.licenses)
-  if (id === VAUL_VUE_ID && licenses.length === 0) {
-    vaulVueUnknown = true
+  const exception = PACKAGE_EXCEPTIONS[id]
+
+  if (exception?.allowUnknown && licenses.length === 0) {
+    await verifyPinnedMit(exception)
+    appliedExceptions.push(`${id}: ${exception.reason}`)
     continue
   }
+
   if (!isAllowed(id, licenses)) {
     rejected.push(`${id}: ${licenses.join(', ') || 'UNKNOWN'}`)
   }
@@ -105,8 +121,8 @@ if (rejected.length > 0) {
   process.exit(1)
 }
 
-if (vaulVueUnknown) {
-  await verifyVaulVueMit()
+for (const line of appliedExceptions) {
+  console.log(`license exception: ${line}`)
 }
 
 console.log('Dependency licenses are MIT-compatible.')
