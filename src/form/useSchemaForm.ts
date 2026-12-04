@@ -2,6 +2,7 @@ import { router } from '@inertiajs/vue3'
 import { useToast } from '@nuxt/ui/composables/useToast'
 import { reactive, ref, watch, type Ref } from 'vue'
 import { useXitekitI18n } from '../context'
+import { safeRedirect } from '../security/href'
 import { normalizeErrors, type Form, type NormalizedErrors } from '../spec'
 import { initialValues, interpretSaveResponse, saveRequest, saveTarget, type SaveOutcome } from './model'
 
@@ -39,6 +40,22 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
     }
   }
 
+  /**
+   * Follows a server redirect only when it is a same-origin app path
+   * (`safeRedirect`); anything else is not followed and shows an error alert.
+   */
+  function follow(href: string, message?: string): void {
+    const target = safeRedirect(href)
+    if (target === undefined) {
+      alert.value = { color: 'error', title: t('ui.state.error') }
+      return
+    }
+    if (message) {
+      toast.add({ title: message, color: 'success' })
+    }
+    router.visit(target)
+  }
+
   function apply(outcome: SaveOutcome): void {
     switch (outcome.type) {
       case 'invalid':
@@ -49,14 +66,7 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
         alert.value = { color: 'warning', title: outcome.message ?? t('ui.state.conflict') }
         return
       case 'redirect':
-        if (outcome.message) {
-          toast.add({ title: outcome.message, color: 'success' })
-        }
-        if (outcome.href.startsWith('/')) {
-          router.visit(outcome.href)
-        } else {
-          window.location.assign(outcome.href)
-        }
+        follow(outcome.href, outcome.message)
         return
       case 'saved':
         toast.add({ title: outcome.message ?? t('ui.state.saved'), color: 'success' })

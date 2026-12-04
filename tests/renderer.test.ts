@@ -236,6 +236,45 @@ describe('auth forms', () => {
   })
 })
 
+describe('save redirects', () => {
+  async function submitWithRedirect(redirect: string): Promise<{ page: Mounted; visits: string[] }> {
+    const visits: string[] = []
+    vi.spyOn(router, 'visit').mockImplementation((url, options) => {
+      visits.push(String(url))
+      if (url === '/_xk/auth/login') {
+        options?.onHttpException?.({ status: 200, data: JSON.stringify({ redirect, message: 'Welcome back.' }), headers: {} })
+      }
+    })
+    const page = await render({ schema: fixture('auth/valid/login.json'), xk: guest })
+    // Dispatched directly: the empty required inputs would block requestSubmit().
+    page.root.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    await flush()
+    return { page, visits }
+  }
+
+  it.each([
+    '//evil.example',
+    '/\\evil.example',
+    'javascript:alert(1)',
+    ' javascript:alert(1)',
+    '\tjavascript:alert(1)',
+    'data:text/html,<script>alert(1)</script>',
+    'https://other.example/x',
+    '/\t/evil.example',
+  ])('does not follow %j and shows an error alert', async (redirect) => {
+    const assign = vi.spyOn(window.location, 'assign').mockImplementation(() => undefined)
+    const { page, visits } = await submitWithRedirect(redirect)
+    expect(visits).toEqual(['/_xk/auth/login'])
+    expect(assign).not.toHaveBeenCalled()
+    expect(page.root.querySelector('[data-xk="form-alert"]')?.textContent).toContain(dictionary('en')['ui.state.error'])
+  })
+
+  it('follows a same-origin absolute redirect as an app path', async () => {
+    const { visits } = await submitWithRedirect(`${window.location.origin}/admin?tab=1`)
+    expect(visits).toEqual(['/_xk/auth/login', '/admin?tab=1'])
+  })
+})
+
 describe('modal forms', () => {
   it('opens a modal form in a UModal with its fields and footer actions', async () => {
     const page = await render({ schema: fixture('form/valid/create.json'), xk: guest })

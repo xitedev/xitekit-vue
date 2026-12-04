@@ -34,6 +34,8 @@ export { switchLocale } from './layouts/locale'
 export { toNuxtToast } from './layouts/toasts'
 export type { NuxtToastInput } from './layouts/toasts'
 
+export { SPEC_HREF_PATTERN, isExternalHref, isSafeHref, safeHref, safeRedirect } from './security/href'
+
 export { default as XitekitDialog } from './overlays/XitekitDialog.vue'
 export { dialogComponent, dialogContentGuards, dialogWidthClass, drawerDirection } from './overlays/dialog'
 export type { DialogComponent, DialogContentGuards } from './overlays/dialog'
