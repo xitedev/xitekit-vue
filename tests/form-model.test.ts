@@ -18,6 +18,8 @@ import {
   type Form,
 } from '../src/index.ts'
 import { dictionary, fixture, fixtureDir } from './helpers/fixtures.ts'
+import { isHiddenInput, shownErrorKey, translatableLocales, unshownErrorMessages } from '../src/form/model.ts'
+import type { Field } from '../src/spec.ts'
 
 const en = createPageTranslator('en')
 
@@ -228,3 +230,55 @@ function currentPasswordForm(): Form {
     values: { current_password: 'server-secret', verify_with: 'server-secret-2', note: 'kept' },
   } as Form
 }
+
+describe('error keys a field shows', () => {
+  const title = { type: 'text', name: 'title', translatable: ['uk', 'en'] } as Field
+  const token = { type: 'text', name: 'token', inputType: 'hidden' } as Field
+  const hiddenCurrent = { type: 'text', name: 'pin', inputType: 'hidden', currentPassword: true } as Field
+  const password = { type: 'text', name: 'password', inputType: 'password', confirmation: true } as Field
+
+  it('reads translatable locales', () => {
+    expect(translatableLocales(title)).toEqual(['uk', 'en'])
+    expect(translatableLocales({ type: 'text', name: 'x', translatable: null } as Field)).toEqual([])
+    expect(translatableLocales({ type: 'text', name: 'x' } as Field)).toEqual([])
+  })
+
+  it('treats a hidden input as rendering nothing, unless it is a password input', () => {
+    expect(isHiddenInput(token)).toBe(true)
+    expect(isHiddenInput(hiddenCurrent)).toBe(false)
+    expect(shownErrorKey(token, 'token', 'builtin')).toBe(false)
+    expect(shownErrorKey(hiddenCurrent, 'pin', 'builtin')).toBe(true)
+  })
+
+  it.each([
+    [password, 'password', 'builtin', true],
+    [password, 'password_confirmation', 'builtin', true],
+    [password, 'password.0', 'builtin', false],
+    [password, 'values.password', 'builtin', false],
+    [title, 'title.uk', 'unsupported', true],
+    [title, 'title.fr', 'unsupported', false],
+    [title, 'title', 'unsupported', true],
+    [title, 'title.uk', 'builtin', false],
+    [title, 'title.uk', 'host', true],
+    [token, 'token', 'unsupported', true],
+    [token, 'token', 'host', true],
+  ] as const)('%#: %j shows %j as %s: %s', (field, key, rendering, shown) => {
+    expect(shownErrorKey(field, key, rendering)).toBe(shown)
+  })
+
+  it('collects the messages of unshown keys once, in bag order', () => {
+    const rendered = [
+      { field: token, rendering: 'builtin' as const },
+      { field: password, rendering: 'builtin' as const },
+    ]
+    expect(
+      unshownErrorMessages(rendered, {
+        password: ['Too short.'],
+        token: ['Expired.', 'Malformed.'],
+        'values.token': ['Expired.'],
+        other: ['Other.'],
+      }),
+    ).toEqual(['Expired.', 'Malformed.', 'Other.'])
+    expect(unshownErrorMessages(rendered, { password: ['Too short.'] })).toEqual([])
+  })
+})

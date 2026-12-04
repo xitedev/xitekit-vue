@@ -119,6 +119,8 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
         }
         return
       case 'saved': {
+        // Errors of an earlier attempt no longer apply to the saved values.
+        errors.value = {}
         if (outcome.updatedAt) {
           updatedAt.value = outcome.updatedAt
         }

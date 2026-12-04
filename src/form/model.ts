@@ -38,6 +38,69 @@ export function translatableLocales(field: Field): string[] {
   return Array.isArray(locales) ? locales.filter((locale): locale is string => typeof locale === 'string') : []
 }
 
+/**
+ * A text field the built-in TextField renders as nothing at all
+ * (`inputType: hidden`, unless it is a password input).
+ */
+export function isHiddenInput(field: Field): boolean {
+  return field.type === 'text' && field.inputType === 'hidden' && !isPasswordField(field)
+}
+
+/**
+ * Error keys a rendered field shows next to itself (spec error keys are
+ * relative to `values`):
+ * - shown as unsupported (no component, or a built-in component that does
+ *   not support `translatable`): `name` and `name.<locale>` per translatable
+ *   locale;
+ * - a built-in hidden input: none, it renders nothing;
+ * - a built-in field: `name`, plus `<name>_confirmation` for `confirmation: true`;
+ * - a host component: `name`, every `name.*` key (it gets the whole bag and
+ *   may show nested keys) and `<name>_confirmation`.
+ */
+export function shownErrorKey(
+  field: Field,
+  key: string,
+  rendering: 'builtin' | 'unsupported' | 'host',
+): boolean {
+  if (key === field.name) {
+    return rendering !== 'builtin' || !isHiddenInput(field)
+  }
+  if (rendering === 'unsupported') {
+    return translatableLocales(field).some((locale) => key === `${field.name}.${locale}`)
+  }
+  if (rendering === 'builtin' && isHiddenInput(field)) {
+    return false
+  }
+  if (hasConfirmation(field) && key === confirmationName(field.name)) {
+    return true
+  }
+  return rendering === 'host' && key.startsWith(`${field.name}.`)
+}
+
+/**
+ * Messages of the error keys no rendered field shows (a hidden input such
+ * as a reset `token`, a field the server hid, `values.email` from a backend
+ * that kept the prefix, an unknown key), in bag order, without duplicates.
+ * Only messages: never a key or a value.
+ */
+export function unshownErrorMessages(
+  rendered: readonly { field: Field; rendering: 'builtin' | 'unsupported' | 'host' }[],
+  errors: Readonly<Record<string, readonly string[]>>,
+): string[] {
+  const messages: string[] = []
+  for (const [key, list] of Object.entries(errors)) {
+    if (rendered.some((entry) => shownErrorKey(entry.field, key, entry.rendering))) {
+      continue
+    }
+    for (const message of list) {
+      if (typeof message === 'string' && message.length > 0 && !messages.includes(message)) {
+        messages.push(message)
+      }
+    }
+  }
+  return messages
+}
+
 /** A field whose value the client sends: rendered, not readonly, not masked. */
 export function isSubmitted(field: Field): boolean {
   return isRendered(field) && field.readonly !== true && field.masked !== true

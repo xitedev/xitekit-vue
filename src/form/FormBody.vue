@@ -8,7 +8,7 @@ import { resolveField } from '../registry'
 import type { Field, Form, NormalizedErrors } from '../spec'
 import { isBuiltInField } from './fields/builtin'
 import UnsupportedField from './fields/UnsupportedField.vue'
-import { fieldLabel, isRendered, submitLabel, translatableLocales } from './model'
+import { fieldLabel, isRendered, submitLabel, translatableLocales, unshownErrorMessages } from './model'
 import type { FormAlert } from './useSchemaForm'
 
 const props = withDefaults(defineProps<{
@@ -30,7 +30,7 @@ const emit = defineEmits<{
 }>()
 
 const { registry } = useXitekit()
-const { translator } = useXitekitI18n()
+const { t, translator } = useXitekitI18n()
 
 // Tailwind needs literal class names.
 const SPANS: Record<number, string> = {
@@ -67,6 +67,7 @@ const fields = computed(() =>
       field: readonly.value || field.masked === true ? ({ ...field, readonly: true } as Field) : field,
       component: reason ? UnsupportedField : registered!,
       extra: reason ? { reason } : {},
+      rendering: reason ? 'unsupported' as const : builtIn ? 'builtin' as const : 'host' as const,
       label: fieldLabel(field, translator.value),
       span: SPANS[field.size ?? 12] ?? SPANS[12],
     }
@@ -74,6 +75,21 @@ const fields = computed(() =>
 )
 const submitText = computed(() => submitLabel(props.schema, translator.value))
 
+// Errors no rendered field shows (a hidden `token` input, a field the server
+// hid, `values.email`, an unknown key) would otherwise vanish: the form would
+// just look reset. Their messages go into the form alert, as escaped text.
+const unshown = computed(() => unshownErrorMessages(fields.value, props.errors))
+const alerts = computed<(FormAlert & { messages?: string[] })[]>(() => {
+  const messages = unshown.value
+  if (messages.length === 0) {
+    return props.alert ? [props.alert] : []
+  }
+  if (props.alert?.color === 'error') {
+    return [{ ...props.alert, messages }]
+  }
+  // A warning (conflict, saved but not redirected) stays as it is.
+  return [...(props.alert ? [props.alert] : []), { color: 'error', title: t('ui.state.error'), messages }]
+})
 </script>
 
 <template>
@@ -86,15 +102,36 @@ const submitText = computed(() => submitLabel(props.schema, translator.value))
     @submit="emit('submit')"
   >
     <UAlert
-      v-if="alert"
-      :color="alert.color"
+      v-for="(entry, index) in alerts"
+      :key="index"
+      :color="entry.color"
       variant="subtle"
-      :title="alert.title"
-      :description="alert.description"
+      :title="entry.title"
+      :description="entry.description"
       role="alert"
       data-xk="form-alert"
-      :data-xk-level="alert.color"
-    />
+      :data-xk-level="entry.color"
+    >
+      <template
+        v-if="entry.messages"
+        #description
+      >
+        <p v-if="entry.description">
+          {{ entry.description }}
+        </p>
+        <ul
+          class="list-disc ps-4"
+          data-xk="form-alert-messages"
+        >
+          <li
+            v-for="message in entry.messages"
+            :key="message"
+          >
+            {{ message }}
+          </li>
+        </ul>
+      </template>
+    </UAlert>
     <div class="grid grid-cols-12 gap-4">
       <div
         v-for="entry in fields"

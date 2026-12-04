@@ -651,6 +651,20 @@ describe('JSON fallback answers', () => {
     input.dispatchEvent(new Event('input'))
   }
 
+  it('drops the errors of an earlier attempt once a save succeeds', async () => {
+    const schema = { ...fixture<Form>('form/valid/with-model.json'), mode: 'page' } as Form
+    const { page, send } = await submitAnswering(schema, [
+      { status: 422, data: JSON.stringify({ errors: { name: ['Name is taken.'], token: ['Expired.'] } }) },
+      { status: 200, data: JSON.stringify({ status: 'updated' }) },
+    ])
+    await send()
+    expect(page.root.querySelector('[data-xk-field="name"]')?.textContent).toContain('Name is taken.')
+    expect(page.root.querySelector('[data-xk="form-alert"]')?.textContent).toContain('Expired.')
+    await send()
+    expect(page.root.querySelector('[data-xk-field="name"]')?.textContent).not.toContain('Name is taken.')
+    expect(page.root.querySelector('[data-xk="form-alert"]')).toBeNull()
+  })
+
   it.each([
     ['an HTML page', '<html><body>Sign in</body></html>'],
     ['an empty object', '{}'],
@@ -919,6 +933,11 @@ describe('translatable fields', () => {
     expect(page.root.querySelector('[data-xk="form-alert"]')).toBeNull()
   })
 
+  it('shows an error for a locale the field does not list in the form alert', async () => {
+    const page = await render({ schema, xk: guest, errors: { 'title.fr': 'French title is not accepted.' } })
+    expect(page.root.querySelector('[data-xk="form-alert"]')?.textContent).toContain('French title is not accepted.')
+  })
+
   it('leaves a translatable field to a host component registered for its type', async () => {
     const seen: unknown[] = []
     const HostText = hostField((field) => seen.push(field.translatable))
@@ -928,6 +947,93 @@ describe('translatable fields', () => {
     expect(seen).toContainEqual(['uk', 'en'])
     // The host gets the whole bag; `title.*` counts as shown by it.
     expect(page.root.querySelector('[data-xk="form-alert"]')).toBeNull()
+  })
+})
+
+describe('errors no rendered field shows', () => {
+  // Synthetic reset form with a hidden token input (TextField renders nothing for it).
+  const resetForm: Form = {
+    $v: 1,
+    kind: 'form',
+    id: 'account.reset',
+    mode: 'page',
+    endpoint: '/_xk/form/account.reset',
+    fields: [
+      { type: 'text', name: 'token', inputType: 'hidden' },
+      { type: 'text', name: 'email', label: 'Email', inputType: 'email' },
+      { type: 'text', name: 'password', label: 'Password', inputType: 'password', confirmation: true },
+      { type: 'text', name: 'nickname', label: 'Nickname', visible: false },
+    ],
+    values: { token: 'synthetic-token-0000', email: 'user@example.com', password: '', password_confirmation: '', nickname: 'synthetic-nick' },
+  } as Form
+
+  function alertText(page: Mounted): string | undefined {
+    return page.root.querySelector('[data-xk="form-alert"]')?.textContent ?? undefined
+  }
+
+  it('shows the message of an error on a hidden input in the form alert, never its value', async () => {
+    const page = await render({ schema: resetForm, xk: guest, errors: { token: 'This reset link has expired.' } })
+    expect(page.root.querySelector('[data-xk="form-alert"]')?.getAttribute('data-xk-level')).toBe('error')
+    expect(alertText(page)).toContain(dictionary('en')['ui.state.error'])
+    expect(alertText(page)).toContain('This reset link has expired.')
+    expect(document.body.innerHTML).not.toContain('synthetic-token-0000')
+  })
+
+  it.each([
+    ['an unknown key', { unknown_thing: 'Unknown problem.' }, 'Unknown problem.'],
+    ['a values.* key', { 'values.email': 'The email is invalid.' }, 'The email is invalid.'],
+    ['a field the server hid', { nickname: 'Nickname is taken.' }, 'Nickname is taken.'],
+    ['a nested key of a plain field', { 'email.0': 'Nested problem.' }, 'Nested problem.'],
+  ])('shows %s in the form alert', async (_name, errors, message) => {
+    const page = await render({ schema: resetForm, xk: guest, errors })
+    expect(alertText(page)).toContain(message)
+    expect(document.body.innerHTML).not.toContain('synthetic-nick')
+  })
+
+  it('shows no form alert for errors the fields show', async () => {
+    const page = await render({
+      schema: resetForm,
+      xk: guest,
+      errors: { email: 'Email is wrong.', password: 'Too short.', password_confirmation: 'Does not match.' },
+    })
+    expect(page.root.querySelector('[data-xk="form-alert"]')).toBeNull()
+    expect(page.root.querySelector('[data-xk-field="email"]')?.textContent).toContain('Email is wrong.')
+    expect(page.root.querySelector('[data-xk-field="password_confirmation"]')?.textContent).toContain('Does not match.')
+  })
+
+  it('renders the messages as text, not markup', async () => {
+    const page = await render({ schema: resetForm, xk: guest, errors: { token: '<img src=x onerror="window.__xkPwned=1">Expired' } })
+    expect(alertText(page)).toContain('<img src=x')
+    expect(page.root.querySelector('[data-xk="form-alert"] img')).toBeNull()
+    expect((window as { __xkPwned?: number }).__xkPwned).toBeUndefined()
+  })
+
+  it('lists each message once, inside the error alert of a 422 answer with a message', async () => {
+    vi.spyOn(router, 'visit').mockImplementation((_url, options) => {
+      options?.onHttpException?.({
+        status: 422,
+        data: JSON.stringify({ message: 'The given data was invalid.', errors: { token: ['Expired.'], 'values.token': ['Expired.'] } }),
+        headers: {},
+      })
+    })
+    const page = await render({ schema: resetForm, xk: guest })
+    submitForm(page)
+    await flush()
+    const alerts = page.root.querySelectorAll('[data-xk="form-alert"]')
+    expect(alerts.length).toBe(1)
+    expect(alerts[0]?.textContent).toContain('The given data was invalid.')
+    expect(alerts[0]?.querySelectorAll('[data-xk="form-alert-messages"] li').length).toBe(1)
+  })
+
+  it('keeps a warning alert and adds an error alert for unshown errors', async () => {
+    vi.spyOn(router, 'visit').mockImplementation((_url, options) => {
+      options?.onHttpException?.({ status: 409, data: JSON.stringify({ conflict: true }), headers: {} })
+    })
+    const page = await render({ schema: resetForm, xk: guest, errors: { token: 'Expired.' } })
+    submitForm(page)
+    await flush()
+    const levels = [...page.root.querySelectorAll('[data-xk="form-alert"]')].map((alert) => alert.getAttribute('data-xk-level'))
+    expect(levels).toEqual(['warning', 'error'])
   })
 })
 

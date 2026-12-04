@@ -211,6 +211,40 @@ describe('save through the real Inertia router', () => {
   )
 })
 
+describe('errors no rendered field shows, through the real Inertia router', () => {
+  it('shows props.errors on a hidden token input in the form alert after the 303', async () => {
+    // Synthetic reset form: the token travels in a hidden input.
+    const reset: Form = {
+      $v: 1,
+      kind: 'form',
+      id: 'account.reset',
+      mode: 'page',
+      endpoint: '/_xk/form/account.reset',
+      fields: [
+        { type: 'text', name: 'token', inputType: 'hidden' },
+        { type: 'text', name: 'email', label: 'Email', inputType: 'email' },
+        { type: 'text', name: 'password', label: 'Password', inputType: 'password' },
+      ],
+      values: { token: 'synthetic-token-0000', email: 'user@example.com', password: '' },
+    } as Form
+    server.route('POST', reset.endpoint, () => ({ redirect: '/reset' }))
+    server.route('GET', '/reset', () => ({
+      page: { component: 'Test', url: '/reset', props: { schema: reset, xk: guest, errors: { token: 'expired' } } },
+    }))
+    mounted = await mount(XitekitPage, { schema: reset, xk: guest }, undefined, '/reset')
+    expect(document.querySelector('[data-xk="form-alert"]')).toBeNull()
+    type('password', 'typed-secret')
+    await submit()
+    expect(server.requests.map((request) => request.method)).toEqual(['POST', 'GET'])
+    expect(server.requests[0]?.body).toEqual({ values: { token: 'synthetic-token-0000', email: 'user@example.com', password: 'typed-secret' } })
+    const alert = document.querySelector('[data-xk="form-alert"]')
+    expect(alert?.textContent).toContain('expired')
+    expect(alert?.getAttribute('data-xk-level')).toBe('error')
+    expect(document.body.innerHTML).not.toContain('synthetic-token-0000')
+    expect(input('password').value).toBe('')
+  })
+})
+
 describe('password inputs after any other failure', () => {
   const login = fixture<Form>('auth/valid/login.json')
   const failures: [string, StubAnswer][] = [
