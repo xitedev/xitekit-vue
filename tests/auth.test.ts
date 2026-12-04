@@ -147,10 +147,45 @@ describe('auth links (D21)', () => {
   it('never fetches a link: clicking only navigates', async () => {
     const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
     const fetch = vi.spyOn(globalThis, 'fetch')
-    const page = await render({ schema: fixture('auth/valid/login-external-register.json'), xk: authXk })
-    expect(visit).not.toHaveBeenCalled()
-    expect(fetch).not.toHaveBeenCalled()
-    expect(page.root.querySelectorAll('[data-xk="auth-links"] a').length).toBeGreaterThan(0)
+    const schema = fixture<Form>('auth/valid/login-external-register.json')
+    const links = (schema as { links: { forgot: string; register: string } }).links
+    const page = await render({ schema, xk: authXk })
+    // Runs after the links' own click handlers: keeps the test document
+    // from following the anchors.
+    const clicked: (EventTarget | null)[] = []
+    const stop = (event: Event) => {
+      clicked.push(event.target)
+      event.preventDefault()
+    }
+    document.addEventListener('click', stop)
+    try {
+      const forgot = linkOf(page, 'forgot')
+      const register = linkOf(page, 'register')
+      expect(forgot).not.toBeNull()
+      expect(register).not.toBeNull()
+      expect(visit).not.toHaveBeenCalled()
+
+      // App link: an Inertia visit to its localHref, nothing else.
+      forgot!.click()
+      await flush()
+      expect(visit).toHaveBeenCalledOnce()
+      const visited = new URL(String(visit.mock.calls[0]![0]), window.location.origin)
+      expect(visited.origin).toBe(window.location.origin)
+      expect(`${visited.pathname}${visited.search}`).toBe(links.forgot)
+
+      // External https link: a plain anchor, never an Inertia visit.
+      register!.click()
+      await flush()
+      expect(clicked).toEqual([forgot, register])
+      expect(visit).toHaveBeenCalledOnce()
+      // Only icon data (Iconify, behind UIcon) may be fetched; never a link.
+      const fetched = fetch.mock.calls.map((call) => String(call[0] instanceof Request ? call[0].url : call[0]))
+      expect(fetched.filter((url) => !url.startsWith('https://api.iconify.design/'))).toEqual([])
+      expect(fetched.join(' ')).not.toContain('forgot-password')
+      expect(fetched.join(' ')).not.toContain('id.example.com')
+    } finally {
+      document.removeEventListener('click', stop)
+    }
   })
 
   const hostileLinks = [
