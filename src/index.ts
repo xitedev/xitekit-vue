@@ -36,6 +36,7 @@ export type { NuxtToastInput } from './layouts/toasts'
 
 export { SPEC_ATTR_NAME_PATTERN, fieldAttrs, isAllowedAttrName, safeAttrs } from './security/attrs'
 export type { AttrValue } from './security/attrs'
+export { isMasked } from './security/masked'
 export {
   SPEC_ENDPOINT_PATTERN,
   SPEC_HREF_PATTERN,

@@ -1,6 +1,7 @@
 import type { Translator } from '../i18n/translator'
 import type { Field, Form, FormPreset, FormSaveRequestBody, FormSaveResponse, NormalizedErrors } from './types'
 import { computedTarget, safeEndpoint, SPEC_LOCAL_HREF_PATTERN } from '../security/href'
+import { isMasked } from '../security/masked'
 import { isValidationError, normalizeErrors } from '../spec'
 
 /** Name of the confirmation value of a field with `confirmation: true` (§8.6). */
@@ -103,7 +104,7 @@ export function unshownErrorMessages(
 
 /** A field whose value the client sends: rendered, not readonly, not masked. */
 export function isSubmitted(field: Field): boolean {
-  return isRendered(field) && field.readonly !== true && field.masked !== true
+  return isRendered(field) && field.readonly !== true && !isMasked(field.masked)
 }
 
 /**

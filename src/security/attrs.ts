@@ -17,6 +17,8 @@
  * `max`, `step`, `rows`) is therefore not on the list either.
  */
 
+import { isMasked } from './masked'
+
 /** The spec attribute-name pattern, verbatim. */
 export const SPEC_ATTR_NAME_PATTERN = /^(?![oO][nN])(?![sS][tT][yY][lL][eE]$)[A-Za-z][A-Za-z0-9_:-]*$/
 
@@ -132,10 +134,10 @@ export function safeAttrs(attrs: unknown): Record<string, AttrValue> {
 
 /**
  * The attrs bound on a field's input: `safeAttrs(field.attrs)`, and nothing
- * at all on a `masked` field. Allowed names such as `title`, `aria-*` and
+ * at all on a masked field (`isMasked`: any `masked` but `false`/absent). Allowed names such as `title`, `aria-*` and
  * `data-*` would put text in the DOM, and the value of a masked field must
  * not appear there unmasked under any name.
  */
-export function fieldAttrs(field: { attrs?: unknown; masked?: boolean }): Record<string, AttrValue> {
-  return field.masked === true ? {} : safeAttrs(field.attrs)
+export function fieldAttrs(field: { attrs?: unknown; masked?: unknown }): Record<string, AttrValue> {
+  return isMasked(field.masked) ? {} : safeAttrs(field.attrs)
 }

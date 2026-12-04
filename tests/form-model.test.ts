@@ -69,6 +69,19 @@ describe('save requests', () => {
     expect(saveRequest(form, { a: 1, b: 2, c: 3, d: 4 }).values).toEqual({ a: 1 })
   })
 
+  it('fails closed: never sends a field whose masked is not false or absent', () => {
+    const flags = [1, 'true', 'false', 0, null]
+    const form = {
+      ...fixture<Form>('form/valid/without-model.json'),
+      fields: [
+        { type: 'text', name: 'a', masked: false },
+        ...flags.map((masked, index) => ({ type: 'text', name: `m${index}`, masked })),
+      ],
+    } as unknown as Form
+    const values = Object.fromEntries([['a', 1], ...flags.map((_flag, index) => [`m${index}`, 'raw'])])
+    expect(saveRequest(form, values).values).toEqual({ a: 1 })
+  })
+
   it('starts password inputs empty, whatever values the server sent', () => {
     const form: Form = {
       ...fixture<Form>('auth/valid/profile-password.json'),

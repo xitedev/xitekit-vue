@@ -1101,6 +1101,30 @@ describe('masked choice fields', () => {
     expect(seen).toContainEqual(['vip', true])
     expect(seen).toContainEqual(['active', undefined])
   })
+
+  it('fails closed: a field with a non-boolean masked is readonly and binds no attrs', async () => {
+    const raw = '+995 555 12 34 56'
+    const truthy: Form = {
+      $v: 1,
+      kind: 'form',
+      id: 'admin.contacts.edit',
+      mode: 'page',
+      endpoint: '/_xk/form/admin.contacts.edit',
+      fields: [
+        { type: 'text', name: 'phone', masked: 1, attrs: { title: raw, 'data-raw': raw } },
+        { type: 'textarea', name: 'note', masked: 'true', attrs: { title: raw } },
+        { type: 'text', name: 'other', masked: null, attrs: { title: raw } },
+      ],
+      values: { phone: '•••• •• 56', note: '•••• •• 56', other: '•••• •• 56' },
+    } as unknown as Form
+    const page = await render({ schema: truthy, xk: guest })
+    expectClean(page)
+    for (const name of ['phone', 'other']) {
+      expect((page.root.querySelector(`input[name="${name}"]`) as HTMLInputElement).readOnly, name).toBe(true)
+    }
+    expect((page.root.querySelector('textarea[name="note"]') as HTMLTextAreaElement).readOnly).toBe(true)
+    expect(document.body.innerHTML).not.toContain(raw)
+  })
 })
 
 describe('modal forms without can.save', () => {

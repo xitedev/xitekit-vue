@@ -3,6 +3,7 @@ import UTextarea from '@nuxt/ui/components/Textarea.vue'
 import { computed } from 'vue'
 import type { Field } from '../../spec'
 import { fieldAttrs } from '../../security/attrs'
+import { isMasked } from '../../security/masked'
 import FieldShell from '../FieldShell.vue'
 import type { FieldComponentEmits, FieldComponentProps } from '../types'
 
@@ -32,7 +33,7 @@ const extraAttrs = computed(() => fieldAttrs(props.field))
       :placeholder="field.placeholder ?? undefined"
       :required="field.required"
       :disabled="field.disabled"
-      :readonly="field.readonly || field.masked || undefined"
+      :readonly="field.readonly || isMasked(field.masked) || undefined"
       :maxlength="field.maxLength"
       :aria-invalid="invalid || undefined"
       class="w-full"

@@ -1,4 +1,5 @@
 import { safeHref } from '../security/href'
+import { isMasked } from '../security/masked'
 import type { Cell, Column } from '../spec'
 import { formatStatValue, isMoneyValue } from './format'
 
@@ -68,7 +69,8 @@ function scalarText(value: unknown, locale: string): string {
 
 /**
  * Display of one cell of a read-only table widget:
- * - a masked cell (`masked: true`) shows its mask string `v` and nothing
+ * - a masked cell (`masked` other than `false`/absent, `isMasked`) shows
+ *   its mask string `v` and nothing
  *   else: no `text`, `formatted`, `href`, `tooltip` or anything a server
  *   might have added against the contract;
  * - otherwise `formatted`, else `text`, else `v` as text (money and arrays
@@ -80,7 +82,7 @@ export function cellView(column: Pick<Column, 'type'>, cell: Cell | undefined, l
   if (!isRecord(cell)) {
     return { text: '', badge: false, color: 'neutral', masked: false }
   }
-  if (cell.masked === true) {
+  if (isMasked(cell.masked)) {
     return {
       text: typeof cell.v === 'string' ? cell.v : '',
       badge,

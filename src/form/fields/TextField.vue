@@ -5,6 +5,7 @@ import { computed, ref } from 'vue'
 import { useXitekitI18n } from '../../context'
 import type { Field } from '../../spec'
 import { fieldAttrs } from '../../security/attrs'
+import { isMasked } from '../../security/masked'
 import FieldShell from '../FieldShell.vue'
 import { confirmationName, hasConfirmation, isPasswordField } from '../model'
 import type { FieldComponentEmits, FieldComponentProps } from '../types'
@@ -19,7 +20,7 @@ const { t } = useXitekitI18n()
 const isPassword = computed(() => isPasswordField(props.field))
 const inputType = computed(() => (isPassword.value ? 'password' : (props.field.inputType ?? 'text')))
 const revealed = ref(false)
-const readonly = computed(() => props.field.readonly === true || props.field.masked === true)
+const readonly = computed(() => props.field.readonly === true || isMasked(props.field.masked))
 
 // Server attrs: only allowlisted plain input attributes (`fieldAttrs`), never
 // a UInput prop, none on a masked field. Bound before the explicit

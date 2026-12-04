@@ -214,6 +214,16 @@ describe('table cells', () => {
     expect(view).toEqual({ text: '•••• •• 67', badge: false, color: 'neutral', masked: true })
   })
 
+  it.each([1, 'true', 'false', 0, null, {}])('fails closed: a cell with masked: %j shows its mask only', (flag) => {
+    const cell = { v: '•••• •• 67', masked: flag, href: '/secret', text: '+380 50 123 4567', formatted: '+380501234567' }
+    expect(cellView({ type: 'text' }, cell as never, 'en')).toEqual({ text: '•••• •• 67', badge: false, color: 'neutral', masked: true })
+  })
+
+  it('treats masked: false or an absent masked as not masked', () => {
+    expect(cellView({ type: 'text' }, { v: 'x', masked: false, text: 'Shown' } as never, 'en')).toMatchObject({ text: 'Shown', masked: false })
+    expect(cellView({ type: 'text' }, { v: 'x', masked: undefined, text: 'Shown' } as never, 'en')).toMatchObject({ text: 'Shown', masked: false })
+  })
+
   it('prefers formatted, then text, then v, and keeps only safe hrefs', () => {
     expect(cellView({ type: 'text' }, { v: { amount: '1.00', currency: 'USD' }, formatted: '$1.00' } as never, 'en').text).toBe('$1.00')
     expect(cellView({ type: 'badge' }, { v: 'paid', text: 'Paid', color: 'success' }, 'en')).toEqual({ text: 'Paid', badge: true, color: 'success', masked: false })
