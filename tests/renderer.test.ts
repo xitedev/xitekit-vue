@@ -13,6 +13,7 @@ import {
   type SharedProps,
 } from '../src/index.ts'
 import { dictionary, fixture, fixtureDir } from './helpers/fixtures.ts'
+import { hostField } from './helpers/host-field.ts'
 import { flush, mount, type Mounted } from './helpers/mount.ts'
 
 const guest: SharedProps = { i18n: {}, locale: 'en', user: null }
@@ -853,5 +854,47 @@ describe('modal forms', () => {
     expect(dialog?.hasAttribute('data-vaul-drawer')).toBe(true)
     expect(dialog?.getAttribute('data-vaul-drawer-direction')).toBe(fixture<Form>('form/valid/drawer.json').modal?.side ?? 'right')
     expect(dialog?.querySelector('[data-xk-form="admin.items.drawer-form"]')).not.toBeNull()
+  })
+})
+
+describe('masked choice fields', () => {
+  const schema: Form = {
+    $v: 1,
+    kind: 'form',
+    id: 'admin.people.flags',
+    mode: 'page',
+    endpoint: '/_xk/form/admin.people.flags',
+    fields: [
+      { type: 'boolean', name: 'vip', label: 'VIP', masked: true },
+      { type: 'boolean', name: 'vip_box', label: 'VIP box', variant: 'checkbox', masked: true },
+      { type: 'checkbox', name: 'tags', label: 'Tags', masked: true, options: [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }] },
+      { type: 'checkbox', name: 'consent', label: 'Consent', masked: true },
+      { type: 'radio', name: 'tier', label: 'Tier', masked: true, options: [{ value: 1, label: 'One' }, { value: 2, label: 'Two' }] },
+      { type: 'boolean', name: 'active', label: 'Active' },
+    ],
+    values: { vip: false, vip_box: false, tags: [], consent: false, tier: 1, active: false },
+  } as Form
+
+  it('renders masked boolean, checkbox and radio fields disabled', async () => {
+    const page = await render({ schema, xk: guest })
+    expectClean(page)
+    for (const name of ['vip', 'vip_box', 'tags', 'consent', 'tier']) {
+      const controls = [...page.root.querySelectorAll(`[data-xk-field="${name}"] button, [data-xk-field="${name}"] input`)]
+        .filter((element) => element.getAttribute('type') !== 'hidden' && element.getAttribute('aria-hidden') !== 'true')
+      expect(controls.length, name).toBeGreaterThan(0)
+      for (const control of controls) {
+        expect(control.hasAttribute('disabled') || control.getAttribute('data-disabled') !== null, name).toBe(true)
+      }
+    }
+    expect(page.root.querySelector('[data-xk-field="active"] button')?.hasAttribute('disabled')).toBe(false)
+  })
+
+  it('passes readonly: true to a host component for a masked field', async () => {
+    const seen: unknown[] = []
+    const HostBoolean = hostField((field) => seen.push([field.name, field.readonly]))
+    const xitekit = createXitekit({ registry: defineRegistry({ fields: { boolean: HostBoolean } }) })
+    await render({ schema, xk: guest }, xitekit)
+    expect(seen).toContainEqual(['vip', true])
+    expect(seen).toContainEqual(['active', undefined])
   })
 })

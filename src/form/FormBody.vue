@@ -49,8 +49,10 @@ const SPANS: Record<number, string> = {
 
 const fields = computed(() =>
   props.schema.fields.filter(isRendered).map((field: Field) => ({
-    // Without `can.save` nothing can be saved, so nothing is editable either.
-    field: readonly.value ? ({ ...field, readonly: true } as Field) : field,
+    // Without `can.save` nothing can be saved, so nothing is editable
+    // either. A masked field is readonly (spec `masked`), whatever the
+    // component: a toggle that is silently not saved is worse than none.
+    field: readonly.value || field.masked === true ? ({ ...field, readonly: true } as Field) : field,
     component: resolveField(registry, field.type) ?? UnsupportedField,
     label: fieldLabel(field, translator.value),
     span: SPANS[field.size ?? 12] ?? SPANS[12],
