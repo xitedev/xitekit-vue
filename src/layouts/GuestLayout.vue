@@ -20,17 +20,18 @@ const brand = computed(() => shared.value?.layout?.brand)
 
 <template>
   <div data-xk-layout="guest">
-    <UHeader
-      :to="brand?.href ?? '/'"
-      :title="brand?.title ?? title ?? ''"
-      :toggle="false"
-    >
-      <template #title>
+    <!-- #left replaces UHeader's own title link, so the only brand link is
+         the one Brand renders after checking brand.href (no nested <a>). -->
+    <UHeader :toggle="false">
+      <template #left>
         <Brand
           v-if="brand"
           :brand="brand"
         />
-        <span v-else-if="title">{{ title }}</span>
+        <span
+          v-else-if="title"
+          class="truncate font-semibold text-highlighted"
+        >{{ title }}</span>
       </template>
       <template #right>
         <Controls />

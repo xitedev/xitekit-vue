@@ -309,6 +309,35 @@ describe('hostile server links', () => {
     expect(page.root.querySelector('[data-xk="brand"]')?.tagName).toBe('DIV')
     expect(page.root.querySelector('[data-xk="brand"] img')).toBeNull()
     expect((page.root.querySelector('[data-xk-topbar="evil"]') as HTMLButtonElement).disabled).toBe(true)
+    expect(document.querySelectorAll('a a').length).toBe(0)
+  })
+
+  it('checks the guest layout brand link the same way', async () => {
+    const xk: SharedProps = {
+      ...guest,
+      layout: { kind: 'guest', brand: { title: 'Example', href: 'javascript:alert(1)', logo: 'javascript:alert(2)' } },
+    }
+    const page = await render({ schema: fixture('form/valid/without-model.json'), xk })
+    expectClean(page)
+    expect(page.root.querySelector('[data-xk-layout]')?.getAttribute('data-xk-layout')).toBe('guest')
+    const urls = [...document.querySelectorAll('[href], [src]')].map((element) => element.getAttribute('href') ?? element.getAttribute('src') ?? '')
+    expect(urls.filter((url) => /^\s*(javascript|data|vbscript):|^\/\/|^\/\\/i.test(url))).toEqual([])
+    expect(page.root.querySelector('[data-xk="brand"]')?.tagName).toBe('DIV')
+    expect(page.root.querySelector('[data-xk="brand"]')?.closest('a')).toBeNull()
+    expect(document.querySelectorAll('a a').length).toBe(0)
+  })
+
+  it.each<[string, SharedProps['layout'], string]>([
+    ['guest', { kind: 'guest', brand: { title: 'Example', href: '/home' } }, '/home'],
+    ['guest', { kind: 'guest', brand: { title: 'Example' } }, '/'],
+    ['app', { ...app.layout!, brand: { title: 'Example', href: '/home' } }, '/home'],
+  ])('renders one brand link without nesting in the %s layout', async (kind, layout, href) => {
+    const page = await render({ schema: fixture('form/valid/without-model.json'), xk: { ...(kind === 'app' ? app : guest), layout } })
+    expectClean(page)
+    const brand = page.root.querySelector('[data-xk="brand"]')
+    expect(brand?.tagName).toBe('A')
+    expect(brand?.getAttribute('href')).toBe(href)
+    expect(document.querySelectorAll('a a').length).toBe(0)
   })
 })
 
