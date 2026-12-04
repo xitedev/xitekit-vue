@@ -51,6 +51,7 @@ export {
   initialValues,
   interpretSaveResponse,
   isAuthResponse,
+  isPasswordField,
   isSaveResponse,
   saveRequest,
   saveTarget,

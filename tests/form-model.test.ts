@@ -6,6 +6,7 @@ import {
   initialValues,
   interpretSaveResponse,
   isAuthResponse,
+  isPasswordField,
   isSaveResponse,
   isValidationError,
   normalizeErrors,
@@ -189,6 +190,16 @@ describe('form identity and sensitive values', () => {
     expect(sensitiveNames(fixture<Form>('auth/valid/twofactor.json'))).toEqual([])
   })
 
+  it('treats currentPassword: true as a password, with or without inputType', () => {
+    const form = currentPasswordForm()
+    expect(sensitiveNames(form)).toEqual(['current_password', 'verify_with'])
+    expect(isPasswordField(form.fields[0]!)).toBe(true)
+    expect(isPasswordField(form.fields[1]!)).toBe(true)
+    expect(isPasswordField(form.fields[2]!)).toBe(false)
+    expect(isPasswordField({ type: 'text', name: 'x', currentPassword: false })).toBe(false)
+    expect(initialValues(form)).toEqual({ current_password: '', verify_with: '', note: 'kept' })
+  })
+
   it('identifies a schema by kind, id and model key', () => {
     const edit = fixture<Form>('form/valid/with-model.json')
     const otherValues: Form = { ...edit, values: {} }
@@ -200,3 +211,20 @@ describe('form identity and sensitive values', () => {
     expect(schemaIdentity(undefined)).toBe('')
   })
 })
+
+/** Spec-valid: `currentPassword` without `inputType`, and with another `inputType`. */
+function currentPasswordForm(): Form {
+  return {
+    $v: 1,
+    kind: 'form',
+    id: 'profile.confirm',
+    mode: 'page',
+    endpoint: '/_xk/form/profile.confirm',
+    fields: [
+      { type: 'text', name: 'current_password', currentPassword: true },
+      { type: 'text', name: 'verify_with', inputType: 'email', currentPassword: true },
+      { type: 'text', name: 'note' },
+    ],
+    values: { current_password: 'server-secret', verify_with: 'server-secret-2', note: 'kept' },
+  } as Form
+}

@@ -12,6 +12,18 @@ export function hasConfirmation(field: Field): boolean {
   return field.type === 'text' && 'confirmation' in field && field.confirmation === true
 }
 
+/**
+ * A password input: `inputType: password`, or `currentPassword: true` (a
+ * current-password check is a password whatever `inputType` says, so it is
+ * never shown in clear text, prefilled or kept after a save).
+ */
+export function isPasswordField(field: Field): boolean {
+  if (field.type !== 'text') {
+    return false
+  }
+  return field.inputType === 'password' || ('currentPassword' in field && field.currentPassword === true)
+}
+
 /** A field the client renders: everything except `visible: false` (displayIf). */
 export function isRendered(field: Field): boolean {
   return field.visible !== false
@@ -47,13 +59,13 @@ export function initialValues(form: Form): Record<string, unknown> {
 }
 
 /**
- * Names of values that must not outlive a successful save: password inputs
- * (current, new and their confirmation values).
+ * Names of values that must not outlive a save attempt: password inputs
+ * (`isPasswordField`: current, new) and their confirmation values.
  */
 export function sensitiveNames(form: Form): string[] {
   const names: string[] = []
   for (const field of form.fields) {
-    if (field.type !== 'text' || field.inputType !== 'password') {
+    if (!isPasswordField(field)) {
       continue
     }
     names.push(field.name)

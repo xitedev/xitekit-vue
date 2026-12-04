@@ -6,7 +6,7 @@ import { useXitekitI18n } from '../../context'
 import type { Field } from '../../spec'
 import { safeAttrs } from '../../security/attrs'
 import FieldShell from '../FieldShell.vue'
-import { confirmationName, hasConfirmation } from '../model'
+import { confirmationName, hasConfirmation, isPasswordField } from '../model'
 import type { FieldComponentEmits, FieldComponentProps } from '../types'
 
 type TextFieldSpec = Extract<Field, { type: 'text' }>
@@ -15,8 +15,9 @@ const props = defineProps<FieldComponentProps<TextFieldSpec>>()
 const emit = defineEmits<FieldComponentEmits>()
 const { t } = useXitekitI18n()
 
-const inputType = computed(() => props.field.inputType ?? 'text')
-const isPassword = computed(() => inputType.value === 'password')
+// `currentPassword: true` is a password input whatever `inputType` says.
+const isPassword = computed(() => isPasswordField(props.field))
+const inputType = computed(() => (isPassword.value ? 'password' : (props.field.inputType ?? 'text')))
 const revealed = ref(false)
 const readonly = computed(() => props.field.readonly === true || props.field.masked === true)
 

@@ -667,6 +667,48 @@ describe('password values from the server', () => {
   })
 })
 
+describe('currentPassword fields', () => {
+  // Spec-valid (field.schema.json): `currentPassword: true` without `inputType`.
+  const schema: Form = {
+    $v: 1,
+    kind: 'form',
+    id: 'profile.confirm',
+    mode: 'page',
+    endpoint: '/_xk/form/profile.confirm',
+    fields: [
+      { type: 'text', name: 'current_password', currentPassword: true, autocomplete: 'current-password' },
+      { type: 'text', name: 'note' },
+    ],
+    values: { current_password: 'server-secret', note: '' },
+  } as Form
+
+  it('renders a password input, never prefilled from values', async () => {
+    const page = await render({ schema, xk: guest })
+    expectClean(page)
+    const input = page.root.querySelector('input[name="current_password"]') as HTMLInputElement
+    expect(input.getAttribute('type')).toBe('password')
+    expect(input.value).toBe('')
+    expect(document.body.innerHTML).not.toContain('server-secret')
+    expect(page.root.querySelector('[data-xk-field="current_password"] button[aria-pressed]')).not.toBeNull()
+  })
+
+  it('clears it after a failed save and keeps the other values', async () => {
+    vi.spyOn(router, 'visit').mockImplementation((_url, options) => {
+      options?.onHttpException?.({ status: 422, data: JSON.stringify({ errors: { current_password: ['Wrong.'] } }), headers: {} })
+    })
+    const page = await render({ schema, xk: guest })
+    for (const [name, value] of [['current_password', 'typed-secret'], ['note', 'kept']] as const) {
+      const input = page.root.querySelector(`input[name="${name}"]`) as HTMLInputElement
+      input.value = value
+      input.dispatchEvent(new Event('input'))
+    }
+    page.root.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    await flush()
+    expect((page.root.querySelector('input[name="current_password"]') as HTMLInputElement).value).toBe('')
+    expect((page.root.querySelector('input[name="note"]') as HTMLInputElement).value).toBe('kept')
+  })
+})
+
 describe('save endpoint check', () => {
   it.each(['//evil.example/collect', '/\\evil.example', 'https://x.example/a', 'javascript:x', '/a\tb'])(
     'does not send the values to %j and shows an error alert',
