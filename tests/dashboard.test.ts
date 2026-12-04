@@ -396,6 +396,25 @@ describe('DashboardRenderer with spec fixtures', () => {
     expect(page.root.innerHTML).not.toContain('380501234567')
     expect(page.root.textContent).toContain('•••• •• 67')
   })
+
+  it('shows a dash for a stat that carries masked (masked-flag-stat), never its figure', async () => {
+    stubFetch(() => json(500, {}))
+    const page = await render(fixture('dashboard/invalid/masked-flag-stat.json'))
+    const stat = page.root.querySelector('[data-xk-widget="orders-week"] [data-xk="stat-value"]')
+    expect(stat?.textContent).toBe('—')
+    expect(stat?.getAttribute('data-xk-masked')).toBe('true')
+    expect(page.root.innerHTML).not.toContain('311')
+  })
+
+  it.each([false, 'false', null, 0])('fails closed for a stat with masked: %j and a delta', async (flag) => {
+    stubFetch(() => json(500, {}))
+    const widget = { type: 'stat', id: 's', label: 'Revenue', masked: flag, value: { amount: '98765.00', currency: 'USD' }, delta: { direction: 'up', value: '4321.00' } }
+    const page = await render({ $v: 1, kind: 'dashboard', id: 'x', widgets: [widget] })
+    expect(page.root.querySelector('[data-xk="stat-value"]')?.textContent).toBe('—')
+    expect(page.root.querySelector('[data-xk="stat-delta"]')).toBeNull()
+    expect(page.root.innerHTML).not.toMatch(/98[,.\s]?765|4[,.\s]?321/)
+    expect(page.root.textContent).toContain('Revenue')
+  })
 })
 
 describe('lazy table widgets in the page', () => {

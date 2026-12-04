@@ -12,7 +12,9 @@ import { TONE_COLORS, formatDelta, formatStatValue } from './format'
  * an optional delta (arrow plus accessible direction label, tone as color)
  * and an optional icon. The card links to `href` only when it passes
  * `safeHref`. Stats are never masked: a stat the actor may not see is
- * absent from the payload.
+ * absent from the payload. A stat that carries a `masked` key anyway (any
+ * value, invalid per spec) fails closed: its value is a dash and its delta
+ * is not shown, so the figure never reaches the DOM.
  */
 const props = defineProps<{
   widget: StatWidget
@@ -21,8 +23,9 @@ const props = defineProps<{
 const { t, locale } = useXitekitI18n()
 
 const label = computed(() => (typeof props.widget.label === 'string' ? props.widget.label : ''))
-const value = computed(() => formatStatValue(props.widget.value, locale.value))
-const delta = computed(() => formatDelta(props.widget.delta, props.widget.value, locale.value))
+const masked = computed(() => 'masked' in props.widget)
+const value = computed(() => (masked.value ? undefined : formatStatValue(props.widget.value, locale.value)))
+const delta = computed(() => (masked.value ? undefined : formatDelta(props.widget.delta, props.widget.value, locale.value)))
 const href = computed(() => safeHref(props.widget.href))
 const icon = computed(() =>
   typeof props.widget.icon === 'string' && /^[a-z0-9]+([:-][a-z0-9]+)*$/.test(props.widget.icon) ? props.widget.icon : undefined,
@@ -44,6 +47,7 @@ const ARROWS = { up: 'i-lucide-arrow-up-right', down: 'i-lucide-arrow-down-right
         <span
           class="text-2xl font-semibold text-highlighted tabular-nums"
           data-xk="stat-value"
+          :data-xk-masked="masked ? 'true' : undefined"
         >{{ value ?? '—' }}</span>
         <UBadge
           v-if="delta"
