@@ -26,6 +26,14 @@ import TableFilters from './TableFilters.vue'
  * for a page, a plain-JSON load for a lazy widget). New `query` props (the
  * effective state of the next answer) replace whatever was typed.
  *
+ * Rapid changes: `query` is the owner's base, the query it sent last while
+ * that request is on its way (`pending`), else the server's state. Every
+ * change builds on it and folds in a search draft that was typed but not
+ * sent yet, so a filter picked before the search debounce fires carries the
+ * term, and a second filter picked before the first answer carries both.
+ * Text typed while a request is pending is newer than its answer: it stays
+ * (and its debounced search still runs) when that answer arrives.
+ *
  * Action, checkbox and drag-handle columns are left out (row commands,
  * selection and reorder are not built yet). Cells are escaped text, badges,
  * safe links, relation items or media; a masked cell shows its mask only.
@@ -38,6 +46,8 @@ const props = defineProps<{
   loading?: boolean
   /** Messages to show above the rows (a 422 on a filter, `props.errors`). Plain text. */
   messages?: readonly string[]
+  /** A change the owner sent is on its way; `query` is that change. */
+  pending?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -47,8 +57,19 @@ const emit = defineEmits<{
 const { t, locale } = useXitekitI18n()
 const labels = computed<CellLabels>(() => ({ yes: t('ui.common.yes'), no: t('ui.common.no') }))
 
+/**
+ * The next query: the base (`query`), with the unsent search draft folded in
+ * (back to page 1, the pending debounce dropped: the draft goes with this
+ * change), then `patch`.
+ */
 function next(patch: Partial<TableQuery>): TableQuery {
-  return { ...props.query, fields: { ...props.query.fields }, filters: { ...props.query.filters }, ...patch }
+  const base: TableQuery = { ...props.query, fields: { ...props.query.fields }, filters: { ...props.query.filters } }
+  if (searchChanged()) {
+    clearTimeout(searchTimer)
+    typedWhilePending = false
+    Object.assign(base, searchDraft(), { page: 1 })
+  }
+  return { ...base, ...patch }
 }
 
 // ---- search ---------------------------------------------------------------
@@ -56,10 +77,20 @@ const term = ref('')
 const fields = reactive<Record<string, string>>({})
 const strict = ref(false)
 let searchTimer: ReturnType<typeof setTimeout> | undefined
+/** The search draft was edited while a change was on its way. */
+let typedWhilePending = false
 
 watch(
   () => props.query,
-  (query) => {
+  (query, previous) => {
+    // Typed while a request was on its way: the text is newer than the
+    // answer (or the failure) that replaces the base, so it stays and its
+    // debounce still runs. Anything else (a reload, back/forward, the answer
+    // to what was typed) replaces the draft.
+    if (previous !== undefined && typedWhilePending && searchChanged(previous)) {
+      return
+    }
+    typedWhilePending = false
     clearTimeout(searchTimer)
     term.value = query.search
     strict.value = query.strict
@@ -73,18 +104,15 @@ watch(
   { immediate: true },
 )
 
-function searchChanged(): boolean {
-  if (term.value !== props.query.search || strict.value !== props.query.strict) {
+function searchChanged(against: TableQuery = props.query): boolean {
+  if (term.value !== against.search || strict.value !== against.strict) {
     return true
   }
-  return props.controls.searchFields.some((field) => (fields[field.key] ?? '') !== (props.query.fields[field.key] ?? ''))
+  return props.controls.searchFields.some((field) => (fields[field.key] ?? '') !== (against.fields[field.key] ?? ''))
 }
 
-function applySearch(): void {
-  clearTimeout(searchTimer)
-  if (!searchChanged()) {
-    return
-  }
+/** The search inputs as query fields (empty `search[key]` inputs left out). */
+function searchDraft(): Pick<TableQuery, 'search' | 'fields' | 'strict'> {
   const nextFields: Record<string, string> = {}
   for (const field of props.controls.searchFields) {
     const value = fields[field.key] ?? ''
@@ -92,11 +120,22 @@ function applySearch(): void {
       nextFields[field.key] = value
     }
   }
-  emit('change', next({ page: 1, search: term.value, fields: nextFields, strict: strict.value }))
+  return { search: term.value, fields: nextFields, strict: strict.value }
+}
+
+function applySearch(): void {
+  clearTimeout(searchTimer)
+  if (!searchChanged()) {
+    return
+  }
+  emit('change', next({ page: 1 }))
 }
 
 /** Typing applies the search after a pause; Enter or the button at once. */
 function scheduleSearch(): void {
+  if (props.pending === true) {
+    typedWhilePending = true
+  }
   clearTimeout(searchTimer)
   searchTimer = setTimeout(applySearch, 400)
 }
@@ -240,7 +279,8 @@ const range = computed(() => {
 
 function goTo(page: number): void {
   const paged = paging.value
-  if (!paged || !Number.isSafeInteger(page) || page < 1 || page > paged.lastPage || page === paged.page) {
+  // Compared with the base, not `meta`: while page 2 is on its way, page 1 is a change.
+  if (!paged || !Number.isSafeInteger(page) || page < 1 || page > paged.lastPage || page === props.query.page) {
     return
   }
   emit('change', next({ page }))

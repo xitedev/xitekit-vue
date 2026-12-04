@@ -28,6 +28,11 @@ import TableView from './TableView.vue'
  * error with a retry; a 422 on a filter (§8.1) shows its messages; 401/419
  * go to `onSessionExpired`; an Inertia error page is left to Inertia.
  *
+ * While a visit is on its way its query is the base of the next change
+ * (`pending`): Inertia cancels the earlier visit when a new one starts, so
+ * the new one must carry everything the user changed so far. The base goes
+ * back to the server's state when the answer arrives or the visit fails.
+ *
  * A schema or data that breaks the contract (a row key that is not a spec
  * key, rows that are not objects, no columns) shows `ui.state.error` and no
  * rows at all: no URL is ever built from a bad row key.
@@ -48,7 +53,11 @@ const tableData = computed(() => (isTableData(props.data) ? props.data : undefin
 const controls = computed(() =>
   table.value ? tableControls(table.value, ALL_FEATURES, [t('ui.common.yes'), t('ui.common.no')]) : undefined,
 )
-const query = computed<TableQuery>(() => (controls.value ? queryFromMeta(tableData.value?.meta, controls.value) : emptyQuery()))
+const serverQuery = computed<TableQuery>(() => (controls.value ? queryFromMeta(tableData.value?.meta, controls.value) : emptyQuery()))
+/** The query of the visit on its way, if any. */
+const pending = shallowRef<TableQuery>()
+/** What the controls build on: the pending query, else the server's state. */
+const query = computed<TableQuery>(() => pending.value ?? serverQuery.value)
 const title = computed(() => (typeof table.value?.title === 'string' && table.value.title !== '' ? table.value.title : undefined))
 
 const loading = ref(false)
@@ -56,15 +65,18 @@ const loading = ref(false)
 const failure = ref<'error' | 'refused'>()
 /** Messages of a 422 answer to the last visit. */
 const answerMessages = shallowRef<string[]>([])
-let lastTarget: string | undefined
+let lastSent: { target: string; query: TableQuery } | undefined
+/** Number of the latest visit: callbacks of an older (cancelled) one change nothing. */
+let visit = 0
 
 // New rows (a partial reload's answer, back/forward, a full reload) are the
-// server's state: earlier failures and messages no longer apply.
+// server's state: earlier failures, messages and the pending base no longer apply.
 watch(
   () => props.data,
   () => {
     failure.value = undefined
     answerMessages.value = []
+    pending.value = undefined
   },
 )
 
@@ -84,10 +96,21 @@ function parseBody(data: unknown): unknown {
   }
 }
 
-function send(target: string): void {
-  lastTarget = target
+function send(target: string, next: TableQuery): void {
+  const id = ++visit
+  lastSent = { target, query: next }
+  pending.value = next
   failure.value = undefined
   answerMessages.value = []
+  /** The visit failed: the base goes back to the rows on screen. */
+  const failed = (reason: 'error' | undefined, messages: string[] = []): void => {
+    if (id !== visit) {
+      return
+    }
+    pending.value = undefined
+    failure.value = reason
+    answerMessages.value = messages
+  }
   router.get(
     target,
     {},
@@ -97,13 +120,29 @@ function send(target: string): void {
       preserveScroll: true,
       replace: true,
       onStart: () => {
-        loading.value = true
+        if (id === visit) {
+          loading.value = true
+        }
+      },
+      onSuccess: () => {
+        if (id === visit) {
+          pending.value = undefined
+        }
+      },
+      // Cancelled by something other than a newer table visit (that one
+      // has a newer id): nothing is on its way any more.
+      onCancel: () => {
+        if (id === visit) {
+          pending.value = undefined
+        }
       },
       onFinish: () => {
-        loading.value = false
+        if (id === visit) {
+          loading.value = false
+        }
       },
       onNetworkError: () => {
-        failure.value = 'error'
+        failed('error')
         return false
       },
       onHttpException: (response) => {
@@ -112,18 +151,18 @@ function send(target: string): void {
           return true
         }
         if (response.status === 401 || response.status === 419) {
-          failure.value = 'error'
+          failed('error')
           options.onSessionExpired(response.status)
           return false
         }
         if (response.status === 422) {
           const list = Object.values(normalizeErrors(parseBody(response.data))).flat()
           if (list.length > 0) {
-            answerMessages.value = list
+            failed(undefined, list)
             return false
           }
         }
-        failure.value = 'error'
+        failed('error')
         return false
       },
     },
@@ -136,15 +175,16 @@ function change(next: TableQuery): void {
   }
   const target = tableVisitTarget(page.url, queryPairs(next, controls.value))
   if (target === undefined) {
+    // Nothing is sent; a visit still on its way stays the base.
     failure.value = 'refused'
     return
   }
-  send(target)
+  send(target, next)
 }
 
 function retry(): void {
-  if (lastTarget !== undefined) {
-    send(lastTarget)
+  if (lastSent !== undefined) {
+    send(lastSent.target, lastSent.query)
   }
 }
 
@@ -208,6 +248,7 @@ const state = computed(() => (!table.value || !tableData.value ? 'error' : loadi
           :query="query"
           :loading="loading"
           :messages="messages"
+          :pending="pending !== undefined"
           @change="change"
         />
       </UCard>

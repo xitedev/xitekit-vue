@@ -996,6 +996,150 @@ describe('table page failures', () => {
   })
 })
 
+describe('table page: rapid changes build on the visit on its way', () => {
+  const DELAY = 250
+
+  /** The server's effective state for the parameters it got (what `meta` echoes). */
+  function echo(params: URLSearchParams): TableData {
+    const filters: Record<string, unknown> = {}
+    for (const name of ['code', 'qty', 'status']) {
+      const value = params.get(`filter[${name}]`)
+      if (value !== null) {
+        filters[name] = value
+      }
+    }
+    return data(['Answer'], {
+      page: Number(params.get('page') ?? 1),
+      total: 60,
+      lastPage: 3,
+      sort: params.get('sort') ?? '-id',
+      search: { term: params.get('search') ?? '', fields: {}, strict: false },
+      filters,
+    })
+  }
+
+  async function settle(): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve, DELAY * 3))
+    await flush(15)
+  }
+
+  function sentUrls(): { url: string; aborted: boolean }[] {
+    return server!.sent.map((request) => ({ url: request.url.replace(window.location.origin, ''), aborted: request.aborted }))
+  }
+
+  /** Sets a filter input and fires its change, flushing less than the server delay. */
+  async function quickInput(selector: string, value: string): Promise<void> {
+    const input = root().querySelector<HTMLInputElement>(selector)!
+    input.value = value
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+    await flush(3)
+  }
+
+  function typeSearch(term: string): void {
+    const input = root().querySelector<HTMLInputElement>('input[name="search"]')!
+    input.value = term
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  }
+
+  it('two quick filter changes: the second visit carries both', async () => {
+    await renderTable(richTable(), data(['A'], { total: 60, lastPage: 3 }), (_request, params) => ({ data: echo(params) }), '/items', createXitekit(), DELAY)
+    await quickInput('[data-xk-filter="code"] input', 'x')
+    await quickInput('[data-xk-filter="qty"] input', '3')
+    expect(sentUrls().map((sent) => sent.url)).toEqual(['/items?filter[code]=x', '/items?filter[code]=x&filter[qty]=3'])
+    await settle()
+    // Inertia cancelled the first visit; the answer to the second shows both.
+    expect(sentUrls()[0]!.aborted).toBe(true)
+    expect(requestUrls()).toEqual(['/items?filter[code]=x&filter[qty]=3'])
+    expect(root().querySelector<HTMLInputElement>('[data-xk-filter="code"] input')!.value).toBe('x')
+    expect(root().querySelector<HTMLInputElement>('[data-xk-filter="qty"] input')!.value).toBe('3')
+  })
+
+  it('a term typed, then a filter picked before the debounce: both go, no second search', async () => {
+    await renderTable(richTable(), data(['A']), (_request, params) => ({ data: echo(params) }), '/items', createXitekit(), DELAY)
+    typeSearch('ab')
+    await flush(2)
+    await quickInput('[data-xk-filter="code"] input', 'x')
+    expect(sentUrls().map((sent) => sent.url)).toEqual(['/items?search=ab&filter[code]=x'])
+    await new Promise((resolve) => setTimeout(resolve, 450))
+    await settle()
+    // The debounced search was sent with the filter: it does not fire again.
+    expect(sentUrls().map((sent) => sent.url)).toEqual(['/items?search=ab&filter[code]=x'])
+    expect(root().querySelector<HTMLInputElement>('input[name="search"]')!.value).toBe('ab')
+    expect(root().querySelector<HTMLInputElement>('[data-xk-filter="code"] input')!.value).toBe('x')
+  })
+
+  it('a search, then a filter while the search is on its way: the filter visit keeps the term', async () => {
+    await renderTable(richTable(), data(['A']), (_request, params) => ({ data: echo(params) }), '/items', createXitekit(), DELAY)
+    typeSearch('ab')
+    root().querySelector<HTMLFormElement>('[data-xk="table-search-form"]')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    await flush(3)
+    await quickInput('[data-xk-filter="code"] input', 'x')
+    expect(sentUrls().map((sent) => sent.url)).toEqual(['/items?search=ab', '/items?search=ab&filter[code]=x'])
+  })
+
+  it('text typed while a visit is on its way stays when its answer arrives, and is searched', async () => {
+    await renderTable(richTable(), data(['A']), (_request, params) => ({ data: echo(params) }), '/items', createXitekit(), DELAY)
+    await quickInput('[data-xk-filter="code"] input', 'x')
+    typeSearch('late')
+    await settle()
+    expect(root().querySelector<HTMLInputElement>('input[name="search"]')!.value).toBe('late')
+    await new Promise((resolve) => setTimeout(resolve, 450))
+    await settle()
+    expect(requestUrls()).toEqual(['/items?filter[code]=x', '/items?search=late&filter[code]=x'])
+  })
+
+  it('a sort, then a page before the answer: the page visit keeps the sort', async () => {
+    const table = richTable()
+    table.pagination = { perPage: 25, mode: 'simple' }
+    await renderTable(table, data(['A'], { total: 60, lastPage: 3 }), (_request, params) => ({ data: echo(params) }), '/items', createXitekit(), DELAY)
+    root().querySelector<HTMLButtonElement>('[data-xk-sort="name"]')!.click()
+    await flush(5)
+    root().querySelector<HTMLButtonElement>('[data-xk="table-next"]')!.click()
+    await flush(5)
+    expect(sentUrls().map((sent) => sent.url)).toEqual(['/items?sort=name', '/items?page=2&sort=name'])
+    await settle()
+    expect(root().querySelector('[data-xk="table-pagination"]')?.getAttribute('data-xk-page')).toBe('2')
+    expect(root().querySelector('[data-xk-sort="name"]')?.getAttribute('data-xk-sort-dir')).toBe('asc')
+  })
+
+  it('a page, then a sort before the answer: the sort goes back to page 1', async () => {
+    const table = richTable()
+    table.pagination = { perPage: 25, mode: 'simple' }
+    await renderTable(table, data(['A'], { total: 60, lastPage: 3 }), (_request, params) => ({ data: echo(params) }), '/items', createXitekit(), DELAY)
+    root().querySelector<HTMLButtonElement>('[data-xk="table-next"]')!.click()
+    await flush(5)
+    root().querySelector<HTMLButtonElement>('[data-xk-sort="name"]')!.click()
+    await flush(5)
+    root().querySelector<HTMLButtonElement>('[data-xk-sort="name"]')!.click()
+    await flush(5)
+    // The second click toggles the pending ascending sort, not the server's.
+    expect(sentUrls().map((sent) => sent.url)).toEqual(['/items?page=2', '/items?sort=name', '/items?sort=-name'])
+  })
+
+  it('a failed visit stops being the base: the next change builds on the rows shown', async () => {
+    let fail = true
+    await renderTable(richTable(), data(['A']), (_request, params) => (fail ? { status: 500, body: {} } : { data: echo(params) }), '/items', createXitekit(), DELAY)
+    await quickInput('[data-xk-filter="code"] input', 'x')
+    await settle()
+    expect(root().querySelector('[data-xk="table-failure"]')).not.toBeNull()
+    expect(root().querySelector<HTMLInputElement>('[data-xk-filter="code"] input')!.value).toBe('')
+    fail = false
+    await quickInput('[data-xk-filter="qty"] input', '3')
+    expect(sentUrls().map((sent) => sent.url)).toEqual(['/items?filter[code]=x', '/items?filter[qty]=3'])
+  })
+
+  it('a refused change keeps the visit on its way as the base', async () => {
+    await renderTable(richTable(), data(['A']), (_request, params) => ({ data: echo(params) }), '/items', createXitekit(), DELAY)
+    await quickInput('[data-xk-filter="qty"] input', '3')
+    await quickInput('[data-xk-filter="code"] input', 'x'.repeat(3000))
+    expect(root().querySelector('[data-xk="table-failure"]')?.getAttribute('data-xk-reason')).toBe('refused')
+    await settle()
+    expect(requestUrls()).toEqual(['/items?filter[qty]=3'])
+    expect(root().querySelector<HTMLInputElement>('[data-xk-filter="qty"] input')!.value).toBe('3')
+  })
+})
+
 describe('table page follows new props', () => {
   it('replaces rows, controls and typed text when a reload brings new data', async () => {
     let current = data(['Alpha'])
