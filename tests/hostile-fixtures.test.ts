@@ -112,6 +112,93 @@ describe('invalid dashboard fixtures', () => {
   })
 })
 
+describe('invalid table-data fixtures embedded as widget data', () => {
+  type TableData = { rows?: { cells?: Record<string, Record<string, unknown>> }[] }
+
+  /** Every string and number leaf of a value, as it could appear in the DOM. */
+  function leaves(value: unknown): string[] {
+    if (typeof value === 'string') {
+      return [value]
+    }
+    if (typeof value === 'number') {
+      return [String(value)]
+    }
+    if (value !== null && typeof value === 'object') {
+      return Object.values(value).flatMap(leaves)
+    }
+    return []
+  }
+
+  /** A dashboard with one table widget that embeds `data`, one text column per cell name in it. */
+  function dashboardWith(data: TableData): Dashboard {
+    const names = [...new Set((data.rows ?? []).flatMap((row) => Object.keys(row.cells ?? {})))]
+    return {
+      $v: 1,
+      kind: 'dashboard',
+      id: 'admin.hostile',
+      title: 'Hostile',
+      widgets: [
+        {
+          type: 'table',
+          id: 'hostile',
+          title: 'Hostile',
+          table: {
+            $v: 1,
+            kind: 'table',
+            id: 'admin.hostile.rows',
+            endpoint: '/_xk/table/admin.hostile.rows',
+            columns: names.map((name) => ({ name, title: `Column ${name}`, type: 'text' })),
+          },
+          data,
+        },
+      ],
+    } as unknown as Dashboard
+  }
+
+  it.each(fixtureDir<TableData>('table-data/invalid'))('%s: no unmasked value, no unsafe link, no markup', async (path, data) => {
+    stubFetch()
+    mounted = await mount(XitekitPage, { schema: dashboardWith(data), xk: app, errors: {} }, createXitekit(), '/admin')
+    await flush(10)
+    expect(mounted.errors).toEqual([])
+    expect(calls).toEqual([])
+    expectSafeDom(mounted.root)
+    expect(mounted.root.querySelector('[data-xk="table-widget"] img, [data-xk="table-widget"] script, [data-xk="table-widget"] b')).toBeNull()
+    for (const row of data.rows ?? []) {
+      for (const [name, cell] of Object.entries(row.cells ?? {})) {
+        if (cell.masked === undefined || cell.masked === false) {
+          continue
+        }
+        // A masked cell shows its mask string `v` only: nothing else it carries
+        // (text, formatted, href, tooltip, copy, a structured `v`) reaches the DOM.
+        const mask = typeof cell.v === 'string' ? cell.v : undefined
+        const unmasked = Object.entries(cell)
+          .filter(([key]) => key !== 'masked' && key !== 'format' && !(key === 'v' && mask !== undefined))
+          .flatMap(([, value]) => leaves(value))
+          .filter((value) => value.length >= 4)
+        if (/masked-(with-(text|formatted|href|tooltip|copy)|structured)\.json$/.test(path)) {
+          // These fixtures put an unmasked value next to the mask: the sweep must check it.
+          expect(unmasked.length, name).toBeGreaterThan(0)
+        }
+        for (const value of unmasked) {
+          expect(mounted.root.innerHTML, `${name}: ${value}`).not.toContain(value)
+        }
+        if (mask !== undefined) {
+          expect(mounted.root.textContent).toContain(mask)
+        }
+      }
+    }
+  })
+
+  it('renders an html cell as text, never as markup (html-cell)', async () => {
+    stubFetch()
+    const data = fixture<TableData>('table-data/invalid/html-cell.json')
+    mounted = await mount(XitekitPage, { schema: dashboardWith(data), xk: app, errors: {} }, createXitekit(), '/admin')
+    await flush(10)
+    expect(mounted.root.querySelector('[data-xk="table-widget"] b')).toBeNull()
+    expect(mounted.root.querySelector('[data-xk="table-widget"]')?.getAttribute('data-xk-state')).not.toBe('error')
+  })
+})
+
 describe('invalid Xitekit page fixtures', () => {
   type PageFixture = { component: string; props: Record<string, unknown> }
 
