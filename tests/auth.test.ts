@@ -1,0 +1,194 @@
+// @vitest-environment happy-dom
+import { router } from '@inertiajs/vue3'
+import { useToast } from '@nuxt/ui/composables/useToast'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { XitekitPage, createXitekit, type Form, type Layout, type SharedProps } from '../src/index.ts'
+import { authLinks } from '../src/form/authLinks.ts'
+import { dictionary, fixture, fixtureDir } from './helpers/fixtures.ts'
+import { flush, mount, type Mounted } from './helpers/mount.ts'
+
+const en = dictionary('en')
+const authPage = fixture<SharedProps>('shared-props/valid/auth-page.json')
+const authLayout = fixture<Layout>('layout/valid/auth.json')
+const full = fixture<SharedProps>('shared-props/valid/full.json')
+const authXk: SharedProps = { ...authPage, layout: authLayout }
+
+let mounted: Mounted | undefined
+
+async function render(props: Record<string, unknown>): Promise<Mounted> {
+  mounted = await mount(XitekitPage, props, createXitekit(), '/login')
+  return mounted
+}
+
+afterEach(() => {
+  mounted?.unmount()
+  mounted = undefined
+  vi.restoreAllMocks()
+  useToast().clear()
+})
+
+function linkOf(page: Mounted, name: string): HTMLAnchorElement | null {
+  return page.root.querySelector(`[data-xk-auth-link="${name}"]`)
+}
+
+describe('auth layout (D18)', () => {
+  it.each(fixtureDir<Form>('auth/valid').filter(([, form]) => form.preset?.startsWith('auth.')))(
+    'renders %s in the auth layout, also when the server sends the app layout',
+    async (_path, schema) => {
+      for (const xk of [authXk, full, { ...authXk, layout: undefined }]) {
+        const page = await render({ schema, xk, errors: {} })
+        expect(page.errors).toEqual([])
+        expect(page.warnings).toEqual([])
+        expect(page.root.querySelector('[data-xk-layout]')?.getAttribute('data-xk-layout')).toBe('auth')
+        // No app navigation in the auth layout.
+        expect(page.root.querySelector('[data-xk="menu"]')).toBeNull()
+        expect(page.root.querySelector('[data-xk="user-menu"]')).toBeNull()
+        expect(page.root.querySelector('[data-xk-topbar]')).toBeNull()
+        // Password inputs start empty (D20).
+        for (const input of page.root.querySelectorAll<HTMLInputElement>('input[type="password"]')) {
+          expect(input.value).toBe('')
+        }
+        page.unmount()
+        mounted = undefined
+      }
+    },
+  )
+
+  it('shows brand, locale switcher and theme toggle of the auth layout', async () => {
+    const page = await render({ schema: fixture('auth/valid/login.json'), xk: authXk })
+    expect(page.root.querySelector('[data-xk="brand"]')?.textContent).toContain('Example Admin')
+    expect(page.root.querySelector('[data-xk="locale-switcher"]')).not.toBeNull()
+    expect(page.root.querySelector('[data-xk="theme-toggle"]')).not.toBeNull()
+  })
+
+  it('ignores topbar items a server wrongly sends with the auth layout', async () => {
+    const layout = { ...authLayout, topbar: full.layout!.topbar } as Layout
+    const page = await render({ schema: fixture('auth/valid/login.json'), xk: { ...authXk, layout } })
+    expect(page.root.querySelector('[data-xk-topbar]')).toBeNull()
+  })
+
+  it('renders profile presets in the layout the server sends (app)', async () => {
+    const page = await render({ schema: fixture('auth/valid/profile-edit.json'), xk: full })
+    expect(page.root.querySelector('[data-xk-layout]')?.getAttribute('data-xk-layout')).toBe('app')
+  })
+
+  it('takes preset titles and submit labels from the dictionaries (D15)', async () => {
+    const page = await render({ schema: fixture('auth/valid/register.json'), xk: authXk })
+    expect(page.root.querySelector('h1')?.textContent?.trim()).toBe(en['auth.register.title'])
+    expect(page.root.querySelector('[data-xk="submit"]')?.textContent).toContain(en['auth.register.submit'])
+  })
+})
+
+describe('auth links (D21)', () => {
+  it('renders forgot and register of the login fixture as app links', async () => {
+    const page = await render({ schema: fixture('auth/valid/login.json'), xk: authXk })
+    const forgot = linkOf(page, 'forgot')
+    const register = linkOf(page, 'register')
+    expect(forgot?.getAttribute('href')).toBe('/forgot-password')
+    expect(forgot?.textContent?.trim()).toBe(en['auth.login.forgot_link'])
+    expect(register?.getAttribute('href')).toBe('/register')
+    expect(register?.textContent?.trim()).toBe(en['auth.login.register_link'])
+    expect(forgot?.getAttribute('target')).toBeNull()
+  })
+
+  it('renders an external https register link as a plain link with rel=noopener', async () => {
+    const schema = fixture<Form>('auth/valid/login-external-register.json')
+    const page = await render({ schema, xk: authXk })
+    const register = linkOf(page, 'register')
+    const href = (schema as { links: { register: string } }).links.register
+    expect(href.startsWith('https://')).toBe(true)
+    expect(register?.getAttribute('href')).toBe(href)
+    expect(register?.getAttribute('rel')).toBe('noopener noreferrer')
+  })
+
+  it('does not render a link the server leaves out', async () => {
+    let page = await render({ schema: fixture('auth/valid/login-registration-disabled.json'), xk: authXk })
+    expect(linkOf(page, 'forgot')).not.toBeNull()
+    expect(linkOf(page, 'register')).toBeNull()
+    page.unmount()
+    page = await render({ schema: fixture('auth/valid/login-without-links.json'), xk: authXk })
+    expect(page.root.querySelector('[data-xk="auth-links"]')).toBeNull()
+  })
+
+  it('never fetches a link: clicking only navigates', async () => {
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
+    const fetch = vi.spyOn(globalThis, 'fetch')
+    const page = await render({ schema: fixture('auth/valid/login-external-register.json'), xk: authXk })
+    expect(visit).not.toHaveBeenCalled()
+    expect(fetch).not.toHaveBeenCalled()
+    expect(page.root.querySelectorAll('[data-xk="auth-links"] a').length).toBeGreaterThan(0)
+  })
+
+  const hostileLinks = [
+    'javascript:alert(1)',
+    'JAVASCRIPT:alert(1)',
+    'data:text/html,x',
+    '//evil.example/register',
+    '/\\evil.example',
+    'http://id.example/register',
+    'https://user@id.example/register',
+    'https://app.example@evil.example/register',
+    'mailto:help@example.com',
+    '?register',
+    '/register\t',
+    '/a/%2e%2e/admin',
+    ' /register',
+    '',
+    42,
+    null,
+  ]
+
+  it.each(hostileLinks)('does not render the hostile link %j', async (href) => {
+    const schema = { ...fixture<Form>('auth/valid/login.json'), links: { forgot: href, register: href } } as Form
+    expect(authLinks(schema)).toEqual([])
+    const page = await render({ schema, xk: authXk })
+    expect(page.root.querySelector('[data-xk="auth-links"]')).toBeNull()
+    expect(page.root.innerHTML).not.toContain('evil.example')
+    expect(page.root.innerHTML.toLowerCase()).not.toContain('javascript:')
+  })
+
+  it('renders links only on auth.* presets', () => {
+    const links = { forgot: '/forgot-password', register: '/register' }
+    expect(authLinks({ ...fixture<Form>('auth/valid/profile-edit.json'), links } as Form)).toEqual([])
+    expect(authLinks({ ...fixture<Form>('form/valid/create.json'), links } as Form)).toEqual([])
+    expect(authLinks({ ...fixture<Form>('auth/valid/login.json'), links: { other: '/x' } } as unknown as Form)).toEqual([])
+    expect(authLinks({ ...fixture<Form>('auth/valid/login.json'), links: ['/x'] } as unknown as Form)).toEqual([])
+  })
+})
+
+describe('failed auth submits (D20, D23)', () => {
+  it('shows one error string per key from props.errors and keeps the password empty', async () => {
+    const pageFixture = fixture<{ props: { schema: Form; xk: SharedProps; errors: Record<string, string> } }>('page/valid/auth-login-errors.json')
+    const page = await render(pageFixture.props)
+    for (const [key, message] of Object.entries(pageFixture.props.errors)) {
+      expect(typeof message).toBe('string')
+      expect(page.root.textContent, key).toContain(message)
+    }
+    expect((page.root.querySelector('input[name="password"]') as HTMLInputElement).value).toBe('')
+  })
+
+  it('clears a typed password after a failed visit, a 422 body and a network error', async () => {
+    const outcomes: ((options: Parameters<typeof router.visit>[1]) => void)[] = [
+      (options) => options?.onError?.({ email: 'These credentials do not match our records.' }),
+      (options) => options?.onHttpException?.({ status: 422, data: JSON.stringify({ errors: { email: ['Bad.'] } }), headers: {} } as never),
+      (options) => options?.onNetworkError?.(new Error('offline') as never),
+      (options) => options?.onHttpException?.({ status: 500, data: '', headers: {} } as never),
+      (options) => options?.onCancel?.(),
+    ]
+    for (const outcome of outcomes) {
+      vi.spyOn(router, 'visit').mockImplementation((_url, options) => outcome(options))
+      const page = await render({ schema: fixture('auth/valid/login.json'), xk: authXk })
+      const password = page.root.querySelector('input[name="password"]') as HTMLInputElement
+      password.value = 'typed-secret'
+      password.dispatchEvent(new Event('input', { bubbles: true }))
+      await flush()
+      page.root.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+      await flush()
+      expect((page.root.querySelector('input[name="password"]') as HTMLInputElement).value).toBe('')
+      expect(page.root.innerHTML).not.toContain('typed-secret')
+      page.unmount()
+      mounted = undefined
+      vi.restoreAllMocks()
+    }
+  })
+})

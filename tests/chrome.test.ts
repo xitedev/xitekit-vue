@@ -262,7 +262,7 @@ describe('switchLocale', () => {
 
   // D24: a plain-JSON call under /_xk/ carries X-Xitekit: 1.
   it('sends X-Xitekit: 1, Accept and the XSRF token', async () => {
-    const fetch = vi.fn(async (_url: string, _init: RequestInit) => new Response(null, { status: 204 }))
+    const fetch = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () => new Response(null, { status: 204 }))
     vi.stubGlobal('fetch', fetch)
     vi.stubGlobal('document', { cookie: 'other=1; XSRF-TOKEN=tok%3D1' })
     await switchLocale('/_xk/locale', 'uk', vi.fn())

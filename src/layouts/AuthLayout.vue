@@ -21,7 +21,9 @@ const brand = computed(() => shared.value?.layout?.brand)
     data-xk-layout="auth"
   >
     <div class="flex justify-end p-4">
-      <Controls />
+      <!-- The auth layout has no app navigation: brand, locale switcher and
+           theme toggle only; `topbar` is invalid with `kind: "auth"`. -->
+      <Controls :topbar="false" />
     </div>
     <UMain class="flex flex-1 items-start justify-center px-4 pb-16 sm:items-center">
       <div class="w-full max-w-sm space-y-6">

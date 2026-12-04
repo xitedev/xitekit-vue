@@ -5,6 +5,7 @@ import { computed, ref, toRef } from 'vue'
 import { usePageHeadingTag, useXitekitI18n } from '../context'
 import XitekitDialog from '../overlays/XitekitDialog.vue'
 import type { Form } from '../spec'
+import AuthLinks from './AuthLinks.vue'
 import FormBody from './FormBody.vue'
 import { formTitle, submitLabel } from './model'
 import { useSchemaForm } from './useSchemaForm'
@@ -78,6 +79,10 @@ const headingTag = usePageHeadingTag()
       :alert="form.alert.value"
       @update="form.update"
       @submit="form.submit"
+    />
+    <AuthLinks
+      :form="schema"
+      class="mt-6"
     />
   </UCard>
   <div
