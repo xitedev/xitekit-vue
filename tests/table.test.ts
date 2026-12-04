@@ -459,8 +459,9 @@ async function renderTable(
   answer: Answer = () => ({ data: initial as TableData }),
   url = '/items',
   xitekit: Xitekit = createXitekit(),
+  delay = 0,
 ): Promise<Mounted> {
-  server = installInertiaServer()
+  server = installInertiaServer({ delay })
   const path = url.split('?')[0]!
   server.route('GET', path, (request) => {
     const params = new URL(request.url, window.location.origin).searchParams
