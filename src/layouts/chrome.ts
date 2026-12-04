@@ -10,20 +10,24 @@ import type {
   PageSchema,
   SharedProps,
 } from '../spec'
-import { isExternalHref, safeHref } from '../security/href'
+import { isExternalHref, safeHref, safeLocalHref } from '../security/href'
 import { isAuthPreset, isFormSchema, schemaValue } from '../spec'
 
 /**
- * Layout for a schema page:
- * - a form with an `auth.*` preset -> `auth`;
- * - otherwise `shared.xk.layout.kind` (`app` or `guest`);
- * - without a layout in shared props -> `guest`.
+ * Layout for a schema page (D18):
+ * - a form with an `auth.*` preset -> `auth`, always. The server must send
+ *   `xk.layout.kind: "auth"` for it; a page that arrives without a layout,
+ *   or (a contract violation) with `app` or `guest`, is still rendered in
+ *   `auth`, so a sign-in form never shows the app navigation;
+ * - otherwise `shared.xk.layout.kind` (`app`, `guest` or `auth`);
+ * - without a layout in shared props -> `guest` (open question 9).
  */
 export function pickLayout(schema: PageSchema | undefined, shared: SharedProps | undefined): LayoutName {
   if (isFormSchema(schema) && isAuthPreset(schema.preset)) {
     return 'auth'
   }
-  return shared?.layout?.kind === 'app' ? 'app' : 'guest'
+  const kind = shared?.layout?.kind
+  return kind === 'app' || kind === 'auth' ? kind : 'guest'
 }
 
 /** Layout flags with the defaults used when `shared.xk.layout` omits them. */
@@ -136,12 +140,13 @@ export function navigationItems(menu: Menu | undefined): NavigationMenuItem[][] 
 }
 
 /**
- * `{url}` navigates (only when it passes `safeHref`; otherwise there is no
- * target), `{event}` is handed to `createXitekit({ onClientEvent })`.
+ * `{url}` navigates (only when it is a spec `localHref`, 0.3.0-alpha.0;
+ * otherwise there is no target), `{event}` is handed to
+ * `createXitekit({ onClientEvent })`.
  */
 export function clientActionTarget(action: ClientAction): { to: string } | { event: string } | Record<string, never> {
   if ('url' in action) {
-    const href = safeHref(action.url)
+    const href = safeLocalHref(action.url)
     return href ? { to: href } : {}
   }
   return { event: action.event }

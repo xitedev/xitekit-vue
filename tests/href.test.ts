@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { safeEndpoint, safeHref, safeRedirect, SPEC_ENDPOINT_PATTERN, SPEC_HREF_PATTERN } from '../src/security/href.ts'
-
-const ORIGIN = 'https://app.example'
+import {
+  computedTarget,
+  isSafeKey,
+  safeEndpoint,
+  safeHref,
+  safeLocalHref,
+  safeNavHref,
+  safeRedirect,
+  safeWidgetUrl,
+  SPEC_ENDPOINT_PATTERN,
+  SPEC_HREF_PATTERN,
+  SPEC_LOCAL_HREF_PATTERN,
+} from '../src/security/href.ts'
+import { fixtureDir } from './helpers/fixtures.ts'
 
 // Hostile values every helper must reject, including whitespace and control
 // characters that browsers strip before parsing a URL.
@@ -23,19 +34,60 @@ const hostile = [
   ' /admin',
   '/admin ',
   '\u001f/admin',
+  '/a\u0085b',
   'https:\\\\evil.example',
   'https:evil.example',
   'evil.example/path',
   '',
 ]
 
-describe('safeHref', () => {
+// Path tricks that only a same-origin action URL must refuse.
+const hostilePaths = [
+  '/.//evil.example',
+  '/a/%2e%2e//evil.example',
+  '/%2e%2e//evil.example',
+  '/%2f%2fevil.example',
+  '/%2F%2Fevil.example?x=1',
+  '/a%5cb',
+  '/a/%2E%2E/admin',
+  '/a/%252e%252e/admin',
+  '/a/%25252Fadmin',
+  '/a/%255Cadmin',
+  '/a%0a',
+  '/a b',
+  '/ /evil.example',
+  '/admin /x?y=1',
+  '/a b',
+  '/a b',
+  '/a　b',
+  '/a﻿b',
+  '/a//b',
+  '/a/./b',
+  '/a/../b',
+  '/..',
+  '/café',
+]
+
+/** Strings of a spec defs fixture directory (`common/defs/<def>/<valid|invalid>`). */
+function defs(path: string): [string, unknown][] {
+  return fixtureDir<unknown>(path)
+}
+
+describe('safeHref (display links, spec href)', () => {
   it.each(['/admin', '/admin/items?page=2#top', '?q=1', '#section', 'https://other.example/x', 'http://other.example', 'mailto:help@example.com', 'tel:+15550100'])(
     'accepts %j',
     (href) => {
       expect(safeHref(href)).toBe(href)
     },
   )
+
+  it.each(defs('common/defs/href/valid'))('accepts the spec fixture %s', (_path, href) => {
+    expect(safeHref(href)).toBe(href)
+  })
+
+  it.each(defs('common/defs/href/invalid'))('rejects the spec fixture %s', (_path, href) => {
+    expect(safeHref(href)).toBeUndefined()
+  })
 
   it.each(hostile)('rejects %j', (href) => {
     expect(safeHref(href)).toBeUndefined()
@@ -47,126 +99,217 @@ describe('safeHref', () => {
     expect(safeHref(`/${'a'.repeat(2048)}`)).toBeUndefined()
   })
 
-  // The spec pattern only checks the start of the value: whitespace,
-  // backslashes and unparsable URLs behind a valid prefix are refused here.
-  it.each(['/\t/evil.example', '/\n/evil.example', '/admin ', '/a\\b', 'https://', 'https://exa mple.example'])(
-    'refuses %j although the spec pattern accepts it',
-    (href) => {
-      expect(SPEC_HREF_PATTERN.test(href)).toBe(true)
-      expect(safeHref(href)).toBeUndefined()
-    },
-  )
+  // The spec pattern only checks the start of the value: backslashes and
+  // unparsable URLs behind a valid prefix are refused here.
+  it.each(['/a\\b', 'https://', 'https://[x'])('refuses %j although the spec pattern accepts it', (href) => {
+    expect(SPEC_HREF_PATTERN.test(href)).toBe(true)
+    expect(safeHref(href)).toBeUndefined()
+  })
 })
 
-describe('safeRedirect', () => {
-  it.each([
-    ['/admin', '/admin'],
-    ['/admin/items?page=2#top', '/admin/items?page=2#top'],
-    ['?q=1', '?q=1'],
-    ['#section', '#section'],
-    ['https://app.example/admin?x=1#y', '/admin?x=1#y'],
-    ['/login?next=%2Fadmin%2Fitems', '/login?next=%2Fadmin%2Fitems'],
-    ['/admin#a%2Fb', '/admin#a%2Fb'],
-    // Whitespace is refused in the path only: a query or fragment keeps it.
-    ['/search?q=a b', '/search?q=a b'],
-    ['/a%20b', '/a%20b'],
-  ])('follows %j as %j', (href, target) => {
-    expect(safeRedirect(href, ORIGIN)).toBe(target)
+describe('safeLocalHref (spec localHref) and safeRedirect', () => {
+  it.each(['/', '/admin', '/admin/', '/admin/items?page=2#top', '/login?next=%2Fadmin%2Fitems', '/admin#a%2Fb', '/a%20b', '/search?q=a%20b', '/a/b.c'])(
+    'accepts %j',
+    (href) => {
+      expect(safeLocalHref(href)).toBe(href)
+      expect(safeRedirect(href)).toBe(href)
+    },
+  )
+
+  it.each(defs('common/defs/localHref/valid'))('accepts the spec fixture %s', (_path, href) => {
+    expect(safeLocalHref(href)).toBe(href)
+  })
+
+  it.each(defs('common/defs/localHref/invalid'))('rejects the spec fixture %s', (_path, href) => {
+    expect(safeLocalHref(href)).toBeUndefined()
+    expect(safeRedirect(href)).toBeUndefined()
   })
 
   it.each([
     ...hostile,
-    'https://other.example/x',
+    ...hostilePaths,
+    // Absolute URLs, also same-origin, and bare query or fragment references
+    // are not a localHref (0.3.0-alpha.0).
+    'https://app.example/admin',
     'http://app.example/admin',
-    'https://app.example.evil.example/x',
     'https://app.example@evil.example/x',
-    'https://app.example/.//evil.example',
-    '/.//evil.example',
-    '/a/%2e%2e//evil.example',
-    '/%2e%2e//evil.example',
-    '/%2f%2fevil.example',
-    '/%2F%2Fevil.example?x=1',
-    '/a%5cb',
-    '/a/%2E%2E/admin',
-    '/a/%252e%252e/admin',
-    '/a/%25252Fadmin',
-    '/a%0a',
-    'https://app.example/%2f%2fevil.example',
-    'https://app.example/a/%252e%252e/admin',
+    '?q=1',
+    '#section',
     'mailto:help@example.com',
     'tel:+15550100',
-    '/a b',
-    '/ /evil.example',
-    '/admin /x?y=1',
-    '/a\u00a0b',
-    '/a\u2028b',
-    '/a\u3000b',
-    'https://app.example/a b',
+    'admin',
   ])('rejects %j', (href) => {
-    expect(safeRedirect(href, ORIGIN)).toBeUndefined()
+    expect(safeLocalHref(href)).toBeUndefined()
+    expect(safeRedirect(href)).toBeUndefined()
   })
 
-  it('rejects everything without a usable origin', () => {
-    expect(safeRedirect('/admin', undefined)).toBeUndefined()
-    expect(safeRedirect('/admin', 'null')).toBeUndefined()
-    expect(safeRedirect('/admin', 'file:///tmp')).toBeUndefined()
+  // The spec lets a double-encoded separator through ("consumers decode
+  // once"); the renderer refuses it in the path, also an encoded control.
+  it.each(['/a/%252e%252e/admin', '/a/%252Fb', '/a/%255cb', '/a%0ab', '/a%7fb'])(
+    'refuses %j although the spec pattern accepts it',
+    (href) => {
+      expect(SPEC_LOCAL_HREF_PATTERN.test(href)).toBe(true)
+      expect(safeLocalHref(href)).toBeUndefined()
+    },
+  )
+
+  it('keeps encoded separators in the query and fragment', () => {
+    expect(safeLocalHref('/login?next=%2F%2Fevil.example')).toBe('/login?next=%2F%2Fevil.example')
+    expect(safeLocalHref('/x#%2e%2e')).toBe('/x#%2e%2e')
+  })
+
+  it('rejects non-strings and overlong values', () => {
+    expect(safeLocalHref(undefined)).toBeUndefined()
+    expect(safeLocalHref(['/admin'])).toBeUndefined()
+    expect(safeLocalHref(`/${'a'.repeat(2048)}`)).toBeUndefined()
   })
 })
 
-describe('safeEndpoint', () => {
-  it.each(['/_xk/auth/login', '/_xk/form/admin.items.edit-form', '/_xk/form/a%20b', '/_xk/form/a%25b', '/_xk/form/x/12', '/_xk/form/café', '/'])('accepts %j', (endpoint) => {
-    expect(safeEndpoint(endpoint)).toBe(endpoint)
+describe('safeNavHref (auth links, D21)', () => {
+  it.each(defs('common/defs/navHref/valid'))('accepts the spec fixture %s', (_path, href) => {
+    expect(safeNavHref(href)).toBe(href)
+  })
+
+  it.each(defs('common/defs/navHref/invalid'))('rejects the spec fixture %s', (_path, href) => {
+    expect(safeNavHref(href)).toBeUndefined()
+  })
+
+  it.each(['/forgot-password', '/register?plan=free', 'https://id.example/signup', 'https://id.example:8443/a?b=c#d'])('accepts %j', (href) => {
+    expect(safeNavHref(href)).toBe(href)
   })
 
   it.each([
-    '//evil.example/collect',
-    '/\\evil.example',
-    'https://x.example/a',
-    'javascript:x',
-    '/a\tb',
-    '/a\\tb',
-    '/a b',
-    '/a\u00a0b',
-    '/a\u0000b',
-    '/a\u007fb',
-    '/./' + '/evil.example/collect',
-    '/a/../' + '/evil.example',
-    '/_xk/form//12',
+    ...hostile,
+    ...hostilePaths,
+    'http://id.example/signup',
+    'HTTPS://id.example/signup',
+    'https://user@id.example/signup',
+    'https://user:pw@id.example/signup',
+    'https://app.example@evil.example/signup',
+    'https://id.example\\@evil.example',
+    'https:///evil.example',
+    'https://',
+    'mailto:help@example.com',
+    'tel:+15550100',
+    '?register=1',
+    '#register',
+    'https://id.example/a\tb',
+  ])('rejects %j', (href) => {
+    expect(safeNavHref(href)).toBeUndefined()
+  })
+})
+
+describe('safeEndpoint (spec endpoint)', () => {
+  it.each(['/_xk/auth/login', '/_xk/form/admin.items.edit-form', '/_xk/form/x/12', '/_xk/table/a~b_c-d'])('accepts %j', (endpoint) => {
+    expect(safeEndpoint(endpoint)).toBe(endpoint)
+  })
+
+  it.each(defs('common/defs/endpoint/valid'))('accepts the spec fixture %s', (_path, endpoint) => {
+    expect(safeEndpoint(endpoint)).toBe(endpoint)
+  })
+
+  it.each(defs('common/defs/endpoint/invalid'))('rejects the spec fixture %s', (_path, endpoint) => {
+    expect(safeEndpoint(endpoint)).toBeUndefined()
+  })
+
+  it.each([
+    ...hostile,
+    ...hostilePaths,
+    '/',
     '/_xk/form/',
+    '/_xk/form//12',
     '/_xk/./form',
     '/_xk/form/..',
-    '/_xk/form/%2e%2e',
-    '/_xk/form/%2E',
-    '/_xk/form/.%2e/x',
-    '/_xk/form/a%2fb',
-    '/_xk/form/a%2Fb',
-    '/_xk/form/a%5cb',
-    '/_xk/form/a%5Cb',
-    '/_xk/form/a%252e%252e',
-    '/_xk/form/a%25252Fb',
-    '/_xk/form/a%255cb',
-    '/_xk/form/a%0ab',
-    '/_xk/form/a%7Fb',
-    '/%2f%2fevil.example',
+    '/_xk/form/a%20b',
+    '/_xk/form/a%25b',
+    '/_xk/form/café',
     '/_xk/form?x=1',
     '/_xk/form#x',
-    ' /_xk/form',
     '_xk/form',
-    '',
+    'https://x.example/a',
   ])('rejects %j', (endpoint) => {
     expect(safeEndpoint(endpoint)).toBeUndefined()
   })
 
-  it('rejects values the spec pattern accepts but a browser sends to another host', () => {
-    for (const endpoint of ['//evil.example/collect', '/./' + '/evil.example']) {
-      expect(SPEC_ENDPOINT_PATTERN.test(endpoint)).toBe(true)
-      expect(safeEndpoint(endpoint)).toBeUndefined()
-    }
+  it('is exactly the spec pattern (which no longer admits //host)', () => {
+    expect(SPEC_ENDPOINT_PATTERN.test('//evil.example/collect')).toBe(false)
+    expect(SPEC_ENDPOINT_PATTERN.test('/')).toBe(false)
   })
 
   it('rejects non-strings and overlong values', () => {
     expect(safeEndpoint(undefined)).toBeUndefined()
     expect(safeEndpoint(42)).toBeUndefined()
     expect(safeEndpoint(`/${'a'.repeat(2048)}`)).toBeUndefined()
+  })
+})
+
+describe('safeWidgetUrl (lazy widget url)', () => {
+  it.each(['/_xk/dashboard/admin.dashboard/widgets/top-products', '/_xk/w', '/_xk/0/a.b'])('accepts %j', (url) => {
+    expect(safeWidgetUrl(url)).toBe(url)
+  })
+
+  it.each([
+    ...hostile,
+    ...hostilePaths,
+    '/_xk',
+    '/_xk/',
+    '/admin/widgets/x',
+    '/api/_xk/x',
+    '/_XK/x',
+    '/_xk/-x',
+    '/_xk/_x',
+    '/_xk/A',
+    '/_xk/a/../../logout',
+    '/_xk/a/%2e%2e/logout',
+    '/_xk/a\\..\\..\\logout',
+    '/_xk/a?x=1',
+    '/_xk/a#x',
+    '/_xk/a/',
+    'https://app.example/_xk/a',
+    '//app.example/_xk/a',
+  ])('rejects %j', (url) => {
+    expect(safeWidgetUrl(url)).toBeUndefined()
+  })
+})
+
+describe('computed target URLs (D25)', () => {
+  it('appends each parameter as one encoded segment with exactly one slash', () => {
+    expect(computedTarget('/_xk/form/admin.items.edit-form', 12)).toBe('/_xk/form/admin.items.edit-form/12')
+    expect(computedTarget('/_xk/form/x', 'a b')).toBe('/_xk/form/x/a%20b')
+    expect(computedTarget('/_xk/form/x', 'ä')).toBe('/_xk/form/x/%C3%A4')
+    expect(computedTarget('/_xk/table/t', 'buttons', 'archive')).toBe('/_xk/table/t/buttons/archive')
+  })
+
+  it.each(defs('common/defs/key/valid'))('accepts the spec key fixture %s', (_path, key) => {
+    expect(isSafeKey(key)).toBe(true)
+    expect(computedTarget('/_xk/form/x', key)).toBe(`/_xk/form/x/${encodeURIComponent(String(key))}`)
+  })
+
+  it.each(defs('common/defs/key/invalid'))('builds nothing from the spec key fixture %s', (_path, key) => {
+    expect(isSafeKey(key)).toBe(false)
+    expect(computedTarget('/_xk/form/x', key)).toBeUndefined()
+  })
+
+  it.each([
+    ['/', 'evil.example'],
+    ['/_xk/form/', 12],
+    ['//evil.example', 12],
+    ['/_xk/form/x', '.'],
+    ['/_xk/form/x', '..'],
+    ['/_xk/form/x', 'a/b'],
+    ['/_xk/form/x', '..%2fadmin'],
+    ['/_xk/form/x', 'a\\b'],
+    ['/_xk/form/x', ''],
+    ['/_xk/form/x', 'a'.repeat(192)],
+    ['/_xk/form/x', '%2e%2e'],
+    ['/_xk/form/x', '%2F'],
+    ['/_xk/form/x', 1.5],
+    ['/_xk/form/x', 2 ** 53],
+    ['/_xk/form/x', null],
+    ['/_xk/form/x', undefined],
+    ['/_xk/form/x', { toString: () => 'x' }],
+    [`/${'a'.repeat(2046)}`, 12],
+  ])('builds nothing from %j + %j', (endpoint, key) => {
+    expect(computedTarget(endpoint, key)).toBeUndefined()
   })
 })

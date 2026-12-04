@@ -36,7 +36,24 @@ export type { NuxtToastInput } from './layouts/toasts'
 
 export { SPEC_ATTR_NAME_PATTERN, fieldAttrs, isAllowedAttrName, safeAttrs } from './security/attrs'
 export type { AttrValue } from './security/attrs'
-export { SPEC_ENDPOINT_PATTERN, SPEC_HREF_PATTERN, isExternalHref, isSafeHref, safeEndpoint, safeHref, safeRedirect } from './security/href'
+export {
+  SPEC_ENDPOINT_PATTERN,
+  SPEC_HREF_PATTERN,
+  SPEC_LOCAL_HREF_PATTERN,
+  SPEC_NAV_HREF_HTTPS_PATTERN,
+  SPEC_WIDGET_URL_PATTERN,
+  computedTarget,
+  isExternalHref,
+  isSafeHref,
+  isSafeKey,
+  isSafeLocalHref,
+  safeEndpoint,
+  safeHref,
+  safeLocalHref,
+  safeNavHref,
+  safeRedirect,
+  safeWidgetUrl,
+} from './security/href'
 
 export { default as XitekitDialog } from './overlays/XitekitDialog.vue'
 export { dialogComponent, dialogContentGuards, dialogWidthClass, drawerDirection } from './overlays/dialog'

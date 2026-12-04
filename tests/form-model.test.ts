@@ -161,9 +161,25 @@ describe('labels and titles', () => {
     const d = dictionary('en')
     expect(formTitle(fixture<Form>('auth/valid/login.json'), en)).toBe('Sign in')
     expect(formTitle(fixture<Form>('auth/valid/twofactor.json'), en)).toBe(d['auth.twofactor.title'])
-    expect(submitLabel(fixture<Form>('auth/valid/twofactor.json'), en)).toBe(d['ui.action.submit'])
-    expect(submitLabel(fixture<Form>('auth/valid/profile-password.json'), en)).toBe(d['ui.action.save'])
+    expect(submitLabel(fixture<Form>('auth/valid/twofactor.json'), en)).toBe(d['auth.twofactor.submit'])
+    expect(submitLabel(fixture<Form>('auth/valid/profile-password.json'), en)).toBe(d['auth.profile.update_password'])
     expect(submitLabel(fixture<Form>('form/valid/create.json'), en)).toBe('Save')
+  })
+
+  // D15: preset forms without title or submit.label take them from the dictionaries.
+  it.each([
+    ['auth/valid/register.json', 'auth.register.title', 'auth.register.submit'],
+    ['auth/valid/forgot.json', 'auth.forgot.title', 'auth.forgot.submit'],
+    ['auth/valid/reset.json', 'auth.reset.title', 'auth.reset.submit'],
+    ['auth/valid/verify.json', 'auth.verify.title', 'auth.verify.submit'],
+    ['auth/valid/profile-edit.json', 'auth.profile.title', 'auth.profile.save'],
+  ])('labels %s with %s and %s', (path, title, submit) => {
+    const d = dictionary('en')
+    const form = fixture<Form>(path)
+    expect(form.title).toBeUndefined()
+    expect(form.submit?.label).toBeUndefined()
+    expect(formTitle(form, en)).toBe(d[title])
+    expect(submitLabel(form, en)).toBe(d[submit])
   })
 
   it('labels fields from label, auth.field.*, ui.password.current, or the name', () => {
@@ -174,8 +190,13 @@ describe('labels and titles', () => {
     expect(fieldLabel(remember!, en)).toBe(d['auth.field.remember'])
     const [current] = fixture<Form>('auth/valid/profile-password.json').fields
     expect(fieldLabel(current!, en)).toBe(d['ui.password.current'])
+    // D15: a new-password input without a label is `ui.password.new`.
+    const [, next] = fixture<Form>('auth/valid/profile-password.json').fields
+    expect(fieldLabel(next!, en)).toBe(d['ui.password.new'])
+    expect(fieldLabel({ type: 'text', name: 'currentPassword', inputType: 'password', autocomplete: 'current-password' }, en)).toBe(d['ui.password.current'])
+    expect(fieldLabel({ type: 'text', name: 'pin', inputType: 'password', autocomplete: 'current-password' }, en)).toBe('Pin')
     const [code] = fixture<Form>('auth/valid/twofactor.json').fields
-    expect(fieldLabel(code!, en)).toBe('Code')
+    expect(fieldLabel(code!, en)).toBe(d['auth.field.code'])
     expect(fieldLabel({ type: 'text', name: 'first_name' }, en)).toBe('First name')
     expect(fieldLabel({ type: 'text', name: 'x', label: 'Given' }, en)).toBe('Given')
   })
