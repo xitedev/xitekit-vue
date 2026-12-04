@@ -118,9 +118,21 @@ validation (`src/security/href.ts`, `src/security/attrs.ts`):
   pattern alone admits `//evil.example/collect`. Otherwise the form shows an
   error alert and sends nothing; the form values, passwords included, go
   nowhere else.
-- **`field.attrs`** follow the spec name rule (no `on*`, no `style`) and may
-  not set `type`, `name`, `id`, `value`, `form`, `form*`, `src`, `href`,
-  `autocomplete` or any other attribute the renderer binds itself.
+- **`field.attrs`** follow the spec name rule (no `on*`, no `style`), and
+  only an allowlist of plain input attributes is bound: `aria-*` (except
+  `aria-invalid`), `data-*` (except `data-slot`), `inputmode`, `pattern`,
+  `title`, `spellcheck`, `autocapitalize`, `autocorrect`, `enterkeyhint`,
+  `dir`, `lang`, `tabindex` and `accept`. Names are compared
+  case-insensitively and are bound lowercase. Every other name is dropped,
+  in particular the attributes the renderer binds itself (`type`, `name`,
+  `id`, `value`, `form*`, `autocomplete`, `placeholder`, `minlength`,
+  `maxlength`, `min`, `max`, `step`, ...) and every prop of the Nuxt UI
+  `UInput`/`UTextarea` components in any spelling Vue maps to the prop
+  (`as`, `model-modifiers`/`modelModifiers`, `default-value`,
+  `autofocus-delay`, `color`, `variant`, `size`, `icon`, `loading`, ...).
+  Bound as props, these would change the component, not the input: `as`
+  replaces the element that wraps the input, and `model-modifiers` trims the
+  typed value, passwords included.
 
 ## Flash toasts
 

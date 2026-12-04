@@ -412,6 +412,72 @@ describe('hostile field attrs', () => {
     expect(message.value).toBe('')
     expect(message.getAttribute('data-test')).toBe('kept')
   })
+
+  // Names that UInput/UTextarea declare as props: bound, they would become
+  // props, not attributes (review v4 Should 1).
+  const componentPropAttrs = {
+    as: 'input',
+    'model-modifiers': 'x',
+    modelModifiers: 'x',
+    'default-value': 'preset-value',
+    'autofocus-delay': 5,
+    color: 'error',
+    size: 'xl',
+    icon: 'i-lucide-x',
+    loading: true,
+    'data-test': 'kept',
+  }
+
+  it.each([['as'], ['model-modifiers'], ['default-value'], ['autofocus-delay']])(
+    'drops the component prop name %j and keeps the named <input>',
+    async (name) => {
+      const schema = fixture<Form>('auth/valid/login.json')
+      const withAttr = {
+        ...schema,
+        fields: schema.fields.map((field) => (field.name === 'email' ? { ...field, attrs: { [name]: name === 'autofocus-delay' ? 5 : 'button', 'data-test': 'kept' } } : field)) as Form['fields'],
+      }
+      const page = await render({ schema: withAttr, xk: guest })
+      expectClean(page)
+      const email = page.root.querySelector('[data-xk-field="email"] input[name="email"]') as HTMLInputElement | null
+      expect(email).not.toBeNull()
+      expect(email?.getAttribute(name)).toBeNull()
+      expect(email?.getAttribute('data-test')).toBe('kept')
+      expect(email?.value).toBe('')
+      expect(page.root.querySelector('[data-xk-field="email"] button')).toBeNull()
+    },
+  )
+
+  it('sends a password with surrounding spaces unchanged, whatever the attrs say', async () => {
+    const schema = fixture<Form>('auth/valid/profile-password.json')
+    const withAttrs = {
+      ...schema,
+      fields: schema.fields.map((field) => ({ ...field, attrs: componentPropAttrs })) as Form['fields'],
+    }
+    const sent: unknown[] = []
+    vi.spyOn(router, 'visit').mockImplementation((_url, options) => {
+      sent.push(JSON.parse(JSON.stringify(options?.data)))
+    })
+    const page = await render({ schema: withAttrs, xk: guest })
+    expectClean(page)
+    for (const [name, value] of [
+      ['current_password', '  old secret  '],
+      ['password', ' new secret '],
+      ['password_confirmation', ' new secret '],
+    ] as const) {
+      const input = page.root.querySelector(`input[name="${name}"]`) as HTMLInputElement | null
+      expect(input, name).not.toBeNull()
+      expect(input?.getAttribute('data-test') ?? 'kept').toBe('kept')
+      input!.value = value
+      input!.dispatchEvent(new Event('input'))
+      input!.dispatchEvent(new Event('change'))
+    }
+    page.root.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    await flush()
+    expect(sent).toEqual([
+      { values: { current_password: '  old secret  ', password: ' new secret ', password_confirmation: ' new secret ' } },
+    ])
+    expect(page.root.querySelectorAll('form form, form [data-xk-field] button[type="submit"]').length).toBe(0)
+  })
 })
 
 describe('save redirects', () => {

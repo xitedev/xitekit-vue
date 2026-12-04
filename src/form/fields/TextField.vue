@@ -20,8 +20,8 @@ const isPassword = computed(() => inputType.value === 'password')
 const revealed = ref(false)
 const readonly = computed(() => props.field.readonly === true || props.field.masked === true)
 
-// Server attrs are filtered (no handlers, style, identity, form wiring or
-// URLs) and bound before the explicit bindings, which therefore always win.
+// Server attrs: only allowlisted plain input attributes (`safeAttrs`), never
+// a UInput prop. Bound before the explicit bindings, which therefore win.
 const extraAttrs = computed(() => safeAttrs(props.field.attrs))
 
 function stringValue(value: unknown): string {

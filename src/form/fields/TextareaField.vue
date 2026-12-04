@@ -11,7 +11,8 @@ type TextareaFieldSpec = Extract<Field, { type: 'textarea' }>
 const props = defineProps<FieldComponentProps<TextareaFieldSpec>>()
 const emit = defineEmits<FieldComponentEmits>()
 
-// Filtered server attrs, bound before the explicit bindings so those win.
+// Allowlisted server attrs (`safeAttrs`), never a UTextarea prop. Bound
+// before the explicit bindings so those win.
 const extraAttrs = computed(() => safeAttrs(props.field.attrs))
 </script>
 
