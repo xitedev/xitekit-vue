@@ -26,7 +26,7 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      - name: Check spec.lock
+      - name: Check spec.lock and vendored spec
         run: npm run check:spec
 
       - name: Typecheck

@@ -9,6 +9,7 @@ export default tseslint.config(
       'dist/**',
       'node_modules/**',
       'coverage/**',
+      'vendor/**',
       'playground/**/dist/**',
       'auto-imports.d.ts',
       'components.d.ts',
