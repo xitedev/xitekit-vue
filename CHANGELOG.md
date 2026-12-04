@@ -15,6 +15,12 @@
 ### Added
 
 - `dashboard` page kind (D14), registered by default: title or `ui.dashboard.title`, description, grid of `grid.cols` columns, `stat` widgets (D19 values formatted with the display locale, deltas with direction label and tone, safe links) and read-only `table` widgets, embedded or lazy. Lazy widgets load with a plain JSON `GET` under `/_xk/` with `X-Xitekit: 1`, check the URL (`safeWidgetUrl`) before any request and the answer shape (row keys included) after it, and show loading, error with retry, forbidden, not found and empty states. Each widget table keeps its own `table.id` (D17).
+- `table` page kind (D16), registered by default: the schema in `schema`, the rows in prop `data`. Search (`search`, `search[field]` on the allowlist, `strict=1`), sort, the spec filter types and pagination are Inertia partial visits of the page URL (`only: ["data"]`, `preserveState`, `preserveScroll`, `replace`) with the §8.1 query string; the controls follow `data.meta` and every new `data` prop. The visit URL keeps the page path and its own parameters and is checked as a whole (`localHref`) before it is sent. 422 filter messages, 401/419 to `onSessionExpired`, loading, empty, no-results and error-with-retry states. A schema or data that breaks the contract (row keys included) shows an error and no rows.
+- Async filter options: `GET {endpoint}/options/{name}?search=&limit=` at the D25 target (plain JSON, `X-Xitekit: 1`), answer checked against `options.schema.json` (`loadFilterOptions`, `readOptionsResponse`).
+- Table cells: number, percent and id formats, date and datetime in the display locale, relation items with their own safe links, media (app paths and `http(s)` only), link columns as link or button (`_blank` with `noopener noreferrer`), prefix, suffix, icon and tooltip decorations, stack columns.
+- Lazy dashboard table widgets turn on the controls their `features` enable (D14): the query goes to `GET {url}?{query}` (plain JSON), checked as a whole; embedded widgets stay read-only. Dashboard widgets and table pages share `XitekitTableView`.
+- Query helpers: `tableControls`, `queryFromMeta`, `queryPairs`, `encodePairs`, `tableVisitTarget`, `widgetQueryTarget`, `optionsTarget`, `featureGates`; `getJson` for plain-JSON GETs.
+- Mock host: `/table/full`, `/table/minimal` and `/page/table` with search, sort, filters and pagination over synthetic rows, `meta.ignored` reasons (Q13), 422 for a filter value outside the filter, async options with `cursor`; lazy widgets answer only the parameters their `features` enable.
 - `createXitekit({ onSessionExpired })`: called when a plain-JSON call answers 401 or 419 (default `router.reload()`).
 - `X-Xitekit: 1` (D24), `Accept: application/json` and the XSRF token on every plain-JSON call the renderer makes (`xitekitHeaders`); the locale switch uses it.
 - Auth links (D21): `links.forgot` / `links.register` on `auth.*` presets, rendered only when present and a `navHref` (app path or `https://` without userinfo), navigation only.
@@ -26,6 +32,9 @@
 
 ### Fixed
 
+- Security: a cell of a masked column that arrives without `masked: true` shows nothing (fail closed) instead of its value; masked columns get no search field, sort or filter.
+- Forms: a `kind: "form"` payload without a `fields` list shows an error instead of crashing.
+- Masked stats and cells carry `data-xk-masked=""` (no value).
 - Page props outside the contract (`old`, `values`, a payload under another name) no longer fall through to the DOM as attributes.
 - Dashboard table widgets follow new props on a preserve-state visit (`router.reload()`, polling): embedded widgets show the new rows (and newly masked cells) without a request; lazy widgets load again only when their `url` changes, so the session-expiry reload cannot loop. The expired state offers a retry.
 - Security: a stat carrying a `masked` key (invalid per spec) shows a dash and no delta, never its figure.

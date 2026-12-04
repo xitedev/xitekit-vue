@@ -113,20 +113,22 @@ What the server sends:
 
 Page forms save with an Inertia visit; the canonical answer is a 303 redirect, with `props.errors` (keys relative to `values`: `email`, not `values.email`) when validation fails. Details, the tolerated plain-JSON fallback and what the renderer refuses (unsafe links and redirects, `field.attrs` outside an allowlist) are in [`docs/inertia-compat.md`](docs/inertia-compat.md).
 
-Plain-JSON requests the renderer makes itself under `/_xk/` (lazy widgets, the locale switch) carry `Accept: application/json` and `X-Xitekit: 1` (D24). When one answers 401 or 419, `createXitekit({ onSessionExpired })` is called; the default is `router.reload()`, which the backend answers with its login redirect.
+Plain-JSON requests the renderer makes itself (lazy widgets, async filter options, the locale switch) carry `Accept: application/json` and `X-Xitekit: 1` (D24). When one answers 401 or 419, `createXitekit({ onSessionExpired })` is called; the default is `router.reload()`, which the backend answers with its login redirect.
 
 Built in today:
 
 - the `form` kind (page forms, plus modal/drawer forms through `XitekitDialog`) with `text`, `textarea`, `boolean`, `checkbox` and `radio` fields; preset titles, submit labels and field labels from the dictionaries (D15);
 - the `dashboard` kind (D14): title (or `ui.dashboard.title`), description, a grid of `grid.cols` columns; `stat` widgets (value formatted with the display locale, D19; delta with arrow, accessible direction label and tone; optional safe link); read-only `table` widgets, embedded (`table` + `data`) or lazy (`GET {url}` under `/_xk/` with `X-Xitekit: 1`), with loading, error-with-retry, forbidden, not-found and empty states, each with its own `table.id` (D17); widgets follow new props on a preserve-state reload (a lazy widget refetches only when its `url` changes);
+- the `table` kind (D16): the schema in `schema`, the rows in `data`. Search (`search`, `search[field]` for the allowlist, `strict=1`), sort, filters (`text`, `number`, `select`, `boolean`, `async_select`, `date`, `date_range`, `number_range`) and pagination (`page`, `perPage`) are Inertia partial visits of the page URL (`only: ["data"]`) with the Spatie query string of §8.1; the controls always show the state the server reports in `data.meta`. Async filter options load with `GET {endpoint}/options/{name}?search=&limit=` (plain JSON, D25 target). A 422 on a filter shows its messages; loading, empty, no-results and error-with-retry states. Cells: text, number, percent and id formats (D19), date and datetime in the display locale, money, boolean, badges, relation items, media, link columns, prefix/suffix/icon/tooltip decorations; links only through `safeHref`. Masked cells show their mask only, a cell of a masked column without the flag shows nothing, and masked columns get no search, sort or filter;
+- dashboard table widgets share the table view: a lazy widget turns on the search, sort, filters and pagination its `features` enable (D14) and loads them with `GET {url}?{query}` (plain JSON); embedded widgets stay read-only;
 - the `guest`, `app`, `auth` and `error` layouts; `auth.*` presets always render in `auth` (D18), with the `links.forgot` / `links.register` auth links when present (D21: app path or `https://`, navigation only);
-- URL checks for every server URL (`safeHref`, `safeLocalHref`, `safeNavHref`, `safeEndpoint`, `safeWidgetUrl`, `computedTarget` for D25, `notificationHref`), see [`docs/inertia-compat.md`](docs/inertia-compat.md).
+- URL checks for every server URL (`safeHref`, `safeLocalHref`, `safeNavHref`, `safeEndpoint`, `safeWidgetUrl`, `computedTarget` for D25, `notificationHref`, and `tableVisitTarget`, `widgetQueryTarget`, `optionsTarget` for the URLs the table builds, each checked as a whole), see [`docs/inertia-compat.md`](docs/inertia-compat.md).
 
-Other field types and the `table` page kind render a "not registered" notice until they land.
+Other field types render a "not registered" notice until they land.
 
 Not built in yet (deferred to later releases):
 
-- The `table` page kind: search, sort, filters, pagination, selection, row links, row and bulk commands, reveal (next PR). Table widgets on dashboards are read-only until then: `features` switch on no control yet, and action, checkbox and drag-handle columns are left out.
+- Tables: selection and bulk commands, row commands and row links (`actions`, `checkbox` and `drag_handle` columns are left out), reorder, `reveal`, `component` columns (their props are never rendered), the `copy`, `popover` and `quick_filter` decorations, server `class` strings, CLDR `formatOptions.pattern` (the locale's medium style is used), showing `meta.ignored`, and loading more async filter options by `cursor`. Embedded dashboard widgets enable no control.
 - Notifications inbox (`GET /_xk/notifications`, polling): not rendered yet. `notificationHref` already applies the D21 rule (`localHref` only) for it.
 - Widget refresh (polling) and widget types beyond `stat` and `table` are not in the spec yet (open questions 5 and 6).
 
@@ -150,7 +152,7 @@ npm run check:scrub
 npm run dev:playground
 ```
 
-`playground/vue-mock` is a Vite app with a mock Inertia host. It serves the vendored spec fixtures as pages: `fixtures/auth/valid/login.json` is `/auth/login`, `fixtures/dashboard/valid/overview.json` is `/dashboard/overview`, `fixtures/form/valid/create.json` is `/form/create`, `fixtures/page/valid/dashboard.json` is `/page/dashboard`, and `/` lists them all. Lazy widget URLs answer the spec's `tableWidgetResponse` fixture, `/mock/dashboard-states` shows every widget failure state, and plain requests under `/_xk/` without `X-Xitekit: 1` answer 400. A successful sign-in goes to the dashboard. Unknown paths answer 404 with the error page. Saves answer with the canonical Inertia protocol (303, `props.errors` on validation failure); the plain-JSON fallback is served only with `?protocol=json` (see `playground/vue-mock/README.md`).
+`playground/vue-mock` is a Vite app with a mock Inertia host. It serves the vendored spec fixtures as pages: `fixtures/auth/valid/login.json` is `/auth/login`, `fixtures/dashboard/valid/overview.json` is `/dashboard/overview`, `fixtures/form/valid/create.json` is `/form/create`, `fixtures/page/valid/dashboard.json` is `/page/dashboard`, and `/` lists them all. `fixtures/table/valid/full.json` is `/table/full` with search, sort, filters and pagination over synthetic rows, lazy widget URLs answer the spec's `tableWidgetResponse` table with the controls their `features` enable, `/mock/dashboard-states` shows every widget failure state, and plain requests under `/_xk/` without `X-Xitekit: 1` answer 400. A successful sign-in goes to the dashboard. Unknown paths answer 404 with the error page. Saves answer with the canonical Inertia protocol (303, `props.errors` on validation failure); the plain-JSON fallback is served only with `?protocol=json` (see `playground/vue-mock/README.md`).
 
 ## Spec sync
 

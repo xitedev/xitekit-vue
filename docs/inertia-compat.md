@@ -22,7 +22,9 @@ Spec: `xitekit-spec` 0.3.0-alpha.0 (`0ed35ec`), decisions D16–D25 in its
 | Save responses | Canonical (D20): Inertia 303 back to the form page, with `props.errors` on validation failure. Tolerated fallback: plain JSON (422 `validation-error`, 409 `conflictResponse`, 2xx auth `response` / `saveResponse`) | `src/form/useSchemaForm.ts`, `src/form/model.ts` |
 | Plain-JSON calls under `/_xk/` | `Accept: application/json`, `X-Xitekit: 1` (D24), the `XSRF-TOKEN` cookie echoed as `X-XSRF-TOKEN`; the server answers 400 without `X-Xitekit` | `src/http.ts` |
 | Locale switch | `POST /_xk/locale {locale}` (plain JSON, D24) answers 204, then a full reload | `src/layouts/locale.ts` |
-| Lazy dashboard widgets | `GET {url}` under `/_xk/` (plain JSON, D24) answers the bare `{table, data}`; 403/404 with an empty body or `{message}`; 401/419 go to `onSessionExpired` | `src/dashboard/lazy.ts` |
+| Lazy dashboard widgets | `GET {url}` under `/_xk/` (plain JSON, D24), with `?{query}` when the widget's `features` enable controls, answers the bare `{table, data}`; 403/404 with an empty body or `{message}`; 401/419 go to `onSessionExpired` | `src/dashboard/lazy.ts` |
+| Table pages | Inertia partial reload `GET {page path}?{§8.1 query}` with `only: ["data"]` answers the page with `props.data`; a filter value the filter cannot take answers 422 `{errors: {"filter.x": [...]}}` (or a 303 back with `props.errors`) | `src/table/TableRenderer.vue` |
+| Async filter options | `GET {endpoint}/options/{name}?search=&limit=25` (plain JSON, `X-Xitekit: 1`) answers `{items, hasMore, cursor?}` | `src/table/options.ts` |
 
 ## Page forms: save protocol (decided)
 
@@ -168,10 +170,21 @@ validation (`src/security/href.ts`, `src/security/attrs.ts`):
   `/admin/logout`, `/_xk/a/../../logout`, `/_xk/a/%2e%2e/logout`) shows an
   error without a retry button and requests nothing. The request does not
   follow redirects.
-- **Row keys** of widget tables must be spec keys (a safe integer, or a
+- **Table URLs** are built only from names the schema offers and are
+  checked as a whole after they are built: the table page visit is the
+  current page path, its own non-table parameters and the §8.1 table
+  parameters (`tableVisitTarget`), and must be a `localHref`; a lazy widget
+  query is the checked `widgetUrl` plus the query (`widgetQueryTarget`),
+  and must still be a `localHref`; the options target is exactly
+  `endpoint + "/options/" + encodeURIComponent(name)` (D25, `computedTarget`)
+  plus `search`/`limit`/`cursor`, and must be a `localHref`
+  (`optionsTarget`). Parameter names keep literal brackets
+  (`filter[status][]`); every value is percent-encoded. A refused URL is
+  never sent: the table shows an error, the filter shows no options.
+- **Row keys** of widget tables and table pages must be spec keys (a safe integer, or a
   string of 1–191 characters that is not `.` or `..` and has no `/` or `\`).
-  A table answer with any other key is not rendered (the widget shows an
-  error), so no URL can later be built from it.
+  A table answer with any other key is not rendered (the widget or page
+  shows an error, no row at all), so no URL can later be built from it.
 - **`field.attrs`** follow the spec name rule (no `on*`, no `style`), and
   only an allowlist of plain input attributes is bound: `aria-*` (except
   `aria-invalid`), `data-*` (except `data-slot`), `inputmode`, `pattern`,
@@ -191,7 +204,11 @@ validation (`src/security/href.ts`, `src/security/attrs.ts`):
   the DOM. `masked` fails closed everywhere (fields, table cells): any value
   other than `false` or absent (`1`, `"true"`, `null`, invalid per spec)
   counts as masked (`isMasked`), so the field is readonly, never sent and
-  gets no attrs, and the cell shows its mask only.
+  gets no attrs, and the cell shows its mask only. A cell of a masked
+  column that arrives without the flag shows nothing at all, and a masked
+  column is never searched, sorted or filtered by the client (its name,
+  sort path and filter are dropped from the controls, so they are never
+  sent back).
 
 ## Dashboard pages (D14, D17, D19)
 
@@ -214,14 +231,16 @@ shown, nothing on the client hides one.
   A stat has no masked form: a stat that carries a `masked` key anyway (any
   value) shows a dash and no delta, never its figure. A dashboard without a
   `widgets` list shows `ui.state.error`; an empty title counts as none.
-- **Table widgets** are read-only in this release: the columns of
+- **Table widgets** use the table page's view: the columns of
   `table.columns` (action, checkbox and drag-handle columns left out) and
   the rows of `data.rows`, every cell as escaped text (a masked cell shows
-  its mask only), a badge for badge columns, a link only for a cell `href`
-  that passes the display-link rule. `features` switch on no control yet;
-  search, sort, filters, pagination, selection, row links and row commands
-  come with the `table` kind. Each widget exposes its own `table.id` as
-  `data-xk-table-id` (D17).
+  its mask only), a link only for a cell `href` that passes the
+  display-link rule. On a lazy widget, `features` (D14) turn on search,
+  sort, filters and pagination (only a flag that is exactly `true` counts);
+  the query goes to `GET {url}?{query}` and the rows stay on screen while
+  it loads. Embedded widgets enable no control (the spec lets them enable
+  selection only, which is not built yet). Each widget exposes its own
+  `table.id` as `data-xk-table-id` (D17).
 - **Lazy widgets** load after the page renders: `GET {url}`, same-origin,
   credentials `same-origin`, `redirect: "error"`, headers
   `Accept: application/json` and `X-Xitekit: 1`, no `X-Inertia`. A 200 must
@@ -238,6 +257,42 @@ shown, nothing on the client hides one.
   a lazy widget loads again only when its `url` changes. An unchanged URL is
   never fetched again by itself, so a 401/419 followed by the default
   reload cannot loop; the user can retry.
+
+## Table pages (D16)
+
+`kind: "table"` renders the schema in `schema` and the rows in `data`
+(`table-data.schema.json`). Every control change is an Inertia visit of the
+page URL:
+
+```ts
+router.get(target, {}, { only: ['data'], preserveState: true, preserveScroll: true, replace: true })
+```
+
+- **Query.** §8.1 with literal brackets, in this order: `page`, `perPage`,
+  `sort` (comma-separated, `-` for descending), `search`, `search[field]`
+  (allowlist keys), `strict=1`, `filter[x]`, `filter[x][]` (list filters),
+  `filter[x][from]` / `filter[x][to]` (ranges). Defaults are left out (page
+  1, the schema's `perPage`, the default sort, an empty term). A select
+  value must be one of the declared choices; a boolean filter sends `1` or
+  `0`. Clearing a sort goes back to the default sort.
+- **State.** The controls show `data.meta` (the state the server applied
+  after it cleaned the query), never the client's guess; a new `data` prop
+  (the partial reload's answer, back/forward, a full reload) replaces it and
+  clears earlier failures. `meta.ignored` is not shown yet.
+- **Answers.** The partial page with `props.data`. A 422 whose body has
+  errors (`filter.status`, `filter.created.from`) shows the messages above
+  the table and keeps the rows; `props.errors` of the page are shown the
+  same way (a 303 back). 401/419 call `onSessionExpired`. An Inertia error
+  page (403, 500, ...) is rendered by Inertia. Any other failure or a
+  network error keeps the rows and shows `ui.state.error` with a retry that
+  repeats the same visit. A visit URL that fails the check is not sent.
+- **Empty.** `ui.state.empty` without a query, `ui.state.no_results` when
+  a search or filter narrows the rows.
+- **Async filters** (`async_select`) load their choices when opened:
+  `GET {endpoint}/options/{name}?search=&limit=25`, plain JSON with
+  `X-Xitekit: 1`, `redirect: "error"`. The answer must be exactly
+  `{items, hasMore, cursor?}` with a label and a string, integer or boolean
+  value per item, or the whole answer is refused.
 
 ## Auth layout (D18)
 
