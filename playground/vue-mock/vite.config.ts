@@ -1,7 +1,8 @@
+import { fileURLToPath, URL } from 'node:url'
 import vue from '@vitejs/plugin-vue'
 import ui from '@nuxt/ui/vite'
 import { defineConfig } from 'vite'
-import { inertiaMockHost } from './inertia-mock-host.ts'
+import { inertiaMockHost } from './inertia-mock-host'
 
 export default defineConfig({
   plugins: [
@@ -11,8 +12,17 @@ export default defineConfig({
     }),
     inertiaMockHost(),
   ],
+  resolve: {
+    alias: {
+      '@xitedev/xitekit': fileURLToPath(new URL('../../src/index.ts', import.meta.url)),
+    },
+  },
   server: {
     host: '0.0.0.0',
     port: 5173,
+  },
+  preview: {
+    host: '0.0.0.0',
+    port: 4173,
   },
 })

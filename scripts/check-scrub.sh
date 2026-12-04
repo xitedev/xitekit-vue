@@ -11,7 +11,7 @@ t3="all"; t3+="iss"
 t4="uni"; t4+="mobtel"
 t5="cata"; t5+="loh"
 t6="node"; t6+="2"
-pattern="${t1}|${t2}|${t3}|${t4}|${t5}|${t6}"
+pattern="\\b(${t1}|${t2}|${t3}|${t4}|${t5}|${t6})\\b"
 
 if ! command -v rg >/dev/null 2>&1; then
   echo "rg (ripgrep) is required for the scrub check" >&2
@@ -19,13 +19,10 @@ if ! command -v rg >/dev/null 2>&1; then
 fi
 
 set +e
-rg -i "$pattern" \
-  --glob '!node_modules/**' \
+rg -i --hidden --no-ignore "$pattern" \
   --glob '!.git/**' \
-  --glob '!dist/**' \
-  --glob '!**/dist/**' \
-  --glob '!package-lock.json' \
-  --glob '!spec.lock'
+  --glob '!**/node_modules/**' \
+  --glob '!**/dist/**'
 status=$?
 set -e
 

@@ -12,7 +12,7 @@ export default defineConfig({
     }),
     dts({
       include: ['src'],
-      rollupTypes: true,
+      bundleTypes: true,
     }),
   ],
   resolve: {

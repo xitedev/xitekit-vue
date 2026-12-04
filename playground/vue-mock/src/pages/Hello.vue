@@ -7,6 +7,8 @@ export default {
 </script>
 
 <script setup lang="ts">
+import { version } from '@xitedev/xitekit'
+
 defineProps<{
   title: string
 }>()
@@ -21,7 +23,7 @@ defineProps<{
         </h1>
       </template>
       <p>
-        Vue playground for the xitekit renderer. Spec fixtures will land here as Inertia pages.
+        Vue playground for the xitekit renderer {{ version }}. Spec fixtures will land here as Inertia pages.
       </p>
       <template #footer>
         <UButton>

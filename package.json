@@ -30,7 +30,8 @@
   },
   "scripts": {
     "lint": "eslint .",
-    "typecheck": "vue-tsc --noEmit -p tsconfig.json",
+    "typecheck": "vue-tsc --noEmit -p tsconfig.json && vue-tsc --noEmit -p tsconfig.node.json",
+    "typecheck:playground": "vue-tsc --noEmit -p playground/vue-mock/tsconfig.json",
     "test": "vitest run",
     "build": "vite build",
     "dev:playground": "npm run dev -w @xitedev/xitekit-playground-vue-mock",
@@ -46,6 +47,7 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@microsoft/api-extractor": "7.60.2",
     "@inertiajs/vue3": "3.11.0",
     "@nuxt/ui": "4.13.1",
     "@types/node": "22.20.7",

@@ -6,6 +6,7 @@
     "skipLibCheck": true,
     "verbatimModuleSyntax": true,
     "paths": {
+      "@xitedev/xitekit": ["../../src/index.ts"],
       "#build/ui/*": ["../../node_modules/.nuxt-ui/ui/*"]
     }
   },
