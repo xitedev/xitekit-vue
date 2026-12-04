@@ -14,7 +14,9 @@ import { TONE_COLORS, formatDelta, formatStatValue } from './format'
  * `safeHref`. Stats are never masked: a stat the actor may not see is
  * absent from the payload. A stat that carries a `masked` key anyway (any
  * value, invalid per spec) fails closed: its value is a dash and its delta
- * is not shown, so the figure never reaches the DOM.
+ * is not shown, so the figure never reaches the DOM. The same holds for a
+ * value outside the D19 encodings (a mask string, an integer string, ...):
+ * the delta is shown only next to a formatted value, never next to a dash.
  */
 const props = defineProps<{
   widget: StatWidget
@@ -25,7 +27,9 @@ const { t, locale } = useXitekitI18n()
 const label = computed(() => (typeof props.widget.label === 'string' ? props.widget.label : ''))
 const masked = computed(() => 'masked' in props.widget)
 const value = computed(() => (masked.value ? undefined : formatStatValue(props.widget.value, locale.value)))
-const delta = computed(() => (masked.value ? undefined : formatDelta(props.widget.delta, props.widget.value, locale.value)))
+const delta = computed(() =>
+  value.value === undefined ? undefined : formatDelta(props.widget.delta, props.widget.value, locale.value),
+)
 const href = computed(() => safeHref(props.widget.href))
 const icon = computed(() =>
   typeof props.widget.icon === 'string' && /^[a-z0-9]+([:-][a-z0-9]+)*$/.test(props.widget.icon) ? props.widget.icon : undefined,

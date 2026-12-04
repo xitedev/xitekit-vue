@@ -451,6 +451,43 @@ describe('DashboardRenderer with spec fixtures', () => {
     expect(page.root.innerHTML).not.toMatch(/98[,.\s]?765|4[,.\s]?321/)
     expect(page.root.textContent).toContain('Revenue')
   })
+
+  it('shows no delta next to a mask-string stat (mask-string-stat + delta)', async () => {
+    stubFetch(() => json(500, {}))
+    const base = fixture<Dashboard>('dashboard/invalid/mask-string-stat.json')
+    const widgets = base.widgets.map((widget) =>
+      widget.type === 'stat' ? { ...widget, delta: { direction: 'up', tone: 'success', value: 4321 } } : widget,
+    )
+    const page = await render({ ...base, widgets })
+    const stat = page.root.querySelector('[data-xk-widget="orders-week"]')
+    expect(stat?.querySelector('[data-xk="stat-value"]')?.textContent).toBe('—')
+    expect(stat?.querySelector('[data-xk="stat-delta"]')).toBeNull()
+    expect(page.root.innerHTML).not.toMatch(/4[,.\s]?321/)
+    expect(page.root.innerHTML).not.toContain('4567')
+  })
+
+  it.each([
+    ['an integer string', '128', { direction: 'up', value: 4321 }],
+    ['an integer string with a percent delta', '128', { direction: 'down', unit: 'percent', value: '43.21' }],
+    ['an unsafe integer', 2 ** 60, { direction: 'up', value: 4321 }],
+    ['a money value without currency', { amount: '98765.00' }, { direction: 'up', value: '4321.00' }],
+    ['null', null, { direction: 'flat', value: 4321 }],
+  ])('shows no delta next to %s value', async (_name, value, delta) => {
+    stubFetch(() => json(500, {}))
+    const widget = { type: 'stat', id: 's', label: 'Orders', value, delta }
+    const page = await render({ $v: 1, kind: 'dashboard', id: 'x', widgets: [widget] })
+    expect(page.root.querySelector('[data-xk="stat-value"]')?.textContent).toBe('—')
+    expect(page.root.querySelector('[data-xk="stat-delta"]')).toBeNull()
+    expect(page.root.innerHTML).not.toMatch(/4[,.\s]?321/)
+  })
+
+  it('still shows the delta next to a valid value', async () => {
+    stubFetch(() => json(500, {}))
+    const widget = { type: 'stat', id: 's', label: 'Orders', value: 128, delta: { direction: 'up', value: 4321 } }
+    const page = await render({ $v: 1, kind: 'dashboard', id: 'x', widgets: [widget] })
+    expect(page.root.querySelector('[data-xk="stat-value"]')?.textContent).toBe('128')
+    expect(page.root.querySelector('[data-xk="stat-delta"]')?.textContent).toContain('4,321')
+  })
 })
 
 describe('lazy table widgets in the page', () => {
