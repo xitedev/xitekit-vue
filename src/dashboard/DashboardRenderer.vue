@@ -14,7 +14,8 @@ import TableWidget from './TableWidget.vue'
  * on a grid of `grid.cols` columns (12 without `grid`), one column on
  * narrow screens. Widgets the actor may not see are absent from the
  * payload; nothing here decides visibility. An empty list shows
- * `ui.state.empty`.
+ * `ui.state.empty`; a payload without a `widgets` list shows
+ * `ui.state.error`.
  */
 const props = defineProps<{
   schema: Dashboard
@@ -33,6 +34,9 @@ function unknownTitle(type: string): string {
   return `xitekit: unsupported widget type "${type}"`
 }
 const cols = computed(() => gridCols(props.schema))
+// A dashboard without a `widgets` list breaks the contract: an error, not
+// the friendly empty state of a valid empty list.
+const invalid = computed(() => !Array.isArray(props.schema.widgets))
 const widgets = computed(() =>
   (Array.isArray(props.schema.widgets) ? props.schema.widgets : []).map((widget, index) => {
     const id = typeof widget?.id === 'string' ? widget.id : ''
@@ -69,8 +73,17 @@ const widgets = computed(() =>
         {{ description }}
       </p>
     </div>
+    <UAlert
+      v-if="invalid"
+      color="error"
+      variant="subtle"
+      icon="i-lucide-triangle-alert"
+      :title="t('ui.state.error')"
+      role="alert"
+      data-xk="dashboard-invalid"
+    />
     <UEmpty
-      v-if="widgets.length === 0"
+      v-else-if="widgets.length === 0"
       icon="i-lucide-layout-dashboard"
       :title="t('ui.state.empty')"
       variant="naked"

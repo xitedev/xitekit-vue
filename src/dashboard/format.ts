@@ -145,7 +145,8 @@ function isMoneyMagnitude(value: unknown): value is string {
  * - `unit: "percent"`: the magnitude is a percentage (`"12.5"` is 12.5 %);
  * - a money stat without `unit`: an amount string in the stat's currency;
  * - otherwise a number in the unit of the stat value.
- * An unknown `tone` is `neutral`.
+ * An unknown `tone` is `neutral`. A zero `up`/`down` (invalid per spec) is
+ * shown as `flat` with a neutral tone.
  */
 export function formatDelta(delta: unknown, stat: StatValue | unknown, locale: string): FormattedDelta | undefined {
   if (!isRecord(delta)) {
@@ -173,6 +174,11 @@ export function formatDelta(delta: unknown, stat: StatValue | unknown, locale: s
   }
   if (text === undefined) {
     return undefined
+  }
+  // `up`/`down` need a non-zero magnitude (invalid otherwise). A zero change
+  // is shown without an arrow, as flat and neutral, never as a rise or fall.
+  if (direction !== 'flat' && Number(value) === 0) {
+    return { direction: 'flat', tone: 'neutral', text, labelKey: 'ui.dashboard.delta_flat' }
   }
   return { direction, tone, text, labelKey: `ui.dashboard.delta_${direction}` }
 }

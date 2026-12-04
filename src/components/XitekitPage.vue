@@ -33,9 +33,10 @@ const shared = computed(() => readSharedProps(props.xk))
 const component = computed(() => resolveKind(registry, schema.value?.kind))
 const layout = computed(() => pickLayout(schema.value, shared.value))
 const chrome = computed(() => pageChrome(schema.value, shared.value))
+// An empty title counts as none, so the layout falls back to `titleKey`.
 const title = computed(() => {
   const value = schemaValue(schema.value, 'title')
-  return typeof value === 'string' ? value : undefined
+  return typeof value === 'string' && value !== '' ? value : undefined
 })
 // Without `title` a dashboard shows `ui.dashboard.title` (D14).
 const titleKey = computed(() => (schema.value?.kind === 'dashboard' ? 'ui.dashboard.title' : undefined))

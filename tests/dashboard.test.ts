@@ -140,6 +140,23 @@ describe('stat deltas', () => {
     expect(formatDelta(delta, 7, 'en')).toBeUndefined()
   })
 
+  it.each([
+    [{ value: 0, direction: 'up', tone: 'success' }, 311, '0'],
+    [{ value: 0, direction: 'down', tone: 'danger', unit: 'percent' }, 311, '0%'],
+    [{ value: '0.00', direction: 'down', tone: 'danger' }, { amount: '10.00', currency: 'USD' }, '$0.00'],
+  ])('shows the zero up/down delta %j as flat, without an arrow', (delta, stat, text) => {
+    expect(formatDelta(delta, stat, 'en')).toEqual({ direction: 'flat', tone: 'neutral', text, labelKey: 'ui.dashboard.delta_flat' })
+  })
+
+  it.each(['dashboard/invalid/delta-up-zero.json', 'dashboard/invalid/delta-down-zero.json'])('%s: no arrow in the page', async (path) => {
+    stubFetch(() => json(500, {}))
+    const page = await render(fixture(path))
+    const delta = page.root.querySelector('[data-xk-widget="orders-week"] [data-xk="stat-delta"]')
+    expect(delta?.getAttribute('data-xk-direction')).toBe('flat')
+    expect(delta?.textContent).toContain(en['ui.dashboard.delta_flat'])
+    expect(delta?.querySelector('[data-slot="leadingIcon"]')).toBeNull()
+  })
+
   it('maps an unknown tone to neutral', () => {
     expect(formatDelta({ value: 1, direction: 'up', tone: 'rainbow' }, 7, 'en')?.tone).toBe('neutral')
   })
@@ -332,6 +349,24 @@ describe('DashboardRenderer with spec fixtures', () => {
     expect(page.root.querySelector('[data-xk="dashboard"] h1')?.textContent?.trim()).toBe(en['ui.dashboard.title'])
   })
 
+  it('shows ui.dashboard.title for an empty title (dashboard-empty-title)', async () => {
+    stubFetch(() => json(500, {}))
+    const page = await render(fixture('dashboard/invalid/dashboard-empty-title.json'))
+    expect(page.root.querySelector('h1')?.textContent?.trim()).toBe(en['ui.dashboard.title'])
+  })
+
+  it('shows an error, not the empty state, for a dashboard without widgets (missing-widgets)', async () => {
+    const page = await render(fixture('dashboard/invalid/missing-widgets.json'))
+    expect(page.errors).toEqual([])
+    expect(page.root.querySelector('[data-xk="dashboard-invalid"]')?.textContent).toContain(en['ui.state.error'])
+    expect(page.root.querySelector('[data-xk="dashboard-empty"]')).toBeNull()
+    page.unmount()
+    mounted = undefined
+    const empty = await render(fixture('dashboard/valid/empty.json'))
+    expect(empty.root.querySelector('[data-xk="dashboard-empty"]')).not.toBeNull()
+    expect(empty.root.querySelector('[data-xk="dashboard-invalid"]')).toBeNull()
+  })
+
   it('formats stats and shows deltas with an accessible direction label', async () => {
     const page = await render(fixture('dashboard/valid/overview.json'))
     const revenue = page.root.querySelector('[data-xk-widget="revenue"]')
@@ -341,6 +376,7 @@ describe('DashboardRenderer with spec fixtures', () => {
     expect(delta?.getAttribute('data-xk-tone')).toBe('danger')
     expect(delta?.textContent).toContain(en['ui.dashboard.delta_down'])
     expect(delta?.textContent).toContain('$430.00')
+    expect(delta?.querySelector('[data-slot="leadingIcon"]')).not.toBeNull()
     const flat = page.root.querySelector('[data-xk-widget="active-customers"] [data-xk="stat-delta"]')
     expect(flat?.textContent).toContain(en['ui.dashboard.delta_flat'])
   })
