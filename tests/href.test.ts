@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   computedTarget,
   isSafeKey,
+  notificationHref,
   safeEndpoint,
   safeHref,
   safeLocalHref,
@@ -196,6 +197,53 @@ describe('safeNavHref (auth links, D21)', () => {
     'https://id.example/a\tb',
   ])('rejects %j', (href) => {
     expect(safeNavHref(href)).toBeUndefined()
+  })
+})
+
+describe('notificationHref (notification url, D21)', () => {
+  type Page = { items: { url?: unknown }[] }
+
+  it('keeps the localHref of the valid notifications fixture', () => {
+    for (const [, page] of fixtureDir<Page>('notifications/valid')) {
+      for (const item of page.items) {
+        expect(notificationHref(item)).toBe(typeof item.url === 'string' ? item.url : undefined)
+      }
+    }
+  })
+
+  it.each(fixtureDir<Page>('notifications/invalid').filter(([path]) => path.includes('/url-')))(
+    'refuses the url of the spec fixture %s',
+    (_path, page) => {
+      for (const item of page.items) {
+        expect(notificationHref(item)).toBeUndefined()
+      }
+    },
+  )
+
+  it.each([
+    'https://app.example/inbox',
+    'http://app.example/inbox',
+    '//evil.example/x',
+    '/\\evil.example',
+    'javascript:alert(1)',
+    'mailto:a@example.com',
+    '?page=2',
+    '#top',
+    '/a/%2e%2e/admin',
+    '/a/%2F/b',
+    '/a\tb',
+    '',
+    42,
+    null,
+  ])('refuses %j', (url) => {
+    expect(notificationHref({ id: 'n1', title: 'T', read: false, createdAt: '2026-12-04T00:00:00Z', url })).toBeUndefined()
+  })
+
+  it('accepts app paths with query and fragment, and has no target without url', () => {
+    expect(notificationHref({ url: '/admin/exports/3?download=1#file' })).toBe('/admin/exports/3?download=1#file')
+    expect(notificationHref({ id: 'n1' })).toBeUndefined()
+    expect(notificationHref(null)).toBeUndefined()
+    expect(notificationHref('/admin')).toBeUndefined()
   })
 })
 

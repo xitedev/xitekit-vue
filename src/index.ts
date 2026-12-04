@@ -47,6 +47,7 @@ export {
   isSafeHref,
   isSafeKey,
   isSafeLocalHref,
+  notificationHref,
   safeEndpoint,
   safeHref,
   safeLocalHref,

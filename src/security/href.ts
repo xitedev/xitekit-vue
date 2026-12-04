@@ -6,7 +6,7 @@
  * | Definition  | Used for                                             | Helper            |
  * | ----------- | ---------------------------------------------------- | ----------------- |
  * | `href`      | display links: menu, breadcrumbs, back, brand, logo, avatar, cells, stat cards | `safeHref` |
- * | `localHref` | navigation as an action: redirects, client action `url`, row links, notification `url` | `safeLocalHref`, `safeRedirect` |
+ * | `localHref` | navigation as an action: redirects, client action `url`, row links, notification `url` | `safeLocalHref`, `safeRedirect`, `notificationHref` |
  * | `navHref`   | auth `links` (forgot, register): navigation only     | `safeNavHref`     |
  * | `endpoint`  | protocol calls (form and table `endpoint`, lazy widget `url`) | `safeEndpoint`, `safeWidgetUrl` |
  *
@@ -164,6 +164,20 @@ export function safeNavHref(value: unknown): string | undefined {
     return undefined
   }
   return value
+}
+
+/**
+ * Target of a notification (`notifications.schema.json#/$defs/notification`
+ * `url`, D21): a `localHref` only. A notification leads into the app; an
+ * absolute URL, even `https://`, is refused, and so is anything else that
+ * is not a `localHref`. `null` or absent means no target. Returns the URL to
+ * navigate to, or `undefined` for none.
+ */
+export function notificationHref(notification: unknown): string | undefined {
+  if (typeof notification !== 'object' || notification === null || Array.isArray(notification)) {
+    return undefined
+  }
+  return safeLocalHref((notification as { url?: unknown }).url)
 }
 
 /**
