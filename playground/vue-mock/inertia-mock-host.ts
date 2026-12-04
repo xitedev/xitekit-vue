@@ -439,6 +439,11 @@ export function handleSave(
   return json(200, readFixture('form/defs/saveResponse/valid/updated.json'))
 }
 
+/** `POST /_xk/auth/logout` (the renderer's default logout endpoint): 303 to the login page. */
+export function handleLogout(method: string): MockResponse | undefined {
+  return method === 'POST' ? seeOther('/auth/login') : undefined
+}
+
 function isViteInternal(url: string): boolean {
   const path = pathOf(url)
   return (
@@ -502,10 +507,13 @@ export function mockHostMiddleware(html: HtmlSource) {
           referer: req.headers.referer,
           'x-xk-protocol': req.headers['x-xk-protocol'],
         })
+        const path = pathOf(url)
         const response =
-          pathOf(url) === '/_xk/locale' && method === 'POST'
+          path === '/_xk/locale' && method === 'POST'
             ? handleLocale(body)
-            : handleSave(method, url, body, locale, protocol)
+            : path === '/_xk/auth/logout'
+              ? handleLogout(method)
+              : handleSave(method, url, body, locale, protocol)
         send(res, response ?? json(404, { message: 'Not Found' }))
       }, next)
       return

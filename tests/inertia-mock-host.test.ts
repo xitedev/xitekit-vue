@@ -14,6 +14,7 @@ import {
   dictionary,
   fixtureRoutes,
   handleLocale,
+  handleLogout,
   handleSave,
   injectPage,
   lookupPage,
@@ -188,6 +189,11 @@ describe('inertia mock host', () => {
     expect(flash.notify).toEqual([{ id: expect.any(String), type: 'success', message: dictionary('en')['ui.state.saved'] }])
     const xk = buildPageObject('/form/with-model', 'en', flash)?.props.xk as { notify: { id: string }[] }
     expect(xk.notify.map((toast) => toast.id)).toContain(flash.notify![0]!.id)
+  })
+
+  it('logs out with a 303 to the login page', () => {
+    expect(handleLogout('POST')).toEqual({ status: 303, headers: { Location: '/auth/login' } })
+    expect(handleLogout('GET')).toBeUndefined()
   })
 
   describe('over HTTP', () => {
