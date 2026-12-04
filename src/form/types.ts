@@ -1,7 +1,7 @@
 import type { FormSaveRequest } from '../../vendor/xitekit-spec/types/index'
 import type { Field, Form } from '../spec'
 
-export type { Field, Form, FormPreset, NormalizedErrors } from '../spec'
+export type { Field, Form, FormPreset, FormSaveResponse, NormalizedErrors } from '../spec'
 
 /** `FormSaveRequest` with `values` typed as a record (the spec types it as `{}`). */
 export type FormSaveRequestBody = Omit<FormSaveRequest, 'values'> & { values: Record<string, unknown> }

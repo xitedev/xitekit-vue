@@ -28,6 +28,17 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
   const errors = ref<NormalizedErrors>(normalizeErrors(inertiaErrors.value))
   const processing = ref(false)
   const alert = ref<FormAlert>()
+  // Lock token from the last JSON `saveResponse.model.updatedAt`: the next PUT
+  // must carry it, not the (older) `schema.model.updatedAt` the page came with.
+  const updatedAt = ref<string>()
+
+  // New page props bring their own lock token.
+  watch(
+    () => schema.value.model?.updatedAt,
+    () => {
+      updatedAt.value = undefined
+    },
+  )
 
   watch(inertiaErrors, (next) => {
     errors.value = normalizeErrors(next)
@@ -41,6 +52,7 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
       replaceValues(initialValues(schema.value))
       errors.value = normalizeErrors(inertiaErrors.value)
       alert.value = undefined
+      updatedAt.value = undefined
     },
   )
 
@@ -99,6 +111,9 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
         return
       case 'saved': {
         clearSensitive()
+        if (outcome.updatedAt) {
+          updatedAt.value = outcome.updatedAt
+        }
         // Spec §4 `page.redirectAfterSave`: where the form page goes after a
         // save whose answer carries no redirect of its own. (Every form this
         // composable serves is rendered as an Inertia page for now.)
@@ -124,7 +139,7 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
     alert.value = undefined
     router.visit(url, {
       method,
-      data: saveRequest(form, values) as never,
+      data: saveRequest(form, values, updatedAt.value) as never,
       preserveScroll: true,
       // Keep component state only when the answer carries validation errors
       // (the user fixes the typed values). A successful save that redirects
@@ -158,7 +173,7 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
           router.reload()
           return false
         }
-        apply(interpretSaveResponse(response.status, parseBody(response.data)))
+        apply(interpretSaveResponse(response.status, parseBody(response.data), schema.value))
         return false
       },
     })

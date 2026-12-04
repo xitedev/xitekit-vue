@@ -50,12 +50,14 @@ export {
   formTitle,
   initialValues,
   interpretSaveResponse,
+  isAuthResponse,
+  isSaveResponse,
   saveRequest,
   saveTarget,
   sensitiveNames,
   submitLabel,
 } from './form/model'
-export type { SaveOutcome } from './form/model'
+export type { AuthResponseBody, SaveOutcome } from './form/model'
 export { useSchemaForm } from './form/useSchemaForm'
 export type { FormAlert } from './form/useSchemaForm'
 export type { FieldComponentEmits, FieldComponentProps, FormSaveRequestBody } from './form/types'

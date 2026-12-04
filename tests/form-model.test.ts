@@ -5,6 +5,8 @@ import {
   formTitle,
   initialValues,
   interpretSaveResponse,
+  isAuthResponse,
+  isSaveResponse,
   isValidationError,
   normalizeErrors,
   saveRequest,
@@ -83,7 +85,8 @@ describe('save responses', () => {
   })
 
   it('reads the auth redirect response and save responses', () => {
-    expect(interpretSaveResponse(200, fixture('auth/defs/response/valid/redirect.json'))).toEqual({
+    const login = { preset: 'auth.login' } as const
+    expect(interpretSaveResponse(200, fixture('auth/defs/response/valid/redirect.json'), login)).toEqual({
       type: 'redirect',
       href: '/admin',
       message: 'Welcome back.',
@@ -95,8 +98,40 @@ describe('save responses', () => {
     expect(interpretSaveResponse(200, fixture('form/defs/saveResponse/valid/updated.json'))).toEqual({
       type: 'saved',
       message: 'Saved.',
+      updatedAt: '2026-12-04T12:00:00Z',
     })
     expect(interpretSaveResponse(204, '')).toEqual({ type: 'saved' })
+    expect(interpretSaveResponse(204, undefined)).toEqual({ type: 'saved' })
+  })
+
+  it.each(fixtureDir('form/defs/saveResponse/valid'))('accepts the saveResponse fixture %s', (_path, body) => {
+    expect(isSaveResponse(body)).toBe(true)
+  })
+
+  it.each(fixtureDir('form/defs/saveResponse/invalid'))('rejects the saveResponse fixture %s', (_path, body) => {
+    expect(isSaveResponse(body)).toBe(false)
+    expect(interpretSaveResponse(200, body)).toEqual({ type: 'failed', status: 200 })
+  })
+
+  it('checks the auth response shape', () => {
+    expect(isAuthResponse(fixture('auth/defs/response/valid/redirect.json'))).toBe(true)
+    expect(isAuthResponse(fixture('auth/defs/response/invalid/missing-redirect.json'))).toBe(false)
+    expect(isAuthResponse({ redirect: '/admin', extra: 1 })).toBe(false)
+  })
+
+  it.each([
+    ['an HTML page', 200, '<html><body>Sign in</body></html>'],
+    ['an empty object', 200, {}],
+    ['an empty 200', 200, ''],
+    ['a 204 with a body', 204, { status: 'updated', extra: true }],
+    ['an unknown status', 200, { status: 'ok' }],
+    ['an extra property', 201, { status: 'created', id: 13 }],
+    ['an extra model property', 200, { status: 'updated', model: { key: 1, label: 'A', name: 'A' } }],
+    ['a bad updatedAt', 200, { status: 'updated', model: { key: 1, label: 'A', updatedAt: 'yesterday' } }],
+    ['an auth response on a form without a preset', 200, { redirect: '/admin' }],
+    ['a JSON array', 200, [{ status: 'updated' }]],
+  ])('treats a 2xx with %s as a failure', (_name, status, body) => {
+    expect(interpretSaveResponse(status, body)).toEqual({ type: 'failed', status })
   })
 
   it('reads conflicts and failures', () => {

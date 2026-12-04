@@ -1,5 +1,6 @@
 import type { Translator } from '../i18n/translator'
-import type { Field, Form, FormPreset, FormSaveRequestBody, NormalizedErrors } from './types'
+import type { Field, Form, FormPreset, FormSaveRequestBody, FormSaveResponse, NormalizedErrors } from './types'
+import { SPEC_HREF_PATTERN } from '../security/href'
 import { isValidationError, normalizeErrors } from '../spec'
 
 /** Name of the confirmation value of a field with `confirmation: true` (§8.6). */
@@ -59,7 +60,12 @@ export function sensitiveNames(form: Form): string[] {
  * Only submitted fields (and their confirmation values) are included; the
  * server ignores everything else anyway (§6a.6). Values are never trimmed here.
  */
-export function saveRequest(form: Form, values: Readonly<Record<string, unknown>>): FormSaveRequestBody {
+export function saveRequest(
+  form: Form,
+  values: Readonly<Record<string, unknown>>,
+  /** Lock token from the last JSON `saveResponse`, newer than `form.model.updatedAt`. */
+  updatedAt?: string,
+): FormSaveRequestBody {
   const out: Record<string, unknown> = {}
   for (const field of form.fields) {
     if (!isSubmitted(field)) {
@@ -73,8 +79,9 @@ export function saveRequest(form: Form, values: Readonly<Record<string, unknown>
     }
   }
   const body: FormSaveRequestBody = { values: out }
-  if (form.model?.updatedAt) {
-    body.updatedAt = form.model.updatedAt
+  const lock = updatedAt ?? form.model?.updatedAt
+  if (lock) {
+    body.updatedAt = lock
   }
   if (form.locked) {
     body.locked = form.locked
@@ -97,7 +104,7 @@ export type SaveOutcome =
   | { type: 'invalid'; errors: NormalizedErrors; message?: string }
   | { type: 'conflict'; message?: string }
   | { type: 'redirect'; href: string; message?: string }
-  | { type: 'saved'; message?: string }
+  | { type: 'saved'; message?: string; updatedAt?: string }
   | { type: 'failed'; status: number; message?: string }
 
 function messageOf(data: unknown): string | undefined {
@@ -105,15 +112,76 @@ function messageOf(data: unknown): string | undefined {
   return typeof message === 'string' && message.length > 0 ? message : undefined
 }
 
+type JsonRecord = Record<string, unknown>
+
+function isRecord(value: unknown): value is JsonRecord {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function onlyKeys(value: JsonRecord, allowed: readonly string[]): boolean {
+  return Object.keys(value).every((key) => allowed.includes(key))
+}
+
+// common.schema.json#/$defs: plainText, href, instant, key.
+const isPlainText = (value: unknown): boolean => typeof value === 'string' && value.length <= 4000
+const isOptionalPlainText = (value: unknown): boolean => value === undefined || isPlainText(value)
+const isHref = (value: unknown): value is string =>
+  typeof value === 'string' && value.length >= 1 && value.length <= 2048 && SPEC_HREF_PATTERN.test(value)
+const INSTANT = /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$/
+const isKey = (value: unknown): boolean =>
+  Number.isInteger(value) || (typeof value === 'string' && value.length >= 1 && value.length <= 191)
+
+/** `form.schema.json#/$defs/saveResponse`: `{status, message?, model?, redirect?}`, nothing else. */
+export function isSaveResponse(value: unknown): value is FormSaveResponse {
+  if (!isRecord(value) || !onlyKeys(value, ['status', 'message', 'model', 'redirect'])) {
+    return false
+  }
+  if (value.status !== 'created' && value.status !== 'updated' && value.status !== 'submitted') {
+    return false
+  }
+  if (!isOptionalPlainText(value.message) || (value.redirect !== undefined && !isHref(value.redirect))) {
+    return false
+  }
+  const model = value.model
+  if (model === undefined) {
+    return true
+  }
+  return (
+    isRecord(model) &&
+    onlyKeys(model, ['key', 'label', 'updatedAt']) &&
+    isKey(model.key) &&
+    isPlainText(model.label) &&
+    (model.updatedAt === undefined || (typeof model.updatedAt === 'string' && INSTANT.test(model.updatedAt)))
+  )
+}
+
+/** `auth.schema.json#/$defs/response`: `{redirect, message?}`, nothing else. */
+export function isAuthResponse(value: unknown): value is AuthResponseBody {
+  return isRecord(value) && onlyKeys(value, ['redirect', 'message']) && isHref(value.redirect) && isOptionalPlainText(value.message)
+}
+
+/** `auth.schema.json#/$defs/response` (the vendored types do not export it). */
+export interface AuthResponseBody {
+  redirect: string
+  message?: string
+}
+
+function isEmptyBody(data: unknown): boolean {
+  return data === undefined || data === null || data === ''
+}
+
 /**
  * Interprets a non-Inertia response of a save:
  * - 422 `validation-error` -> field errors,
  * - 409 `conflictResponse`,
- * - 2xx auth `response` or `saveResponse` with `redirect`,
- * - 2xx `saveResponse` without redirect,
- * - anything else -> failed.
+ * - 2xx `saveResponse` (any form) or auth `response` (a form with a `preset`,
+ *   which posts to `/_xk/auth|profile/*`) with `redirect` -> redirect,
+ * - 2xx `saveResponse` without redirect, or an empty 204 -> saved,
+ * - anything else -> failed. A 2xx that is not one of these bodies (an HTML
+ *   login page from an expired session, `{}`, extra keys) is a failure: the
+ *   UI must not claim the values were saved.
  */
-export function interpretSaveResponse(status: number, data: unknown): SaveOutcome {
+export function interpretSaveResponse(status: number, data: unknown, form?: Pick<Form, 'preset'>): SaveOutcome {
   const message = messageOf(data)
   const withMessage = <T extends SaveOutcome>(outcome: T): T => (message ? { ...outcome, message } : outcome)
   if (status === 422 && isValidationError(data)) {
@@ -122,15 +190,21 @@ export function interpretSaveResponse(status: number, data: unknown): SaveOutcom
   if (status === 409 && (data as { conflict?: unknown } | null)?.conflict === true) {
     return withMessage({ type: 'conflict' })
   }
-  if (status >= 200 && status < 300 && typeof data === 'object' && data !== null) {
-    const redirect = (data as { redirect?: unknown }).redirect
-    if (typeof redirect === 'string' && redirect.length > 0) {
-      return withMessage({ type: 'redirect', href: redirect })
-    }
-    return withMessage({ type: 'saved' })
-  }
   if (status >= 200 && status < 300) {
-    return { type: 'saved' }
+    if (isSaveResponse(data)) {
+      if (data.redirect !== undefined) {
+        return withMessage({ type: 'redirect', href: data.redirect })
+      }
+      const updatedAt = data.model?.updatedAt
+      return withMessage(updatedAt ? { type: 'saved', updatedAt } : { type: 'saved' })
+    }
+    if (form?.preset !== undefined && isAuthResponse(data)) {
+      return withMessage({ type: 'redirect', href: data.redirect })
+    }
+    if (status === 204 && isEmptyBody(data)) {
+      return { type: 'saved' }
+    }
+    return { type: 'failed', status }
   }
   return withMessage({ type: 'failed', status })
 }

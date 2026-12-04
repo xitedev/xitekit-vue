@@ -481,6 +481,74 @@ describe('redirectAfterSave', () => {
   })
 })
 
+describe('JSON fallback answers', () => {
+  type Answer = { status: number; data: string }
+
+  async function submitAnswering(schema: Form, answers: Answer[], xk: SharedProps = guest) {
+    const calls: { url: string; data: unknown }[] = []
+    vi.spyOn(router, 'visit').mockImplementation((url, options) => {
+      calls.push({ url: String(url), data: options?.data })
+      const answer = answers.shift()
+      if (answer) {
+        options?.onHttpException?.({ ...answer, headers: {} })
+      }
+    })
+    const page = await render({ schema, xk })
+    const send = async () => {
+      page.root.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+      await flush()
+    }
+    return { page, calls, send }
+  }
+
+  function typeInto(page: Mounted, name: string, value: string): void {
+    const input = page.root.querySelector(`[data-xk-field="${name}"] input`) as HTMLInputElement
+    input.value = value
+    input.dispatchEvent(new Event('input'))
+  }
+
+  it.each([
+    ['an HTML page', '<html><body>Sign in</body></html>'],
+    ['an empty object', '{}'],
+  ])('shows an error for a 200 with %s, keeps the values and does not redirect', async (_name, data) => {
+    const schema = fixture<Form>('auth/valid/profile-password.json')
+    const toast = useToast()
+    const { page, calls, send } = await submitAnswering(
+      { ...schema, page: { ...schema.page, redirectAfterSave: '/admin' } },
+      [{ status: 200, data }],
+    )
+    typeInto(page, 'current_password', 'old-secret')
+    await send()
+    expect(calls.map((call) => call.url)).toEqual([schema.endpoint])
+    expect(page.root.querySelector('[data-xk="form-alert"]')?.textContent).toContain(dictionary('en')['ui.state.error'])
+    expect(toast.toasts.value.map((entry) => entry.title)).not.toContain(dictionary('en')['ui.state.saved'])
+    expect((page.root.querySelector('[data-xk-field="current_password"] input') as HTMLInputElement).value).toBe('old-secret')
+  })
+
+  it('counts an empty 204 as saved', async () => {
+    const schema = fixture<Form>('form/valid/without-model.json')
+    const { page, calls, send } = await submitAnswering(
+      { ...schema, page: { ...schema.page, redirectAfterSave: '/admin' } },
+      [{ status: 204, data: '' }],
+    )
+    await send()
+    expect(calls.map((call) => call.url)).toEqual([schema.endpoint, '/admin'])
+    expect(page.root.querySelector('[data-xk="form-alert"]')).toBeNull()
+  })
+
+  it('sends the updatedAt of a saveResponse with the next PUT', async () => {
+    const schema = { ...fixture<Form>('form/valid/with-model.json'), mode: 'page' } as Form
+    const updated = fixture<{ model: { updatedAt: string } }>('form/defs/saveResponse/valid/updated.json')
+    const { page, calls, send } = await submitAnswering(schema, [{ status: 200, data: JSON.stringify(updated) }])
+    await send()
+    await send()
+    expect(calls).toHaveLength(2)
+    expect(calls[0]?.data).toMatchObject({ updatedAt: schema.model?.updatedAt })
+    expect(calls[1]?.data).toMatchObject({ updatedAt: updated.model.updatedAt })
+    expect(page.root.querySelector('[data-xk="form-alert"]')).toBeNull()
+  })
+})
+
 describe('modal forms', () => {
   it('opens a modal form in a UModal with its fields and footer actions', async () => {
     const page = await render({ schema: fixture('form/valid/create.json'), xk: guest })

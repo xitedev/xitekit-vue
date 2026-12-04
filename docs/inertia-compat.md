@@ -51,9 +51,15 @@ props (§5), and `/_xk/auth/*` answers "422 or a redirect" (§8.6).
 - **Tolerated fallback: plain JSON.** A save endpoint may still answer the
   Inertia visit with plain JSON, without `X-Inertia`; the renderer handles it
   in `onHttpException`: 422 `validation-error` goes to the fields (and
-  `message` to an alert), 409 `conflictResponse` to an alert, a 2xx with
-  `redirect` navigates, any other 2xx shows a toast and then follows
-  `page.redirectAfterSave` when the form has one. New backends should use
+  `message` to an alert), 409 `conflictResponse` to an alert. A 2xx counts
+  as a success only when its body is a spec `saveResponse` (`status`
+  `created|updated|submitted`, no other keys), an auth `response`
+  (`{redirect, message?}`, forms with a `preset` only), or empty with
+  status 204. With `redirect` it navigates; otherwise it shows a toast,
+  takes `model.updatedAt` as the lock token for the next save, and follows
+  `page.redirectAfterSave` when the form has one. Any other 2xx (an HTML
+  login page after the session expired, `{}`, extra keys) shows an error
+  alert: nothing is cleared and nothing is followed. New backends should use
   the canonical answer; this path exists for endpoints shared with modal
   forms (`GET`/JSON protocol, §5).
 - **`page.redirectAfterSave`** (spec §4). On the canonical path the server's

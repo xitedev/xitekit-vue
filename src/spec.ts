@@ -22,6 +22,7 @@ export type {
   Form,
   FormBody,
   FormPreset,
+  FormSaveResponse,
   FormSubmit,
   I18NDictionary,
   InertiaPageEnvelope,
