@@ -1,8 +1,4 @@
-import BooleanField from './form/fields/BooleanField.vue'
-import CheckboxField from './form/fields/CheckboxField.vue'
-import RadioField from './form/fields/RadioField.vue'
-import TextareaField from './form/fields/TextareaField.vue'
-import TextField from './form/fields/TextField.vue'
+import { builtInFields } from './form/fields/builtin'
 import FormRenderer from './form/FormRenderer.vue'
 import AppLayout from './layouts/AppLayout.vue'
 import AuthLayout from './layouts/AuthLayout.vue'
@@ -19,13 +15,7 @@ export const defaultRegistry = defineRegistry({
   kinds: {
     form: FormRenderer,
   },
-  fields: {
-    text: TextField,
-    textarea: TextareaField,
-    boolean: BooleanField,
-    checkbox: CheckboxField,
-    radio: RadioField,
-  },
+  fields: { ...builtInFields },
   layouts: {
     guest: GuestLayout,
     app: AppLayout,

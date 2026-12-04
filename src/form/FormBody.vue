@@ -6,8 +6,9 @@ import { computed } from 'vue'
 import { useXitekit, useXitekitI18n } from '../context'
 import { resolveField } from '../registry'
 import type { Field, Form, NormalizedErrors } from '../spec'
+import { isBuiltInField } from './fields/builtin'
 import UnsupportedField from './fields/UnsupportedField.vue'
-import { fieldLabel, isRendered, submitLabel } from './model'
+import { fieldLabel, isRendered, submitLabel, translatableLocales } from './model'
 import type { FormAlert } from './useSchemaForm'
 
 const props = withDefaults(defineProps<{
@@ -47,19 +48,32 @@ const SPANS: Record<number, string> = {
   12: 'sm:col-span-12',
 }
 
+const readonly = computed(() => props.schema.can?.save === false)
+
 const fields = computed(() =>
-  props.schema.fields.filter(isRendered).map((field: Field) => ({
-    // Without `can.save` nothing can be saved, so nothing is editable
-    // either. A masked field is readonly (spec `masked`), whatever the
-    // component: a toggle that is silently not saved is worse than none.
-    field: readonly.value || field.masked === true ? ({ ...field, readonly: true } as Field) : field,
-    component: resolveField(registry, field.type) ?? UnsupportedField,
-    label: fieldLabel(field, translator.value),
-    span: SPANS[field.size ?? 12] ?? SPANS[12],
-  })),
+  props.schema.fields.filter(isRendered).map((field: Field) => {
+    const registered = resolveField(registry, field.type)
+    const builtIn = isBuiltInField(registered)
+    // The built-in components edit plain values only. A translatable value is
+    // `{locale: text}`: shown as unsupported and sent back untouched, instead
+    // of an empty input whose first keystroke replaces the object by a string.
+    const reason = registered === undefined
+      ? 'unregistered'
+      : builtIn && translatableLocales(field).length > 0 ? 'translatable' : undefined
+    return {
+      // Without `can.save` nothing can be saved, so nothing is editable
+      // either. A masked field is readonly (spec `masked`), whatever the
+      // component: a toggle that is silently not saved is worse than none.
+      field: readonly.value || field.masked === true ? ({ ...field, readonly: true } as Field) : field,
+      component: reason ? UnsupportedField : registered!,
+      extra: reason ? { reason } : {},
+      label: fieldLabel(field, translator.value),
+      span: SPANS[field.size ?? 12] ?? SPANS[12],
+    }
+  }),
 )
 const submitText = computed(() => submitLabel(props.schema, translator.value))
-const readonly = computed(() => props.schema.can?.save === false)
+
 </script>
 
 <template>
@@ -94,6 +108,7 @@ const readonly = computed(() => props.schema.can?.save === false)
           :label="entry.label"
           :errors="errors"
           :form="schema"
+          v-bind="entry.extra"
           @update="(name: string, value: unknown) => emit('update', name, value)"
         />
       </div>

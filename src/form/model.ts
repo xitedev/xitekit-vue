@@ -29,6 +29,15 @@ export function isRendered(field: Field): boolean {
   return field.visible !== false
 }
 
+/**
+ * Locales of a translatable field (`translatable: ["uk", "en"]`): its value
+ * is `{locale: text}` and its errors use `name.<locale>`. Empty otherwise.
+ */
+export function translatableLocales(field: Field): string[] {
+  const locales = (field as { translatable?: unknown }).translatable
+  return Array.isArray(locales) ? locales.filter((locale): locale is string => typeof locale === 'string') : []
+}
+
 /** A field whose value the client sends: rendered, not readonly, not masked. */
 export function isSubmitted(field: Field): boolean {
   return isRendered(field) && field.readonly !== true && field.masked !== true

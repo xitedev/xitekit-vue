@@ -10,19 +10,28 @@ import type { Field } from '../spec'
 const props = defineProps<{
   field: Field
   label?: string
-  /** Error keys shown on this field, e.g. `password` and `password_confirmation`. */
+  /**
+   * Error keys shown on this field (default: `field.name`). The first message
+   * of each key is shown; a nested key (`title.uk` on the field `title`) is
+   * prefixed with its last part (`uk: ...`).
+   */
   errorKeys?: readonly string[]
   errors: Readonly<Record<string, readonly string[]>>
 }>()
 
 const error = computed(() => {
+  const messages: string[] = []
   for (const key of props.errorKeys ?? [props.field.name]) {
     const message = props.errors[key]?.[0]
-    if (message) {
-      return message
+    if (!message) {
+      continue
+    }
+    const prefix = key.startsWith(`${props.field.name}.`) ? `${key.slice(props.field.name.length + 1)}: ` : ''
+    if (!messages.includes(prefix + message)) {
+      messages.push(prefix + message)
     }
   }
-  return undefined
+  return messages.length > 0 ? messages.join(' ') : undefined
 })
 </script>
 

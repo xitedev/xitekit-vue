@@ -857,6 +857,80 @@ describe('modal forms', () => {
   })
 })
 
+function submitForm(page: Mounted): void {
+  page.root.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+}
+
+describe('translatable fields', () => {
+  // Synthetic, spec-valid (field.schema.json `translatable`): the value is `{locale: text}`.
+  const schema: Form = {
+    $v: 1,
+    kind: 'form',
+    id: 'admin.articles.edit',
+    mode: 'page',
+    endpoint: '/_xk/form/admin.articles.edit',
+    fields: [
+      { type: 'text', name: 'title', label: 'Title', required: true, translatable: ['uk', 'en'] },
+      { type: 'textarea', name: 'summary', label: 'Summary', translatable: ['uk', 'en'] },
+      { type: 'text', name: 'slug', label: 'Slug', translatable: null },
+    ],
+    values: {
+      title: { uk: 'Синтетичний заголовок', en: 'Synthetic title' },
+      summary: { uk: 'Опис', en: 'Summary text' },
+      slug: 'synthetic-slug',
+    },
+  } as Form
+
+  it('shows a visible notice instead of an input and sends the value back untouched', async () => {
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
+    const page = await render({ schema, xk: guest })
+    expectClean(page)
+    for (const name of ['title', 'summary']) {
+      const notice = page.root.querySelector(`[data-xk-field="${name}"] [data-xk="unsupported-field"]`)
+      expect(notice?.getAttribute('data-xk-reason'), name).toBe('translatable')
+      expect(notice?.textContent, name).toContain('translatable')
+    }
+    expect(page.root.querySelector('input[name="title"]')).toBeNull()
+    expect(page.root.querySelector('textarea')).toBeNull()
+    // `translatable: null` is a plain field.
+    expect((page.root.querySelector('input[name="slug"]') as HTMLInputElement).value).toBe('synthetic-slug')
+    submitForm(page)
+    await flush()
+    expect(visit).toHaveBeenCalledTimes(1)
+    expect(visit.mock.calls[0]![1]?.data).toEqual({
+      values: {
+        title: { uk: 'Синтетичний заголовок', en: 'Synthetic title' },
+        summary: { uk: 'Опис', en: 'Summary text' },
+        slug: 'synthetic-slug',
+      },
+    })
+  })
+
+  it('shows the name.<locale> errors on the field, not in the form alert', async () => {
+    const page = await render({
+      schema,
+      xk: guest,
+      errors: { 'title.uk': 'Ukrainian title is required.', 'title.en': 'English title is too long.', summary: 'Summary is invalid.' },
+    })
+    const title = page.root.querySelector('[data-xk-field="title"]')?.textContent ?? ''
+    expect(title).toContain('uk: Ukrainian title is required.')
+    expect(title).toContain('en: English title is too long.')
+    expect(page.root.querySelector('[data-xk-field="summary"]')?.textContent).toContain('Summary is invalid.')
+    expect(page.root.querySelector('[data-xk="form-alert"]')).toBeNull()
+  })
+
+  it('leaves a translatable field to a host component registered for its type', async () => {
+    const seen: unknown[] = []
+    const HostText = hostField((field) => seen.push(field.translatable))
+    const xitekit = createXitekit({ registry: defineRegistry({ fields: { text: HostText } }) })
+    const page = await render({ schema, xk: guest, errors: { 'title.uk': 'Shown by the host.' } }, xitekit)
+    expect(page.root.querySelector('[data-host-field="title"]')).not.toBeNull()
+    expect(seen).toContainEqual(['uk', 'en'])
+    // The host gets the whole bag; `title.*` counts as shown by it.
+    expect(page.root.querySelector('[data-xk="form-alert"]')).toBeNull()
+  })
+})
+
 describe('masked choice fields', () => {
   const schema: Form = {
     $v: 1,
