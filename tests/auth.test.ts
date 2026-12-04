@@ -54,6 +54,40 @@ describe('auth layout (D18)', () => {
     },
   )
 
+  it('warns once in development builds when the server sends another layout kind, and stays auth', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const schema = fixture('page/invalid/auth-login-app-layout.json') as { props: { schema: Form; xk: SharedProps } }
+    const page = await render({ ...schema.props, errors: {} })
+    expect(page.root.querySelector('[data-xk-layout]')?.getAttribute('data-xk-layout')).toBe('auth')
+    expect(page.root.querySelector('[data-xk="menu"]')).toBeNull()
+    const messages = warn.mock.calls.map((call) => String(call[0])).filter((message) => message.startsWith('xitekit:'))
+    expect(messages).toHaveLength(1)
+    expect(messages[0]).toContain('invalid payload')
+    expect(messages[0]).toContain('"auth.login"')
+    expect(messages[0]).toContain('"app"')
+  })
+
+  it.each([
+    ['the auth layout', authXk],
+    ['no layout', { ...authXk, layout: undefined }],
+  ])('does not warn for %s', async (_name, xk) => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    await render({ schema: fixture('auth/valid/login.json'), xk, errors: {} })
+    expect(warn.mock.calls.filter((call) => String(call[0]).startsWith('xitekit:'))).toEqual([])
+  })
+
+  it('does not warn in production builds, and stays auth', async () => {
+    vi.stubEnv('DEV', false)
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    try {
+      const page = await render({ schema: fixture('auth/valid/login.json'), xk: full, errors: {} })
+      expect(page.root.querySelector('[data-xk-layout]')?.getAttribute('data-xk-layout')).toBe('auth')
+      expect(warn.mock.calls.filter((call) => String(call[0]).startsWith('xitekit:'))).toEqual([])
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
   it('shows brand, locale switcher and theme toggle of the auth layout', async () => {
     const page = await render({ schema: fixture('auth/valid/login.json'), xk: authXk })
     expect(page.root.querySelector('[data-xk="brand"]')?.textContent).toContain('Example Admin')

@@ -10,6 +10,7 @@ import type {
   PageSchema,
   SharedProps,
 } from '../spec'
+import { isDevBuild } from '../dev'
 import { isExternalHref, safeHref, safeLocalHref } from '../security/href'
 import { isAuthPreset, isFormSchema, schemaValue } from '../spec'
 
@@ -18,15 +19,25 @@ import { isAuthPreset, isFormSchema, schemaValue } from '../spec'
  * - a form with an `auth.*` preset -> `auth`, always. The server must send
  *   `xk.layout.kind: "auth"` for it; a page that arrives without a layout,
  *   or (a contract violation) with `app` or `guest`, is still rendered in
- *   `auth`, so a sign-in form never shows the app navigation;
+ *   `auth`, so a sign-in form never shows the app navigation (owner
+ *   decision: the preset wins, fails safe). Development builds of the host
+ *   warn about such a payload with one `console.warn`;
  * - otherwise `shared.xk.layout.kind` (`app`, `guest` or `auth`);
  * - without a layout in shared props -> `guest` (open question 9).
  */
 export function pickLayout(schema: PageSchema | undefined, shared: SharedProps | undefined): LayoutName {
+  const kind = shared?.layout?.kind
   if (isFormSchema(schema) && isAuthPreset(schema.preset)) {
+    if (isDevBuild() && kind !== undefined && kind !== 'auth') {
+      // Development builds only: the payload is invalid (D18), the page is
+      // still rendered in `auth`.
+      console.warn(
+        `xitekit: invalid payload: preset "${String(schema.preset)}" must use the "auth" layout, ` +
+          `the server sent layout kind ${JSON.stringify(kind)}; rendering in "auth" (D18).`,
+      )
+    }
     return 'auth'
   }
-  const kind = shared?.layout?.kind
   return kind === 'app' || kind === 'auth' ? kind : 'guest'
 }
 
