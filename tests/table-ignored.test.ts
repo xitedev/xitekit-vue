@@ -54,10 +54,10 @@ describe('meta.ignored reader', () => {
   })
 })
 
-describe('renderer dictionary', () => {
-  it('has a message for every reason in en, uk and ru, each with {param}', () => {
-    for (const locale of ['en', 'uk', 'ru']) {
-      const messages = rendererDictionaries[locale]!
+describe('dictionary keys (D44)', () => {
+  it('come from the spec dictionaries in every locale, each reason with {param}', () => {
+    for (const locale of ['en', 'uk', 'ru', 'ka']) {
+      const messages = dictionary(locale)
       expect(messages['ui.table.ignored.title'], locale).toBeTruthy()
       for (const reason of ['unknown', 'masked', 'not_allowed', 'disabled']) {
         expect(messages[`ui.table.ignored.${reason}`], `${locale} ${reason}`).toContain('{param}')
@@ -65,17 +65,18 @@ describe('renderer dictionary', () => {
     }
   })
 
-  it('never shadows a spec key', () => {
+  it('are no longer in the renderer dictionary, which never shadows a spec key', () => {
     for (const [locale, messages] of Object.entries(rendererDictionaries)) {
       for (const key of Object.keys(messages)) {
+        expect(key.startsWith('ui.table.ignored.'), key).toBe(false)
         expect(dictionary(locale === 'ka' ? 'en' : locale)[key], key).toBeUndefined()
       }
     }
   })
 
-  it('sits below app messages and the server dictionary; ka falls back to English', () => {
-    expect(createPageTranslator('uk').t('ui.table.ignored.title')).toBe(rendererDictionaries.uk!['ui.table.ignored.title'])
-    expect(createPageTranslator('ka').t('ui.table.ignored.title')).toBe(rendererDictionaries.en!['ui.table.ignored.title'])
+  it('sit below app messages and the server dictionary', () => {
+    expect(createPageTranslator('uk').t('ui.table.ignored.title')).toBe(dictionary('uk')['ui.table.ignored.title'])
+    expect(createPageTranslator('ka').t('ui.table.ignored.title')).toBe(dictionary('ka')['ui.table.ignored.title'])
     expect(createPageTranslator('uk', undefined, { uk: { 'ui.table.ignored.title': 'app' } }).t('ui.table.ignored.title')).toBe('app')
     expect(createPageTranslator('en', { 'ui.table.ignored.title': 'server' }).t('ui.table.ignored.title')).toBe('server')
   })
@@ -132,7 +133,7 @@ describe('meta.ignored notice', () => {
     expect(element.getAttribute('role')).not.toBe('alert')
     expect(element.textContent).toContain('Some parameters in the address were not applied')
     expect(element.textContent).toContain('filter[secret]: not a column, filter or search field of this table')
-    expect(element.textContent).toContain('sort=<img src=x onerror=alert(1)>: not allowed for this column')
+    expect(element.textContent).toContain('sort=<img src=x onerror=alert(1)>: not allowed for this table')
     expect(element.querySelector('img')).toBeNull()
     expect([...element.querySelectorAll('[data-xk-ignored-reason]')].map((item) => item.getAttribute('data-xk-ignored-reason'))).toEqual(['unknown', 'not_allowed'])
   })
@@ -160,7 +161,7 @@ describe('meta.ignored notice', () => {
 
   it('uses the page locale', async () => {
     await render(data([{ param: 'sort', value: '-phone', reason: 'masked' }]), undefined, 'uk')
-    expect(notice()?.textContent).toContain(rendererDictionaries.uk!['ui.table.ignored.title'])
-    expect(notice()?.textContent).toContain('sort=-phone: за замаскованою колонкою')
+    expect(notice()?.textContent).toContain(dictionary('uk')['ui.table.ignored.title'])
+    expect(notice()?.textContent).toContain('sort=-phone: замасковану колонку')
   })
 })

@@ -27,7 +27,9 @@ import type { WidgetView } from './model'
  * then the whole URL with the query). Embedded widgets may only enable
  * `selection`: the checkboxes, the selection toolbar and the bulk commands
  * (D14), shown for `features.selection: true` on either source. Reorder is
- * a table page feature only.
+ * a table page feature only. Row and global actions are plain-JSON calls
+ * (D40), so an action never leaves the dashboard; after one, the widget
+ * refreshes (`commanded`).
  *
  * A query reload that fails keeps the rows and controls on screen and shows
  * the failure above them, like the table page: a 422 shows its messages
@@ -232,14 +234,19 @@ function change(next: TableQuery): void {
 }
 
 /**
- * A row command succeeded. A lazy widget loads its rows again with the query
- * on screen (the page props carry no rows for it); an embedded widget gets
- * new rows with the page props.
+ * An action succeeded without a `redirect` (a plain-JSON call, D40). A lazy
+ * widget loads its rows again with the query on screen; an embedded widget
+ * has no URL of its own, so the dashboard page is visited again (a reload
+ * of the whole page props: a partial reload would carry no widget).
  */
 function commanded(): void {
-  // The action's answer may have been another page: an unmounted widget loads nothing.
-  if (alive && props.view.source === 'lazy' && state.value.state === 'ready') {
+  if (!alive) {
+    return
+  }
+  if (props.view.source === 'lazy' && state.value.state === 'ready') {
     void load(true)
+  } else if (props.view.source === 'embedded') {
+    router.reload()
   }
 }
 
@@ -354,6 +361,7 @@ const canRetry = computed(
         :messages="failure?.messages"
         :pending="pending !== undefined"
         :selection="selection"
+        transport="json"
         @change="change"
         @commanded="commanded"
         @refresh="refresh"

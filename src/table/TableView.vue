@@ -18,7 +18,7 @@ import { isMasked } from '../security/masked'
 import type { Column, NormalizedErrors, Row, Table, TableData } from '../spec'
 import BulkFieldsDialog from './BulkFieldsDialog.vue'
 import CommandConfirm from './CommandConfirm.vue'
-import { globalLink, rowCommands, tableCommands, type LinkCommand } from './commands'
+import { globalCommands, rowCommands, tableCommands } from './commands'
 import { readIgnored } from './ignored'
 import { isNarrowed, type FilterInput, type TableControls, type TableQuery } from './query'
 import { bulkCommands, isRevealable, isSelectableRow, revealedText, type BulkCommand } from './protocol'
@@ -29,7 +29,7 @@ import { useBulkRun } from './useBulkRun'
 import { useReorder } from './useReorder'
 import { useReveal } from './useReveal'
 import { useSelection } from './useSelection'
-import { useTableCommands } from './useTableCommands'
+import { commandId, useTableCommands, type CommandTransport } from './useTableCommands'
 
 /**
  * One table, as a page (`kind: "table"`) or inside a dashboard widget: a
@@ -50,13 +50,14 @@ import { useTableCommands } from './useTableCommands'
  * Text typed while a request is pending is newer than its answer: it stays
  * (and its debounced search still runs) when that answer arrives.
  *
- * Commands (`commands.ts`): global link commands sit in the toolbar, and an
+ * Commands (`commands.ts`): global commands (links, and actions posted
+ * to `buttons/{key}` without `rowKey`, D39) sit in the toolbar, and an
  * `actions` column shows each row's commands (the ones its `buttons` list,
  * with checked links and `buttons/{key}` targets). Links with `confirm` ask
- * first (`useTableCommands`). Row actions are the one
- * request the view makes itself: `useTableCommands` confirms and sends them
- * as Inertia visits, the same way for a page and a widget, and emits
- * `commanded` after a success (a lazy widget then reloads its rows).
+ * first (`useTableCommands`). Actions are a request the view makes itself:
+ * `useTableCommands` confirms and sends them, as Inertia visits for a page
+ * table and as plain-JSON calls for a widget (`transport`, D40), and emits
+ * `commanded` after a success (a widget then refreshes).
  *
  * Selection and bulk commands (`useSelection`, `useBulkRun`) when the owner
  * allows them (`selection`) and the table is `selectable`: a checkbox
@@ -91,6 +92,8 @@ const props = defineProps<{
   selection?: boolean
   /** The owner allows reorder (a page). */
   reorder?: boolean
+  /** How actions travel: Inertia visits for a page table (the default), plain JSON for a widget (D40). */
+  transport?: CommandTransport
 }>()
 
 const emit = defineEmits<{
@@ -240,10 +243,10 @@ const SORT_ICONS = { asc: 'i-lucide-arrow-up-narrow-wide', desc: 'i-lucide-arrow
 
 // ---- commands -------------------------------------------------------------
 const commands = computed(() => (props.noCommands ? { global: [], row: [] } : tableCommands(props.table)))
-const runner = useTableCommands(() => emit('commanded'))
+const runner = useTableCommands({ transport: props.transport, onDone: () => emit('commanded') })
 /** An action of any table is on its way, or one of this table waits for its confirmation. */
 const busy = computed(() => runner.locked.value || runner.confirming.value !== undefined)
-const toolbarLinks = computed(() => commands.value.global.map(globalLink).filter((link): link is LinkCommand => link !== undefined))
+const toolbarCommands = computed(() => globalCommands(props.table.endpoint, commands.value.global))
 
 // ---- selection and bulk commands ------------------------------------------
 const selectionOn = computed(() => !props.noCommands && props.selection === true && props.table.selectable === true)
@@ -636,7 +639,7 @@ function changePerPage(value: unknown): void {
 
 // ---- states ---------------------------------------------------------------
 const hasToolbar = computed(
-  () => props.controls.search || props.controls.filters.length > 0 || toolbarLinks.value.length > 0 || selectionOn.value,
+  () => props.controls.search || props.controls.filters.length > 0 || toolbarCommands.value.length > 0 || selectionOn.value,
 )
 const empty = computed(() => (isNarrowed(props.query) ? t('ui.state.no_results') : t('ui.state.empty')))
 
@@ -662,38 +665,39 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
       class="space-y-3 px-4 pt-4"
     >
       <div
-        v-if="toolbarLinks.length > 0"
+        v-if="toolbarCommands.length > 0"
         class="flex flex-wrap items-center justify-end gap-2"
         data-xk="table-toolbar"
       >
         <template
-          v-for="link in toolbarLinks"
-          :key="link.command.key"
+          v-for="item in toolbarCommands"
+          :key="`${item.kind}:${item.command.key}`"
         >
-          <!-- A link with confirm is a button: nothing can open it without the confirmation. -->
+          <!-- An action, or a link with confirm, is a button: nothing can open a confirmed link without the confirmation. -->
           <UButton
-            v-if="link.command.confirm"
+            v-if="item.kind === 'action' || item.command.confirm"
             type="button"
-            :label="link.command.title"
-            :icon="link.command.icon"
-            :color="link.command.color ?? 'primary'"
+            :label="item.command.title"
+            :icon="item.command.icon"
+            :color="item.command.color ?? 'primary'"
             :disabled="busy"
+            :loading="item.kind === 'action' && runner.running.value === commandId(item)"
             size="sm"
-            :data-xk-command="link.command.key"
-            data-xk-command-kind="link"
-            @click="runner.activate(link)"
+            :data-xk-command="item.command.key"
+            :data-xk-command-kind="item.kind"
+            @click="runner.activate(item)"
           />
           <UButton
             v-else
-            :to="link.href"
-            :target="link.command.newTab ? '_blank' : undefined"
-            :rel="link.command.newTab ? 'noopener noreferrer' : undefined"
-            :label="link.command.title"
-            :icon="link.command.icon"
-            :color="link.command.color ?? 'primary'"
+            :to="item.href"
+            :target="item.command.newTab ? '_blank' : undefined"
+            :rel="item.command.newTab ? 'noopener noreferrer' : undefined"
+            :label="item.command.title"
+            :icon="item.command.icon"
+            :color="item.command.color ?? 'primary'"
             :disabled="busy"
             size="sm"
-            :data-xk-command="link.command.key"
+            :data-xk-command="item.command.key"
             data-xk-command-kind="link"
           />
         </template>

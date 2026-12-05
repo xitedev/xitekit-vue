@@ -30,6 +30,7 @@ export const VENDOR_PATHS = [
   'fixtures/case-protocol/invalid/too-many-requests-with-location.json',
   'fixtures/column',
   'fixtures/command',
+  'fixtures/common/defs/can',
   'fixtures/common/defs/endpoint',
   'fixtures/common/defs/errorBody',
   'fixtures/common/defs/href',

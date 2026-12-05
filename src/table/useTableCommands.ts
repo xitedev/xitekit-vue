@@ -1,14 +1,14 @@
-import { router } from '@inertiajs/vue3'
+import { router, usePage } from '@inertiajs/vue3'
 import { useToast } from '@nuxt/ui/composables/useToast'
 import { computed, shallowRef } from 'vue'
 import { useXitekit, useXitekitI18n } from '../context'
 import { claimToast, toNuxtToast } from '../layouts/toasts'
 import { isSafeKey, safeLocalHref } from '../security/href'
+import { postJson } from '../http'
 import { normalizeErrors, type Toast } from '../spec'
+import { useCallFeedback } from './callFeedback'
 import { useCommandLock } from './commandLock'
-import { readButtonResponse, type LinkCommand, type RowCommand } from './commands'
-
-type ActionCommand = Extract<RowCommand, { kind: 'action' }>
+import { readButtonResponse, type ActionCommand, type LinkCommand, type RowCommand } from './commands'
 
 const TOAST_TYPES = new Set(['success', 'info', 'warning', 'error'])
 
@@ -45,16 +45,47 @@ function parseBody(data: unknown): unknown {
 
 /** Identity of one command on one row (for the pending state and the dialog). */
 export function commandId(item: RowCommand): string {
-  return item.kind === 'action' ? `${typeof item.rowKey}:${String(item.rowKey)}:${item.command.key}` : `link:${item.command.key}:${item.href}`
+  if (item.kind === 'link') {
+    return `link:${item.command.key}:${item.href}`
+  }
+  return item.rowKey === undefined ? `global:${item.command.key}` : `${typeof item.rowKey}:${String(item.rowKey)}:${item.command.key}`
 }
 
 /**
- * Runs row `action` commands for one table: the confirmation first (when the
- * command has `confirm`; cancelling sends nothing), then an Inertia visit
- * `router.post(target, {rowKey}, {preserveScroll: true})` to the checked
- * `buttons/{key}` target. The canonical answer is a 303 back to the table
- * with a flash toast in `xk.notify`; Inertia follows it and the page props
- * (rows included) reload. One action runs at a time in the whole app
+ * How a table's actions travel (D40): `inertia` for a page table (an
+ * Inertia visit answered with a 303 back to the page), `json` for a
+ * dashboard widget table (a plain-JSON call answered with
+ * `buttonResponse`, so an action never leaves the dashboard).
+ */
+export type CommandTransport = 'inertia' | 'json'
+
+export interface TableCommandsOptions {
+  transport?: CommandTransport
+  /** After a successful action: a lazy widget reloads its rows, an embedded one the page. */
+  onDone?: () => void
+}
+
+/**
+ * Runs row and global `action` commands for one table (D39, D40): the
+ * confirmation first (when the command has `confirm`, `confirm: ""`
+ * included; cancelling sends nothing), then the call to the checked
+ * `buttons/{key}` target with `{rowKey}` (a row action) or `{}` (a global
+ * action).
+ *
+ * - `inertia` (a page table): an Inertia visit `router.post(target, body,
+ *   {preserveScroll: true})`, the body carrying `return`, the current page
+ *   URL (a `localHref` only), so the 303 lands on the table as the user sees
+ *   it. The canonical answer is a 303 back to the table with a flash toast
+ *   in `xk.notify`; a refusal the user must read (422, 409, 429) is a 303
+ *   with the message in `props.errors` under the command key, which the
+ *   table's error area shows (D33, D40).
+ * - `json` (a dashboard widget table): a plain-JSON `POST` (`X-Xitekit: 1`)
+ *   without `return`; a 2xx is a `buttonResponse` (or no content, `{}`):
+ *   its toasts are shown, its `redirect` followed when it is a `localHref`,
+ *   otherwise `onDone` refreshes the widget. 401/419, 403, 404, 409, 422 and
+ *   429 (`{message}`, D50) are error toasts; nothing is retried.
+ *
+ * One action runs at a time in the whole app
  * (`commandLock.ts`): while it is on its way every command of every table is
  * disabled, so a second click, in this table or another widget, can neither
  * send it twice nor cancel it.
@@ -74,10 +105,14 @@ export function commandId(item: RowCommand): string {
  *
  * `onDone` runs after a successful action (a lazy widget reloads its rows).
  */
-export function useTableCommands(onDone?: () => void) {
+export function useTableCommands(settings: TableCommandsOptions = {}) {
   const { t } = useXitekitI18n()
   const { options } = useXitekit()
   const toast = useToast()
+  const feedback = useCallFeedback()
+  const page = usePage()
+  const transport = settings.transport ?? 'inertia'
+  const onDone = settings.onDone
 
   const owner = Symbol('table-commands')
   const lock = useCommandLock()
@@ -122,11 +157,7 @@ export function useTableCommands(onDone?: () => void) {
       fail(t('ui.state.error'))
       return
     }
-    for (const item of answer.notify) {
-      if (isToast(item) && claimToast(item.id)) {
-        toast.add(toNuxtToast(item))
-      }
-    }
+    showNotify(answer.notify)
     const redirect = safeLocalHref(answer.redirect)
     if (redirect !== undefined) {
       router.visit(redirect)
@@ -137,22 +168,68 @@ export function useTableCommands(onDone?: () => void) {
     onDone?.()
   }
 
+  function showNotify(list: readonly unknown[]): void {
+    for (const item of list) {
+      if (isToast(item) && claimToast(item.id)) {
+        toast.add(toNuxtToast(item))
+      }
+    }
+  }
+
+  /** A widget action: a plain-JSON call answered with `buttonResponse` (D40). */
+  async function sendJson(target: string, body: Record<string, unknown>, claim: { owner: symbol; id: string }): Promise<void> {
+    try {
+      const answer = await postJson(target, body)
+      if (answer === 'network' || answer.status < 200 || answer.status >= 300) {
+        feedback.failAnswer(answer)
+        return
+      }
+      // No content (204, or an empty 2xx) is `{}`.
+      const response = answer.body === undefined && !answer.json ? { notify: [] } : readButtonResponse(answer.body)
+      if (!response) {
+        fail(t('ui.state.error'))
+        return
+      }
+      showNotify(response.notify)
+      const redirect = safeLocalHref(response.redirect)
+      if (redirect !== undefined) {
+        router.visit(redirect)
+        return
+      }
+      onDone?.()
+    } finally {
+      if (lock.current.value === claim) {
+        lock.current.value = undefined
+      }
+    }
+  }
+
   function send(item: ActionCommand): void {
     if (locked.value) {
       return
     }
     // Checked again right before the request: only a localHref and a spec key go out.
     const target = safeLocalHref(item.target)
-    if (target === undefined || !isSafeKey(item.rowKey)) {
+    if (target === undefined || (item.rowKey !== undefined && !isSafeKey(item.rowKey))) {
       fail(t('ui.state.error'))
       return
     }
+    const body: Record<string, unknown> = item.rowKey === undefined ? {} : { rowKey: item.rowKey }
     const id = commandId(item)
     const claim = { owner, id }
     lock.current.value = claim
+    if (transport === 'json') {
+      void sendJson(target, body, claim)
+      return
+    }
+    // D40: the 303 lands on the page as the user sees it (filters, sort, page).
+    const back = safeLocalHref(page.url)
+    if (back !== undefined) {
+      body.return = back
+    }
     router.post(
       target,
-      { rowKey: item.rowKey },
+      body as never,
       {
         preserveScroll: true,
         onFinish: () => {
@@ -164,8 +241,11 @@ export function useTableCommands(onDone?: () => void) {
         onSuccess: () => {
           onDone?.()
         },
-        onError: (errors) => {
-          fail(t('ui.state.error'), Object.values(normalizeErrors(errors)).flat())
+        onError: () => {
+          // A refusal the user must read: the 303 back carries it in
+          // `props.errors` under the command key, and the table's error area
+          // shows it (D40). The toast only says the action did not run.
+          fail(t('ui.state.error'))
         },
         onNetworkError: () => {
           fail(t('ui.state.error'))
