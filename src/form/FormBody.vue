@@ -99,7 +99,8 @@ const fields = computed(() =>
 // server). The value is display-only: the field stays masked and unsent.
 const reveal = useReveal(() => props.schema.endpoint)
 const recordKey = computed(() => (isSafeKey(props.schema.model?.key) ? props.schema.model.key : undefined))
-watch(() => `${String(props.schema.id)}\n${String(recordKey.value)}`, reveal.clear)
+// A new record, or a new state of it (a save, a reload), drops what was revealed.
+watch(() => [props.schema.id, recordKey.value, props.schema.model?.updatedAt, props.schema.model?.version].map(String).join('\n'), reveal.clear)
 
 function revealable(field: Field): boolean {
   return recordKey.value !== undefined && isMasked(field.masked) && (field as { revealable?: unknown }).revealable === true
@@ -107,7 +108,11 @@ function revealable(field: Field): boolean {
 
 function revealedValue(field: Field): string | undefined {
   const shown = recordKey.value === undefined ? undefined : reveal.value(recordKey.value, field.name)
-  return shown === undefined ? undefined : revealedText({ name: field.name }, shown.value, locale.value, { yes: t('ui.common.yes'), no: t('ui.common.no') })
+  if (shown === undefined) {
+    return undefined
+  }
+  const text = revealedText({ name: field.name, format: (field as { format?: unknown }).format } as never, shown.value, locale.value, { yes: t('ui.common.yes'), no: t('ui.common.no') })
+  return text === '' ? '—' : text
 }
 
 function toggleReveal(field: Field): void {
@@ -218,6 +223,7 @@ const alerts = computed<(FormAlert & { messages?: string[] })[]>(() => {
         <div
           v-if="revealable(entry.field)"
           class="mt-1 flex items-center gap-2 text-sm"
+          aria-live="polite"
           data-xk="field-reveal"
           :data-xk-revealed="revealedValue(entry.field) !== undefined ? 'true' : 'false'"
         >
@@ -229,6 +235,7 @@ const alerts = computed<(FormAlert & { messages?: string[] })[]>(() => {
             :loading="recordKey !== undefined && reveal.isLoading(recordKey, entry.field.name)"
             :label="t(revealedValue(entry.field) !== undefined ? 'ui.action.hide' : 'ui.action.reveal')"
             :aria-label="`${t(revealedValue(entry.field) !== undefined ? 'ui.action.hide' : 'ui.action.reveal')}: ${entry.label}`"
+            :aria-pressed="revealedValue(entry.field) !== undefined"
             data-xk="field-reveal-toggle"
             @click="toggleReveal(entry.field)"
           />
@@ -248,7 +255,7 @@ const alerts = computed<(FormAlert & { messages?: string[] })[]>(() => {
         :label="wait > 0 ? t('ui.form.retry_in', { seconds: wait }) : submitText"
         :icon="schema.submit?.icon"
         :loading="processing"
-        :disabled="wait > 0"
+        :aria-disabled="wait > 0 || undefined"
         :block="schema.preset !== undefined"
         data-xk="submit"
       />

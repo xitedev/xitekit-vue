@@ -170,7 +170,7 @@ describe('429 to a submit (D26, a JSON answer the renderer tolerates)', () => {
     expect(document.body.innerHTML).not.toContain('typed-secret')
     // The submit waits out Retry-After with a countdown.
     const button = document.querySelector('button[type="submit"]') as HTMLButtonElement
-    expect(button.disabled).toBe(true)
+    expect(button.getAttribute('aria-disabled')).toBe('true')
     expect(button.textContent).toContain('42')
   })
 

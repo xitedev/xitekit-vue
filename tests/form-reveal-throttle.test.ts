@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { router } from '@inertiajs/vue3'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent, h, shallowRef } from 'vue'
 import { XitekitPage, createXitekit, type Form, type SharedProps } from '../src/index.ts'
 import { flush, mount, type Mounted } from './helpers/mount.ts'
 
@@ -67,6 +68,22 @@ describe('form reveal (§6a.5)', () => {
     expect(page.root.querySelector('[data-xk="field-revealed"]')).toBeNull()
   })
 
+  it('drops a revealed value when the record is saved or reloaded', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ value: null }), { status: 200 })))
+    const schema = shallowRef(form())
+    const Host = defineComponent(() => () => h(XitekitPage, { schema: schema.value, xk: guest, errors: {} }))
+    mounted = await mount(Host, {}, createXitekit())
+    await flush()
+    const page = mounted
+    page.root.querySelector<HTMLButtonElement>('[data-xk="field-reveal-toggle"]')!.click()
+    await flush(5)
+    expect(page.root.querySelector('[data-xk="field-revealed"]')?.textContent).toBe('—')
+    expect(page.root.querySelector('[data-xk="field-reveal-toggle"]')?.getAttribute('aria-pressed')).toBe('true')
+    schema.value = form({ model: { key: 12, updatedAt: '2026-12-02T10:00:00Z' } } as Partial<Form>)
+    await flush()
+    expect(page.root.querySelector('[data-xk="field-revealed"]')).toBeNull()
+  })
+
   it('offers no reveal without a stored record or the revealable flag, and shows nothing after a refusal', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ message: 'No.' }), { status: 403 })))
     const create = await render(form({ model: undefined } as Partial<Form>))
@@ -92,7 +109,7 @@ describe('throttled save (D50)', () => {
     await flush(5)
     expect(fetch).toHaveBeenCalledTimes(1)
     expect(mounted.root.querySelector('[data-xk="form-alert"]')?.textContent).toContain('Too many.')
-    expect(button().disabled).toBe(true)
+    expect(button().getAttribute('aria-disabled')).toBe('true')
     expect(button().textContent).toContain('Try again in 3 s')
     await vi.advanceTimersByTimeAsync(1000)
     await flush()
@@ -102,7 +119,12 @@ describe('throttled save (D50)', () => {
     expect(fetch).toHaveBeenCalledTimes(1)
     await vi.advanceTimersByTimeAsync(2100)
     await flush()
-    expect(button().disabled).toBe(false)
+    button().click()
+    await flush(5)
+    expect(fetch).toHaveBeenCalledTimes(2)
+    await vi.advanceTimersByTimeAsync(3100)
+    await flush()
+    expect(button().getAttribute('aria-disabled')).toBeNull()
   })
 
   it('reads Retry-After of a page save answered by a 429', async () => {
@@ -113,7 +135,7 @@ describe('throttled save (D50)', () => {
     submit()
     await flush()
     const button = page.root.querySelector<HTMLButtonElement>('[data-xk="submit"]')!
-    expect(button.disabled).toBe(true)
+    expect(button.getAttribute('aria-disabled')).toBe('true')
     expect(button.textContent).toContain('Try again in 5 s')
   })
 })

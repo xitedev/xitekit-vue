@@ -6,8 +6,8 @@
 
 #### Added
 
-- Reveal (§6a.5) of a masked `revealable` form field of a stored record: a "Show" button calls `POST {endpoint}/reveal` with `{key: model.key, column: <field name>}` and shows the value next to the field, as text; the field stays masked and is never sent. "Hide" drops it; it is dropped when the record changes. A failure keeps the mask and shows the error toast, as for cells.
-- A save answered `429` (page or modal form) disables the submit button and counts down `Retry-After` seconds (1 s without the header) on it (`ui.form.retry_in`; en, uk, ru), as D50 allows.
+- Reveal (§6a.5) of a masked `revealable` form field of a stored record: a "Show" button calls `POST {endpoint}/reveal` with `{key: model.key, column: <field name>}` and shows the value next to the field, as text; the field stays masked and is never sent. "Hide" drops it; it is also dropped when the record, its `updatedAt` or its `version` changes (a save or reload). A failure keeps the mask and shows the error toast, as for cells.
+- A save answered `429` (page or modal form) marks the submit button `aria-disabled` (it keeps focus) and counts down `Retry-After` seconds on it (1 s without the header, at most an hour) (`ui.form.retry_in`; en, uk, ru), as D50 allows.
 
 ### async_select create and edit (VUE-3, XIT-126)
 

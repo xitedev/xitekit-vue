@@ -177,7 +177,7 @@ const headingTag = usePageHeadingTag()
             :form="formId"
             :label="form.wait.value > 0 ? t('ui.form.retry_in', { seconds: form.wait.value }) : submitLabel(schema, translator)"
             :loading="form.processing.value"
-            :disabled="form.wait.value > 0"
+            :aria-disabled="form.wait.value > 0 || undefined"
             data-xk="submit"
           />
         </div>

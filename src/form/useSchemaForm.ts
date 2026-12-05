@@ -91,7 +91,8 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
   const wait = computed(() => Math.max(0, Math.ceil((retryAt.value - now.value) / 1000)))
 
   function throttle(seconds: number | undefined): void {
-    retryAt.value = Date.now() + (seconds ?? 1) * 1000
+    // A wrong header must not lock the form for good: at most an hour.
+    retryAt.value = Date.now() + Math.min(seconds ?? 1, 3600) * 1000
     now.value = Date.now()
     clearInterval(ticker)
     ticker = setInterval(() => {
@@ -111,6 +112,9 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
       lock.value = {}
       staleLock.value = false
       staleFiles.value = false
+      retryAt.value = 0
+      clearInterval(ticker)
+      ticker = undefined
     },
   )
 
@@ -490,12 +494,12 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
         if (response.headers['x-inertia'] !== undefined) {
           return true
         }
-        // 419: the CSRF token expired. Reload the page props (keeping the typed
-        // values, passwords excepted) so the next submit carries a fresh token.
         if (response.status === 429) {
           const header = response.headers['retry-after']
           throttle(readRetryAfter(typeof header === 'string' ? header : null))
         }
+        // 419: the CSRF token expired. Reload the page props (keeping the typed
+        // values, passwords excepted) so the next submit carries a fresh token.
         if (response.status === 419) {
           alert.value = { color: 'warning', title: t('ui.state.error'), description: t('ui.action.retry') }
           router.reload()

@@ -73,7 +73,7 @@ defineExpose({ dirty, processing: state.processing })
         type="button"
         :label="state.wait.value > 0 ? t('ui.form.retry_in', { seconds: state.wait.value }) : submitLabel(form, translator)"
         :loading="state.processing.value"
-        :disabled="state.wait.value > 0"
+        :aria-disabled="state.wait.value > 0 || undefined"
         data-xk="submit"
         @click="state.submit"
       />
