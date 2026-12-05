@@ -1,0 +1,172 @@
+<script setup lang="ts">
+import UAlert from '@nuxt/ui/components/Alert.vue'
+import UButton from '@nuxt/ui/components/Button.vue'
+import { router } from '@inertiajs/vue3'
+import { useToast } from '@nuxt/ui/composables/useToast'
+import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
+import { useXitekit, useXitekitI18n } from '../context'
+import XitekitDialog from '../overlays/XitekitDialog.vue'
+import { safeRedirect } from '../security/href'
+import type { Form } from '../spec'
+import { loadModalForm, modalOptions, type ModalLoad, type ModalRequest } from './modal'
+import { formTitle, type SaveOutcome } from './model'
+import ModalForm from './ModalForm.vue'
+
+/**
+ * The dialog of a `kind: "modal"` command (D59). Opens for `request`:
+ * loads the form (`GET` plain JSON, `key` and `fill`), shows a loading
+ * state, then the form, or a message for a failed load (404, 403, 429,
+ * anything else) and nothing that could save. After a save it closes,
+ * shows the answer's `message` as a toast, then follows the answer's
+ * `redirect` (a `localHref`) or emits `refresh` for the place the command
+ * was. Closing without a save refreshes nothing.
+ */
+const props = defineProps<{
+  request?: ModalRequest
+}>()
+
+const emit = defineEmits<{
+  close: []
+  refresh: []
+}>()
+
+const { t, translator } = useXitekitI18n()
+const { options } = useXitekit()
+const toast = useToast()
+
+const open = ref(false)
+const load = shallowRef<ModalLoad | { state: 'loading' }>({ state: 'loading' })
+/** Bumped on every load, so a reloaded form starts from its new values. */
+const generation = ref(0)
+let controller: AbortController | undefined
+
+const form = computed<Form | undefined>(() => (load.value.state === 'ready' ? load.value.form : undefined))
+const title = computed(() => (form.value ? formTitle(form.value, translator.value) : undefined) ?? props.request?.title)
+const description = computed(() => form.value?.description)
+const dialogOptions = computed(() => (form.value ? modalOptions(form.value, props.request?.ref.mode) : props.request?.ref.mode === 'slideover' ? { mode: 'slideover' as const } : undefined))
+const failure = computed(() => {
+  switch (load.value.state) {
+    case 'not_found':
+      return t('ui.state.not_found')
+    case 'forbidden':
+      return t('ui.state.forbidden')
+    case 'throttled':
+      return load.value.message ?? t('ui.state.error')
+    case 'expired':
+    case 'error':
+      return t('ui.state.error')
+    default:
+      return undefined
+  }
+})
+
+async function fetchForm(request: ModalRequest): Promise<void> {
+  controller?.abort()
+  const current = new AbortController()
+  controller = current
+  load.value = { state: 'loading' }
+  try {
+    const result = await loadModalForm(request, current.signal)
+    if (controller !== current) {
+      return
+    }
+    if (result.state === 'expired') {
+      options.onSessionExpired(result.status)
+    }
+    generation.value += 1
+    load.value = result
+  } catch {
+    // Aborted: closed, or another load started.
+  }
+}
+
+watch(
+  () => props.request,
+  (request) => {
+    if (request === undefined) {
+      controller?.abort()
+      open.value = false
+      return
+    }
+    open.value = true
+    void fetchForm(request)
+  },
+  { immediate: true },
+)
+
+watch(open, (value) => {
+  if (!value && props.request !== undefined) {
+    controller?.abort()
+    emit('close')
+  }
+})
+
+onScopeDispose(() => controller?.abort())
+
+function saved(outcome: Extract<SaveOutcome, { type: 'saved' }>): void {
+  open.value = false
+  if (outcome.message) {
+    toast.add({ title: outcome.message, color: 'success' })
+  }
+  const redirect = outcome.redirect === undefined ? undefined : safeRedirect(outcome.redirect)
+  if (redirect !== undefined) {
+    router.visit(redirect)
+    return
+  }
+  emit('refresh')
+}
+
+function reload(): void {
+  if (props.request !== undefined) {
+    void fetchForm(props.request)
+  }
+}
+</script>
+
+<template>
+  <XitekitDialog
+    v-model:open="open"
+    :options="dialogOptions"
+    :title="title"
+    :description="description"
+  >
+    <div
+      v-if="load.state === 'loading'"
+      class="py-6 text-center text-sm text-muted"
+      data-xk="modal-loading"
+    >
+      {{ t('ui.state.loading') }}
+    </div>
+    <div
+      v-else-if="failure !== undefined"
+      class="space-y-4"
+    >
+      <UAlert
+        color="error"
+        variant="subtle"
+        icon="i-lucide-triangle-alert"
+        :title="failure"
+        role="alert"
+        data-xk="modal-error"
+        :data-xk-state="load.state"
+      />
+      <div class="flex justify-end">
+        <UButton
+          color="neutral"
+          variant="ghost"
+          :label="t('ui.action.close')"
+          data-xk="modal-cancel"
+          @click="open = false"
+        />
+      </div>
+    </div>
+    <ModalForm
+      v-else-if="form"
+      :key="generation"
+      :form="form"
+      @saved="saved"
+      @cancel="open = false"
+      @reload="reload"
+    />
+  </XitekitDialog>
+</template>

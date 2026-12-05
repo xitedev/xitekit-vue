@@ -1,0 +1,293 @@
+// @vitest-environment happy-dom
+import { useToast } from '@nuxt/ui/composables/useToast'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { XitekitPage, createXitekit, type Detail, type Form, type SharedProps, type Table, type TableData } from '../src/index.ts'
+import { modalLoadTarget, modalOptions, readFormRef, readLoadedForm } from '../src/form/modal.ts'
+import { appShared, fixture, fixtureDir } from './helpers/fixtures.ts'
+import { installInertiaServer, type StubServer } from './helpers/inertia-server.ts'
+import { flush, mount, type Mounted } from './helpers/mount.ts'
+
+const app: SharedProps = { ...appShared<SharedProps>(), notify: [] }
+const ENDPOINT = '/_xk/table/admin.items'
+const FORM_ENDPOINT = '/_xk/form/admin.items.edit-form'
+
+let mounted: Mounted | undefined
+let server: StubServer | undefined
+
+afterEach(() => {
+  mounted?.unmount()
+  mounted = undefined
+  server?.restore()
+  server = undefined
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+  useToast().clear()
+})
+
+describe('modal commands: reading and URLs (D59)', () => {
+  it.each(fixtureDir('common/defs/formRef/valid'))('reads the valid formRef %s', (_path, ref) => {
+    expect(readFormRef(ref)).toBeDefined()
+  })
+
+  it.each(fixtureDir('common/defs/formRef/invalid'))('refuses the invalid formRef %s', (_path, ref) => {
+    expect(readFormRef(ref)).toBeUndefined()
+  })
+
+  it('loads from /_xk/form/{form} without an endpoint, and from the endpoint when it has one', () => {
+    expect(modalLoadTarget({ ref: { form: 'admin.items.edit-form' } })).toBe(FORM_ENDPOINT)
+    expect(modalLoadTarget({ ref: { form: 'x', endpoint: '/_xk/forms/items' }, key: 7 })).toBe('/_xk/forms/items?key=7')
+  })
+
+  it('sends the key encoded and fill in the D58 encoding, $q replaced by the search text', () => {
+    const target = modalLoadTarget({
+      ref: { form: 'f', fill: { name: '$q', active: true, archived: false, brand_id: 3, note: null } },
+      key: 'a b+c',
+      search: 'pump 5',
+    })
+    expect(target).toBe('/_xk/form/f?key=a%20b%2Bc&fill[name]=pump%205&fill[active]=1&fill[archived]=0&fill[brand_id]=3&fill[note]=')
+    expect(modalLoadTarget({ ref: { form: 'f', fill: { name: '$q' } } })).toBe('/_xk/form/f?fill[name]=')
+  })
+
+  it('builds no URL for a key outside the spec', () => {
+    expect(modalLoadTarget({ ref: { form: 'f' }, key: 2 ** 60 })).toBeUndefined()
+    expect(modalLoadTarget({ ref: { form: 'f' }, key: '' })).toBeUndefined()
+    expect(modalLoadTarget({ ref: { form: 'f' }, key: 'a/b' })).toBeUndefined()
+  })
+
+  it('accepts a loaded form only with a model exactly when a key was sent', () => {
+    const form = editForm(1)
+    expect(readLoadedForm(form, 1)).toBeDefined()
+    expect(readLoadedForm(form, '1')).toBeDefined()
+    expect(readLoadedForm(form, 2)).toBeUndefined()
+    expect(readLoadedForm(form, undefined)).toBeUndefined()
+    const create = { ...form, model: undefined }
+    expect(readLoadedForm(create, undefined)).toBeDefined()
+    expect(readLoadedForm(create, 1)).toBeUndefined()
+    expect(readLoadedForm({ kind: 'table', fields: [] }, undefined)).toBeUndefined()
+    expect(readLoadedForm({ ...form, fields: [{ type: 'text', name: 'a' }, { type: 'text', name: 'a' }] }, 1)).toBeUndefined()
+  })
+
+  it('applies formRef.mode over the form: page shows as a modal', () => {
+    const form = { ...editForm(1), modal: { mode: 'slideover' as const, maxWidth: 'xl' as const } }
+    expect(modalOptions(form, undefined)).toEqual({ mode: 'slideover', maxWidth: 'xl' })
+    expect(modalOptions(form, 'page')).toEqual({ mode: 'modal', maxWidth: 'xl' })
+    expect(modalOptions(form, 'modal').mode).toBe('modal')
+  })
+})
+
+function editForm(key: number | undefined, patch: Partial<Form> = {}): Form {
+  return {
+    $v: 1,
+    kind: 'form',
+    id: 'admin.items.edit-form',
+    mode: 'modal',
+    title: 'Edit item',
+    endpoint: '/_xk/form/admin.items',
+    ...(key === undefined ? {} : { model: { key, updatedAt: '2026-12-01T10:00:00Z' } }),
+    fields: [{ type: 'text', name: 'name', label: 'Name' }],
+    values: { name: 'Alpha' },
+    ...patch,
+  } as unknown as Form
+}
+
+function itemsTable(): Table {
+  return {
+    $v: 1,
+    kind: 'table',
+    id: 'admin.items',
+    title: 'Items',
+    endpoint: ENDPOINT,
+    columns: [
+      { type: 'text', name: 'name', title: 'Name' },
+      { type: 'actions', name: 'actions' },
+    ],
+    buttons: {
+      global: [{ key: 'create', scope: 'global', kind: 'modal', title: 'New item', modal: { form: 'admin.items.edit-form', fill: { name: '$q' } } }],
+      row: [{ key: 'edit', scope: 'row', kind: 'modal', title: 'Edit', modal: { form: 'admin.items.edit-form', endpoint: FORM_ENDPOINT } }],
+    },
+  } as unknown as Table
+}
+
+function itemsData(names: string[] = ['Alpha', 'Beta']): TableData {
+  return {
+    rows: names.map((name, index) => ({ key: index + 1, cells: { name: { v: name } }, buttons: ['edit'] })),
+    meta: { page: 1, perPage: 25, total: names.length, lastPage: 1, sort: '', search: { term: '', fields: {}, strict: false }, filters: {}, ignored: [] },
+  } as unknown as TableData
+}
+
+interface Call {
+  method: string
+  url: string
+  body?: unknown
+}
+
+/** Stubs `fetch` for the modal's own calls: `answer` gets each one. */
+function stubFetch(answer: (call: Call) => Response | Promise<Response>): Call[] {
+  const calls: Call[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string, init: RequestInit = {}) => {
+      const call: Call = { method: init.method ?? 'GET', url: String(input) }
+      if (typeof init.body === 'string') {
+        call.body = JSON.parse(init.body)
+      }
+      calls.push(call)
+      return answer(call)
+    }),
+  )
+  return calls
+}
+
+function json(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+}
+
+async function renderTable(): Promise<void> {
+  server = installInertiaServer()
+  server.route('GET', '/admin/items', () => ({ page: { component: 'Test', url: '/admin/items', props: { schema: itemsTable(), xk: app, data: itemsData(['Alpha 2', 'Beta']) } } }))
+  mounted = await mount(XitekitPage, { schema: itemsTable(), xk: app, errors: {}, data: itemsData() }, createXitekit(), '/admin/items')
+  await flush(5)
+}
+
+function root(): HTMLElement {
+  return mounted!.root
+}
+
+function rowButton(key: string, row = 0): HTMLButtonElement {
+  return root().querySelectorAll('[data-xk="row-commands"]')[row]!.querySelector<HTMLButtonElement>(`[data-xk-command="${key}"]`)!
+}
+
+function dialog(): HTMLElement | null {
+  return document.body.querySelector<HTMLElement>('[data-xk="dialog"], [data-xk="drawer"]')
+}
+
+function nameInput(): HTMLInputElement {
+  return dialog()!.querySelector<HTMLInputElement>('input[name="name"]')!
+}
+
+function toastTitles(): string[] {
+  return useToast().toasts.value.map((toast) => String(toast.title))
+}
+
+describe('modal commands on a page table (D59)', () => {
+  it('loads the row form, saves it with PUT and reloads only the data prop', async () => {
+    const calls = stubFetch((call) =>
+      call.method === 'GET' ? json(200, editForm(1)) : json(200, { status: 'updated', message: 'Item saved', model: { key: 1, label: 'Alpha 2', updatedAt: '2026-12-02T10:00:00Z' } }),
+    )
+    await renderTable()
+    rowButton('edit').click()
+    await flush(10)
+    expect(calls[0]).toEqual({ method: 'GET', url: `${FORM_ENDPOINT}?key=1` })
+    expect(dialog()?.textContent).toContain('Edit item')
+    expect(nameInput().value).toBe('Alpha')
+    // While the dialog is open, the table's commands wait.
+    expect(rowButton('edit', 1).disabled).toBe(true)
+    nameInput().value = 'Alpha 2'
+    nameInput().dispatchEvent(new Event('input'))
+    await flush(2)
+    dialog()!.querySelector<HTMLButtonElement>('[data-xk="submit"]')!.click()
+    await flush(15)
+    expect(calls[1]).toEqual({ method: 'PUT', url: '/_xk/form/admin.items/1', body: { values: { name: 'Alpha 2' }, updatedAt: '2026-12-01T10:00:00Z' } })
+    expect(toastTitles()).toContain('Item saved')
+    expect(dialog()).toBeNull()
+    const reload = server!.sent.at(-1)!
+    expect(reload.method.toUpperCase()).toBe('GET')
+    expect(reload.headers['X-Inertia-Partial-Data'] ?? reload.headers['x-inertia-partial-data']).toBe('data')
+    expect(root().textContent).toContain('Alpha 2')
+    expect(rowButton('edit', 1).disabled).toBe(false)
+  })
+
+  it('creates from the toolbar without a key, with the search text for $q', async () => {
+    const calls = stubFetch(() => json(200, editForm(undefined, { values: { name: '' } })))
+    await renderTable()
+    root().querySelector<HTMLButtonElement>('[data-xk="table-toolbar"] [data-xk-command="create"]')!.click()
+    await flush(10)
+    expect(calls[0]).toEqual({ method: 'GET', url: '/_xk/form/admin.items.edit-form?fill[name]=' })
+    expect(dialog()).not.toBeNull()
+  })
+
+  it('keeps the dialog open with the messages of a 422, and with a reload button on a 409', async () => {
+    let save = json(422, { message: 'Invalid', errors: { name: ['Name is taken.'] } })
+    const calls = stubFetch((call) => (call.method === 'GET' ? json(200, editForm(1)) : save))
+    await renderTable()
+    rowButton('edit').click()
+    await flush(10)
+    dialog()!.querySelector<HTMLButtonElement>('[data-xk="submit"]')!.click()
+    await flush(10)
+    expect(dialog()?.textContent).toContain('Name is taken.')
+    save = json(409, { conflict: true, message: 'Changed elsewhere' })
+    dialog()!.querySelector<HTMLButtonElement>('[data-xk="submit"]')!.click()
+    await flush(10)
+    expect(dialog()?.textContent).toContain('Changed elsewhere')
+    dialog()!.querySelector<HTMLButtonElement>('[data-xk="modal-reload"]')!.click()
+    await flush(10)
+    expect(calls.filter((call) => call.method === 'GET')).toHaveLength(2)
+    expect(server!.sent).toEqual([])
+  })
+
+  it.each([
+    [404, 'Not found'],
+    [403, 'You do not have access'],
+    [500, 'Something went wrong'],
+  ])('shows a failed load (%i) and no form', async (status, text) => {
+    stubFetch(() => new Response(null, { status }))
+    await renderTable()
+    rowButton('edit').click()
+    await flush(10)
+    expect(dialog()?.querySelector('[data-xk="modal-error"]')?.textContent).toContain(text)
+    expect(dialog()?.querySelector('[data-xk="submit"]')).toBeNull()
+  })
+
+  it('refuses a loaded form for another record', async () => {
+    stubFetch(() => json(200, editForm(2)))
+    await renderTable()
+    rowButton('edit').click()
+    await flush(10)
+    expect(dialog()?.querySelector('[data-xk="modal-error"]')).not.toBeNull()
+    expect(dialog()?.querySelector('input[name="name"]')).toBeNull()
+  })
+
+  it('follows a localHref redirect of the save answer and does not reload the table', async () => {
+    stubFetch((call) => (call.method === 'GET' ? json(200, editForm(1)) : json(200, { status: 'updated', redirect: '/admin/items/1' })))
+    await renderTable()
+    server!.route('GET', '/admin/items/1', () => ({ page: { component: 'Test', url: '/admin/items/1', props: { schema: itemsTable(), xk: app, data: itemsData() } } }))
+    rowButton('edit').click()
+    await flush(10)
+    dialog()!.querySelector<HTMLButtonElement>('[data-xk="submit"]')!.click()
+    await flush(15)
+    expect(server!.sent.map((request) => new URL(request.url, window.location.origin).pathname)).toEqual(['/admin/items/1'])
+  })
+
+  it('cancelling sends nothing and refreshes nothing', async () => {
+    const calls = stubFetch(() => json(200, editForm(1)))
+    await renderTable()
+    rowButton('edit').click()
+    await flush(10)
+    dialog()!.querySelector<HTMLButtonElement>('[data-xk="modal-cancel"]')!.click()
+    await flush(10)
+    expect(calls).toHaveLength(1)
+    expect(server!.sent).toEqual([])
+    expect(rowButton('edit').disabled).toBe(false)
+  })
+})
+
+describe('modal commands on a detail page (D59)', () => {
+  it('opens the form for model.key and reloads the whole page after a save', async () => {
+    const detail = fixture<Detail>('detail/valid/item.json')
+    detail.buttons = [{ key: 'edit', scope: 'global', kind: 'modal', title: 'Edit', modal: { form: 'admin.items.edit-form' } }] as never
+    const key = detail.model.key as number
+    const calls = stubFetch((call) => (call.method === 'GET' ? json(200, editForm(key)) : json(200, { status: 'updated' })))
+    server = installInertiaServer()
+    server.route('GET', '/admin/items/1', () => ({ page: { component: 'Test', url: '/admin/items/1', props: { schema: detail, xk: app } } }))
+    mounted = await mount(XitekitPage, { schema: detail, xk: app, errors: {} }, createXitekit(), '/admin/items/1')
+    await flush(5)
+    root().querySelector<HTMLButtonElement>('[data-xk="detail-commands"] [data-xk-command="edit"]')!.click()
+    await flush(10)
+    expect(calls.filter((call) => call.url.startsWith('/_xk/form/')).map((call) => call.url)).toEqual([`${FORM_ENDPOINT}?key=${encodeURIComponent(String(key))}`])
+    dialog()!.querySelector<HTMLButtonElement>('[data-xk="submit"]')!.click()
+    await flush(15)
+    const reload = server.sent.at(-1)!
+    expect(new URL(reload.url, window.location.origin).pathname).toBe('/admin/items/1')
+    expect(reload.headers['X-Inertia-Partial-Data'] ?? reload.headers['x-inertia-partial-data']).toBeUndefined()
+  })
+})

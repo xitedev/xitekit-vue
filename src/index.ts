@@ -145,7 +145,7 @@ export {
   rowCommands,
   tableCommands,
 } from './table/commands'
-export type { CommandConfirm, LinkCommand, RowCommand, TableCommand, TableCommands } from './table/commands'
+export type { ActionCommand, CommandConfirm, LinkCommand, ModalCommand, RowCommand, TableCommand, TableCommands } from './table/commands'
 export { useTableCommands } from './table/useTableCommands'
 export { IGNORED_REASONS, readIgnored } from './table/ignored'
 export type { IgnoredNotice, IgnoredReason } from './table/ignored'
@@ -175,7 +175,10 @@ export {
 } from './form/model'
 export type { AuthResponseBody, FieldLabelSource, SaveOutcome } from './form/model'
 export { useSchemaForm } from './form/useSchemaForm'
-export type { FormAlert } from './form/useSchemaForm'
+export type { FormAlert, SchemaFormOptions } from './form/useSchemaForm'
+export { default as XitekitModalCommandDialog } from './form/ModalCommandDialog.vue'
+export { loadModalForm, modalLoadTarget, modalOptions, readFormRef, readLoadedForm } from './form/modal'
+export type { FormRef, ModalLoad, ModalRequest } from './form/modal'
 export type { FieldComponentEmits, FieldComponentProps, FormSaveRequestBody } from './form/types'
 
 export {

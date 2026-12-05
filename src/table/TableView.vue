@@ -7,6 +7,7 @@ import UInput from '@nuxt/ui/components/Input.vue'
 import UPagination from '@nuxt/ui/components/Pagination.vue'
 import USelect from '@nuxt/ui/components/Select.vue'
 import UTable from '@nuxt/ui/components/Table.vue'
+import { router } from '@inertiajs/vue3'
 import { computed, h, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue'
 import { useXitekit, useXitekitI18n } from '../context'
 import { cellView, type CellLabels } from '../dashboard/cells'
@@ -18,6 +19,8 @@ import { isMasked } from '../security/masked'
 import type { Column, NormalizedErrors, Row, Table, TableData } from '../spec'
 import BulkFieldsDialog from './BulkFieldsDialog.vue'
 import CommandConfirm from './CommandConfirm.vue'
+import ModalCommandDialog from '../form/ModalCommandDialog.vue'
+import type { ModalRequest } from '../form/modal'
 import { globalCommands, rowCommands, tableCommands } from './commands'
 import { readIgnored } from './ignored'
 import { isNarrowed, type FilterInput, type TableControls, type TableQuery } from './query'
@@ -255,7 +258,33 @@ const SORT_ICONS = { asc: 'i-lucide-arrow-up-narrow-wide', desc: 'i-lucide-arrow
 const commands = computed(() => (props.noCommands ? { global: [], row: [] } : tableCommands(props.table)))
 const runner = useTableCommands({ transport: props.transport, onDone: () => emit('commanded') })
 /** An action of any table is on its way, or one of this table waits for its confirmation. */
-const busy = computed(() => runner.locked.value || runner.confirming.value !== undefined)
+const busy = computed(() => runner.locked.value || runner.confirming.value !== undefined || runner.opened.value !== undefined)
+/** The open modal command as a load request: the row key (none in the toolbar), and the search text for `$q`. */
+const modalRequest = computed<ModalRequest | undefined>(() => {
+  const item = runner.opened.value
+  if (item === undefined) {
+    return undefined
+  }
+  const request: ModalRequest = { ref: item.command.modal, search: props.query.search, title: item.command.title }
+  if (item.rowKey !== undefined) {
+    request.key = item.rowKey
+  }
+  return request
+})
+
+/**
+ * After a modal save without `redirect` (D59 §6): a page table reloads its
+ * `data` prop (filters, sort, page and search are in the URL); a widget
+ * hands it to its owner (a lazy widget loads its rows again, an embedded one
+ * reloads the page).
+ */
+function modalSaved(): void {
+  if ((props.transport ?? 'inertia') === 'inertia') {
+    router.reload({ only: ['data'] })
+  } else {
+    emit('commanded')
+  }
+}
 const toolbarCommands = computed(() => globalCommands(props.table.endpoint, commands.value.global))
 
 // ---- selection and bulk commands ------------------------------------------
@@ -685,7 +714,7 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
         >
           <!-- An action, or a link with confirm, is a button: nothing can open a confirmed link without the confirmation. -->
           <UButton
-            v-if="item.kind === 'action' || item.command.confirm"
+            v-if="item.kind !== 'link' || item.command.confirm"
             type="button"
             :label="item.command.title"
             :icon="item.command.icon"
@@ -841,6 +870,11 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
       :confirm="runner.confirming.value?.command.confirm"
       @confirm="runner.confirm"
       @cancel="runner.cancel"
+    />
+    <ModalCommandDialog
+      :request="modalRequest"
+      @close="runner.closeModal"
+      @refresh="modalSaved"
     />
     <BulkFieldsDialog
       v-if="selectionOn"

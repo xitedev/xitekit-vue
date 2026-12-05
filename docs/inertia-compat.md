@@ -10,10 +10,12 @@ This page lists what the check will cover, so a backend built on
 
 ## What the renderer expects today
 
-Spec: `xitekit-spec` 0.5.0-alpha.0 (`0ba3a22`), decisions D16–D57 in its
+Spec: `xitekit-spec` 0.5.0-alpha.2 (`11b4324`), decisions D16–D59 in its
 `docs/decisions.md`. What changed with 0.3.0-alpha.2 is listed in
-"Spec 0.3.0-alpha.2 (D35–D53)" below, and with 0.4.0-alpha.0 and
-0.5.0-alpha.0 in "Spec 0.4.0-alpha.0 and 0.5.0-alpha.0 (D54–D57)".
+"Spec 0.3.0-alpha.2 (D35–D53)" below, with 0.4.0-alpha.0 and
+0.5.0-alpha.0 in "Spec 0.4.0-alpha.0 and 0.5.0-alpha.0 (D54–D57)", and
+with 0.5.0-alpha.1 and 0.5.0-alpha.2 in "Spec 0.5.0-alpha.1 and
+0.5.0-alpha.2 (D58, D59)".
 
 | Topic | Expectation | Where |
 | --- | --- | --- |
@@ -446,8 +448,9 @@ table pages and dashboard table widgets (`src/table/commands.ts`,
   unique within a scope (D39): a row `archive` and a global `archive` are
   both shown; a repeated key within one scope keeps its first command.
   `confirm: ""` still asks (D43).
-  Not rendered: `kind: "modal"` (B03, deferred: no dead button), and bulk
-  commands here (`table.actions` belong to the selection, see
+  A `kind: "modal"` command opens its form in a dialog (D59, see "Spec
+  0.5.0-alpha.1 and 0.5.0-alpha.2" below). Not rendered here: bulk
+  commands (`table.actions` belong to the selection, see
   "Selection, bulk commands, reorder and reveal" below).
 - **Links.** A row `link` goes to the row's `links[key]`, else the command
   `href`; both must be a `localHref`. A row link that is present but
@@ -783,8 +786,8 @@ What the renderer does for the decisions of 0.3.0-alpha.2 that constrain it.
   Commands: `scope: "global"` `link` (a `localHref`) and `action` (confirm
   first, then `router.post(endpoint + "/buttons/" + key, {return})`, the
   303 lands back on the page). A refusal comes back in `props.errors`
-  under the command key and shows above the sections. `row`, `bulk` and
-  `modal` commands are not shown (the modal is deferred, as on tables).
+  under the command key and shows above the sections. `row` and `bulk`
+  commands are not shown; a `modal` command edits `model.key` (D59).
   Widgets use the dashboard grid and rules. Two items with the same `name`
   (the reveal column) or a missing `sections` list show `ui.state.error`
   and no value.
@@ -808,3 +811,34 @@ What the renderer does for the decisions of 0.3.0-alpha.2 that constrain it.
   (`Number.isSafeInteger` for numbers), so a row with an integer key above
   2^53−1 never gets a command, reveal or selection; table data with such a
   row shows the error state. String keys are sent back as strings.
+
+## Spec 0.5.0-alpha.1 and 0.5.0-alpha.2 (D58, D59)
+
+- **D58, dependency values.** An `async_select` with `dependsOn` sends
+  `values[<name>]=…` for each name (lists as `values[<name>][]=…`, booleans
+  `1`/`0`, `null` and absent empty, objects not sent), with literal
+  brackets, and drops options loaded for other values. The renderer
+  already sent this since VUE-5 (XIT-090).
+- **D59, modal commands.** A `kind: "modal"` command (table row or
+  toolbar, widget table, detail page) opens `ModalCommandDialog`:
+  - load: `GET {formRef.endpoint}`, or `/_xk/form/` +
+    `encodeURIComponent(form)` without one, plain JSON with
+    `X-Xitekit: 1`, `key` (row key, or `model.key` on a detail page; none
+    in a toolbar, which creates) and `fill[<name>]` in the D58 encoding
+    (`$q` is the table's search text). The answer must be a bare form with
+    unique input names (D28) and a `model` exactly when a key was sent
+    (with that key); anything else, 403, 404, 429 and 5xx show
+    `ui.state.*` in the dialog and no form. 401/419 call
+    `onSessionExpired`.
+  - presentation: `formRef.mode` overrides the form's `modal.mode`; `page`
+    shows as a modal.
+  - save: the form's JSON protocol (`POST {endpoint}` or `PUT
+    {endpoint}/{key}`, `saveRequest` with `updatedAt` from the loaded
+    `model`), never an Inertia visit. A 422 and a 409 keep the dialog
+    open (a 409 offers to load the form again); a 429 shows its message.
+  - after a save the dialog closes, `message` is a success toast, then a
+    `redirect` (a `localHref`) is visited, or the origin is refreshed: a
+    page table with `router.reload({only: ["data"]})`, a lazy widget with
+    a new `GET` of its rows, an embedded widget and a detail page with
+    `router.reload()`. Closing without a save refreshes nothing.
+  - while the dialog is open the table's other commands are disabled.

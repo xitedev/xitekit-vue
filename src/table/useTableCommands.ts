@@ -8,7 +8,7 @@ import { postJson } from '../http'
 import { normalizeErrors, type Toast } from '../spec'
 import { useCallFeedback } from './callFeedback'
 import { useCommandLock } from './commandLock'
-import { readButtonResponse, type ActionCommand, type LinkCommand, type RowCommand } from './commands'
+import { readButtonResponse, type ActionCommand, type LinkCommand, type ModalCommand, type RowCommand } from './commands'
 
 const TOAST_TYPES = new Set(['success', 'info', 'warning', 'error'])
 
@@ -47,6 +47,9 @@ function parseBody(data: unknown): unknown {
 export function commandId(item: RowCommand): string {
   if (item.kind === 'link') {
     return `link:${item.command.key}:${item.href}`
+  }
+  if (item.kind === 'modal') {
+    return item.rowKey === undefined ? `modal:${item.command.key}` : `modal:${typeof item.rowKey}:${String(item.rowKey)}:${item.command.key}`
   }
   return item.rowKey === undefined ? `global:${item.command.key}` : `${typeof item.rowKey}:${String(item.rowKey)}:${item.command.key}`
 }
@@ -90,6 +93,10 @@ export interface TableCommandsOptions {
  * disabled, so a second click, in this table or another widget, can neither
  * send it twice nor cancel it.
  *
+ * Modal commands (D59) open their dialog (`opened`), after the
+ * confirmation when they have one; the table's commands stay disabled
+ * until it closes.
+ *
  * Links with `confirm` (row or toolbar) also come here: the confirmation
  * first, then `router.visit(href)`, or `window.open(href, '_blank',
  * 'noopener,noreferrer')` for `target: "_blank"`; cancelling goes nowhere.
@@ -122,6 +129,8 @@ export function useTableCommands(settings: TableCommandsOptions = {}) {
   const locked = computed(() => lock.current.value !== undefined)
   /** The command waiting for its confirmation, if any. */
   const confirming = shallowRef<RowCommand>()
+  /** The modal command whose dialog is open, if any (D59). */
+  const opened = shallowRef<ModalCommand>()
 
   function fail(title: string, messages: string[] = []): void {
     const description = messages.filter((message) => message !== '').slice(0, 3).join(' ')
@@ -296,7 +305,7 @@ export function useTableCommands(settings: TableCommandsOptions = {}) {
    * link and is ignored here.
    */
   function activate(item: RowCommand): void {
-    if (locked.value || confirming.value !== undefined) {
+    if (locked.value || confirming.value !== undefined || opened.value !== undefined) {
       return
     }
     if (item.command.confirm !== undefined) {
@@ -305,6 +314,8 @@ export function useTableCommands(settings: TableCommandsOptions = {}) {
     }
     if (item.kind === 'action') {
       send(item)
+    } else if (item.kind === 'modal') {
+      opened.value = item
     }
   }
 
@@ -314,9 +325,16 @@ export function useTableCommands(settings: TableCommandsOptions = {}) {
     confirming.value = undefined
     if (item?.kind === 'action') {
       send(item)
+    } else if (item?.kind === 'modal') {
+      opened.value = item
     } else if (item) {
       navigate(item)
     }
+  }
+
+  /** The modal command's dialog closed (saved or not). */
+  function closeModal(): void {
+    opened.value = undefined
   }
 
   /** The dialog was closed without confirming: nothing is sent. */
@@ -324,5 +342,5 @@ export function useTableCommands(settings: TableCommandsOptions = {}) {
     confirming.value = undefined
   }
 
-  return { running, locked, confirming, activate, confirm, cancel }
+  return { running, locked, confirming, opened, activate, confirm, cancel, closeModal }
 }

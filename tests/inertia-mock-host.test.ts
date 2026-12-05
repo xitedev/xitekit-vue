@@ -26,6 +26,7 @@ import {
   handleWidget,
   handleDetail,
   handleDependent,
+  handleModalForm,
   handleNotifications,
   resetNotifications,
   DEPENDENT_FORM_PATH,
@@ -337,6 +338,18 @@ describe('inertia mock host', () => {
     expect(handleNotifications('POST', '/_xk/notifications/read-all')?.status).toBe(204)
     expect(page(1).unreadCount).toBe(0)
     resetNotifications()
+  })
+
+  it('loads and saves the edit modal of /table/full (D59)', () => {
+    const form = JSON.parse(handleModalForm('GET', '/_xk/form/admin.items.edit-form?key=2', undefined)!.body!)
+    expect(form).toMatchObject({ kind: 'form', endpoint: '/_xk/form/admin.items', model: { key: 2 }, values: { name: expect.any(String) } })
+    const before = form.values.name as string
+    expect(handleModalForm('GET', '/_xk/form/admin.items.edit-form?key=999', undefined)!.status).toBe(404)
+    expect(handleModalForm('PUT', '/_xk/form/admin.items/2', { values: { name: ' ' } })!.status).toBe(422)
+    expect(JSON.parse(handleModalForm('PUT', '/_xk/form/admin.items/2', { values: { name: 'Renamed' } })!.body!)).toMatchObject({ status: 'updated', model: { key: 2 } })
+    expect(JSON.parse(handleModalForm('GET', '/_xk/form/admin.items.edit-form?key=2', undefined)!.body!).values.name).toBe('Renamed')
+    handleModalForm('PUT', '/_xk/form/admin.items/2', { values: { name: before } })
+    expect(handleModalForm('POST', '/_xk/form/admin.items/2', { values: {} })).toBeUndefined()
   })
 
   it('requires X-Xitekit: 1 on plain requests under /_xk/, not on Inertia visits (D24)', () => {
