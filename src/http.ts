@@ -97,3 +97,55 @@ export async function getJson(target: string, options: GetJsonOptions = {}): Pro
     return { status: response.status, body: undefined, json: false }
   }
 }
+
+export type PostJsonOptions = GetJsonOptions
+
+/**
+ * A plain-JSON `POST` the renderer makes itself (selection, bulk runs,
+ * reorder, reveal): same-origin with credentials, the headers of
+ * `xitekitHeaders` plus `Content-Type: application/json`, no redirect
+ * followed. `target` must already be checked by the caller. The body is
+ * parsed for 2xx, 422 and 429 answers (the run handle, the reveal value,
+ * the validation messages, the throttle `{message}`). Returns `"network"`
+ * when no answer arrived; throws only when `signal` aborts.
+ */
+export async function postJson(target: string, body: unknown, options: PostJsonOptions = {}): Promise<JsonAnswer | 'network'> {
+  const request = options.fetch ?? fetch
+  let response: Response
+  try {
+    response = await request(target, {
+      method: 'POST',
+      credentials: 'same-origin',
+      redirect: 'error',
+      headers: xitekitHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(body),
+      signal: options.signal,
+    })
+  } catch (error) {
+    if (options.signal?.aborted) {
+      throw error
+    }
+    return 'network'
+  }
+  const readable = (response.status >= 200 && response.status < 300) || response.status === 422 || response.status === 429
+  if (!readable) {
+    return { status: response.status, body: undefined, json: false }
+  }
+  let text: string
+  try {
+    text = await response.text()
+  } catch (error) {
+    if (options.signal?.aborted) {
+      throw error
+    }
+    return { status: response.status, body: undefined, json: false }
+  }
+  if (text === '') {
+    return { status: response.status, body: undefined, json: false }
+  }
+  try {
+    return { status: response.status, body: JSON.parse(text) as unknown, json: true }
+  } catch {
+    return { status: response.status, body: undefined, json: false }
+  }
+}

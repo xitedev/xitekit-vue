@@ -203,6 +203,11 @@ function change(next: TableQuery): void {
   send(target, next)
 }
 
+/** Rows changed on the server (a bulk run, a reorder, "show selected only"): load them again. */
+function refresh(): void {
+  router.reload({ only: ['data'] })
+}
+
 function retry(): void {
   if (lastSent !== undefined) {
     send(lastSent.target, lastSent.query)
@@ -270,7 +275,10 @@ const state = computed(() => (!table.value || !tableData.value ? 'error' : loadi
           :loading="loading"
           :messages="messages"
           :pending="pending !== undefined"
+          selection
+          reorder
           @change="change"
+          @refresh="refresh"
         />
       </UCard>
     </template>

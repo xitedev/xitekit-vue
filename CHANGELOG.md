@@ -4,6 +4,11 @@
 
 ### Added
 
+- VUE-2, table selection and bulk commands (§3, §8.3.1): on `selectable` tables (pages, and dashboard widgets with `features.selection`), a checkbox column with a page checkbox, and a selection toolbar (count, "select all matching rows", "show selected only", "clear selection"); every change is `POST {endpoint}/selection` and the state shown is the server's (`meta.selection` after each reload). Bulk commands (`table.actions`) with their confirmation and `fields` (a dialog rendered by the field registry), `POST {endpoint}/actions/{key}` with the selection's locked `state`, and a poll of `GET {endpoint}/actions/runs/{runId}` about every second until finished (capped, stopped on unmount), then the rows reload.
+- VUE-2, reorder (D34) on `sortableRows` table pages: move up / move down buttons and native drag and drop, `POST {endpoint}/reorder` (`{op: "up"|"down", key}`, `{op: "order", keys}`), optimistic and rolled back on failure, rows reloaded after every call; enabled only in the default order.
+- VUE-2, reveal (§6a.5) of masked cells of `revealable` columns: `POST {endpoint}/reveal` `{key, column}`, the value shown only after a valid `{value}` answer, hidden on demand and when the rows change.
+- `postJson` (plain-JSON `POST` with the D24 headers, no redirect followed) and the pure readers and targets of `src/table/protocol.ts`; renderer dictionary keys `ui.table.move_up`, `ui.table.move_down` (`en`, `uk`, `ru`).
+- Mock host: selection (`meta.selection`, "show selected only"), two synthetic bulk commands on `/table/full` with runs that report progress, reveal of its `phone` column, and `/mock/table-reorder`, a `sortableRows` table; every 13th row answers 403 to reveal and reorder.
 - `docs/backlog.md`: planned work after the 0.3.0-alpha.1 pin, as self-sufficient briefs (D35+ repin, deferred table features, remaining fields, browser E2E).
 
 ### Fixed

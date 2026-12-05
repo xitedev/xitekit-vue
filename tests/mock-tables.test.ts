@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
   PAGE_COMPONENT,
   TABLE_WITHOUT_ERRORS_PATH,
+  REORDER_TABLE_PATH,
   buildPageObject,
   findTable,
   handleTableButton,
@@ -49,17 +50,21 @@ function names(result: Data): string[] {
 
 describe('mock table pages', () => {
   it('serves the table fixtures and the page table with synthetic rows that the renderer accepts', () => {
-    expect(tableRoutes().map((route) => route.path)).toEqual(['/page/table', '/table/full', '/table/minimal', TABLE_WITHOUT_ERRORS_PATH])
+    expect(tableRoutes().map((route) => route.path)).toEqual(['/page/table', '/table/full', '/table/minimal', TABLE_WITHOUT_ERRORS_PATH, REORDER_TABLE_PATH])
     for (const route of tableRoutes()) {
       const page = buildPageObject(route.path)!
       expect(page.component).toBe(PAGE_COMPONENT)
       const expected = route.fixture === 'page/valid/table.json' ? readFixture<{ props: { schema: unknown } }>('page/valid/table.json').props.schema : readFixture(route.fixture)
       if (route.path === '/table/full') {
-        // The fixture plus the synthetic row link command `open`.
-        const { buttons, ...rest } = page.props.schema as { buttons: { global: unknown[]; row: unknown[] } }
+        // The fixture plus the synthetic row link command `open` and two synthetic bulk commands.
+        const { buttons, actions, ...rest } = page.props.schema as { buttons: { global: unknown[]; row: unknown[] }; actions: { key: string }[] }
         const fixtureButtons = (expected as { buttons: { global: unknown[]; row: unknown[] } }).buttons
-        expect(rest).toEqual(Object.fromEntries(Object.entries(expected as object).filter(([key]) => key !== 'buttons')))
+        expect(rest).toEqual(Object.fromEntries(Object.entries(expected as object).filter(([key]) => key !== 'buttons' && key !== 'actions')))
         expect(buttons).toEqual({ global: fixtureButtons.global, row: [{ key: 'open', scope: 'row', kind: 'link', title: 'Open', icon: 'i-lucide-search' }, ...fixtureButtons.row] })
+        expect(actions.slice(0, -2)).toEqual((expected as { actions: unknown[] }).actions)
+        expect(actions.slice(-2).map((action) => action.key)).toEqual(['tag', 'archive-selected'])
+      } else if (route.path === REORDER_TABLE_PATH) {
+        expect(page.props.schema).toMatchObject({ id: 'mock.reorder', endpoint: '/_xk/table/mock.reorder', sortableRows: true, sort: { default: 'position' } })
       } else {
         expect(page.props.schema).toEqual(expected)
       }

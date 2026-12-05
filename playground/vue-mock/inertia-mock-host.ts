@@ -11,10 +11,12 @@ import {
   interactiveWidgetTable,
   orderItems,
   pageItems,
+  positionItems,
   tagItems,
   type MockTable,
   type TableFeatureGates,
 } from './mock-tables'
+import { handleTableExtras, selectionView, withSelectionMeta } from './mock-bulk'
 
 /**
  * Mock Inertia host for the playground. Pages come from the spec fixtures
@@ -191,6 +193,9 @@ export const XITEKIT_PAGE_DIR = 'page/valid'
 /** A table page whose partial reloads leave `errors` out (D33, the absent case). */
 export const TABLE_WITHOUT_ERRORS_PATH = '/mock/table-without-errors'
 
+/** A synthetic `sortableRows` table (reorder, D34). */
+export const REORDER_TABLE_PATH = '/mock/table-reorder'
+
 /** Synthetic dashboard of the playground: one lazy widget per failure state. */
 export const STATES_PATH = '/mock/dashboard-states'
 
@@ -294,10 +299,42 @@ export function tableRoutes(): MockTable[] {
   const page = readFixture<{ props: { schema: JsonObject } }>('page/valid/table.json')
   return [
     { path: '/page/table', fixture: 'page/valid/table.json', schema: page.props.schema, items: pageItems() },
-    { path: '/table/full', fixture: 'table/valid/full.json', schema: withOpenLink(readFixture('table/valid/full.json')), items: fullItems(), options: { brand_id: BRANDS } },
+    { path: '/table/full', fixture: 'table/valid/full.json', schema: withBulkCommands(withOpenLink(readFixture('table/valid/full.json'))), items: fullItems(), options: { brand_id: BRANDS } },
     { path: '/table/minimal', fixture: 'table/valid/minimal.json', schema: readFixture('table/valid/minimal.json'), items: tagItems() },
     { path: TABLE_WITHOUT_ERRORS_PATH, fixture: 'page/valid/table.json', schema: page.props.schema, items: pageItems(), partialErrors: false },
+    { path: REORDER_TABLE_PATH, fixture: 'table/valid/minimal.json', schema: reorderTable(readFixture('table/valid/minimal.json')), items: positionItems() },
   ]
+}
+
+/**
+ * The full table fixture plus two synthetic bulk commands the renderer can
+ * run today: `tag` (a required text field) and `archive-selected` (with a
+ * confirmation). The fixture's `publish` asks a `datetime` field.
+ */
+function withBulkCommands(schema: JsonObject): JsonObject {
+  const actions = Array.isArray(schema.actions) ? schema.actions : []
+  return {
+    ...schema,
+    actions: [
+      ...actions,
+      { key: 'tag', scope: 'bulk', kind: 'action', title: 'Tag', icon: 'i-lucide-tag', fields: [{ type: 'text', name: 'label', label: 'Label', required: true }] },
+      { key: 'archive-selected', scope: 'bulk', kind: 'action', title: 'Archive', color: 'error', confirm: { title: 'Archive the selected items?', message: 'Demo only: nothing changes.', danger: true } },
+    ],
+  }
+}
+
+/** The minimal table fixture as a `sortableRows` table with a drag handle, ordered by `position`. */
+function reorderTable(schema: JsonObject): JsonObject {
+  return {
+    ...schema,
+    id: 'mock.reorder',
+    title: 'Reorder',
+    endpoint: '/_xk/table/mock.reorder',
+    columns: [{ type: 'drag_handle', name: 'handle' }, ...(schema.columns as JsonObject[])],
+    sort: { default: 'position', allowed: ['position'] },
+    pagination: { perPage: 10 },
+    sortableRows: true,
+  }
 }
 
 /**
@@ -314,6 +351,11 @@ function withOpenLink(schema: JsonObject): JsonObject {
 
 const tables = tableRoutes()
 
+/** The table pages this host serves (their rows and in-memory state are the ones requests see). */
+export function hostTables(): readonly MockTable[] {
+  return tables
+}
+
 export function findTable(url: string): MockTable | undefined {
   const path = pathOf(url)
   return tables.find((table) => table.path === path)
@@ -325,17 +367,17 @@ export function findTable(url: string): MockTable | undefined {
  * `props.errors`, one string per key (D23).
  */
 export function tablePageProps(table: MockTable, url: string, locale: string, flash: MockFlash = {}): JsonObject {
-  const answer = answerTable(table, url)
+  const answer = answerTable(selectionView(table), url)
   const xk =
     table.path === '/page/table'
       ? (readFixture<{ props: { xk: JsonObject } }>('page/valid/table.json').props.xk)
       : withNotify(sharedProps('app', locale), flash.notify)
   if (answer.status === 422) {
-    const first = answerTable(table, pathOf(url))
+    const first = answerTable(selectionView(table), pathOf(url))
     const errors = Object.fromEntries(Object.entries(answer.body.errors).map(([key, messages]) => [key, messages.join(' ')]))
-    return { schema: table.schema, xk, errors, data: first.status === 200 ? first.data : { rows: [], meta: {} } }
+    return { schema: table.schema, xk, errors, data: first.status === 200 ? withSelectionMeta(table, first.data) : { rows: [], meta: {} } }
   }
-  return { schema: table.schema, xk, errors: flash.errors ?? {}, data: answer.data }
+  return { schema: table.schema, xk, errors: flash.errors ?? {}, data: withSelectionMeta(table, answer.data) }
 }
 
 /**
@@ -355,14 +397,14 @@ export function handleTableVisit(
   if (!table) {
     return undefined
   }
-  const answer = answerTable(table, url)
+  const answer = answerTable(selectionView(table), url)
   if (answer.status === 422) {
     return json(422, answer.body)
   }
   const only = typeof headers['x-inertia-partial-data'] === 'string' ? headers['x-inertia-partial-data'].split(',') : []
   const partial = headers['x-inertia-partial-component'] === PAGE_COMPONENT && only.length > 0
   const errors = table.partialErrors === false ? {} : { errors: flash.errors ?? {} }
-  const props = partial ? { ...(only.includes('data') ? { data: answer.data } : {}), ...errors } : tablePageProps(table, url, locale, flash)
+  const props = partial ? { ...(only.includes('data') ? { data: withSelectionMeta(table, answer.data) } : {}), ...errors } : tablePageProps(table, url, locale, flash)
   return {
     status: 200,
     headers: { 'Content-Type': 'application/json', 'X-Inertia': 'true', Vary: 'X-Inertia' },
@@ -417,6 +459,15 @@ export function handleTableButton(
     return json(200, { redirect: table.path, notify: [toast] })
   }
   return undefined
+}
+
+/** Selection, bulk runs, reorder and reveal of the table pages (`mock-bulk.ts`). */
+function tableExtras(method: string, url: string, body: unknown): MockResponse | undefined {
+  const answer = handleTableExtras(tables, method, pathOf(url), body)
+  if (answer === undefined) {
+    return undefined
+  }
+  return answer.body === undefined ? { status: answer.status } : json(answer.status, answer.body)
 }
 
 /** `GET {endpoint}/options/{name}` of the async filters of the table pages. */
@@ -980,6 +1031,7 @@ export function mockHostMiddleware(html: HtmlSource) {
                 : (handleWidget(method, url) ??
                   handleTableOptions(method, url) ??
                   handleTableButton(method, url, body, req.headers) ??
+                  tableExtras(method, url, body) ??
                   handleSave(method, url, body, locale, protocol))
           send(res, response ?? json(404, { message: 'Not Found' }))
         })
