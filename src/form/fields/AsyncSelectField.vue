@@ -53,6 +53,8 @@ for (const option of readFieldOptions(props.field.selected)) {
 
 const loaded = ref<Option[]>()
 const hasMore = ref(false)
+/** Why the last "Load more" failed (escaped text); the loaded options stay. */
+const moreFailed = ref<string>()
 const cursor = ref<string>()
 const loading = ref(false)
 const failed = ref(false)
@@ -72,6 +74,7 @@ function resetOptions(): void {
   loaded.value = undefined
   hasMore.value = false
   cursor.value = undefined
+  moreFailed.value = undefined
 }
 
 // Options loaded for other dependency values are stale: the next open loads afresh.
@@ -135,12 +138,21 @@ async function load(more = false): Promise<void> {
     throttled.value = result.state === 'throttled' ? { message: result.message, notBefore: result.notBefore } : undefined
     if (result.state === 'ready') {
       failed.value = false
+      moreFailed.value = undefined
       for (const option of result.items) {
         labels[optionKey(option.value)] = option
       }
       loaded.value = more ? [...(loaded.value ?? []), ...result.items] : result.items
       hasMore.value = result.hasMore && result.cursor !== undefined
       cursor.value = result.cursor
+      return
+    }
+    if (more) {
+      // A failed next page keeps what is loaded and its cursor: "Load more" can try again.
+      moreFailed.value = result.state === 'throttled' ? (result.message ?? t('ui.state.error')) : t('ui.state.error')
+      if (result.state === 'expired') {
+        plugin.onSessionExpired(result.status)
+      }
       return
     }
     failed.value = true
@@ -165,6 +177,12 @@ function onOpen(open: boolean): void {
 }
 
 function onSearchTerm(next: string): void {
+  if (next !== term.value) {
+    // The cursor belongs to the previous search: never send it with this one.
+    hasMore.value = false
+    cursor.value = undefined
+    moreFailed.value = undefined
+  }
   term.value = next
   // The menu clears its search when it closes; `create` fills `$q` from the last real search.
   if (next.trim() !== '') {
@@ -298,14 +316,24 @@ onBeforeUnmount(() => {
           {{ failed ? (throttled?.message ?? t('ui.state.error')) : t('ui.form.no_options') }}
         </template>
         <template
-          v-if="hasMore && !loading"
+          v-if="hasMore"
           #content-bottom
         >
+          <p
+            v-if="moreFailed"
+            class="px-2 pt-1 text-xs text-error"
+            role="status"
+            data-xk="async-select-more-error"
+          >
+            {{ moreFailed }}
+          </p>
           <UButton
             color="neutral"
             variant="ghost"
             size="sm"
             block
+            :loading="loading"
+            :disabled="loading"
             data-xk="async-select-more"
             @click="load(true)"
           >
