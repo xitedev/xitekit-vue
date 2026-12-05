@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { MOTION, useMotion } from '../motion'
 import InlineText from '../components/InlineText.vue'
 import UFormField from '@nuxt/ui/components/FormField.vue'
 import { computed } from 'vue'
@@ -37,6 +38,7 @@ const error = computed(() => {
   }
   return messages.length > 0 ? messages.join(' ') : undefined
 })
+const motion = useMotion()
 </script>
 
 <template>
@@ -47,6 +49,7 @@ const error = computed(() => {
     :required="field.required"
     :error="error"
     :class="field.class"
+    :ui="{ error: motion(MOTION.rise) }"
     :data-xk-field="field.name"
   >
     <template

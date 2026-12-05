@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Motion for base interactions (XIT-140)
+
+#### Added
+
+- Short CSS enter animations: rows a reload adds to a table (by record key; nothing animates on first render or a full page change), dimmed rows while a table reloads, changed stat values, field errors and form alerts. They honour `prefers-reduced-motion`; `createXitekit({ motion: false })` turns them off, together with the auth form entrance and the theme knob spring.
+
 ### Icons by default, offline (XIT-143)
 
 #### Added

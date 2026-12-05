@@ -52,6 +52,13 @@ export interface XitekitOptions {
   theme?: XitekitTheme
   /** The brand panel of the auth pages: logo, tagline, description, image or a component. */
   auth?: XitekitAuthOptions
+  /**
+   * Short CSS enter animations: new table rows, changed stat values, form
+   * errors, the auth form and the theme switch knob. On by default; always
+   * off under `prefers-reduced-motion`. `false` turns them off; Nuxt UI's own
+   * transitions (modals, slideovers, toasts, menus) are not affected.
+   */
+  motion?: boolean
 }
 
 export interface Xitekit extends XitekitContext {
@@ -86,6 +93,7 @@ export function createXitekit(options: XitekitOptions = {}): Xitekit {
     onSessionExpired: options.onSessionExpired ?? (() => router.reload()),
     liveValidation: options.liveValidation === true,
     auth: Object.freeze({ ...options.auth }),
+    motion: options.motion !== false,
   })
   const context: XitekitContext = { registry, options: resolved }
 

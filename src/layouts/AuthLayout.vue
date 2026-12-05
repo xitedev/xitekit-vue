@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { MOTION, useMotion } from '../motion'
 import UMain from '@nuxt/ui/components/Main.vue'
 import { computed } from 'vue'
 import { useXitekit, usePageContext } from '../context'
@@ -32,6 +33,7 @@ const formBrand = computed(() => (logo.value ? { title: '', ...brand.value, logo
 const panelLogo = computed(() => safeHref(auth.value.panelLogo))
 const image = computed(() => safeHref(auth.value.image))
 const year = new Date().getFullYear()
+const motion = useMotion()
 </script>
 
 <template>
@@ -59,7 +61,7 @@ const year = new Date().getFullYear()
         <!-- CSS @starting-style, not <Transition appear>: a hydrated
              server-rendered form must not blink out and fade in again. -->
         <div
-          class="w-full max-w-sm space-y-6 transition duration-500 ease-out starting:translate-y-3 starting:opacity-0 motion-reduce:transition-none"
+          :class="['w-full max-w-sm space-y-6', motion(MOTION.enter)]"
           data-xk="auth-content"
         >
           <slot />

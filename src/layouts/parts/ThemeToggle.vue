@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useMotion } from '../../motion'
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { useXitekitI18n } from '../../context'
 import { useDarkMode } from '../colorMode'
@@ -21,6 +22,7 @@ const sizes = computed(() =>
     ? { track: 'h-9 w-[4.5rem]', knob: 'size-7', shift: 'translate-x-9', icon: 'size-4' }
     : { track: 'h-7 w-14', knob: 'size-5', shift: 'translate-x-7', icon: 'size-3.5' },
 )
+const motion = useMotion()
 </script>
 
 <template>
@@ -56,7 +58,7 @@ const sizes = computed(() =>
       :class="[
         'pointer-events-none relative z-10 flex items-center justify-center rounded-full bg-default text-highlighted ring-1 ring-default',
         'shadow-[0_1px_2px_rgb(0_0_0/0.15),0_4px_10px_-2px_rgb(0_0_0/0.25)]',
-        ready ? 'transition-transform duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)] motion-reduce:transition-none' : '',
+        ready ? motion('transition-transform duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)] motion-reduce:transition-none') : undefined,
         sizes.knob,
         dark ? sizes.shift : 'translate-x-0',
         dark === undefined ? 'opacity-0' : 'opacity-100',

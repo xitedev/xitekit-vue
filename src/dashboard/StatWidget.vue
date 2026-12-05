@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { MOTION, useMotion } from '../motion'
 import UBadge from '@nuxt/ui/components/Badge.vue'
 import UButton from '@nuxt/ui/components/Button.vue'
 import ULink from '@nuxt/ui/components/Link.vue'
@@ -131,6 +132,9 @@ const icon = computed(() =>
 )
 const ARROWS = { up: 'i-lucide-arrow-up-right', down: 'i-lucide-arrow-down-right', flat: undefined } as const
 const STATE_KEYS = { forbidden: 'ui.state.forbidden', not_found: 'ui.state.not_found', error: 'ui.state.error' } as const
+const motion = useMotion()
+// A changed value remounts, so it rises in instead of switching in place.
+const statKey = computed(() => (display.value ? JSON.stringify(display.value) : ''))
 </script>
 
 <template>
@@ -178,7 +182,8 @@ const STATE_KEYS = { forbidden: 'ui.state.forbidden', not_found: 'ui.state.not_f
       </div>
       <div
         v-else-if="display"
-        class="flex flex-wrap items-center gap-2"
+        :key="statKey"
+        :class="['flex flex-wrap items-center gap-2', motion(MOTION.rise)]"
       >
         <UBadge
           v-if="display.kind === 'badge'"
