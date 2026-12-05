@@ -260,12 +260,19 @@ const runner = useTableCommands({ transport: props.transport, onDone: () => emit
 /** An action of any table is on its way, or one of this table waits for its confirmation. */
 const busy = computed(() => runner.locked.value || runner.confirming.value !== undefined || runner.opened.value !== undefined)
 /** The open modal command as a load request: the row key (none in the toolbar), and the search text for `$q`. */
+// The search text as it was when the command was clicked: rows reloading under the dialog do not reload the form.
+const openedSearch = ref('')
+watch(runner.opened, (item) => {
+  if (item !== undefined) {
+    openedSearch.value = props.query.search
+  }
+}, { flush: 'sync' })
 const modalRequest = computed<ModalRequest | undefined>(() => {
   const item = runner.opened.value
   if (item === undefined) {
     return undefined
   }
-  const request: ModalRequest = { ref: item.command.modal, search: props.query.search, title: item.command.title }
+  const request: ModalRequest = { ref: item.command.modal, search: openedSearch.value, title: item.command.title }
   if (item.rowKey !== undefined) {
     request.key = item.rowKey
   }

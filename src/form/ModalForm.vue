@@ -27,6 +27,11 @@ const schema = toRef(props, 'form')
 const noErrors = ref<Record<string, string | string[]>>()
 const state = useSchemaForm(schema, noErrors, { onSaved: (outcome) => emit('saved', outcome) })
 const canSave = computed(() => props.form.can?.save !== false)
+// The values as loaded: the dialog asks before closing a changed form (`confirmDirtyClose`).
+const loaded = JSON.stringify(state.values)
+const dirty = computed(() => JSON.stringify(state.values) !== loaded)
+
+defineExpose({ dirty, processing: state.processing })
 </script>
 
 <template>
@@ -58,6 +63,7 @@ const canSave = computed(() => props.form.can?.save !== false)
         color="neutral"
         variant="ghost"
         :label="t('ui.action.cancel')"
+        :disabled="state.processing.value"
         data-xk="modal-cancel"
         @click="emit('cancel')"
       />

@@ -48,6 +48,11 @@ describe('modal commands: reading and URLs (D59)', () => {
     expect(modalLoadTarget({ ref: { form: 'f', fill: { name: '$q' } } })).toBe('/_xk/form/f?fill[name]=')
   })
 
+  it('drops a formRef whose fill number has no D58 wire form', () => {
+    expect(readFormRef({ form: 'f', fill: { qty: 3 } })).toBeDefined()
+    expect(readFormRef({ form: 'f', fill: { qty: 1.5 } })).toBeUndefined()
+  })
+
   it('builds no URL for a key outside the spec', () => {
     expect(modalLoadTarget({ ref: { form: 'f' }, key: 2 ** 60 })).toBeUndefined()
     expect(modalLoadTarget({ ref: { form: 'f' }, key: '' })).toBeUndefined()
@@ -65,6 +70,7 @@ describe('modal commands: reading and URLs (D59)', () => {
     expect(readLoadedForm(create, 1)).toBeUndefined()
     expect(readLoadedForm({ kind: 'table', fields: [] }, undefined)).toBeUndefined()
     expect(readLoadedForm({ ...form, fields: [{ type: 'text', name: 'a' }, { type: 'text', name: 'a' }] }, 1)).toBeUndefined()
+    expect(readLoadedForm({ ...form, preset: 'profile.edit' }, 1)).toBeUndefined()
   })
 
   it('applies formRef.mode over the form: page shows as a modal', () => {
@@ -267,6 +273,74 @@ describe('modal commands on a page table (D59)', () => {
     await flush(10)
     expect(calls).toHaveLength(1)
     expect(server!.sent).toEqual([])
+    expect(rowButton('edit').disabled).toBe(false)
+  })
+})
+
+describe('modal commands: closing (D59)', () => {
+  function cancel(): void {
+    dialog()!.querySelector<HTMLButtonElement>('[data-xk="modal-cancel"]')!.click()
+  }
+
+  it('does not close while the save is on its way, and refreshes after it', async () => {
+    let answer: (response: Response) => void = () => {}
+    stubFetch((call) => (call.method === 'GET' ? json(200, editForm(1)) : new Promise<Response>((resolve) => (answer = resolve))))
+    await renderTable()
+    rowButton('edit').click()
+    await flush(10)
+    dialog()!.querySelector<HTMLButtonElement>('[data-xk="submit"]')!.click()
+    await flush(3)
+    expect(dialog()!.querySelector<HTMLButtonElement>('[data-xk="modal-cancel"]')!.disabled).toBe(true)
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flush(3)
+    expect(dialog()).not.toBeNull()
+    answer(json(200, { status: 'updated', message: 'Item saved' }))
+    await flush(15)
+    expect(dialog()).toBeNull()
+    expect(toastTitles()).toContain('Item saved')
+    expect(server!.sent).toHaveLength(1)
+  })
+
+  it('keeps the typed values when the rows reload under the dialog', async () => {
+    const calls = stubFetch(() => json(200, editForm(1)))
+    await renderTable()
+    rowButton('edit').click()
+    await flush(10)
+    nameInput().value = 'Typed'
+    nameInput().dispatchEvent(new Event('input'))
+    const { router } = await import('@inertiajs/vue3')
+    router.reload({ only: ['data'] })
+    await flush(15)
+    expect(calls).toHaveLength(1)
+    expect(nameInput().value).toBe('Typed')
+  })
+
+  it('asks before discarding a changed form with confirmDirtyClose, and closes a clean one at once', async () => {
+    stubFetch(() => json(200, editForm(1, { modal: { confirmDirtyClose: true } } as never)))
+    await renderTable()
+    rowButton('edit').click()
+    await flush(10)
+    cancel()
+    await flush(5)
+    expect(dialog()).toBeNull()
+
+    rowButton('edit').click()
+    await flush(10)
+    nameInput().value = 'Changed'
+    nameInput().dispatchEvent(new Event('input'))
+    await flush(2)
+    cancel()
+    await flush(5)
+    const confirm = document.body.querySelector<HTMLButtonElement>('[data-xk="command-confirm-cancel"]')
+    expect(document.body.textContent).toContain('You have unsaved changes')
+    confirm!.click()
+    await flush(5)
+    expect(nameInput().value).toBe('Changed')
+    cancel()
+    await flush(5)
+    document.body.querySelector<HTMLButtonElement>('[data-xk="command-confirm-ok"]')!.click()
+    await flush(10)
+    expect(document.body.querySelector('input[name="name"]')).toBeNull()
     expect(rowButton('edit').disabled).toBe(false)
   })
 })

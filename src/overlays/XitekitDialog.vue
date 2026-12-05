@@ -8,8 +8,9 @@ import { dialogComponent, dialogContentGuards, dialogWidthClass, drawerDirection
 /**
  * Modal or drawer for a spec `ModalOptions` block (§8.7): `mode: slideover`
  * opens a UDrawer on `side`, anything else a UModal. `maxWidth`,
- * `closeOnEscape` and `closeOnClickAway` are applied; `destroyOnClose`,
- * `skipPrevious` and `confirmDirtyClose` belong to the modal stack (later).
+ * `closeOnEscape` and `closeOnClickAway` are applied; `destroyOnClose` and
+ * `skipPrevious` belong to the modal stack (later); `confirmDirtyClose` is
+ * applied by the modal command dialog (`ModalCommandDialog`).
  */
 const props = defineProps<{
   options?: ModalOptions

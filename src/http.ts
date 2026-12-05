@@ -152,7 +152,7 @@ export async function getJson(target: string, options: GetJsonOptions = {}): Pro
 
 export interface PostJsonOptions extends GetJsonOptions {
   /** `POST` by default; a modal form saves an existing record with `PUT` (or its `submit.method`, D59). */
-  method?: 'POST' | 'PUT' | 'PATCH'
+  method?: 'POST' | 'PUT'
 }
 
 /**

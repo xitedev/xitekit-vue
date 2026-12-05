@@ -10,6 +10,7 @@ import { safeRedirect } from '../security/href'
 import type { Form } from '../spec'
 import { loadModalForm, modalOptions, type ModalLoad, type ModalRequest } from './modal'
 import { formTitle, type SaveOutcome } from './model'
+import CommandConfirm from '../table/CommandConfirm.vue'
 import ModalForm from './ModalForm.vue'
 
 /**
@@ -19,7 +20,9 @@ import ModalForm from './ModalForm.vue'
  * anything else) and nothing that could save. After a save it closes,
  * shows the answer's `message` as a toast, then follows the answer's
  * `redirect` (a `localHref`) or emits `refresh` for the place the command
- * was. Closing without a save refreshes nothing.
+ * was. Closing without a save refreshes nothing. While a save is on its
+ * way the dialog does not close; a changed form with `confirmDirtyClose`
+ * asks first (`ui.state.unsaved_changes`).
  */
 const props = defineProps<{
   request?: ModalRequest
@@ -35,6 +38,10 @@ const { options } = useXitekit()
 const toast = useToast()
 
 const open = ref(false)
+const body = ref<{ dirty: boolean; processing: boolean } | null>(null)
+/** The "discard changes?" confirmation of `confirmDirtyClose` is showing. */
+const askingClose = ref(false)
+const discardConfirm = computed(() => (askingClose.value ? { message: t('ui.state.unsaved_changes'), danger: true } : undefined))
 const load = shallowRef<ModalLoad | { state: 'loading' }>({ state: 'loading' })
 /** Bumped on every load, so a reloaded form starts from its new values. */
 const generation = ref(0)
@@ -80,30 +87,63 @@ async function fetchForm(request: ModalRequest): Promise<void> {
   }
 }
 
+/** The next close is a save or a confirmed discard: no question asked. */
+let discarding = false
+
+function stopLoad(): void {
+  controller?.abort()
+  controller = undefined
+}
+
+// A new request object for the same command (a host that rebuilds props) is not a new load.
 watch(
-  () => props.request,
-  (request) => {
-    if (request === undefined) {
-      controller?.abort()
+  () => (props.request === undefined ? undefined : JSON.stringify([props.request.ref, props.request.key ?? null, props.request.search ?? null])),
+  (identity) => {
+    askingClose.value = false
+    if (identity === undefined || props.request === undefined) {
+      stopLoad()
       open.value = false
       return
     }
     open.value = true
-    void fetchForm(request)
+    void fetchForm(props.request)
   },
   { immediate: true },
 )
 
+// Every way of closing (cancel, Escape, a click outside, the close button) comes here.
 watch(open, (value) => {
-  if (!value && props.request !== undefined) {
-    controller?.abort()
-    emit('close')
+  if (value || props.request === undefined) {
+    return
   }
+  if (!discarding) {
+    // A save on its way finishes in the dialog: its toast, redirect or refresh must not be lost.
+    if (body.value?.processing === true) {
+      open.value = true
+      return
+    }
+    if (form.value?.modal?.confirmDirtyClose === true && body.value?.dirty === true) {
+      open.value = true
+      askingClose.value = true
+      return
+    }
+  }
+  discarding = false
+  stopLoad()
+  emit('close')
 })
 
-onScopeDispose(() => controller?.abort())
+function discard(): void {
+  askingClose.value = false
+  discarding = true
+  open.value = false
+}
+
+onScopeDispose(stopLoad)
 
 function saved(outcome: Extract<SaveOutcome, { type: 'saved' }>): void {
+  // Saved: nothing is left to discard, and the dialog may close while `processing` still reads true.
+  discarding = true
   open.value = false
   if (outcome.message) {
     toast.add({ title: outcome.message, color: 'success' })
@@ -162,6 +202,7 @@ function reload(): void {
     </div>
     <ModalForm
       v-else-if="form"
+      ref="body"
       :key="generation"
       :form="form"
       @saved="saved"
@@ -169,4 +210,9 @@ function reload(): void {
       @reload="reload"
     />
   </XitekitDialog>
+  <CommandConfirm
+    :confirm="discardConfirm"
+    @confirm="discard"
+    @cancel="askingClose = false"
+  />
 </template>

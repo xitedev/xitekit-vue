@@ -63,7 +63,8 @@ export function readFormRef(value: unknown): FormRef | undefined {
     }
     const fill: Record<string, string | number | boolean | null> = {}
     for (const [name, entry] of Object.entries(value.fill)) {
-      const scalar = entry === null || typeof entry === 'string' || typeof entry === 'boolean' || (typeof entry === 'number' && Number.isFinite(entry))
+      // A number other than a safe integer has no D58 wire form: the command is dropped rather than sent without it.
+      const scalar = entry === null || typeof entry === 'string' || typeof entry === 'boolean' || (typeof entry === 'number' && Number.isSafeInteger(entry))
       if (name.length > 128 || !NAME.test(name) || !scalar) {
         return undefined
       }
@@ -92,9 +93,13 @@ export function modalLoadTarget(request: Pick<ModalRequest, 'ref' | 'key' | 'sea
   return withQuery(base, pairs)
 }
 
-/** A loaded form that can be rendered: a well-formed form, input names unique (D28), `model` exactly when a key was sent. */
+/**
+ * A loaded form that can be rendered: a well-formed form without a `preset`
+ * (auth and profile pages are page forms, never a modal), input names unique
+ * (D28), `model` exactly when a key was sent.
+ */
 export function readLoadedForm(body: unknown, key: string | number | undefined): Form | undefined {
-  if (!isFormSchema(body) || !hasWellFormedFields(body) || duplicateInputNames(body).length > 0) {
+  if (!isFormSchema(body) || (body as { preset?: unknown }).preset !== undefined || !hasWellFormedFields(body) || duplicateInputNames(body).length > 0) {
     return undefined
   }
   const model = (body as { model?: { key?: unknown } }).model
