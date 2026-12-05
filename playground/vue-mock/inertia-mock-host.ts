@@ -1089,6 +1089,11 @@ function successTarget(route: MockRoute): string {
  * - auth presets: 200 with the auth `response` fixture (redirect);
  * - other forms: 200 with a `saveResponse` fixture.
  */
+/** The page a shared save URL redirects back to. */
+const SAVE_OWNERS: Record<string, string> = {
+  '/_xk/form/admin.items.edit-form/12': '/form/with-model',
+}
+
 export function handleSave(
   method: string,
   url: string,
@@ -1098,7 +1103,7 @@ export function handleSave(
   now: number = Date.now(),
 ): MockResponse | undefined {
   const path = pathOf(url)
-  const route = routes.find((entry) => {
+  const matches = routes.filter((entry) => {
     const endpoint = entry.schema.endpoint
     if (typeof endpoint !== 'string') {
       return false
@@ -1107,6 +1112,10 @@ export function handleSave(
     const target = model?.key !== undefined ? `${endpoint}/${encodeURIComponent(String(model.key))}` : endpoint
     return target === path
   })
+  // Several fixtures save to the same URL (`model-version*` reuse the record
+  // of `with-model`); the save answers for the page that owns it.
+  const owner = SAVE_OWNERS[path]
+  const route = matches.find((entry) => entry.path === owner) ?? matches[0]
   if (!route || (method !== 'POST' && method !== 'PUT')) {
     return undefined
   }

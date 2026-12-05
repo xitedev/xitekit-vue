@@ -23,7 +23,10 @@ import { isAuthPreset, isFormSchema, schemaValue } from '../spec'
  *   decision: the preset wins, fails safe). Development builds of the host
  *   warn about such a payload with one `console.warn`;
  * - otherwise `shared.xk.layout.kind` (`app`, `guest` or `auth`);
- * - without a layout in shared props -> `guest` (open question 9).
+ * - without a layout in shared props, or with an unknown `kind` -> `guest`
+ *   (D65), never `app` inferred from `user`, `menu` or the page kind. The
+ *   layout follows the `xk` of the last full visit: a partial reload has no
+ *   `xk`, and Inertia keeps the one it had.
  */
 export function pickLayout(schema: PageSchema | undefined, shared: SharedProps | undefined): LayoutName {
   const kind = shared?.layout?.kind

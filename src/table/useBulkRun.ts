@@ -23,8 +23,9 @@ export const RUN_POLL_LIMIT = 600
  *
  * The start call holds the app's command lock (`commandLock.ts`), like a
  * row action; polling does not, but this table runs one bulk command at a
- * time. A 422 answer is handed back to the caller (the fields dialog shows
- * it); other failures show an error toast.
+ * time. A 422 answer of a command with fields is handed back to the caller
+ * (the fields dialog shows it); other failures, and a 422 of a command
+ * without fields, show an error toast.
  */
 export function useBulkRun(options: { endpoint: () => unknown; onEnd: () => void }) {
   const { t } = useXitekitI18n()
@@ -126,6 +127,14 @@ export function useBulkRun(options: { endpoint: () => unknown; onEnd: () => void
         const errors = normalizeErrors(answer.body)
         if (Object.values(errors).some((list) => list.length > 0)) {
           running.value = undefined
+          if (command.fields.length === 0) {
+            // No dialog to show it in: a refusal under the command key (a
+            // stale `state` token, D66) is an error toast with its message.
+            failAnswer(answer)
+            // The rows and `meta.selection` come again, with a new `state`.
+            options.onEnd()
+            return undefined
+          }
           return errors
         }
       }

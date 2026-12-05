@@ -58,6 +58,15 @@ describe('pickLayout', () => {
     expect(pickLayout(fixture('dashboard/valid/overview.json'), full)).toBe('app')
     expect(pickLayout(undefined, { ...guest, layout: { kind: 'other' } as unknown as Layout })).toBe('guest')
   })
+
+  it('renders a page without layout in guest, never inferring app from user, menu or kind (D65)', () => {
+    const signedIn = fixture<SharedProps>('shared-props/valid/user-without-layout.json')
+    for (const path of ['dashboard/valid/overview.json', 'form/valid/create.json', 'auth/valid/profile-password.json']) {
+      expect(pickLayout(fixture(path), signedIn)).toBe('guest')
+      expect(pickLayout(fixture(path), { ...full, layout: undefined })).toBe('guest')
+    }
+    expect(pickLayout(fixture('auth/valid/login.json'), signedIn)).toBe('auth')
+  })
 })
 
 describe('layoutFlags', () => {

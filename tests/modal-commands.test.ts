@@ -63,6 +63,12 @@ describe('modal commands: reading and URLs (D59)', () => {
     const form = editForm(1)
     expect(readLoadedForm(form, 1)).toBeDefined()
     expect(readLoadedForm(form, '1')).toBeDefined()
+    for (const path of ['form/invalid/model-version-bad-char.json', 'form/invalid/model-version-empty.json', 'form/invalid/model-version-too-long.json']) {
+      const invalid = fixture<Form>(path)
+      expect(readLoadedForm({ ...invalid, mode: 'modal' }, invalid.model!.key), path).toBeUndefined()
+    }
+    const valid = fixture<Form>('form/valid/model-version.json')
+    expect(readLoadedForm({ ...valid, mode: 'modal' }, valid.model!.key)).toBeDefined()
     expect(readLoadedForm(form, 2)).toBeUndefined()
     expect(readLoadedForm(form, undefined)).toBeUndefined()
     const create = { ...form, model: undefined }
@@ -80,6 +86,8 @@ describe('modal commands: reading and URLs (D59)', () => {
     expect(modalOptions(form, 'modal').mode).toBe('modal')
   })
 })
+
+const LOCKED_STATE = 'locked-form-state-0123456789'
 
 function editForm(key: number | undefined, patch: Partial<Form> = {}): Form {
   return {
@@ -229,6 +237,61 @@ describe('modal commands on a page table (D59)', () => {
     await flush(10)
     expect(calls.filter((call) => call.method === 'GET')).toHaveLength(2)
     expect(server!.sent).toEqual([])
+  })
+
+  it.each([
+    ['a field', { name: ['Name is taken.'] }],
+    ['a hidden field', { secret: ['Expired.'] }],
+    ['a nested key of a field', { name: ['x'], 'name.0': ['Bad item.'] }],
+  ])('offers no reload for a 422 on %s (D66)', async (_name, errors) => {
+    const form = editForm(1, { fields: [{ type: 'text', name: 'name', label: 'Name' }, { type: 'text', name: 'secret', label: 'Secret', visible: false }] } as never)
+    stubFetch((call) => (call.method === 'GET' ? json(200, form) : json(422, { message: 'Invalid', errors })))
+    await renderTable()
+    rowButton('edit').click()
+    await flush(10)
+    dialog()!.querySelector<HTMLButtonElement>('[data-xk="submit"]')!.click()
+    await flush(10)
+    expect(dialog()).not.toBeNull()
+    expect(dialog()?.querySelector('[data-xk="modal-reload"]')).toBeNull()
+  })
+
+  it('sends model.version with the save and never the lock of a 409 (D67)', async () => {
+    const calls = stubFetch((call) =>
+      call.method === 'GET' ? json(200, editForm(1, { model: { key: 1, updatedAt: '2026-12-01T10:00:00Z', version: 'r1' } } as never)) : json(409, { conflict: true, version: 'r3' }),
+    )
+    await renderTable()
+    rowButton('edit').click()
+    await flush(10)
+    dialog()!.querySelector<HTMLButtonElement>('[data-xk="submit"]')!.click()
+    await flush(10)
+    expect(dialog()?.querySelector('[data-xk="modal-reload"]')).not.toBeNull()
+    dialog()!.querySelector<HTMLButtonElement>('[data-xk="submit"]')!.click()
+    await flush(10)
+    const puts = calls.filter((call) => call.method === 'PUT')
+    expect(puts.map((call) => call.body)).toEqual([
+      { values: { name: 'Alpha' }, updatedAt: '2026-12-01T10:00:00Z', version: 'r1' },
+      { values: { name: 'Alpha' }, updatedAt: '2026-12-01T10:00:00Z', version: 'r1' },
+    ])
+  })
+
+  it('keeps the dialog open with a reload button when a 422 names no field, as a stale locked token (D66)', async () => {
+    const calls = stubFetch((call) =>
+      call.method === 'GET'
+        ? json(200, editForm(1, { locked: { token: LOCKED_STATE } } as never))
+        : json(422, { message: 'The form is out of date.', errors: { locked: ['Reload the page.'] } }),
+    )
+    await renderTable()
+    rowButton('edit').click()
+    await flush(10)
+    dialog()!.querySelector<HTMLButtonElement>('[data-xk="submit"]')!.click()
+    await flush(10)
+    expect(calls.find((call) => call.method === 'PUT')!.body).toMatchObject({ locked: { token: LOCKED_STATE } })
+    expect(dialog()?.textContent).toContain('Reload the page.')
+    expect(dialog()?.querySelector('[data-xk="form-alert"]')?.textContent).toContain('Reload the page.')
+    dialog()!.querySelector<HTMLButtonElement>('[data-xk="modal-reload"]')!.click()
+    await flush(10)
+    expect(calls.filter((call) => call.method === 'GET')).toHaveLength(2)
+    expect(calls.filter((call) => call.method === 'PUT')).toHaveLength(1)
   })
 
   it.each([

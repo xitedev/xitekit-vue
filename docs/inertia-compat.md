@@ -905,3 +905,33 @@ What the renderer does for the decisions of 0.3.0-alpha.2 that constrain it.
   over 60 code points, a control character or line break) is invalid: an
   embedded stat shows no delta, as for any invalid delta, and a lazy answer
   with one shows the widget's error state, as for any invalid answer.
+
+## Spec 0.5.0-alpha.8 to 0.5.0-alpha.10 (D65, D66, D67)
+
+- **D65, layout without `shared.xk.layout`.** A page renders in `guest`,
+  an `auth.*` preset form in `auth`; a layout with an unknown `kind`
+  counts as absent. `app` is never inferred from `user`, `menu` or the page
+  kind. The layout follows the `xk` of the last full visit: a partial
+  reload carries no `xk`, and Inertia keeps the one the page had.
+- **D66, locked state tokens.** `state` (selection, bulk run) and `locked`
+  (form) are opaque: the latest one received is sent back unchanged, only to
+  that table's or form's own endpoints, and lives only in component state
+  and the Inertia page object (never storage, cookies, URLs or logs). A
+  refused request is never resent without the token or with an older one.
+  A bulk run refused with `422` under the command key shows its message:
+  in the fields dialog for a command with fields, else as an error toast,
+  and the rows are loaded again so `meta.selection` brings a new `state`.
+  A modal save refused with `422` under a key that is no field's (not a
+  field name, `name.*` or `name_confirmation`, shown or hidden) keeps the
+  modal open with the message in the form alert and a reload button, as
+  for a `409`; a page form shows it in the form alert (the 303 of D20).
+  `expiresAt` is not acted on.
+- **D67, `model.version`.** A form whose `model` has `version` sends it
+  unchanged in the save request next to `updatedAt`; after a `200` the
+  `version` (and `updatedAt`) of `saveResponse.model` is sent with the next
+  save; when that answer brings no `version`, the form does not save again
+  (the conflict warning asks for a reload). A `409` never feeds its lock
+  into a retry: a modal offers a reload of the form, and the lock of the
+  conflict answer is ignored. A `saveResponse.model.version` that breaks
+  `lockVersion` makes the answer invalid (not saved); a loaded modal form
+  with one is not shown, and a page form with one never saves.

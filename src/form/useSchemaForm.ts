@@ -6,7 +6,7 @@ import { safeRedirect } from '../security/href'
 import { postJson, throttleMessage } from '../http'
 import { normalizeErrors, schemaIdentity, type Field, type Form, type NormalizedErrors } from '../spec'
 import { useCallFeedback } from '../table/callFeedback'
-import { initialValues, interpretSaveResponse, saveRequest, saveTarget, sensitiveNames, type SaveOutcome } from './model'
+import { initialValues, interpretSaveResponse, saveRequest, saveTarget, sensitiveNames, isFieldlessErrorKey, isLockVersion, type SaveLock, type SaveOutcome } from './model'
 import { hasDependents, patchedFields, readResolveResponse, resolveRequest, resolveTarget } from './resolve'
 
 export interface FormAlert {
@@ -22,7 +22,7 @@ export interface FormAlert {
  * - values start from `schema.values` (plus empty confirmation values);
  * - errors come from the Inertia `errors` prop, or from a 422 body
  *   (`validation-error.schema.json`) when the endpoint answers with JSON;
- * - save sends `{values, updatedAt?, locked?}` with `router.visit`;
+ * - save sends `{values, updatedAt?, version?, locked?}` with `router.visit`;
  * - values are re-initialised when the schema identity (kind, id, model key)
  *   changes;
  * - password values (and their confirmations) are cleared after every answer
@@ -69,15 +69,20 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
   const errors = ref<NormalizedErrors>(normalizeErrors(inertiaErrors.value))
   const processing = ref(false)
   const alert = ref<FormAlert>()
-  // Lock token from the last JSON `saveResponse.model.updatedAt`: the next PUT
-  // must carry it, not the (older) `schema.model.updatedAt` the page came with.
-  const updatedAt = ref<string>()
+  // Lock tokens from the last JSON `saveResponse.model` (`updatedAt`, and the
+  // D67 `version`): the next PUT must carry them, not the (older) ones of
+  // `schema.model` the page came with.
+  const lock = ref<SaveLock>({})
+  // D67: the record has a `version`, and a save answer brought none: the
+  // lock is unknown, so the next save waits for a reload of the form.
+  const staleLock = ref(false)
 
-  // New page props bring their own lock token.
+  // New page props bring their own lock tokens.
   watch(
-    () => schema.value.model?.updatedAt,
+    () => `${schema.value.model?.updatedAt ?? ''}\n${schema.value.model?.version ?? ''}`,
     () => {
-      updatedAt.value = undefined
+      lock.value = {}
+      staleLock.value = false
     },
   )
 
@@ -95,9 +100,14 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
       replaceValues(initialValues(schema.value))
       errors.value = normalizeErrors(inertiaErrors.value)
       alert.value = undefined
-      updatedAt.value = undefined
+      lock.value = {}
+      staleLock.value = false
     },
   )
+
+  function hasFieldlessErrors(bag: NormalizedErrors): boolean {
+    return Object.entries(bag).some(([key, list]) => list.length > 0 && isFieldlessErrorKey(view.value, key))
+  }
 
   function replaceValues(next: Record<string, unknown>): void {
     for (const key of Object.keys(values)) {
@@ -242,6 +252,11 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
       case 'invalid':
         errors.value = outcome.errors
         alert.value = outcome.message ? { color: 'error', title: outcome.message } : undefined
+        // D66: a modal save refused under a key that is no field's (a stale
+        // `locked` token) stays open and offers a reload, as for a 409.
+        if (settings.onSaved !== undefined && hasFieldlessErrors(outcome.errors)) {
+          alert.value = { color: 'error', title: outcome.message ?? t('ui.state.error'), reload: true }
+        }
         return
       case 'conflict':
         alert.value = { color: 'warning', title: outcome.message ?? t('ui.state.conflict'), reload: settings.onSaved !== undefined || undefined }
@@ -255,8 +270,12 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
       case 'saved': {
         // Errors of an earlier attempt no longer apply to the saved values.
         errors.value = {}
-        if (outcome.updatedAt) {
-          updatedAt.value = outcome.updatedAt
+        if (outcome.version !== undefined) {
+          lock.value = { updatedAt: outcome.updatedAt, version: outcome.version }
+        } else if (lock.value.version !== undefined || schema.value.model?.version !== undefined) {
+          staleLock.value = true
+        } else if (outcome.updatedAt) {
+          lock.value = { updatedAt: outcome.updatedAt }
         }
         if (settings.onSaved) {
           settings.onSaved(outcome)
@@ -291,7 +310,7 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
   async function submitJson(method: 'post' | 'put', url: string): Promise<void> {
     processing.value = true
     try {
-      const answer = await postJson(url, saveRequest(view.value, values, updatedAt.value), { method: method === 'put' ? 'PUT' : 'POST' })
+      const answer = await postJson(url, saveRequest(view.value, values, lock.value), { method: method === 'put' ? 'PUT' : 'POST' })
       if (answer === 'network') {
         clearSensitive()
         alert.value = { color: 'error', title: t('ui.state.error'), description: t('ui.action.retry') }
@@ -324,9 +343,14 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
     // URL actually sent, after the model key is appended (D25): `endpoint: "/"`
     // plus key `evil.example` would be `//evil.example`.
     const { method, url } = saveTarget(form)
-    if (url === undefined) {
+    const version = form.model?.version
+    if (url === undefined || (version !== undefined && !isLockVersion(version))) {
       clearSensitive()
       alert.value = { color: 'error', title: t('ui.state.error') }
+      return
+    }
+    if (staleLock.value) {
+      alert.value = { color: 'warning', title: t('ui.state.conflict'), reload: settings.onSaved !== undefined || undefined }
       return
     }
     alert.value = undefined
@@ -336,7 +360,7 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
     }
     router.visit(url, {
       method,
-      data: saveRequest(form, values, updatedAt.value) as never,
+      data: saveRequest(form, values, lock.value) as never,
       preserveScroll: true,
       // Keep component state only when the answer carries validation errors
       // (the user fixes the typed values). A successful save that redirects

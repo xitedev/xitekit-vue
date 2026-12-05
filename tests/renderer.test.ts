@@ -739,6 +739,35 @@ describe('JSON fallback answers', () => {
     expect(calls[1]?.data).toMatchObject({ updatedAt: updated.model.updatedAt })
     expect(page.root.querySelector('[data-xk="form-alert"]')).toBeNull()
   })
+
+  it('sends model.version (D67), then the version of the saveResponse with the next PUT', async () => {
+    const schema = { ...fixture<Form>('form/valid/model-version.json'), mode: 'page' } as Form
+    const updated = fixture<{ model: { updatedAt: string; version: string } }>('form/defs/saveResponse/valid/updated-with-version.json')
+    const { calls, send } = await submitAnswering(schema, [{ status: 200, data: JSON.stringify(updated) }])
+    await send()
+    await send()
+    expect(calls).toHaveLength(2)
+    expect(calls[0]?.data).toMatchObject({ updatedAt: schema.model?.updatedAt, version: schema.model?.version })
+    expect(calls[1]?.data).toMatchObject({ updatedAt: updated.model.updatedAt, version: updated.model.version })
+  })
+
+  it('does not save again with a stale lock when the answer brings no new version (D67)', async () => {
+    const schema = { ...fixture<Form>('form/valid/model-version.json'), mode: 'page' } as Form
+    const updated = fixture('form/defs/saveResponse/valid/updated.json')
+    const { page, calls, send } = await submitAnswering(schema, [{ status: 200, data: JSON.stringify(updated) }])
+    await send()
+    await send()
+    expect(calls).toHaveLength(1)
+    expect(page.root.querySelector('[data-xk="form-alert"]')?.textContent).toContain(dictionary('en')['ui.state.conflict'])
+  })
+
+  it.each(['form/invalid/model-version-bad-char.json', 'form/invalid/model-version-empty.json'])('never saves %s without its lock (D67)', async (path) => {
+    const schema = { ...fixture<Form>(path), mode: 'page' } as Form
+    const { page, calls, send } = await submitAnswering(schema, [])
+    await send()
+    expect(calls).toHaveLength(0)
+    expect(page.root.querySelector('[data-xk="form-alert"]')).not.toBeNull()
+  })
 })
 
 describe('password inputs after a failed save', () => {

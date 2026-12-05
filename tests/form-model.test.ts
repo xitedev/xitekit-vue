@@ -56,6 +56,21 @@ describe('save requests', () => {
     expect(body.values).toEqual(form.values)
   })
 
+  it('echoes model.version unchanged next to updatedAt, and a newer lock over the model (D67)', () => {
+    const withVersion = fixture<Form>('form/valid/model-version.json')
+    const body = saveRequest(withVersion, initialValues(withVersion))
+    expect(body.version).toBe(withVersion.model!.version)
+    expect(body.updatedAt).toBe(withVersion.model!.updatedAt)
+    const only = fixture<Form>('form/valid/model-version-only.json')
+    expect(saveRequest(only, initialValues(only))).toMatchObject({ version: only.model!.version })
+    expect(saveRequest(only, initialValues(only))).not.toHaveProperty('updatedAt')
+    expect(saveRequest(withVersion, initialValues(withVersion), { updatedAt: '2026-12-05T00:00:00Z', version: 'r44' })).toMatchObject({
+      updatedAt: '2026-12-05T00:00:00Z',
+      version: 'r44',
+    })
+    expect(saveRequest(fixture<Form>('form/valid/with-model.json'), {})).not.toHaveProperty('version')
+  })
+
   it('leaves out hidden, readonly and masked fields', () => {
     const form: Form = {
       ...fixture<Form>('form/valid/without-model.json'),
@@ -166,10 +181,19 @@ describe('save responses', () => {
     ['an extra property', 201, { status: 'created', id: 13 }],
     ['an extra model property', 200, { status: 'updated', model: { key: 1, label: 'A', name: 'A' } }],
     ['a bad updatedAt', 200, { status: 'updated', model: { key: 1, label: 'A', updatedAt: 'yesterday' } }],
+    ['an empty version', 200, { status: 'updated', model: { key: 1, label: 'A', version: '' } }],
+    ['a version with a space', 200, { status: 'updated', model: { key: 1, label: 'A', version: 'r 1' } }],
+    ['a numeric version', 200, { status: 'updated', model: { key: 1, label: 'A', version: 7 } }],
     ['an auth response on a form without a preset', 200, { redirect: '/admin' }],
     ['a JSON array', 200, [{ status: 'updated' }]],
   ])('treats a 2xx with %s as a failure', (_name, status, body) => {
     expect(interpretSaveResponse(status, body)).toEqual({ type: 'failed', status })
+  })
+
+  it('reads the new version of a saveResponse (D67)', () => {
+    const answer = fixture<{ model: { updatedAt: string; version: string } }>('form/defs/saveResponse/valid/updated-with-version.json')
+    expect(interpretSaveResponse(200, answer)).toEqual({ type: 'saved', updatedAt: answer.model.updatedAt, version: answer.model.version })
+    expect(interpretSaveResponse(409, fixture('form/defs/conflictResponse/valid/with-version.json'))).toMatchObject({ type: 'conflict' })
   })
 
   it('reads conflicts and failures', () => {

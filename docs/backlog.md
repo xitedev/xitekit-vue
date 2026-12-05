@@ -8,8 +8,8 @@ Related repositories: [xitekit-spec](https://github.com/xitedev/xitekit-spec), [
 
 | Pin | Value |
 | --- | --- |
-| Last code merge | `03cfc01` — `[XIT-113]` (#20) |
-| Pinned spec | `0.5.0-alpha.7` at `5ef95ebd45f738b2c57c37f772e6d91b1515132f` (`spec.lock`, D35–D64) |
+| Last code merge | `8783f7e` — `[XIT-114]` (#21) |
+| Pinned spec | `0.5.0-alpha.10` at `1345302591f86a6c40e575a494ff60034cce039c` (`spec.lock`, D35–D67) |
 | xitekit-rs `main` | `53882b2` — `[XIT-098]` (#13) |
 
 Done: flaky table test (XIT-080), VUE-2 (XIT-081), VUE-3 (XIT-082), VUE-4 E2E (XIT-083), the
@@ -19,9 +19,10 @@ dependent fields (XIT-090), the notifications inbox and modal commands with the 
 0.5.0-alpha.2 (XIT-093, D58–D59), and VUE-3's `tags` / `text_list` fields with the repin onto
 0.5.0-alpha.3 (XIT-110, D60), and the repin onto 0.5.0-alpha.5 with nullable filters and the
 default widget span (XIT-113, D61–D62), and the catch-up repin onto 0.5.0-alpha.7 with select
-`attrs` and the stat delta period (XIT-114, D63–D64). See `CHANGELOG.md`.
+`attrs` and the stat delta period (XIT-114, D63–D64), and the repin onto 0.5.0-alpha.10 with the
+layout fallback, locked state tokens and the lock version (XIT-118, D65–D67). See `CHANGELOG.md`.
 
-Next: the rest of VUE-3 and VUE-5; the README "Not built in yet" list stays open. Re-read `origin/main` and the pinned
+Next: XIT-119, the breaking repin onto 0.6.0-alpha.0 (D68); then the rest of VUE-3 and VUE-5; the README "Not built in yet" list stays open. Re-read `origin/main` and the pinned
 `vendor/xitekit-spec` before starting.
 
 ## How to run a task
@@ -65,7 +66,7 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 
 | Id | Title | Priority | Dependencies | Can start |
 | --- | --- | --- | --- | --- |
-| VUE-1 | Repin to D35+ and implement the renderer side | P0 | XIT-077 merged on xitekit-spec `main` | Done (XIT-087; later repins XIT-094, XIT-093, XIT-110, XIT-113, XIT-114) |
+| VUE-1 | Repin to D35+ and implement the renderer side | P0 | XIT-077 merged on xitekit-spec `main` | Done (XIT-087; later repins XIT-094, XIT-093, XIT-110, XIT-113, XIT-114, XIT-118) |
 | VUE-2 | Selection, bulk actions, reorder UI, reveal | P2 | — | Done (XIT-081) |
 | VUE-3 | Remaining form field types | P2 | — | Partly done: `datetime`, `time`, `money`, `async_select` (XIT-082), `phone` (XIT-085), `tags` / `text_list` (XIT-110, D60). Open: editor, file and `component` fields |
 | VUE-4 | Browser E2E of the table and dashboard screens | P2 | — | Done (XIT-083) |

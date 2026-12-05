@@ -3,3 +3,10 @@
 # be rewritten, so that commit's finding is ignored by fingerprint; the current
 # line carries an inline gitleaks:allow so later edits don't re-trigger it.
 b331a010ea7b18506df2ddbf1ae4a12a0c482c28:scripts/lib/spec-source.mjs:generic-api-key:29
+
+# False positive: a made-up lockedState token ('tok_0123456789abcdef') in a
+# modal test, added in cb5144f and replaced by a constant in e6020b8. The
+# commit is on the XIT-118 branch history, so its findings are ignored by
+# fingerprint.
+cb5144f6409f5fa5a621e727f148c21089df275f:tests/modal-commands.test.ts:generic-api-key:256
+cb5144f6409f5fa5a621e727f148c21089df275f:tests/modal-commands.test.ts:generic-api-key:264

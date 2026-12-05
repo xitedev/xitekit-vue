@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Spec 0.5.0-alpha.8 to 0.5.0-alpha.10 (D65–D67, XIT-118)
+
+#### Changed
+
+- Spec pinned to `xitekit-spec` 0.5.0-alpha.10 (`1345302`), through 0.5.0-alpha.8.
+- D65: no behaviour change; the layout fallback now cites D65 and a partial reload is tested to keep the layout.
+- D66: a bulk run without fields refused with a `422` (a stale `state` token, under the command key) now shows its message as an error toast instead of dropping it; a modal save refused with a `422` under a key no field shows offers a reload, as for a `409`.
+- D67: forms send `model.version` with the save request and take the new one from `saveResponse.model.version`; a save answer with a malformed `version` counts as failed.
+
 ### Spec catch-up (XIT-114)
 
 #### Changed

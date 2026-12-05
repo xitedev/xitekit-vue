@@ -762,6 +762,15 @@ describe('table page requests (Inertia partial visits of the page URL)', () => {
     expect(state()).toBe('ready')
   })
 
+  it('keeps the layout of the last full visit on a partial reload without xk (D65)', async () => {
+    expect(app.layout?.kind).toBe('app')
+    await renderTable(richTable(), data(['Alpha', 'Beta']), () => ({ data: data(['Beta']) }))
+    expect(root().querySelector('[data-xk-layout]')?.getAttribute('data-xk-layout')).toBe('app')
+    await submitSearch('beta')
+    expect(server!.requests[0]!.headers['x-inertia-partial-data']).toBe('data')
+    expect(root().querySelector('[data-xk-layout]')?.getAttribute('data-xk-layout')).toBe('app')
+  })
+
   it('sends search[key] and strict=1 with the term, from page 1', async () => {
     await renderTable(richTable(), data(['Alpha'], { page: 2, lastPage: 3, total: 60 }))
     const sku = root().querySelector<HTMLInputElement>('[data-xk-search-field="sku"] input, input[data-xk-search-field="sku"]')
