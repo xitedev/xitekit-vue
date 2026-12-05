@@ -552,5 +552,19 @@ describe('inertia mock host', () => {
       expect(answer.status).toBe(200)
       expect((JSON.parse(answer.body) as { props: { schema: unknown } }).props.schema).toEqual(readFixture('dashboard/valid/lazy-table.json'))
     })
+
+    it('selection, reorder, reveal and bulk calls need X-Xitekit (D24) and answer plain JSON', async () => {
+      const json = { 'Content-Type': 'application/json' }
+      for (const path of ['/_xk/table/admin.items/selection', '/_xk/table/mock.reorder/reorder', '/_xk/table/admin.items/reveal', '/_xk/table/admin.items/actions/tag']) {
+        expect((await send('POST', path, json, {})).status, path).toBe(400)
+      }
+      const selection = await send('POST', '/_xk/table/admin.items/selection', { ...json, 'X-Xitekit': '1' }, { op: 'add', keys: [4] })
+      expect(selection.status).toBe(200)
+      expect(JSON.parse(selection.body)).toMatchObject({ count: 1, showSelected: false })
+      const reorder = await send('POST', '/_xk/table/mock.reorder/reorder', { ...json, 'X-Xitekit': '1' }, { op: 'down', key: 2 })
+      expect(reorder.status).toBe(204)
+      expect(reorder.body).toBe('')
+      await send('POST', '/_xk/table/admin.items/selection', { ...json, 'X-Xitekit': '1' }, { op: 'clear' })
+    })
   })
 })
