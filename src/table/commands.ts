@@ -16,13 +16,14 @@ import type { Row, Table } from '../spec'
  * - a `link` navigates to the row's `links[key]` or the command `href`, a
  *   `localHref` only (`safeLocalHref`); a link with `confirm` asks first
  *   and navigates only after the confirm button;
- * - a row `action` posts `{rowKey}` to exactly
- *   `endpoint + "/buttons/" + encodeURIComponent(key)` (D25,
+ * - a row `action` posts `{rowKey}`, a global `action` `{}` (D39), to
+ *   exactly `endpoint + "/buttons/" + encodeURIComponent(key)` (D25,
  *   `buttonTarget`), itself a `localHref`.
  *
- * Not rendered (deferred or undefined by the spec): `kind: "modal"` (B03),
- * a global `action` (the spec names no target for it). Bulk commands
+ * Not rendered (deferred): `kind: "modal"` (B03). Bulk commands
  * (`table.actions`) are read by `protocol.ts` and run with the selection.
+ * Keys are unique within each scope (D39): the same key may name a row and
+ * a global command, and `can.<key>: false` hides both (D43).
  */
 
 type JsonRecord = Record<string, unknown>
@@ -266,7 +267,7 @@ export function readCommand(value: unknown, scope: 'global' | 'row'): TableComma
 
 /** Commands of a table the renderer shows, by place. */
 export interface TableCommands {
-  /** Toolbar commands: links with a checked `href` only (a global `action` has no target yet). */
+  /** Toolbar commands: links with a checked `href`, and actions (D39). */
   global: TableCommand[]
   /** Row commands (links and actions), in schema order; each row lists the ones it shows. */
   row: TableCommand[]
@@ -283,7 +284,7 @@ function readList(value: unknown, scope: 'global' | 'row', can: JsonRecord): Tab
     if (!command) {
       continue
     }
-    // A duplicate key is ambiguous (which one does the server run?): the first wins.
+    // Keys are unique within a scope (D39); a duplicate is ambiguous (which one does the server run?): the first wins.
     if (seen.has(command.key)) {
       continue
     }
@@ -298,18 +299,18 @@ function readList(value: unknown, scope: 'global' | 'row', can: JsonRecord): Tab
   return out
 }
 
-/** The commands of `table.buttons` the renderer shows (`kind: "modal"` and global actions are left out). */
+/** The commands of `table.buttons` the renderer shows (`kind: "modal"` is left out). */
 export function tableCommands(table: Pick<Table, 'buttons' | 'can'>): TableCommands {
   const buttons = isRecord(table.buttons) ? table.buttons : {}
   const can = isRecord(table.can) ? table.can : {}
   return {
-    global: readList(buttons.global, 'global', can).filter((command) => command.kind === 'link' && command.href !== undefined),
+    global: readList(buttons.global, 'global', can).filter((command) => command.kind === 'action' || command.href !== undefined),
     row: readList(buttons.row, 'row', can),
   }
 }
 
 /**
- * Target of a row `action` (D25): exactly
+ * Target of a row or global `action` (D25, D39): exactly
  * `endpoint + "/buttons/" + encodeURIComponent(key)`, the whole URL a
  * `localHref`. `undefined` for a bad endpoint or key, or a result that is
  * not a `localHref` (too long).
@@ -328,12 +329,46 @@ export interface LinkCommand {
   href: string
 }
 
-/** A row command ready to render: the command, plus where it goes for this row. */
-export type RowCommand = LinkCommand | { command: TableCommand; kind: 'action'; target: string; rowKey: string | number }
+/**
+ * An action ready to run: the command, its checked `buttons/{key}` target,
+ * and the row it runs on (`rowKey`), absent for a global action (D39).
+ */
+export interface ActionCommand {
+  command: TableCommand
+  kind: 'action'
+  target: string
+  rowKey?: string | number
+}
+
+/** A row or toolbar command ready to render: the command, plus where it goes. */
+export type RowCommand = LinkCommand | ActionCommand
 
 /** A toolbar (global) link ready to render; `tableCommands` keeps only links with a checked `href`. */
 export function globalLink(command: TableCommand): LinkCommand | undefined {
   return command.kind === 'link' && command.href !== undefined ? { command, kind: 'link', href: command.href } : undefined
+}
+
+/**
+ * The toolbar commands ready to render, in schema order: links with their
+ * checked `href`, and global actions with their `buttons/{key}` target and
+ * no `rowKey` (D39). A command whose target cannot be built is dropped.
+ */
+export function globalCommands(endpoint: unknown, commands: readonly TableCommand[]): RowCommand[] {
+  const out: RowCommand[] = []
+  for (const command of commands) {
+    if (command.kind === 'link') {
+      const link = globalLink(command)
+      if (link) {
+        out.push(link)
+      }
+      continue
+    }
+    const target = buttonTarget(endpoint, command.key)
+    if (target !== undefined) {
+      out.push({ command, kind: 'action', target })
+    }
+  }
+  return out
 }
 
 /**
@@ -376,10 +411,11 @@ export function rowCommands(endpoint: unknown, commands: readonly TableCommand[]
 }
 
 /**
- * A plain-JSON row command answer (`command.schema.json#/$defs/buttonResponse`):
- * `{redirect?, notify?}` and nothing else. The tolerated fallback when a
- * backend answers the Inertia visit with JSON instead of a 303. `undefined`
- * when the body is anything else.
+ * A plain-JSON command answer (`command.schema.json#/$defs/buttonResponse`):
+ * `{redirect?, notify?}` and nothing else. The answer to a widget action
+ * (D40), and the tolerated fallback when a backend answers the Inertia
+ * visit of a page table with JSON instead of a 303. `undefined` when the
+ * body is anything else.
  */
 export function readButtonResponse(value: unknown): { redirect?: unknown; notify: unknown[] } | undefined {
   if (!isRecord(value) || Object.keys(value).some((key) => key !== 'redirect' && key !== 'notify')) {

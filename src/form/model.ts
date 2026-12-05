@@ -212,7 +212,10 @@ export function saveRequest(
     if (!isSubmitted(field)) {
       continue
     }
-    if (field.name in values) {
+    if (field.type === 'select' && field.multiple === true && !Array.isArray(values[field.name])) {
+      // D45: a `multiple` select is always a list; nothing chosen is `[]`, never `null`.
+      out[field.name] = []
+    } else if (field.name in values) {
       out[field.name] = values[field.name]
     }
     if (hasConfirmation(field)) {
@@ -413,12 +416,18 @@ function humanize(name: string): string {
 /** Where a field label comes from: `label`, a dictionary row (D15), or the humanized field name. */
 export type FieldLabelSource = 'label' | 'dictionary' | 'name'
 
+/** The password input named `current_password` (D51: the single canonical name). */
+export function isCurrentPasswordInput(field: Field): boolean {
+  return field.type === 'text' && field.name === 'current_password' && isPasswordField(field)
+}
+
 /**
- * Field label: `label`; for fields without one, first match wins (D15):
+ * Field label: a non-blank `label`; for fields without one (an empty or
+ * whitespace-only `label` counts as none, D51), first match wins (the
+ * "Field labels" table of the spec's `docs/dashboard.md`, D29 / D51):
  * - a password input with `autocomplete: "new-password"` -> `ui.password.new`;
- * - a current-password input (`currentPassword: true`, or a password input
- *   with `autocomplete: "current-password"` named `currentPassword` or
- *   `current_password`) -> `ui.password.current`;
+ * - the password input named `current_password` -> `ui.password.current`
+ *   (an input named `currentPassword` is not a match);
  * - `auth.field.<name>` when the dictionary has it (any layer, `xk.i18n`
  *   included);
  * - the humanized field name (`first_name` -> "First name", D29).
@@ -426,7 +435,7 @@ export type FieldLabelSource = 'label' | 'dictionary' | 'name'
  * `ui.password.confirm` by the text field itself.
  */
 export function fieldLabelWithSource(field: Field, t: Translator): { text: string; source: FieldLabelSource } {
-  if (field.label) {
+  if (typeof field.label === 'string' && field.label.trim() !== '') {
     return { text: field.label, source: 'label' }
   }
   if (field.type === 'text') {
@@ -434,12 +443,7 @@ export function fieldLabelWithSource(field: Field, t: Translator): { text: strin
     if (field.inputType === 'password' && autocomplete === 'new-password') {
       return { text: t.t('ui.password.new'), source: 'dictionary' }
     }
-    const current =
-      ('currentPassword' in field && field.currentPassword === true) ||
-      (field.inputType === 'password' &&
-        autocomplete === 'current-password' &&
-        (field.name === 'currentPassword' || field.name === 'current_password'))
-    if (current) {
+    if (isCurrentPasswordInput(field)) {
       return { text: t.t('ui.password.current'), source: 'dictionary' }
     }
   }
@@ -447,6 +451,20 @@ export function fieldLabelWithSource(field: Field, t: Translator): { text: strin
     return { text: t.t(`auth.field.${field.name}`), source: 'dictionary' }
   }
   return { text: humanize(field.name), source: 'name' }
+}
+
+/**
+ * The `autocomplete` of a text input: the field's own, except on the
+ * password input named `current_password`, which always gets
+ * `current-password` (D51: a renderer SHOULD set it when the field omits
+ * it, and any other token on that input is a server error).
+ */
+export function inputAutocomplete(field: Field): string | undefined {
+  if (isCurrentPasswordInput(field)) {
+    return 'current-password'
+  }
+  const autocomplete = (field as { autocomplete?: unknown }).autocomplete
+  return typeof autocomplete === 'string' ? autocomplete : undefined
 }
 
 /** The label text of `fieldLabelWithSource`. */

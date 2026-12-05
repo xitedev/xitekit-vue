@@ -1,4 +1,4 @@
-/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.3.0-alpha.1. Do not edit. */
+/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.3.0-alpha.2. Do not edit. */
 
 /**
  * Auth and profile pages (§8.6): an ordinary `kind: "form"` page form with a `preset` (`auth.*` or `profile.*`). This schema is the form schema plus a required `preset`; the preset rules (page mode, no model, `/_xk/auth|profile/*` endpoint, `autocomplete` on password and email inputs) live in form.schema.json and apply to every form that carries a preset.
@@ -184,7 +184,7 @@ export type FieldBase = {
   prepend?: PlainText | null;
   append?: PlainText | null;
   /**
-   * Explicit HTML autocomplete token (§8.6), e.g. `username`, `current-password`, `new-password`, `one-time-code`, `off`.
+   * Optional explicit HTML autocomplete token (§8.6), e.g. `username`, `current-password`, `new-password`, `one-time-code`, `off`. The server is not required to send it. A renderer SHOULD set `autocomplete="current-password"` itself on the password input named `current_password` when the field has no `autocomplete`. If the field named `current_password` does send `autocomplete`, it MUST be `current-password` (D51). Label rows match the value on the wire, not a value the renderer fills in.
    */
   autocomplete?: string;
 };
@@ -229,6 +229,9 @@ export type BooleanField = FieldBase & {
   type?: "boolean";
   variant?: "switch" | "checkbox";
 };
+/**
+ * Select field. The value of a `multiple` select is always an array, `[]` when nothing is chosen (also when the field is not `nullable`; a server validates any minimum); a single select holds one option `value`, and a `nullable` one clears to `null` (a non-nullable single select has no clear control). A value that is not one of the `options` (exact JSON value: `"1"` is not `1`) SHOULD NOT be sent; a renderer shows the placeholder, keeps and sends back such a single value unchanged until the user picks one, and drops outside values from a list when the user changes the selection. `attrs` has no defined effect on a select in this version; a renderer MAY ignore it (open question 19). D45.
+ */
 export type SelectField = FieldBase & {
   type?: "select";
   options: Option[];
@@ -517,12 +520,25 @@ export type TextFormat =
  */
 export type Ability1 = string;
 /**
+ * The filter's `default` (D36), sent in the table schema and applied by the server when a step's URL has no `filter[name]` parameter of any shape; a blank parameter clears it (D37).
+ */
+export type FilterValue =
+  | (string | number | boolean)
+  | [string | number | number | boolean, ...(string | number | number | boolean)[]]
+  | FilterRange;
+/**
  * Comma-separated `sort=` keys, e.g. `-createdAt,name`.
  *
  * This interface was referenced by `Table`'s JSON-Schema
  * via the `definition` "sortExpression".
  */
 export type SortExpression = string;
+/**
+ * Page sizes the table offers (`pagination.perPageOptions`). A `perPage` outside them (and other than `perPage`) falls back to `perPage` and is reported in `meta.ignored` as `not_allowed`; without them any `perPage` is ignored as `disabled` (D42).
+ *
+ * @minItems 1
+ */
+export type PerPageOptions = [number, ...number[]];
 /**
  * This interface was referenced by `CaseInput`'s JSON-Schema
  * via the `definition` "form".
@@ -538,6 +554,7 @@ export type CaseForm = {
    * @minItems 1
    */
   fields: [CaseFormField, ...CaseFormField[]];
+  throttle?: CaseThrottle;
 };
 /**
  * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Display links that may point elsewhere (menu, cells, breadcrumbs, stat cards, notifications, media) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
@@ -602,6 +619,12 @@ export type CaseProtocolStep = {
   id: string;
   status: 200 | 201 | 204 | 302 | 303 | 400 | 403 | 404 | 409 | 422 | 429;
   location?: LocalHref2;
+  /**
+   * Expected response headers, by name (compared case-insensitively). Only the listed headers are compared: a string value must equal the header's value exactly, `null` means the header must be absent. `Location` is not listed here; it is `location`. `Retry-After` is whole seconds (`"60"`), computed against the case's frozen `clock`; a 429 to a rate-limited plain-JSON call carries it, the 303 to an Inertia visit must not (`"Retry-After": null`, D26, D47).
+   */
+  headers?: {
+    [k: string]: string | null | undefined;
+  };
   /**
    * Schema of the body, relative to `schema/`, e.g. `reveal.schema.json` or `command.schema.json#/$defs/runStarted`.
    */
@@ -982,7 +1005,7 @@ export type ComponentColumn = ColumnBase & {
   props?: {};
 };
 /**
- * Single model for buttons and actions (§2.3). `scope` says where it appears: `global` (toolbar), `row` (per row, visibility in `rows[].buttons`), `bulk` (runs on the server-side selection). `kind` says what it does: `link` navigates, `modal` opens a form, `action` posts to the server. `can.*` and visibility are UI hints; the server re-checks policy and scope for every row on every call (§6a.7, §8.3.2).
+ * Single model for buttons and actions (§2.3). `scope` says where it appears: `global` (toolbar), `row` (per row, visibility in `rows[].buttons`), `bulk` (runs on the server-side selection). `kind` says what it does: `link` navigates, `modal` opens a form, `action` posts to the server. `can.*` and visibility are UI hints; the server re-checks policy and scope for every row on every call (§6a.7, §8.3.2). A renderer MUST NOT show or run a command that does not validate against this schema for its scope; the whole command is dropped (D43). A command's `key` MUST be unique within its scope (`buttons.global`, `buttons.row` or `actions` separately); the same `key` MAY appear in more than one scope (D39; not machine-checked).
  */
 export type Command = {
   key: string;
@@ -1013,7 +1036,7 @@ export type Command = {
  */
 export type LocalHref3 = string;
 /**
- * Confirmation shown before a command runs. A string is the message.
+ * Confirmation shown before a command runs or a confirmed `link` navigates. A string is the message. `""` still shows the dialog (title only); a server that wants no confirmation sends no `confirm` (D43). A renderer drops a command whose `confirm` is malformed rather than run it unconfirmed (D43).
  *
  * This interface was referenced by `Common`'s JSON-Schema
  * via the `definition` "confirm".
@@ -1027,6 +1050,14 @@ export type Confirm =
       cancelLabel?: PlainText;
       danger?: boolean;
     };
+/**
+ * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Display links that may point elsewhere (menu, cells, breadcrumbs, stat cards, notifications, media) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
+ */
+export type LocalHref4 = string;
+/**
+ * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Display links that may point elsewhere (menu, cells, breadcrumbs, stat cards, notifications, media) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
+ */
+export type LocalHref5 = string;
 /**
  * Calendar date without time.
  *
@@ -1171,7 +1202,7 @@ export type GridSize2 = number;
  */
 export type Identifier2 = string;
 /**
- * Table filter (§2, §8.1). URL form is Spatie style: `filter[name]=v`, `filter[name][]=a&filter[name][]=b`, `filter[name][from]=…&filter[name][to]=…`. Values are validated by filter type; an invalid value is `422` with `errors["filter.<name>"]`, never 500. A `boolean` filter without `options` is sent as `filter[name]=1` (true) or `filter[name]=0` (false), and any other value is such a 422; a `boolean` filter with `options` sends the chosen option's `value` (docs/decisions.md, D32). Masked or hidden columns have no filter.
+ * Table filter (§2, §8.1). URL form is Spatie style: `filter[name]=v`, `filter[name][]=a&filter[name][]=b`, `filter[name][from]=…&filter[name][to]=…`. Values are validated by filter type; an invalid value is `422` with `errors["filter.<name>"]` for a plain-JSON client, never 500; an Inertia visit or a document request gets the page instead, with the invalid filter dropped and its message in `props.errors` (D48). A `text`, text range or `async_select` value with a control character (U+0000–U+001F, U+007F–U+009F), or an `async_select` value longer than 255 characters, is such a 422 (D41); the control-character test runs after the blank test and the trim of D37, so a value that is only whitespace (a tab, a line feed) is blank, not a 422. Filter `name`s are unique within a table (D41). A `boolean` filter without `options` is sent as `filter[name]=1` (true) or `filter[name]=0` (false), and any other value is such a 422; a `boolean` filter with `options` sends the chosen option's `value` (docs/decisions.md, D32). A `boolean` filter has three states: *any* (a blank parameter, or no parameter when the filter has no `default`: a missing parameter applies the `default`, D36), *yes* (`1`) and *no* (`0`); `0` never matches NULL (D35). A parameter whose every value is blank (empty or whitespace: the value, both range bounds, every list item) means no value: nothing applied, nothing in `meta.ignored`, no 422; text values are trimmed of Unicode White_Space (the set of `search.schema.json`, N3; not an ASCII-only trim), other values are read as sent; a range with one bound is half-open; an all-blank parameter of a shape the filter does not take (`filter[flag][]=` on a scalar filter) is blank too, not a 422; a renderer sends the blank form that matches `state` (D37). Masked or hidden columns have no filter.
  */
 export type Filter = {
   type:
@@ -1197,6 +1228,9 @@ export type Filter = {
   size?: GridSize;
   multiple?: boolean;
   searchable?: boolean;
+  /**
+   * The underlying value can be NULL. On a `boolean` filter this adds no wire value: `0` matches false only, `1` true only, and NULL matches neither; a "not set" choice needs `options` and `strategy: "custom"` (D35). Not interpreted for other filter types (open question 17).
+   */
   nullable?: boolean;
   /**
    * Prefill the create form with this filter value.
@@ -1208,15 +1242,22 @@ export type Filter = {
    * Filters cleared when this one changes.
    */
   resetOnChange?: Name[];
-  default?: FilterValue;
+  default?: FilterValue1;
 };
+/**
+ * Applied by the server, exactly as if the client had sent it, when the request has no `filter[name]` parameter of any shape and the filter is sent to the actor; `meta.filters` then reports it. A blank parameter (`filter[name]=`, D37) clears it, and a renderer keeps sending that blank form on later requests while the filter is absent from `meta.filters`, for a filter the user cleared (its control is shown: a page table, or a widget table with `features.filters` on; a widget with `filters` off sends no `filter[...]` parameter at all). It MUST be a valid value for this filter (a boolean for a `boolean` filter without `options`, one of the `options` values, a non-empty list for `list`, a range with a bound for `range`, an integer within `safeInteger` for `number`, fractional values being open question 10); the server checks that when it builds the schema and never sends a schema with an invalid default. Not machine-checked (open question 18). D36.
+ */
+export type FilterValue1 =
+  | (string | number | boolean)
+  | [string | number | number | boolean, ...(string | number | number | boolean)[]]
+  | FilterRange;
 /**
  * Typed filter state: scalar, list of scalars, or a range with at least one bound.
  *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "value".
  */
-export type FilterValue =
+export type FilterValue2 =
   | (string | number | boolean)
   | [string | number | number | boolean, ...(string | number | number | boolean)[]]
   | FilterRange;
@@ -1228,7 +1269,7 @@ export type FilterValue =
  */
 export type SortKey = string;
 /**
- * `POST {endpoint}/reorder` (exactly `endpoint + "/reorder"`, D25) for `sortableRows` tables (§8.3.2). `up` and `down` (moveUp, moveDown) swap the order value of `key` with its neighbour among the rows the actor can see (actor scope, ordered by the order column, then key); at the edge nothing changes. `order` (drag and drop) gives the new order of `keys`: the server takes the order values those rows already hold, sorts them ascending and assigns them to `keys` in the given order. Every key is loaded through the actor scope first: any key outside it is 404 and nothing changes; then the reorder ability is checked (403). Success is 204 without a body.
+ * `POST {endpoint}/reorder` (exactly `endpoint + "/reorder"`, D25) for `sortableRows` tables (§8.3.2). `up` and `down` (moveUp, moveDown) swap the order value of `key` with its neighbour among the rows the actor can see (actor scope, ordered by the order column, then key); at the edge nothing changes. `order` (drag and drop) gives the new order of `keys`: the server takes the order values those rows already hold, sorts them ascending and assigns them to `keys` in the given order. Checks, in this order (D52): `X-Xitekit: 1` missing is 400 (D24); a body that breaks this definition, or names one row twice by `String(key)` (`[1, "1"]`), is 400 with `{message}` (not 422, the input never quoted); a table without `sortableRows` is 404; every key is loaded through the actor scope (any key outside it is 404 and nothing changes); then the reorder ability is checked (403). Success is 204 without a body. A client sends at most 500 `keys` and a server MAY refuse more with 400 (no `maxItems`, open question 22); string keys are compared exactly as sent, never trimmed.
  *
  * This interface was referenced by `Table`'s JSON-Schema
  * via the `definition` "reorderRequest".
@@ -1362,7 +1403,7 @@ export type Menu = MenuEntry[];
 export type XitekitPage = InertiaPageEnvelope & {
   component: "Xitekit";
   props: XitekitPageProps | XitekitPartialProps;
-  url: LocalHref4;
+  url: LocalHref6;
 };
 /**
  * This interface was referenced by `undefined`'s JSON-Schema
@@ -1386,7 +1427,7 @@ export type XitekitPagePayload = Form | Table | Dashboard;
 /**
  * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Display links that may point elsewhere (menu, cells, breadcrumbs, stat cards, notifications, media) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
  */
-export type LocalHref4 = string;
+export type LocalHref6 = string;
 
 /**
  * Index of every root schema; not a wire type.
@@ -1445,7 +1486,7 @@ export interface FormBody {
    */
   values: {};
   /**
-   * Input names MUST be unique within a form: no two fields share a `name`, and a `text` field with `confirmation: true` also owns `<name>_confirmation`, which no other field may use (docs/decisions.md, D28). Values, errors and re-sent input are keyed by name. JSON Schema cannot express this across items; it is a backend and renderer requirement.
+   * Input names MUST be unique within a form: no two fields share a `name`, and a `text` field with `confirmation: true` also owns `<name>_confirmation`, which no other field may use (docs/decisions.md, D28). Values, errors and re-sent input are keyed by name. JSON Schema cannot express this across items; it is a backend and renderer requirement. A renderer that receives a form whose input names repeat renders no input and nothing that can submit (fail closed, D51).
    */
   fields: Field[];
   /**
@@ -1493,6 +1534,9 @@ export interface ModalOptions {
 export interface FormPage {
   redirectAfterSave?: LocalHref;
   breadcrumbs?: Breadcrumb[];
+  /**
+   * Explicit back link of the page. A display link (`common.schema.json#/$defs/href`), which may leave the app like a breadcrumb; narrowing it to `localHref` is open question 13 and would be breaking (D46).
+   */
   back?: {
     href: Href;
   } | null;
@@ -1515,7 +1559,7 @@ export interface Attrs {
   [k: string]: string | number | boolean | undefined;
 }
 /**
- * UI hints computed by server policies. Only booleans; the server re-checks every call (§6a.7).
+ * UI hints computed by server policies. Only booleans; the server re-checks every call (§6a.7). `can.<commandKey>: false` hides the table command with that key; `can` never shows a command the server did not send (D43). Keys follow the command `key` pattern (a `-` is allowed after the first character, e.g. `mark-paid`), so every command key can be named.
  *
  * This interface was referenced by `Common`'s JSON-Schema
  * via the `definition` "can".
@@ -1561,7 +1605,7 @@ export interface OptionsSource {
   options: Name;
 }
 /**
- * Search declaration of a table or async select (§8.14). The built-in v1 driver is plain SQL in the same SELECT as scope and filters; the driver never bypasses scope or masks. Masked columns must not appear in any list here; hidden columns drop out of every list for the actor that cannot see them. There is no `contains` mode. Matching is case-insensitive for every letter: Unicode default case mapping, locale-independent (LOWER on both sides, not ASCII-only; see docs/decisions.md for the SQLite, PostgreSQL and MySQL requirements). Terms are trimmed of Unicode White_Space, split into tokens on runs of White_Space (U+0009–U+000D, U+0020, U+0085, U+00A0, U+1680, U+2000–U+200A, U+2028, U+2029, U+202F, U+205F, U+3000; not U+FEFF), and measured in Unicode code points. `search=` uses `fields`, `exact` and `relations`; each `search[key]=` runs the same pipeline on that one key (LIKE for a field or relation field, `=` for an `exact` key) and is joined with AND. Every LIKE, in every mode, is `LIKE ? ESCAPE '\'`. Outside strict mode `%`, `_` and `\` in a term are escaped and literal. With `enabled: false` every `search=`, `search[key]=` and `strict=` is ignored with reason `disabled`.
+ * Search declaration of a table or async select (§8.14). The built-in v1 driver is plain SQL in the same SELECT as scope and filters; the driver never bypasses scope or masks. Masked columns must not appear in any list here; hidden columns drop out of every list for the actor that cannot see them. There is no `contains` mode. Matching is case-insensitive for every letter: Unicode default case mapping, locale-independent (LOWER on both sides, not ASCII-only; see docs/decisions.md for the SQLite, PostgreSQL and MySQL requirements). A term is never a 422: each control character (U+0000–U+001F, U+007F–U+009F) is first replaced with a space; servers SHOULD bound a term's length (255 characters recommended, longer is cut; D41). Terms are trimmed of Unicode White_Space, split into tokens on runs of White_Space (U+0009–U+000D, U+0020, U+0085, U+00A0, U+1680, U+2000–U+200A, U+2028, U+2029, U+202F, U+205F, U+3000; not U+FEFF), and measured in Unicode code points. `search=` uses `fields`, `exact` and `relations`; each `search[key]=` runs the same pipeline on that one key (LIKE for a field or relation field, `=` for an `exact` key) and is joined with AND. Every LIKE, in every mode, is `LIKE ? ESCAPE '\'`. Outside strict mode `%`, `_` and `\` in a term are escaped and literal. With `enabled: false` every `search=`, `search[key]=` and `strict=` is ignored with reason `disabled`.
  */
 export interface SearchSpec {
   /**
@@ -1735,6 +1779,8 @@ export interface FormSaveRequest {
   locked?: LockedState;
 }
 /**
+ * JSON answer of a successful save: always with `status` (`created` or `updated`, as the route declares), also for a page form without a preset submitted by a JSON client whose handler only redirects; a bare `{redirect}` is only the answer of the `auth.*` and `profile.*` presets (`auth.schema.json#/$defs/response`, D22, D46). An Inertia visit gets a 303 instead (D20).
+ *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "saveResponse".
  */
@@ -1905,6 +1951,7 @@ export interface CaseTable {
   search?: SearchSpec;
   sort?: TableSort;
   perPage?: number;
+  perPageOptions?: PerPageOptions;
   selectable?: boolean;
   commands?: CaseCommand[];
   /**
@@ -1987,6 +2034,15 @@ export interface CaseFilter {
    * Filter title; defaults to the title of the column with the same name.
    */
   title?: string;
+  default?: FilterValue;
+}
+/**
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "range".
+ */
+export interface FilterRange {
+  from?: string | number;
+  to?: string | number;
 }
 /**
  * This interface was referenced by `Table`'s JSON-Schema
@@ -2017,6 +2073,7 @@ export interface CaseCommand {
       [k: string]: string | number | boolean | null | undefined;
     };
   };
+  throttle?: CaseThrottle;
 }
 /**
  * Row condition: column equals one of the values.
@@ -2030,6 +2087,20 @@ export interface CaseCondition {
    * @minItems 1
    */
   in: [string | number | boolean | null, ...(string | number | boolean | null)[]];
+}
+/**
+ * Rate limit of a form submit or a command call, so a runner can reach it against the frozen `clock` (D26, D47). The endpoint accepts at most `maxAttempts` calls per actor within `decaySeconds`; every call counts, whatever its answer, and Inertia and JSON calls share the count. The next call is refused: an Inertia visit with 303 (no `Retry-After`) and the message in `props.errors` of the next visit under `key`, a JSON client with 429, `Retry-After` and `{message}`. With the clock frozen, `Retry-After` is exactly `decaySeconds`.
+ *
+ * This interface was referenced by `CaseInput`'s JSON-Schema
+ * via the `definition` "throttle".
+ */
+export interface CaseThrottle {
+  maxAttempts: number;
+  decaySeconds: number;
+  /**
+   * Error key of the message on the Inertia path (D27). On a form: default `email`, the key of the `auth.*` presets; a form without a preset names the key its backend chooses. On a command the key is always the command key (D40): `key` defaults to it, and `check:cases` rejects any other value.
+   */
+  key?: string;
 }
 /**
  * This interface was referenced by `CaseInput`'s JSON-Schema
@@ -2131,7 +2202,7 @@ export interface TableWidgetFeatures {
   selection?: boolean;
 }
 /**
- * `expected.<actor>.protocol.json`: expected response of every request step for one actor, and the side effects after the last step. Bodies compare as canonical JSON, except values at the `ignore` JSON pointers (server-generated tokens and run ids), which only need to exist. A step without `body` and `bodyFile` expects no body: for 204, 302 and 303 the body is empty; for 400, 403 and 404 the body is empty or exactly `{message}` (common.schema.json#/$defs/errorBody), whose text is not compared; a 429 (a rate-limited submit of a JSON client, docs/decisions.md D26) always has that body, so a 429 step without a body expects exactly `{message}`. Response headers other than `Location` (such as the `Retry-After` of a 429) are not compared. Runners apply the case `leaks` to the actual responses of every step, error bodies included.
+ * `expected.<actor>.protocol.json`: expected response of every request step for one actor, and the side effects after the last step. Bodies compare as canonical JSON, except values at the `ignore` JSON pointers (server-generated tokens, run ids, and the text of an error `{message}` that a step pins as a shape, D52), which only need to exist. A step without `body` and `bodyFile` expects no body: for 204, 302 and 303 the body is empty; for 400, 403 and 404 the body is empty or exactly `{message}` (common.schema.json#/$defs/errorBody), whose text is not compared; a 429 (a rate-limited plain-JSON call, docs/decisions.md D26, D50) always has that body, so a 429 step without a body expects exactly `{message}`. A step compares the response headers it lists in `headers` (names case-insensitively, values exactly; `null` means the header must be absent) and `Location` through `location`; other headers are not compared (D47). Runners apply the case `leaks` to the actual responses of every step, error bodies included.
  */
 export interface CaseProtocol {
   /**
@@ -2195,7 +2266,7 @@ export interface CaseRequestStep {
    */
   url: string;
   /**
-   * Request headers, by name (compared case-insensitively). Without `headers`, a runner sends the session cookie plus, on a step whose `url` is under `/_xk/` (a plain-JSON call), `Accept: application/json` and `X-Xitekit: 1` (D24); page URLs get no extra header. With `headers`, the runner sends exactly these (plus the session cookie, and `X-Inertia-Version` with the backend's current asset version on an Inertia `GET`, D30): Inertia visits set `X-Inertia: true` (and never get `X-Xitekit` added), and a step under `/_xk/` that sets headers without `X-Xitekit: 1` tests the rejection and expects 400 (`check:cases` enforces this).
+   * Request headers, by name (compared case-insensitively). Without `headers`, a runner sends the session cookie plus, on a step whose `url` is under `/_xk/` (a plain-JSON call), `Accept: application/json` and `X-Xitekit: 1` (D24); on a page URL a runner MUST send a `GET` of the case's `table.url` as the plain-JSON table data call (`Accept: application/json`, `X-Xitekit: 1`; an in-process runner gives it the plain-JSON class) and a `GET` of any other page URL (`dashboard.url`) as an Inertia visit (`X-Inertia: true`, `X-Inertia-Version`), never as a bare document request (D48). With `headers`, the runner sends exactly these (plus the session cookie, and `X-Inertia-Version` with the backend's current asset version on an Inertia `GET`, D30; for a backend without a versioned build the version is `""`, and an absent header is a match, D53): Inertia visits set `X-Inertia: true` (and never get `X-Xitekit` added), and a step under `/_xk/` that sets headers without `X-Xitekit: 1` tests the rejection and expects 400 (`check:cases` enforces this). A server classifies a request as an Inertia visit (`X-Inertia: true`), else a plain-JSON client (`X-Xitekit: 1`), else a document request (D48); an Inertia visit of the table page sets `X-Inertia: true`.
    */
   headers?: {
     [k: string]: string | undefined;
@@ -2238,7 +2309,7 @@ export interface CaseData {
   iso4217?: Date;
 }
 /**
- * A query parameter the server dropped instead of failing, in query-string order. `unknown`: not a visible column, filter or search key (a hidden column is reported exactly like a column that does not exist); `masked`: refers to a masked column; `not_allowed`: a visible column that is not in `sort.allowed`, the filters or the SearchSpec allowlist; `disabled`: a feature switched off (e.g. `strict` without `strictToggle`, or a control a dashboard table widget does not enable in `features`).
+ * A query parameter the server dropped instead of failing, in query-string order. `unknown`: not a visible column, filter or search key (a hidden column is reported exactly like a column that does not exist); `masked`: refers to a masked column; `not_allowed`: a visible, unmasked column that is not in `sort.allowed`, the filters or the SearchSpec allowlist (including `filter[k]` where `k` is a sort or filter field of a visible, unmasked column and the table sends no filter `k`, D41; the reasons are tried in this order: `unknown`, `masked`, `not_allowed`), or a value the table does not offer for this parameter (a `perPage` outside `perPageOptions`, D42); `disabled`: a feature switched off (e.g. `strict` without `strictToggle`, any `perPage`, the table's own size included, on a table without `perPageOptions` (a renderer SHOULD NOT send one there), or a control a dashboard table widget does not enable in `features`). An invalid filter value is never listed here: it is a 422 for a plain-JSON client and an error in `props.errors` for an Inertia visit (D41, D48); a blank one is no value and not listed either (D37). A renderer SHOULD show these in a small dismissible notice that is not `role="alert"`: one line per entry (`param`, or `param=value` when echoed), at most 20, each cut at 120 characters, with the texts `ui.table.ignored.*` (D44). `param` and `value` are client input from the address: a renderer MUST render them as escaped plain text, never as HTML or through an HTML-interpolating i18n call (D44, D27).
  *
  * This interface was referenced by `TableData`'s JSON-Schema
  * via the `definition` "ignored".
@@ -2251,7 +2322,7 @@ export interface CaseData {
  */
 export interface IgnoredParam {
   /**
-   * Query key as sent: `filter[status]`, `search[sku]`, `strict`, or `sort`; on a lazy dashboard table widget also `page` and `perPage` (reason `disabled` when the widget has pagination off).
+   * Query key as sent: `filter[status]`, `search[sku]`, `strict`, or `sort`; `perPage` (reason `not_allowed` for a size the table does not offer, `disabled` without `perPageOptions`, D42); on a lazy dashboard table widget also `page` and `perPage` (reason `disabled` when the widget has pagination off).
    */
   param: string;
   /**
@@ -2289,15 +2360,27 @@ export interface TextFormatOptions {
   asLink?: boolean;
 }
 /**
- * `POST {endpoint}/buttons/{key}` (exactly `endpoint + "/buttons/" + encodeURIComponent(String(key))`; the client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `common.schema.json#/$defs/localHref`; D25) for a row `action` command. The row is re-loaded through scope and the policy is checked for it.
+ * `POST {endpoint}/buttons/{key}` (exactly `endpoint + "/buttons/" + encodeURIComponent(String(key))`; the client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `common.schema.json#/$defs/localHref`; D25) for a row or global `action` command (D39). A body with `rowKey` runs the row command of that key if the table has one; otherwise it ignores `rowKey` and runs the global command if the table has one; otherwise 404. A body without `rowKey` runs the global command if the table has one; otherwise, if the table has a row command of that key, 422 with the key `rowKey`; otherwise 404. An optional `return` is the table page URL the 303 lands on (D40). When the request runs a row command, the row is re-loaded through scope and the policy is checked for it. The answers are D40's (`#/$defs/buttonResponse`).
  *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "buttonRequest".
  */
 export interface RowCommandRequest {
   rowKey: Key;
+  return?: LocalHref4;
 }
 /**
+ * `POST {endpoint}/buttons/{key}` (the target rule of `#/$defs/buttonRequest`, D25) with no `rowKey`, for the case that resolves to a `scope: "global"`, `kind: "action"` command (D39). An optional `return` is the table page URL the 303 lands on (D40). A server MUST ignore any key in the body other than `return`. How a body with `rowKey` is routed is defined on `#/$defs/buttonRequest` and in D39. A key that resolves to no command is 404. Answers: D40 (`#/$defs/buttonResponse` for a JSON client).
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "globalButtonRequest".
+ */
+export interface GlobalCommandRequest {
+  return?: LocalHref5;
+}
+/**
+ * Answer to a JSON client (`X-Xitekit: 1`, D24) of a row or global `action` command, including every row or global action of a dashboard widget table: `200` with `{redirect?, notify?}`, or `204` without a body, which a renderer reads as `{}` (D40). Bulk `actions/{key}` calls answer `runStarted` instead. The renderer applies `notify`, follows `redirect` when present, and otherwise reloads the table's rows (an embedded widget table by a full Inertia visit of the dashboard page). An Inertia visit gets `303 See Other` instead, with the toasts flashed into `xk.notify` of the next visit. Failures: 422 `validation-error.schema.json` (key `rowKey` or the command key), 403/404/409 `common.schema.json#/$defs/errorBody`, 429 with `Retry-After` and `errorBody` (D26).
+ *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "buttonResponse".
  */
@@ -2366,7 +2449,7 @@ export interface Badge {
   color?: Color;
 }
 /**
- * Body of a 403 or 404 response when the server sends one, and of every 429 (a rate-limited submit by a JSON client, with `Retry-After` in whole seconds, at least 1; docs/decisions.md D26): a single human-readable `message` and nothing else. The message text is not part of the contract (conformance steps do not compare it), but it must never carry data the actor may not see.
+ * Body of a 400, 403, 404 or 409 response when the server sends one (a 400 for a reorder body that is not a reorder request, D52; a 409 of an action call to a plain-JSON client, D40), and of every 429 (any rate-limited plain-JSON call under `/_xk/`, submits included, with `Retry-After` in whole seconds, at least 1; docs/decisions.md D26, D50): a single human-readable `message` and nothing else. The message text is not part of the contract (conformance steps do not compare it), but it must never carry data the actor may not see.
  *
  * This interface was referenced by `Common`'s JSON-Schema
  * via the `definition` "errorBody".
@@ -2434,10 +2517,16 @@ export interface Table {
    * @minItems 1
    */
   columns: [Column, ...Column[]];
+  /**
+   * Filter `name`s MUST be unique within the table: the query (`filter[name]`) and `meta.filters` are keyed by name (D41; not machine-checked, open question 15).
+   */
   filters?: Filter[];
   search?: SearchSpec;
   sort?: TableSort;
   pagination?: TablePagination;
+  /**
+   * Single commands: `global` (toolbar) and `row`. Command `key`s MUST be unique within each of `buttons.global`, `buttons.row` and `actions` separately (D39; not machine-checked, open question 15). The same `key` MAY appear in more than one of those lists. `POST {endpoint}/buttons/{key}` is disambiguated by the body and the commands the table has (D39): with `rowKey`, a row `action` if one exists, otherwise the global `action` with `rowKey` ignored; without `rowKey`, the global `action` if one exists, otherwise 422 `rowKey` if a row `action` exists, otherwise 404; bulk commands keep `POST {endpoint}/actions/{key}`. `can.<key>` (D43) hides every command of that key, in every scope it appears in; the error key of D40, `rows[].links[key]` and a command `throttle` key follow the command that ran or that owns the link.
+   */
   buttons?: {
     global?: (Command & {
       scope?: "global";
@@ -2447,23 +2536,18 @@ export interface Table {
     })[];
   };
   /**
-   * Bulk commands.
+   * Bulk commands. Their `key`s MUST be unique within `actions` (D39). The same `key` MAY also appear on a row or global command; `POST {endpoint}/actions/{key}` always runs the bulk command.
    */
   actions?: (Command & {
     scope?: "bulk";
   })[];
   selectable?: boolean;
+  /**
+   * The table accepts `POST {endpoint}/reorder` (`#/$defs/reorderRequest`). A declared property of the table, never derived from the actor's reorder ability: a reorder call to a table without it is 404, an actor without the ability gets 403 (D34, D52).
+   */
   sortableRows?: boolean;
   breadcrumbs?: Breadcrumb[];
   i18n?: string;
-}
-/**
- * This interface was referenced by `undefined`'s JSON-Schema
- * via the `definition` "range".
- */
-export interface FilterRange {
-  from?: string | number;
-  to?: string | number;
 }
 /**
  * This interface was referenced by `Table`'s JSON-Schema
@@ -2472,6 +2556,8 @@ export interface FilterRange {
 export interface TablePagination {
   perPage: number;
   /**
+   * Page sizes a client may request with `perPage`. Any other size (except `perPage`) falls back to `perPage` and is reported in `meta.ignored` as `not_allowed`; without `perPageOptions` any `perPage` parameter, the table's own size included, is ignored as `disabled`, so a renderer SHOULD NOT send one (D42).
+   *
    * @minItems 1
    */
   perPageOptions?: [number, ...number[]];
@@ -2505,7 +2591,7 @@ export interface Row {
    */
   buttons?: string[];
   /**
-   * Per-row same-origin href (`localHref`) of `link` commands, by command key.
+   * Per-row same-origin href (`localHref`) of `link` commands, by command key. A row link wins over the command `href`; one that is not a `localHref` drops the command for that row, with no fallback; a key without a command is ignored (D43).
    */
   links?: {
     [k: string]: LocalHref | undefined;
@@ -2534,8 +2620,11 @@ export interface TableMeta {
    */
   sort: SortExpression | "";
   search: SearchState;
+  /**
+   * Applied filters by name, in their typed state (D38), the shape of a filter `default`: `true`/`false` for a `boolean` filter without `options`; the declared option `value` with its type for a filter with `options`; JSON integers within `safeInteger` for `number` and `number_range` (fractional or larger values: open question 10); strings for `date`, `date_range` and `text` (trimmed); strings exactly as sent for `async_select` (`filter[owner]=12` is `"12"`), a list for `multiple`. A default the server applied is reported (D36); a blank filter is absent (D37).
+   */
   filters: {
-    [k: string]: FilterValue | undefined;
+    [k: string]: FilterValue2 | undefined;
   };
   selection?: Selection;
   ignored: IgnoredParam[];
@@ -2684,6 +2773,9 @@ export interface TopbarItem {
  */
 export interface PageChrome {
   breadcrumbs: Breadcrumb[];
+  /**
+   * Explicit back link of the page. A display link (`common.schema.json#/$defs/href`), which may leave the app like a breadcrumb; narrowing it to `localHref` is open question 13 and would be breaking (D46).
+   */
   back: {
     href: Href;
   } | null;
@@ -2758,7 +2850,7 @@ export interface OptionsResponse {
   cursor?: string | null;
 }
 /**
- * Query parameters of the options endpoint (§8.14): `GET {endpoint}/options/{name}?search=&limit=&cursor=`. `search` runs the field's SearchSpec, `limit` caps the page, `cursor` is the opaque value from the previous response. The §3/§5 spelling `q=` and `page=` is not part of the contract.
+ * Query parameters of the options endpoint (§8.14): `GET {endpoint}/options/{name}?search=&limit=&cursor=`. `search` runs the field's SearchSpec, `limit` caps the page, `cursor` is the opaque value from the previous response. The §3/§5 spelling `q=` and `page=` is not part of the contract. The server is lenient and bounded and never answers 422 for these parameters (D42): a `limit` that is not an integer or is below 1 is 20, and one above 100 is 100; a `cursor` longer than 512 characters, malformed or containing a control character is the first page; `search` has each control character replaced with a space, is trimmed and is cut at 255 characters (D41).
  *
  * This interface was referenced by `OptionsResponse`'s JSON-Schema
  * via the `definition` "request".
@@ -2829,7 +2921,7 @@ export interface PaletteResult {
   action: ClientAction;
 }
 /**
- * Inertia error bag of the page, `{}` when there are no errors. After a failed submit of a page-mode form the server answers 303 See Other to the form page, and this visit carries the errors (docs/decisions.md, D20); a rate-limited Inertia submit is answered the same way, with the message under one key (`email` on `auth.*` presets; D26, D27). Keys are the dotted paths of `validation-error.schema.json`. Each value is ONE non-empty message string, the Inertia convention (D23): when a key has several messages, the server joins them with a single space (`" "`) before sending; the client never joins or splits. This differs on purpose from the 422 body (`validation-error.schema.json`), which keeps a list of messages per key. A message never quotes a submitted password, and there is no `old` or `values` prop: re-sent input travels only in the form's `values`, never for password inputs.
+ * Inertia error bag of the page, `{}` when there are no errors. Always flat: a xitekit page never uses a named error bag, renderers do not send `X-Inertia-Error-Bag`, and a server ignores it and never nests `errors` under a bag name (D51). After a failed submit of a page-mode form the server answers 303 See Other to the form page, and this visit carries the errors (docs/decisions.md, D20); a rate-limited Inertia submit is answered the same way, with the message under one key (`email` on `auth.*` presets; D26, D27). Keys are the dotted paths of `validation-error.schema.json`. After a row or global `action` command refused for a reason the user must read (a 422, 409 or 429), the server answers the Inertia visit 303 to the table page and this visit carries the message under the command `key` (D40); the renderer shows it in the table's error area. An Inertia visit of a table page (full or partial) that carries an invalid filter value is answered 200 with that filter dropped and its message here under the Q7 key (`filter.x`, `filter.x.from`, `filter.x.to`), for this response only (D48). Each value is ONE non-empty message string, the Inertia convention (D23): when a key has several messages, the server joins them with a single space (`" "`) before sending; the client never joins or splits. This differs on purpose from the 422 body (`validation-error.schema.json`), which keeps a list of messages per key. A message never quotes a submitted password, and there is no `old` or `values` prop: re-sent input travels only in the form's `values`, never for password inputs.
  *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "errors".
@@ -2862,7 +2954,7 @@ export interface RevealRequest {
   column: Name;
 }
 /**
- * Body of a 422 response for forms, filters and auth (§5, §8.1): `{message?, errors}`. 422 answers JSON requests: modal and drawer forms, live validation, filters, and JSON clients of page forms. A page-mode form submitted by an Inertia visit gets 303 See Other back to its page instead, and the same dotted keys arrive in that page's `props.errors` (docs/decisions.md, D20). Keys are dotted paths, never brackets: `name`; `name.uk` for a translatable value; `items.0.name` for a list element (0-based index, then the element key); `filter.status` for a table filter; `filter.createdAt.from` and `filter.createdAt.to` for one bound of a range filter, `filter.createdAt` when the range as a whole is wrong (e.g. `from` after `to`). Each key has at least one message. A key matches no field when no rendered field has that name, its `<name>_confirmation` input or a path below it; a renderer shows such errors in the form-level error alert (D27); there is no reserved form-level key. A rate-limited submit is not a 422: a JSON client gets 429 with `common.schema.json#/$defs/errorBody`, an Inertia visit the 303 above with the message under one key (D26, D27).
+ * Body of a 422 response for forms, filters and auth (§5, §8.1): `{message?, errors}`. 422 answers JSON requests: modal and drawer forms, live validation, table filters of a plain-JSON call (an Inertia visit or a document request of a table page gets the page with the errors in `props.errors` instead, D48), and JSON clients of page forms. A page-mode form submitted by an Inertia visit gets 303 See Other back to its page instead, and the same dotted keys arrive in that page's `props.errors` (docs/decisions.md, D20). Keys are dotted paths, never brackets: `name`; `name.uk` for a translatable value; `items.0.name` for a list element (0-based index, then the element key); `filter.status` for a table filter; `filter.createdAt.from` and `filter.createdAt.to` for one bound of a range filter, `filter.createdAt` when the range as a whole is wrong (e.g. `from` after `to`). Each key has at least one message. A key matches no field when no rendered field has that name, its `<name>_confirmation` input or a path below it; a renderer shows such errors in the form-level error alert (D27); there is no reserved form-level key. A refused row or global `action` command reports its message under the command `key` (which may contain `-`, so the first segment of a key may too) or under `rowKey` (D40). A rate-limited submit is not a 422: a JSON client gets 429 with `common.schema.json#/$defs/errorBody`, an Inertia visit the 303 above with the message under one key (D26, D27).
  */
 export interface ValidationError {
   message?: PlainText;

@@ -299,7 +299,13 @@ export function tableRoutes(): MockTable[] {
   const page = readFixture<{ props: { schema: JsonObject } }>('page/valid/table.json')
   return [
     { path: '/page/table', fixture: 'page/valid/table.json', schema: page.props.schema, items: pageItems() },
-    { path: '/table/full', fixture: 'table/valid/full.json', schema: withActiveFilter(withBulkCommands(withOpenLink(readFixture('table/valid/full.json')))), items: fullItems(), options: { brand_id: BRANDS } },
+    {
+      path: '/table/full',
+      fixture: 'table/valid/full.json',
+      schema: withActiveFilter(withBulkCommands(withGlobalAction(withOpenLink(readFixture('table/valid/full.json'))))),
+      items: fullItems(),
+      options: { brand_id: BRANDS },
+    },
     { path: '/table/minimal', fixture: 'table/valid/minimal.json', schema: readFixture('table/valid/minimal.json'), items: tagItems() },
     { path: TABLE_WITHOUT_ERRORS_PATH, fixture: 'page/valid/table.json', schema: page.props.schema, items: pageItems(), partialErrors: false },
     { path: REORDER_TABLE_PATH, fixture: 'table/valid/minimal.json', schema: reorderTable(readFixture('table/valid/minimal.json')), items: positionItems() },
@@ -348,6 +354,12 @@ function withActiveFilter(schema: JsonObject): JsonObject {
   return { ...schema, filters: [...((schema.filters as unknown[] | undefined) ?? []), readFixture('filter/valid/boolean.json')] }
 }
 
+/** `/table/full` also gets the spec's global action fixture (`recalculate`, D39). */
+function withGlobalAction(schema: JsonObject): JsonObject {
+  const buttons = (schema.buttons ?? {}) as { global?: unknown[]; row?: unknown[] }
+  return { ...schema, buttons: { ...buttons, global: [...(buttons.global ?? []), readFixture('command/valid/global-action.json')] } }
+}
+
 function withOpenLink(schema: JsonObject): JsonObject {
   const buttons = (schema.buttons ?? {}) as { global?: unknown[]; row?: unknown[] }
   const open = { key: 'open', scope: 'row', kind: 'link', title: 'Open', icon: 'i-lucide-search' }
@@ -367,30 +379,68 @@ export function findTable(url: string): MockTable | undefined {
 }
 
 /**
- * Props of a table page for `url`. A filter value the table rejects (422)
- * on a full page load shows the unfiltered first page with the messages in
- * `props.errors`, one string per key (D23).
+ * `url` without the `filter[name]...` parameters of the filters a 422 named
+ * (`filter.name`, `filter.name.from`, ...): what D48 renders instead.
+ */
+function withoutInvalidFilters(url: string, errorKeys: readonly string[]): string {
+  const names = new Set(errorKeys.filter((key) => key.startsWith('filter.')).map((key) => key.split('.')[1]))
+  const [path = '', query = ''] = url.split('?')
+  const kept = query.split('&').filter((part) => {
+    if (part === '') {
+      return false
+    }
+    let name: string
+    try {
+      name = decodeURIComponent((part.split('=')[0] ?? '').replace(/\+/g, ' '))
+    } catch {
+      return false
+    }
+    const match = /^filter\[([^\]]*)\]/.exec(name)
+    return match === null || !names.has(match[1])
+  })
+  return kept.length > 0 ? `${path}?${kept.join('&')}` : path
+}
+
+/**
+ * The rows of a table page visit (an Inertia visit or a document request).
+ * D48: never a 422: each invalid filter is dropped (as if blank) and its
+ * message goes into `errors`, one string per key (D23), for this response
+ * only. A query that is still refused without those filters falls back to
+ * the bare page.
+ */
+function pageAnswer(table: MockTable, url: string): { data: JsonObject; errors?: Record<string, string> } {
+  const answer = answerTable(selectionView(table), url)
+  if (answer.status !== 422) {
+    return { data: withSelectionMeta(table, answer.data) }
+  }
+  const errors = Object.fromEntries(Object.entries(answer.body.errors).map(([key, messages]) => [key, messages.join(' ')]))
+  let retry = answerTable(selectionView(table), withoutInvalidFilters(url, Object.keys(errors)))
+  if (retry.status === 422) {
+    retry = answerTable(selectionView(table), pathOf(url))
+  }
+  return { data: retry.status === 200 ? withSelectionMeta(table, retry.data) : { rows: [], meta: {} }, errors }
+}
+
+/**
+ * Props of a table page for `url`. A filter value the table rejects shows
+ * the page without that filter and its message in `props.errors` (D48).
  */
 export function tablePageProps(table: MockTable, url: string, locale: string, flash: MockFlash = {}): JsonObject {
-  const answer = answerTable(selectionView(table), url)
   const xk =
     table.path === '/page/table'
       ? (readFixture<{ props: { xk: JsonObject } }>('page/valid/table.json').props.xk)
       : withNotify(sharedProps('app', locale), flash.notify)
-  if (answer.status === 422) {
-    const first = answerTable(selectionView(table), pathOf(url))
-    const errors = Object.fromEntries(Object.entries(answer.body.errors).map(([key, messages]) => [key, messages.join(' ')]))
-    return { schema: table.schema, xk, errors, data: first.status === 200 ? withSelectionMeta(table, first.data) : { rows: [], meta: {} } }
-  }
-  return { schema: table.schema, xk, errors: flash.errors ?? {}, data: withSelectionMeta(table, answer.data) }
+  const { data, errors } = pageAnswer(table, url)
+  return { schema: table.schema, xk, errors: errors ?? flash.errors ?? {}, data }
 }
 
 /**
  * An Inertia visit of a table page. A partial reload of `data` (the
  * renderer's search, sort, filter and page visits) answers `props: {data,
  * errors}` (D33: `errors` in every response, `{}` when empty; a table with
- * `partialErrors: false` leaves it out); a rejected filter value answers 422
- * with a `validation-error` body (plain JSON, §8.1).
+ * `partialErrors: false` leaves it out). A rejected filter value is never a
+ * 422 here (D48): the page (or the partial props) comes back without that
+ * filter and with its message in `errors`.
  */
 export function handleTableVisit(
   url: string,
@@ -402,14 +452,17 @@ export function handleTableVisit(
   if (!table) {
     return undefined
   }
-  const answer = answerTable(selectionView(table), url)
-  if (answer.status === 422) {
-    return json(422, answer.body)
-  }
   const only = typeof headers['x-inertia-partial-data'] === 'string' ? headers['x-inertia-partial-data'].split(',') : []
   const partial = headers['x-inertia-partial-component'] === PAGE_COMPONENT && only.length > 0
-  const errors = table.partialErrors === false ? {} : { errors: flash.errors ?? {} }
-  const props = partial ? { ...(only.includes('data') ? { data: withSelectionMeta(table, answer.data) } : {}), ...errors } : tablePageProps(table, url, locale, flash)
+  let props: JsonObject
+  if (partial) {
+    const answer = pageAnswer(table, url)
+    const bag = answer.errors ?? flash.errors ?? {}
+    const errors = table.partialErrors === false && answer.errors === undefined ? {} : { errors: bag }
+    props = { ...(only.includes('data') ? { data: answer.data } : {}), ...errors }
+  } else {
+    props = tablePageProps(table, url, locale, flash)
+  }
   return {
     status: 200,
     headers: { 'Content-Type': 'application/json', 'X-Inertia': 'true', Vary: 'X-Inertia' },
@@ -417,15 +470,36 @@ export function handleTableVisit(
   }
 }
 
+/** A refusal the user must read, on every 7th row (to show the D40 path). */
+export const ACTION_REFUSAL = 'Demo refusal: this row cannot run the action.'
+
 /**
- * `POST {endpoint}/buttons/{key}` `{rowKey}` (`command.schema.json#/$defs/buttonRequest`)
- * for the row `action` commands of the table pages. Demo only: nothing
- * changes. Checks like a backend would: a `rowKey` that is not a key is 422
- * `{errors: {rowKey: [...]}}`, a row that does not exist or does not list
- * the command is 404 `{message}`, and every 13th row answers 403 `{message}`
- * (to show the renderer's error toast). Success: an Inertia visit gets a 303
- * back to the table page with an `xk.notify` toast; a plain JSON client
- * (`X-Xitekit: 1`) gets a `buttonResponse` `{redirect, notify}`.
+ * `Location` of the 303 to an Inertia action visit (D40): `return` when it
+ * is a local path (plus query) of the table page itself, otherwise the bare
+ * page path. Never a `Referer`.
+ */
+export function actionReturn(table: MockTable, value: unknown): string {
+  if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//') || /[\\\s]/.test(value)) {
+    return table.path
+  }
+  return pathOf(value) === table.path ? value : table.path
+}
+
+/**
+ * `POST {endpoint}/buttons/{key}` (D39) for the row and global `action`
+ * commands of the table pages. Demo only: nothing changes. The body picks
+ * the command: with `rowKey` the row command of that key (else the global
+ * one), without it the global one (a key that only a row command has is a
+ * 422 on `rowKey`); any other key than `rowKey` and `return` is ignored.
+ * A `rowKey` that is not a key is 422, a row that does not exist or does
+ * not list the command is 404 `{message}`, every 13th row is 403
+ * `{message}`, every 7th a refusal the user must read (D40).
+ *
+ * Answers per client (D40): an Inertia visit gets a 303 to `return` (or the
+ * bare page path) with an `xk.notify` toast, or with the refusal in
+ * `props.errors` under the command key; a plain-JSON client (`X-Xitekit:
+ * 1`, the widgets) gets a `buttonResponse` `{notify}` (no redirect: it
+ * stays on its page) or a 422 with the refusal under the command key.
  */
 export function handleTableButton(
   method: string,
@@ -437,31 +511,54 @@ export function handleTableButton(
     return undefined
   }
   const path = pathOf(url)
+  const inertia = headers['x-inertia'] === 'true'
+  const record = body !== null && typeof body === 'object' && !Array.isArray(body) ? (body as Record<string, unknown>) : {}
   for (const table of tables) {
-    const commands = ((table.schema.buttons as { row?: JsonObject[] } | undefined)?.row ?? []).filter((command) => command.kind === 'action')
-    const command = commands.find((entry) => `${String(table.schema.endpoint)}/buttons/${encodeURIComponent(String(entry.key))}` === path)
-    if (!command) {
+    const buttons = (table.schema.buttons ?? {}) as { row?: JsonObject[]; global?: JsonObject[] }
+    const matches = (entry: JsonObject): boolean =>
+      entry.kind === 'action' && `${String(table.schema.endpoint)}/buttons/${encodeURIComponent(String(entry.key))}` === path
+    const row = (buttons.row ?? []).find(matches)
+    const global = (buttons.global ?? []).find(matches)
+    if (!row && !global) {
       continue
     }
-    const rowKey = (body as { rowKey?: unknown } | null)?.rowKey
-    const keys = body !== null && typeof body === 'object' ? Object.keys(body) : []
-    if (!(typeof rowKey === 'string' || (typeof rowKey === 'number' && Number.isSafeInteger(rowKey))) || keys.some((key) => key !== 'rowKey')) {
-      return json(422, { message: 'The given data was invalid.', errors: { rowKey: ['The row key is invalid.'] } })
+    const hasRow = Object.prototype.hasOwnProperty.call(record, 'rowKey')
+    const command = hasRow ? (row ?? global)! : global
+    if (!command) {
+      return json(422, { message: 'The given data was invalid.', errors: { rowKey: ['The row key is required.'] } })
     }
-    const item = table.items.find((entry) => entry.key === rowKey)
-    const listed = (item?.row.buttons as unknown[] | undefined)?.includes(command.key) === true
-    if (!item || !listed) {
-      return json(404, { message: 'Not Found' })
+    const location = actionReturn(table, record.return)
+    const key = String(command.key)
+    const refuse = (message: string): MockResponse =>
+      inertia
+        ? seeOther(location, [flashCookie(ERRORS_COOKIE, { path: table.path, errors: { [key]: [message] } })])
+        : json(422, { message, errors: { [key]: [message] } })
+    let name = String(command.title)
+    if (command === row) {
+      const rowKey = record.rowKey
+      if (!(typeof rowKey === 'string' || (typeof rowKey === 'number' && Number.isSafeInteger(rowKey)))) {
+        return inertia
+          ? seeOther(location, [flashCookie(ERRORS_COOKIE, { path: table.path, errors: { rowKey: ['The row key is invalid.'] } })])
+          : json(422, { message: 'The given data was invalid.', errors: { rowKey: ['The row key is invalid.'] } })
+      }
+      const item = table.items.find((entry) => entry.key === rowKey)
+      const listed = (item?.row.buttons as unknown[] | undefined)?.includes(command.key) === true
+      if (!item || !listed) {
+        return json(404, { message: 'Not Found' })
+      }
+      if (item.key % 13 === 0) {
+        return json(403, { message: 'This action is unauthorized.' })
+      }
+      if (item.key % 7 === 0) {
+        return refuse(ACTION_REFUSAL)
+      }
+      name = `“${(item.values.name as string | undefined) ?? String(item.key)}” (${String(command.title)})`
     }
-    if (item.key % 13 === 0) {
-      return json(403, { message: 'This action is unauthorized.' })
+    const toast: MockToast = { id: toastId(), type: 'info', message: `Demo only: ${name} was not changed.` }
+    if (inertia) {
+      return seeOther(location, [flashCookie(FLASH_COOKIE, [toast])])
     }
-    const name = (item.values.name as string | undefined) ?? String(item.key)
-    const toast: MockToast = { id: toastId(), type: 'info', message: `Demo only: “${name}” was not changed (${String(command.title)}).` }
-    if (headers['x-inertia'] === 'true') {
-      return seeOther(table.path, [flashCookie(FLASH_COOKIE, [toast])])
-    }
-    return json(200, { redirect: table.path, notify: [toast] })
+    return json(200, { notify: [toast] })
   }
   return undefined
 }

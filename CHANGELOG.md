@@ -2,6 +2,24 @@
 
 ## [Unreleased]
 
+### Spec 0.3.0-alpha.2 (D35–D53, VUE-1)
+
+#### Changed
+
+- Spec pinned to `xitekit-spec` 0.3.0-alpha.2 (`9603f1f`): `spec.lock` and `vendor/xitekit-spec` re-pinned (new dictionary keys `ui.table.ignored.*`, regenerated `types/index.d.ts` with `GlobalCommandRequest`). `fixtures/common/defs/can` is vendored too. The new fixtures (`command/valid/global-action`, `command/defs/{buttonRequest,globalButtonRequest}`, `filter/valid/{boolean-default,boolean-nullable}`, `page/valid/{table-command-error,partial-data-with-filter-errors}`, `table-data/valid/typed-filters`, `validation-error/{valid,invalid}/*`) run through the existing fixture sweeps.
+- D39, D40: global `action` commands are rendered in the table toolbar and posted to `{endpoint}/buttons/{key}` without `rowKey`. Actions of page tables send `return` (the current page URL, a `localHref` only), and a refusal that comes back in `props.errors` under the command key shows in the table's error area. Actions of dashboard widget tables are plain-JSON calls (`X-Xitekit: 1`, no `return`) answered with `buttonResponse` or 204; afterwards a lazy widget reloads its rows and an embedded one reloads the page. `useTableCommands` now takes `{transport, onDone}`; `TableView` takes `transport`.
+- D44: the `meta.ignored` notice uses the spec dictionaries; `ui.table.ignored.*` is no longer in `rendererDictionaries`.
+- D51: a blank `label` counts as none; `ui.password.current` labels only the password input named `current_password`, which always gets `autocomplete="current-password"` (`inputAutocomplete`).
+- D45: a `multiple` select sends `[]` when its value is `null` or absent.
+- D50: `getJson` reads 429 bodies; `getJson` and `postJson` expose `retryAfter`. Lazy widgets show a 429 message in their error state, async filter and field options show it and wait for `Retry-After`, the locale switch shows it in its toast (`LocaleSwitchError`).
+
+#### Added
+
+- D36, D37: `FilterControl.hasDefault`, `TableQuery.cleared` and `blankPairs`: a cleared filter with a `default` sends its blank form on every request while `meta.filters` does not report it.
+- `readRetryAfter`, `throttleMessage`, `retryNotBefore` (`src/http.ts`); `globalCommands`, `ActionCommand` (`src/table/commands.ts`).
+- Mock host: `/table/full` has the global action fixture `recalculate`; actions follow D39 and D40 (`return` as the 303 `Location`, a refusal on every 7th row in `props.errors` or a 422, JSON answers without `redirect`); a bad filter on a page visit renders the page without it and with `props.errors` (D48); filter defaults and blank values (D36, D37); `perPage` on a table without `perPageOptions` is `disabled` (D42); the options request is lenient (D42).
+- E2E: a global action and a refusal that lands back on the table.
+
 ### Added
 
 - Form field `phone` is built in (Q11, §8.13): typed text is parsed with `libphonenumber-js` (max metadata, 1.13.18, the version of the spec's `phone/parse` vectors) into `{number, country}`, E.164 and the region of the number itself; the field's `country` is the default region for national input and `countries` offers a picker of it. Empty input, invalid numbers and non-geographic numbers send `null`; the field shows `ui.phone.invalid` once the input is left. Stored values that are not a valid phone of their `country` show empty and are not rewritten. `fixtures/phone` is now vendored; every `phone/parse` vector and wire fixture runs in the tests.

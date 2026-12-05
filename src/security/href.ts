@@ -1,8 +1,8 @@
 /**
  * Link, redirect and request-URL checks for server-provided URLs.
  *
- * Spec 0.3.0-alpha.1 (`common.schema.json#/$defs`, unchanged since
- * 0.3.0-alpha.0) has four URL shapes:
+ * Spec 0.3.0-alpha.2 (`common.schema.json#/$defs`, URL shapes unchanged
+ * since 0.3.0-alpha.0) has four URL shapes:
  *
  * | Definition  | Used for                                             | Helper            |
  * | ----------- | ---------------------------------------------------- | ----------------- |

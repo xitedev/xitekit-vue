@@ -57,12 +57,12 @@ describe('mock table pages', () => {
       expect(page.component).toBe(PAGE_COMPONENT)
       const expected = route.fixture === 'page/valid/table.json' ? readFixture<{ props: { schema: unknown } }>('page/valid/table.json').props.schema : readFixture(route.fixture)
       if (route.path === '/table/full') {
-        // The fixture plus the synthetic row link command `open`, two synthetic bulk commands and the boolean filter fixture.
+        // The fixture plus the synthetic row link command `open`, the global action fixture (D39), two synthetic bulk commands and the boolean filter fixture.
         const { buttons, actions, filters, ...rest } = page.props.schema as { buttons: { global: unknown[]; row: unknown[] }; actions: { key: string }[]; filters: unknown[] }
         const fixtureButtons = (expected as { buttons: { global: unknown[]; row: unknown[] } }).buttons
         expect(rest).toEqual(Object.fromEntries(Object.entries(expected as object).filter(([key]) => key !== 'buttons' && key !== 'actions' && key !== 'filters')))
         expect(filters).toEqual([...(expected as { filters: unknown[] }).filters, readFixture('filter/valid/boolean.json')])
-        expect(buttons).toEqual({ global: fixtureButtons.global, row: [{ key: 'open', scope: 'row', kind: 'link', title: 'Open', icon: 'i-lucide-search' }, ...fixtureButtons.row] })
+        expect(buttons).toEqual({ global: [...fixtureButtons.global, readFixture('command/valid/global-action.json')], row: [{ key: 'open', scope: 'row', kind: 'link', title: 'Open', icon: 'i-lucide-search' }, ...fixtureButtons.row] })
         expect(actions.slice(0, -2)).toEqual((expected as { actions: unknown[] }).actions)
         expect(actions.slice(-2).map((action) => action.key)).toEqual(['tag', 'archive-selected'])
       } else if (route.path === REORDER_TABLE_PATH) {
@@ -145,7 +145,7 @@ describe('mock table pages', () => {
     expect(answerTable(table('/table/full'), '/table/full?filter[brand_id]=999')).toMatchObject({ status: 422 })
   })
 
-  it('answers a partial reload with props.data and errors: {} (D33) and a 422 as plain JSON', () => {
+  it('answers a partial reload with props.data and errors: {} (D33), a bad filter with the page and props.errors (D48)', () => {
     const partial = handleTableVisit('/table/full?search=beta', { 'x-inertia-partial-data': 'data', 'x-inertia-partial-component': PAGE_COMPONENT }, 'en')!
     const page = JSON.parse(partial.body!) as { component: string; url: string; props: Record<string, unknown> }
     expect(partial.headers).toMatchObject({ 'X-Inertia': 'true' })
@@ -154,9 +154,14 @@ describe('mock table pages', () => {
     expect(page.props.errors).toEqual({})
     const full = JSON.parse(handleTableVisit('/table/full', {}, 'en')!.body!) as { props: Record<string, unknown> }
     expect(Object.keys(full.props).sort()).toEqual(['data', 'errors', 'schema', 'xk'])
-    const invalid = handleTableVisit('/page/table?filter[status]=bogus', { 'x-inertia-partial-data': 'data', 'x-inertia-partial-component': PAGE_COMPONENT }, 'en')!
-    expect(invalid.status).toBe(422)
-    expect(invalid.headers).not.toHaveProperty('X-Inertia')
+    const invalid = handleTableVisit('/page/table?filter[status]=bogus&sort=-name', { 'x-inertia-partial-data': 'data', 'x-inertia-partial-component': PAGE_COMPONENT }, 'en')!
+    expect(invalid.status).toBe(200)
+    expect(invalid.headers).toMatchObject({ 'X-Inertia': 'true' })
+    const dropped = JSON.parse(invalid.body!) as { props: { data: Data; errors: Record<string, string> } }
+    expect(dropped.props.errors).toEqual({ 'filter.status': 'Status: invalid value.' })
+    // Only the invalid filter is dropped: the sort stays.
+    expect(dropped.props.data.meta.sort).toBe('-name')
+    expect(dropped.props.data.meta.filters).toEqual({})
     expect(handleTableVisit('/dashboard/overview', {}, 'en')).toBeUndefined()
   })
 
@@ -188,8 +193,9 @@ describe('mock table pages', () => {
     expect(JSON.parse(first.body!)).toEqual({ items: [{ value: 1, label: 'Acme' }], hasMore: true, cursor: 'o1' })
     const next = answerOptions(BRANDS, '/x?search=ac&limit=1&cursor=o1')
     expect(next).toEqual({ status: 200, body: { items: [{ value: 2, label: 'Acme Parts' }], hasMore: false, cursor: null } })
-    expect(answerOptions(BRANDS, '/x?limit=500').status).toBe(422)
-    expect(answerOptions(BRANDS, '/x?cursor=../../x').status).toBe(422)
+    // D42: lenient and bounded, never a 422.
+    expect(answerOptions(BRANDS, '/x?limit=500')).toMatchObject({ status: 200 })
+    expect(answerOptions(BRANDS, '/x?limit=abc&cursor=../../x')).toEqual(answerOptions(BRANDS, '/x?limit=20'))
     expect(handleTableOptions('GET', '/_xk/table/admin.items/options/nope')).toBeUndefined()
     expect(handleTableOptions('POST', '/_xk/table/admin.items/options/brand_id')).toBeUndefined()
   })
@@ -211,24 +217,38 @@ describe('mock table pages', () => {
     expect(answer.data.meta.ignored).toEqual([{ param: 'filter[status]', reason: 'disabled' }])
   })
 
-  it('answers row actions (buttons/{key}) like a backend: 303 + toast, buttonResponse, 404, 422, 403', () => {
+  it('answers row actions (buttons/{key}) like a backend: 303 + toast, buttonResponse, 404, 422, 403 (D39, D40)', () => {
     const path = '/_xk/table/admin.items/buttons/archive'
     const visit = handleTableButton('POST', path, { rowKey: 2 }, { 'x-inertia': 'true' })!
     expect(visit.status).toBe(303)
     expect(visit.headers?.Location).toBe('/table/full')
     expect(String(visit.headers?.['Set-Cookie'])).toContain('xk_flash=')
+    // D40: `return` of the table page is the Location; anything else is the bare page path.
+    expect(handleTableButton('POST', path, { rowKey: 2, return: '/table/full?sort=name' }, { 'x-inertia': 'true' })!.headers?.Location).toBe('/table/full?sort=name')
+    for (const hostile of ['//evil.example/x', 'https://evil.example/table/full', '/elsewhere?x=1', 42]) {
+      expect(handleTableButton('POST', path, { rowKey: 2, return: hostile }, { 'x-inertia': 'true' })!.headers?.Location).toBe('/table/full')
+    }
     const answer = handleTableButton('POST', path, { rowKey: 2 }, { 'x-xitekit': '1' })!
     expect(answer.status).toBe(200)
-    const body = JSON.parse(answer.body!) as { redirect: string; notify: { message: string }[] }
-    expect(Object.keys(body).sort()).toEqual(['notify', 'redirect'])
-    expect(body.redirect).toBe('/table/full')
+    const body = JSON.parse(answer.body!) as { notify: { message: string }[] }
+    expect(Object.keys(body)).toEqual(['notify'])
     expect(body.notify[0]!.message).toContain('Demo only')
+    // A refusal the user must read: 303 with the message under the command key, or a 422 for JSON.
+    const refused = handleTableButton('POST', path, { rowKey: 7 }, { 'x-inertia': 'true' })!
+    expect(refused.status).toBe(303)
+    expect(decodeURIComponent(String(refused.headers?.['Set-Cookie']))).toContain('"archive":["Demo refusal')
+    expect(JSON.parse(handleTableButton('POST', path, { rowKey: 7 }, {})!.body!)).toMatchObject({ errors: { archive: [expect.stringContaining('Demo refusal')] } })
+    // D39: a global action without rowKey.
+    const global = handleTableButton('POST', '/_xk/table/admin.items/buttons/recalculate', { return: '/table/full' }, { 'x-inertia': 'true' })!
+    expect(global.status).toBe(303)
     expect(handleTableButton('POST', path, { rowKey: 999 }, {})!.status).toBe(404)
     expect(handleTableButton('POST', path, { rowKey: '2' }, {})!.status).toBe(404)
     expect(handleTableButton('POST', path, { rowKey: 13 }, {})!.status).toBe(403)
-    for (const bad of [{}, { rowKey: 1.5 }, { rowKey: null }, { rowKey: 1, keys: [1] }, null]) {
+    for (const bad of [{}, { rowKey: 1.5 }, { rowKey: null }, null]) {
       expect(handleTableButton('POST', path, bad, {})!.status, JSON.stringify(bad)).toBe(422)
     }
+    // Other keys are ignored (D39).
+    expect(handleTableButton('POST', path, { rowKey: 1, keys: [1] }, {})!.status).toBe(200)
     // Not a row action of any table: left to the next handler.
     expect(handleTableButton('POST', '/_xk/table/admin.items/buttons/edit', { rowKey: 2 }, {})).toBeUndefined()
     expect(handleTableButton('GET', path, { rowKey: 2 }, {})).toBeUndefined()
@@ -240,6 +260,24 @@ describe('mock table pages', () => {
     expect(first.links.open.startsWith('/table/full?search=')).toBe(true)
     const schema = table('/table/full').schema as { buttons: { row: { key: string }[] } }
     expect(schema.buttons.row.map((command) => command.key)).toEqual(['open', 'edit', 'archive'])
+  })
+
+  it('applies a filter default without a parameter, clears it with a blank one, and reads blank values as no value (D36, D37)', () => {
+    const base = table('/table/full')
+    const filters = (base.schema.filters as { name: string }[]).map((filter) => (filter.name === 'active' ? readFixture('filter/valid/boolean-default.json') : filter))
+    const withDefault: MockTable = { ...base, schema: { ...base.schema, filters } }
+    const answer = (url: string) => answerTable(withDefault, url) as unknown as { status: number; data: Data }
+    expect(answer('/table/full').data.meta.filters).toEqual({ active: true })
+    expect(answer('/table/full?filter[active]=').data.meta.filters).toEqual({})
+    expect(answer('/table/full?filter[active][]=').data.meta.filters).toEqual({})
+    expect(answer('/table/full?filter[active]=0').data.meta.filters).toEqual({ active: false })
+    expect(answer('/table/full?filter[active]=').data.meta.total).toBeGreaterThan(answer('/table/full').data.meta.total)
+    expect(answer('/table/full?filter[createdAt][from]=%20&filter[createdAt][to]=').status).toBe(200)
+  })
+
+  it('reports perPage as disabled on a table without perPageOptions (D42)', () => {
+    const meta = data('/table/minimal', '/table/minimal?perPage=10').meta
+    expect(meta.ignored).toEqual([{ param: 'perPage', value: '10', reason: 'disabled' }])
   })
 
   it('parses Spatie query strings', () => {

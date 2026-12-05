@@ -7,7 +7,7 @@ import type { Field } from '../../spec'
 import { fieldAttrs } from '../../security/attrs'
 import { isMasked } from '../../security/masked'
 import FieldShell from '../FieldShell.vue'
-import { confirmationName, hasConfirmation, isPasswordField } from '../model'
+import { confirmationName, hasConfirmation, inputAutocomplete, isPasswordField } from '../model'
 import type { FieldComponentEmits, FieldComponentProps } from '../types'
 
 type TextFieldSpec = Extract<Field, { type: 'text' }>
@@ -19,6 +19,7 @@ const { t } = useXitekitI18n()
 // `currentPassword: true` is a password input whatever `inputType` says.
 const isPassword = computed(() => isPasswordField(props.field))
 const inputType = computed(() => (isPassword.value ? 'password' : (props.field.inputType ?? 'text')))
+const autocomplete = computed(() => inputAutocomplete(props.field))
 const revealed = ref(false)
 const readonly = computed(() => props.field.readonly === true || isMasked(props.field.masked))
 
@@ -55,7 +56,7 @@ function onInput(name: string, value: unknown): void {
         :model-value="stringValue(values[field.name])"
         :name="field.name"
         :type="isPassword && revealed ? 'text' : inputType"
-        :autocomplete="field.autocomplete"
+        :autocomplete="autocomplete"
         :placeholder="field.placeholder ?? undefined"
         :required="field.required"
         :disabled="field.disabled"
@@ -109,7 +110,7 @@ function onInput(name: string, value: unknown): void {
         :model-value="stringValue(values[confirmationName(field.name)])"
         :name="confirmationName(field.name)"
         :type="isPassword && revealed ? 'text' : inputType"
-        :autocomplete="field.autocomplete"
+        :autocomplete="autocomplete"
         :required="field.required"
         :disabled="field.disabled"
         :readonly="readonly || undefined"

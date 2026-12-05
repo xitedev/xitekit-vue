@@ -232,7 +232,7 @@ describe('commands: reading the schema', () => {
     expect(readCommand({ key: 'a', scope: 'row', kind: 'action', title: 'A', confirm: { title: 'no message' } }, 'row')).toBeUndefined()
   })
 
-  it('reads the table: global links only, can=false hides, duplicates keep the first', () => {
+  it('reads the table: global links and actions (D39), can=false hides, duplicates keep the first', () => {
     const commands = tableCommands(fullTable)
     expect(commands.global.map((command) => command.key)).toEqual(['create'])
     // The modal "edit" is deferred (B03): not rendered.
@@ -255,8 +255,11 @@ describe('commands: reading the schema', () => {
       },
     } as unknown as Table
     const read = tableCommands(table)
-    // A global action has no target in the spec: only links.
-    expect(read.global.map((command) => [command.key, command.href])).toEqual([['create', '/items/new']])
+    // D39: a global action posts to buttons/{key} without rowKey; a global link needs its href.
+    expect(read.global.map((command) => [command.key, command.kind])).toEqual([
+      ['create', 'link'],
+      ['import', 'action'],
+    ])
     expect(read.row.map((command) => [command.key, command.kind])).toEqual([['open', 'link']])
     expect(tableCommands({ buttons: 'x' } as unknown as Table)).toEqual({ global: [], row: [] })
     expect(tableCommands({} as Table)).toEqual({ global: [], row: [] })
@@ -582,7 +585,8 @@ describe('table page: global buttons and row commands', () => {
     expect(posts()).toHaveLength(1)
     const post = posts()[0]!
     expect(post.url.replace(window.location.origin, '')).toBe(ARCHIVE)
-    expect(post.body).toEqual({ rowKey: 2 })
+    // D40: `return` is the page URL the 303 lands on.
+    expect(post.body).toEqual({ rowKey: 2, return: '/admin/items' })
     expect(post.headers['x-inertia']).toBe('true')
     expect(post.headers['x-xitekit']).toBeUndefined()
     expect(root().querySelectorAll('tbody tr[data-slot="tr"]')).toHaveLength(1)
@@ -623,7 +627,7 @@ describe('table page: global buttons and row commands', () => {
     command('archive')!.click()
     await flush(15)
     expect(okButton()).toBeNull()
-    expect(posts().map((request) => request.body)).toEqual([{ rowKey: 'ord-7' }])
+    expect(posts().map((request) => request.body)).toEqual([{ rowKey: 'ord-7', return: '/admin/items' }])
   })
 
   it('renders confirm texts as escaped text', async () => {
@@ -719,7 +723,7 @@ describe('table page: global buttons and row commands', () => {
     expect(document.body.innerHTML).not.toContain('<b>Gone</b>')
   })
 
-  it('a 303 back with props.errors shows them in a toast', async () => {
+  it('a 303 back with props.errors under the command key shows them in the table error area (D40)', async () => {
     const schema = itemsTable()
     delete (schema.buttons!.row![2] as { confirm?: unknown }).confirm
     await renderItems(schema, itemsData(), { archive: () => ({ redirect: '/admin/items?failed=1' }) })
@@ -727,12 +731,15 @@ describe('table page: global buttons and row commands', () => {
       page: {
         component: 'Test',
         url: '/admin/items',
-        props: { schema, xk: app, data: itemsData(), errors: request.url.includes('failed=1') ? { rowKey: 'That item cannot be archived.' } : {} },
+        props: { schema, xk: app, data: itemsData(), errors: request.url.includes('failed=1') ? { archive: 'That <b>item</b> cannot be archived.' } : {} },
       },
     }))
     command('archive')!.click()
     await flush(15)
-    expect(useToast().toasts.value.map((toast) => toast.description)).toEqual(['That item cannot be archived.'])
+    expect(toastTitles()).toEqual(['Something went wrong'])
+    const area = root().querySelector('[data-xk="table-messages"]')
+    expect(area?.textContent).toContain('That <b>item</b> cannot be archived.')
+    expect(area?.querySelector('b')).toBeNull()
   })
 
   it('a network error shows an error toast and re-enables the command', async () => {
@@ -823,7 +830,49 @@ describe('table page: global buttons and row commands', () => {
     expect(posts()).toEqual([])
     okButton()!.click()
     await flush(15)
-    expect(posts().map((request) => request.body)).toEqual([{ rowKey: 1 }])
+    expect(posts().map((request) => request.body)).toEqual([{ rowKey: 1, return: '/admin/items' }])
+  })
+
+  it('renders a global action as a toolbar button: confirm first, then POST buttons/{key} with {return} only (D39, D40)', async () => {
+    const table = itemsTable()
+    table.buttons!.global!.push(fixture('command/valid/global-action.json') as never)
+    const key = (fixture('command/valid/global-action.json') as { key: string }).key
+    await renderItems(table, itemsData(), { url: '/admin/items?sort=-name&filter%5Bx%5D=1' })
+    server!.route('POST', `${ENDPOINT}/buttons/${key}`, () => ({ redirect: '/admin/items' }))
+    const button = root().querySelector<HTMLButtonElement>(`[data-xk="table-toolbar"] [data-xk-command="${key}"]`)!
+    expect(button.tagName).toBe('BUTTON')
+    expect(button.getAttribute('data-xk-command-kind')).toBe('action')
+    button.click()
+    await flush(5)
+    expect(posts()).toEqual([])
+    okButton()!.click()
+    await flush(15)
+    expect(posts()).toHaveLength(1)
+    expect(posts()[0]!.url.replace(window.location.origin, '')).toBe(`${ENDPOINT}/buttons/${key}`)
+    expect(posts()[0]!.body).toEqual({ return: '/admin/items?sort=-name&filter%5Bx%5D=1' })
+    expect(posts()[0]!.headers['x-inertia']).toBe('true')
+  })
+
+  it('a key in two scopes renders both; can.<key>: false hides both (D39, D43)', async () => {
+    const table = itemsTable()
+    table.buttons!.global!.push({ key: 'archive', scope: 'global', kind: 'action', title: 'Archive all' } as never)
+    await renderItems(table)
+    expect(root().querySelector('[data-xk="table-toolbar"] [data-xk-command="archive"]')).not.toBeNull()
+    expect(command('archive')).not.toBeNull()
+    mounted!.unmount()
+    server!.restore()
+    await renderItems({ ...table, can: { 'archive': false } } as Table)
+    expect(root().querySelector('[data-xk-command="archive"]')).toBeNull()
+  })
+
+  it('asks for confirm: "" (D43: an empty confirm still asks)', async () => {
+    const table = itemsTable()
+    ;(table.buttons!.row![2] as { confirm?: unknown }).confirm = ''
+    await renderItems(table)
+    command('archive')!.click()
+    await flush(5)
+    expect(okButton()).not.toBeNull()
+    expect(posts()).toEqual([])
   })
 
   it('gives every command button and link an accessible name', async () => {
@@ -844,57 +893,165 @@ describe('lazy table widget: row commands and global buttons', () => {
     widgets: [{ id: 'items', type: 'table', title: 'Items', url: '/_xk/dashboard/admin.home/widgets/items' }],
   }
 
-  it('shows the toolbar and row commands, posts an action and reloads its rows', async () => {
-    const table = itemsTable({ id: 'admin.home.items' } as never)
-    delete (table.buttons!.row![2] as { confirm?: unknown }).confirm
-    let names = ['Alpha', 'Beta']
-    const calls: string[] = []
+  interface WidgetCall {
+    method: string
+    url: string
+    headers: Record<string, string>
+    body: unknown
+  }
+
+  /** `fetch` for the widget: its lazy load, and `POST ARCHIVE` answered by `archive`. */
+  function stubWidgetFetch(table: Table, rows: () => string[], archive: () => Response): WidgetCall[] {
+    const calls: WidgetCall[] = []
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (input: string) => {
-        calls.push(String(input))
-        return new Response(JSON.stringify({ table, data: itemsData(names) }), { status: 200 })
+      vi.fn(async (input: string, init: RequestInit = {}) => {
+        const method = init.method ?? 'GET'
+        calls.push({
+          method,
+          url: String(input),
+          headers: { ...(init.headers as Record<string, string>) },
+          body: typeof init.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined,
+        })
+        if (method === 'POST' && String(input) === ARCHIVE) {
+          return archive()
+        }
+        return new Response(JSON.stringify({ table, data: itemsData(rows()) }), { status: 200 })
       }),
     )
+    return calls
+  }
+
+  async function mountDashboard(): Promise<void> {
     server = installInertiaServer()
-    server.route('POST', ARCHIVE, () => {
-      names = ['Beta']
-      return { redirect: '/admin' }
-    })
     server.route('GET', '/admin', () => ({ page: { component: 'Test', url: '/admin', props: { schema: dashboard, xk: app } } }))
+    server.route('GET', '/admin/items', () => ({ page: { component: 'Test', url: '/admin/items', props: { schema: itemsTable(), xk: app, data: itemsData(['Elsewhere']) } } }))
     mounted = await mount(XitekitPage, { schema: dashboard, xk: app, errors: {} }, createXitekit(), '/admin')
     await flush(15)
+  }
+
+  function widgetTable(): Table {
+    const table = itemsTable({ id: 'admin.home.items' } as never)
+    delete (table.buttons!.row![2] as { confirm?: unknown }).confirm
+    return table
+  }
+
+  it('posts an action as plain JSON (no Inertia visit, no return), shows its toasts and reloads its rows (D40)', async () => {
+    let names = ['Alpha', 'Beta']
+    const calls = stubWidgetFetch(widgetTable(), () => names, () => {
+      names = ['Beta']
+      return new Response(JSON.stringify({ notify: [{ id: 'w-1', type: 'success', message: 'Archived.' }] }), { status: 200 })
+    })
+    await mountDashboard()
     const widget = root().querySelector('[data-xk="table-widget"]')!
     expect(widget.getAttribute('data-xk-state')).toBe('ready')
     expect(widget.querySelector('[data-xk="table-toolbar"] a[href="/admin/items/create"]')).not.toBeNull()
     widget.querySelector<HTMLButtonElement>('[data-xk-command="archive"]')!.click()
     await flush(20)
-    expect(posts().map((request) => [request.url.replace(window.location.origin, ''), request.body])).toEqual([[ARCHIVE, { rowKey: 1 }]])
-    expect(calls).toEqual(['/_xk/dashboard/admin.home/widgets/items', '/_xk/dashboard/admin.home/widgets/items'])
+    expect(posts()).toEqual([])
+    const action = calls.find((call) => call.method === 'POST')!
+    expect(action.url).toBe(ARCHIVE)
+    expect(action.body).toEqual({ rowKey: 1 })
+    expect(action.headers['X-Xitekit']).toBe('1')
+    expect(action.headers['X-Inertia']).toBeUndefined()
+    expect(calls.map((call) => call.method)).toEqual(['GET', 'POST', 'GET'])
+    expect(toastTitles()).toContain('Archived.')
     expect(root().querySelectorAll('[data-xk="table-widget"] tbody tr[data-slot="tr"]')).toHaveLength(1)
   })
 
-  it('loads nothing more when the action answered another page (the widget is gone)', async () => {
-    const table = itemsTable({ id: 'admin.home.items' } as never)
-    delete (table.buttons!.row![2] as { confirm?: unknown }).confirm
-    const calls: string[] = []
+  it('posts a global action of a widget as plain JSON with {} (no rowKey, no return)', async () => {
+    const table = widgetTable()
+    table.buttons!.global!.push({ key: 'recalc', scope: 'global', kind: 'action', title: 'Recalculate' } as never)
+    const calls: WidgetCall[] = []
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (input: string) => {
-        calls.push(String(input))
-        return new Response(JSON.stringify({ table, data: itemsData() }), { status: 200 })
+      vi.fn(async (input: string, init: RequestInit = {}) => {
+        calls.push({ method: init.method ?? 'GET', url: String(input), headers: {}, body: typeof init.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined })
+        return init.method === 'POST' ? new Response(null, { status: 204 }) : new Response(JSON.stringify({ table, data: itemsData() }), { status: 200 })
       }),
     )
-    server = installInertiaServer()
-    server.route('POST', ARCHIVE, () => ({ redirect: '/admin/items' }))
-    server.route('GET', '/admin/items', () => ({ page: { component: 'Test', url: '/admin/items', props: { schema: itemsTable(), xk: app, data: itemsData(['Elsewhere']) } } }))
-    mounted = await mount(XitekitPage, { schema: dashboard, xk: app, errors: {} }, createXitekit(), '/admin')
-    await flush(15)
+    await mountDashboard()
+    root().querySelector<HTMLButtonElement>('[data-xk="table-widget"] [data-xk="table-toolbar"] [data-xk-command="recalc"]')!.click()
+    await flush(20)
+    expect(calls.filter((call) => call.method === 'POST').map((call) => [call.url, call.body])).toEqual([[`${ENDPOINT}/buttons/recalc`, {}]])
+  })
+
+  it('treats a 204 as {} and reloads the rows', async () => {
+    let names = ['Alpha', 'Beta']
+    const calls = stubWidgetFetch(widgetTable(), () => names, () => {
+      names = ['Beta']
+      return new Response(null, { status: 204 })
+    })
+    await mountDashboard()
+    root().querySelector<HTMLButtonElement>('[data-xk="table-widget"] [data-xk-command="archive"]')!.click()
+    await flush(20)
+    expect(calls.map((call) => call.method)).toEqual(['GET', 'POST', 'GET'])
+    expect(toastTitles()).toEqual([])
+    expect(root().querySelectorAll('[data-xk="table-widget"] tbody tr[data-slot="tr"]')).toHaveLength(1)
+  })
+
+  it('an HTML 200 (a login page) or a body with extra keys is an error, not a success', async () => {
+    for (const answer of ['<html>login</html>', JSON.stringify({ notify: [], extra: 1 })]) {
+      const calls = stubWidgetFetch(widgetTable(), () => ['Alpha'], () => new Response(answer, { status: 200 }))
+      await mountDashboard()
+      root().querySelector<HTMLButtonElement>('[data-xk="table-widget"] [data-xk-command="archive"]')!.click()
+      await flush(20)
+      expect(calls.map((call) => call.method)).toEqual(['GET', 'POST'])
+      expect(toastTitles()).toEqual(['Something went wrong'])
+      mounted!.unmount()
+      mounted = undefined
+      server!.restore()
+      useToast().clear()
+    }
+  })
+
+  it('follows a localHref redirect of the answer and loads nothing more; a hostile one is not followed', async () => {
+    let redirect = '/admin/items'
+    const calls = stubWidgetFetch(widgetTable(), () => ['Alpha'], () => new Response(JSON.stringify({ redirect }), { status: 200 }))
+    await mountDashboard()
     root().querySelector<HTMLButtonElement>('[data-xk="table-widget"] [data-xk-command="archive"]')!.click()
     await flush(20)
     expect(root().querySelector('[data-xk="table-widget"]')).toBeNull()
     expect(root().textContent).toContain('Elsewhere')
-    expect(calls).toEqual(['/_xk/dashboard/admin.home/widgets/items'])
+    expect(calls.map((call) => call.method)).toEqual(['GET', 'POST'])
+
+    mounted!.unmount()
+    server!.restore()
+    redirect = '//evil.example/x'
+    const again = stubWidgetFetch(widgetTable(), () => ['Alpha'], () => new Response(JSON.stringify({ redirect }), { status: 200 }))
+    await mountDashboard()
+    root().querySelector<HTMLButtonElement>('[data-xk="table-widget"] [data-xk-command="archive"]')!.click()
+    await flush(20)
+    expect(root().querySelector('[data-xk="table-widget"]')).not.toBeNull()
+    expect(server!.sent.filter((request) => request.url.includes('evil'))).toEqual([])
+    expect(again.map((call) => call.method)).toEqual(['GET', 'POST', 'GET'])
+  })
+
+  it.each([
+    [403, null, 'You do not have access'],
+    [404, null, 'Not found'],
+    [409, JSON.stringify({ message: 'x' }), 'Someone else changed this record. Reload to see the latest version.'],
+    [422, JSON.stringify({ message: 'Invalid.', errors: { archive: ['Cannot archive <b>this</b>.'] } }), 'Something went wrong'],
+    [429, JSON.stringify({ message: 'Too many attempts. Try again in 60 seconds.' }), 'Something went wrong'],
+    [500, null, 'Something went wrong'],
+  ])('a %i answer shows an error toast, keeps the rows and retries nothing', async (status, body, title) => {
+    const calls = stubWidgetFetch(widgetTable(), () => ['Alpha', 'Beta'], () =>
+      new Response(body, { status, headers: status === 429 ? { 'Retry-After': '60' } : {} }),
+    )
+    await mountDashboard()
+    root().querySelector<HTMLButtonElement>('[data-xk="table-widget"] [data-xk-command="archive"]')!.click()
+    await flush(20)
+    expect(calls.map((call) => call.method)).toEqual(['GET', 'POST'])
+    expect(toastTitles()).toEqual([title])
+    expect(root().querySelectorAll('[data-xk="table-widget"] tbody tr[data-slot="tr"]')).toHaveLength(2)
+    if (status === 422) {
+      expect(useToast().toasts.value[0]!.description).toBe('Cannot archive <b>this</b>.')
+    }
+    if (status === 429) {
+      expect(useToast().toasts.value[0]!.description).toBe('Too many attempts. Try again in 60 seconds.')
+    }
+    // The command is enabled again.
+    expect(root().querySelector<HTMLButtonElement>('[data-xk="table-widget"] [data-xk-command="archive"]')!.disabled).toBe(false)
   })
 })
 
@@ -1130,13 +1287,18 @@ describe('one action at a time across tables', () => {
     const calls: string[] = []
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (input: string) => {
+      vi.fn(async (input: string, init: RequestInit = {}) => {
+        if (init.method === 'POST') {
+          // Widget actions are plain JSON (D40); a slow one holds the lock.
+          calls.push(`POST ${String(input)}`)
+          await new Promise((resolve) => setTimeout(resolve, 60))
+          return new Response(null, { status: 204 })
+        }
         calls.push(String(input))
         return new Response(JSON.stringify({ table: { ...table, id: `admin.home.${String(input).slice(-1)}` }, data: itemsData() }), { status: 200 })
       }),
     )
     server = installInertiaServer({ delay: 60 })
-    server.route('POST', ARCHIVE, () => ({ redirect: '/admin' }))
     server.route('GET', '/admin', () => ({ page: { component: 'Test', url: '/admin', props: { schema: dashboard, xk: app } } }))
     mounted = await mount(XitekitPage, { schema: dashboard, xk: app, errors: {} }, createXitekit(), '/admin')
     await flush(15)
@@ -1158,12 +1320,12 @@ describe('one action at a time across tables', () => {
     expect(archiveIn(1).querySelector('.animate-spin')).toBeNull()
     archiveIn(1).click()
     await flush(1)
-    expect(posts()).toHaveLength(1)
-    expect(server!.sent.filter((request) => request.aborted)).toEqual([])
+    expect(calls.filter((call) => call.startsWith('POST'))).toHaveLength(1)
     await new Promise((resolve) => setTimeout(resolve, 250))
     await flush(15)
-    // The first action was not cut off: its widget heard the answer and reloaded.
-    expect(posts()).toHaveLength(1)
+    // The first action ran to its end: its widget heard the answer and reloaded.
+    expect(calls.filter((call) => call.startsWith('POST'))).toEqual([`POST ${ARCHIVE}`])
+    expect(posts()).toEqual([])
     expect(calls.filter((url) => url.endsWith('/a'))).toHaveLength(2)
     expect(calls.filter((url) => url.endsWith('/b'))).toHaveLength(1)
     expect(archiveIn(0).disabled).toBe(false)

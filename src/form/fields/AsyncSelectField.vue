@@ -44,6 +44,8 @@ const hasMore = ref(false)
 const cursor = ref<string>()
 const loading = ref(false)
 const failed = ref(false)
+/** A 429 (D50): the server's message, shown as escaped text, and no new request before `notBefore`. */
+const throttled = ref<{ message?: string; notBefore: number }>()
 const term = ref('')
 let controller: AbortController | undefined
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -81,6 +83,9 @@ const maskText = computed(() => {
 })
 
 async function load(more = false): Promise<void> {
+  if (throttled.value !== undefined && Date.now() < throttled.value.notBefore) {
+    return
+  }
   controller?.abort()
   if (tooShort.value) {
     loading.value = false
@@ -102,6 +107,7 @@ async function load(more = false): Promise<void> {
       return
     }
     loading.value = false
+    throttled.value = result.state === 'throttled' ? { message: result.message, notBefore: result.notBefore } : undefined
     if (result.state === 'ready') {
       failed.value = false
       for (const option of result.items) {
@@ -207,7 +213,7 @@ onBeforeUnmount(() => {
           <span :style="item.depth > 0 ? { paddingInlineStart: `${item.depth}rem` } : undefined">{{ item.label }}</span>
         </template>
         <template #empty>
-          {{ failed ? t('ui.state.error') : t('ui.form.no_options') }}
+          {{ failed ? (throttled?.message ?? t('ui.state.error')) : t('ui.form.no_options') }}
         </template>
         <template
           v-if="hasMore && !loading"

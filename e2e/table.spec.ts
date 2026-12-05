@@ -66,7 +66,7 @@ test.describe('table page /table/full', () => {
     const post = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith('/_xk/table/admin.items/buttons/archive'))
     await dialog.getByRole('button', { name: 'Confirm' }).click()
     const request = await post
-    expect(request.postDataJSON()).toMatchObject({ rowKey: 57 })
+    expect(request.postDataJSON()).toMatchObject({ rowKey: 57, return: '/table/full' })
     await expect(toasts(page).filter({ hasText: /archiv/i })).toBeVisible()
   })
 
@@ -93,6 +93,27 @@ test.describe('table page /table/full', () => {
     await expect(toasts(page).last()).toBeVisible()
   })
 
+  test('row action: a refusal the user must read lands back on the table with its message (D40)', async ({ page }) => {
+    await page.goto('/table/full?search=56')
+    const row = rows(page).filter({ hasText: /\b56\b/ }).first()
+    await row.locator('[data-xk-command="archive"]').click()
+    const response = page.waitForResponse((answer) => answer.url().endsWith('/_xk/table/admin.items/buttons/archive'))
+    await page.getByRole('button', { name: 'Confirm' }).click()
+    expect((await response).status()).toBe(303)
+    await expect(page.locator('[data-xk="table-messages"]')).toContainText('Demo refusal')
+    await expect(page).toHaveURL(/search=56/)
+  })
+
+  test('global action: "Recalculate all" asks first, then posts without rowKey (D39)', async ({ page }) => {
+    await page.locator('[data-xk="table-toolbar"] [data-xk-command="recalculate"]').click()
+    const dialog = page.getByRole('alertdialog').or(page.getByRole('dialog'))
+    await expect(dialog).toContainText('Recalculate all?')
+    const post = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith('/_xk/table/admin.items/buttons/recalculate'))
+    await dialog.getByRole('button', { name: 'Confirm' }).click()
+    expect((await post).postDataJSON()).toEqual({ return: '/table/full' })
+    await expect(toasts(page).filter({ hasText: /Recalculate all/ })).toBeVisible()
+  })
+
   test('meta.ignored: unknown and masked parameters are listed above the table', async ({ page }) => {
     await page.goto('/table/full?filter[nope]=1&sort=phone')
     const ignored = page.locator('[data-xk="table-ignored"]')
@@ -113,7 +134,7 @@ test.describe('table page /page/table', () => {
     }
   })
 
-  test('a filter value the server rejects (422) shows its message, and the rows stay', async ({ page }) => {
+  test('a filter value the server rejects shows its message on the page, and the rows stay (D48)', async ({ page }) => {
     await page.goto('/page/table?filter[status]=bogus')
     await expect(page.locator('[data-xk="table-page"]')).toContainText('Status: invalid value.')
     await expect(rows(page).first()).toBeVisible()

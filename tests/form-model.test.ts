@@ -18,7 +18,7 @@ import {
   type Form,
 } from '../src/index.ts'
 import { dictionary, fixture, fixtureDir } from './helpers/fixtures.ts'
-import { isHiddenInput, shownErrorKey, translatableLocales, unshownErrorMessages } from '../src/form/model.ts'
+import { inputAutocomplete, isHiddenInput, shownErrorKey, translatableLocales, unshownErrorMessages } from '../src/form/model.ts'
 import type { Field } from '../src/spec.ts'
 
 const en = createPageTranslator('en')
@@ -67,6 +67,19 @@ describe('save requests', () => {
       ],
     }
     expect(saveRequest(form, { a: 1, b: 2, c: 3, d: 4 }).values).toEqual({ a: 1 })
+  })
+
+  it('sends [] for a multiple select without a list value, never null (D45)', () => {
+    const form: Form = {
+      ...fixture<Form>('form/valid/without-model.json'),
+      fields: [
+        { type: 'select', name: 'tags', multiple: true, options: [{ value: 'a', label: 'A' }] },
+        { type: 'select', name: 'kind', nullable: true, options: [{ value: 'a', label: 'A' }] },
+        { type: 'select', name: 'keep', multiple: true, options: [{ value: 'a', label: 'A' }] },
+      ],
+    } as Form
+    expect(saveRequest(form, { tags: null, kind: null, keep: ['zz'] }).values).toEqual({ tags: [], kind: null, keep: ['zz'] })
+    expect(saveRequest(form, {}).values).toEqual({ tags: [], keep: [] })
   })
 
   it('fails closed: never sends a field whose masked is not false or absent', () => {
@@ -206,12 +219,26 @@ describe('labels and titles', () => {
     // D15: a new-password input without a label is `ui.password.new`.
     const [, next] = fixture<Form>('auth/valid/profile-password.json').fields
     expect(fieldLabel(next!, en)).toBe(d['ui.password.new'])
-    expect(fieldLabel({ type: 'text', name: 'currentPassword', inputType: 'password', autocomplete: 'current-password' }, en)).toBe(d['ui.password.current'])
+    // D51: only the password input named `current_password` is `ui.password.current`.
+    expect(fieldLabel({ type: 'text', name: 'current_password', inputType: 'password' }, en)).toBe(d['ui.password.current'])
+    expect(fieldLabel({ type: 'text', name: 'current_password', currentPassword: true }, en)).toBe(d['ui.password.current'])
+    expect(fieldLabel({ type: 'text', name: 'current_password' }, en)).toBe('Current password')
+    expect(fieldLabel({ type: 'text', name: 'currentPassword', inputType: 'password', autocomplete: 'current-password' }, en)).toBe('CurrentPassword')
+    expect(fieldLabel({ type: 'text', name: 'pw', currentPassword: true }, en)).toBe('Pw')
+    // D51: a blank `label` is none.
+    expect(fieldLabel({ type: 'text', name: 'email', label: '  ' }, en)).toBe(d['auth.field.email'])
     expect(fieldLabel({ type: 'text', name: 'pin', inputType: 'password', autocomplete: 'current-password' }, en)).toBe('Pin')
     const [code] = fixture<Form>('auth/valid/twofactor.json').fields
     expect(fieldLabel(code!, en)).toBe(d['auth.field.code'])
     expect(fieldLabel({ type: 'text', name: 'first_name' }, en)).toBe('First name')
     expect(fieldLabel({ type: 'text', name: 'x', label: 'Given' }, en)).toBe('Given')
+  })
+
+  it('sets autocomplete="current-password" on the current_password input only (D51)', () => {
+    expect(inputAutocomplete({ type: 'text', name: 'current_password', inputType: 'password' })).toBe('current-password')
+    expect(inputAutocomplete({ type: 'text', name: 'current_password', inputType: 'password', autocomplete: 'off' })).toBe('current-password')
+    expect(inputAutocomplete({ type: 'text', name: 'currentPassword', inputType: 'password' })).toBeUndefined()
+    expect(inputAutocomplete({ type: 'text', name: 'email', autocomplete: 'username' })).toBe('username')
   })
 })
 

@@ -145,12 +145,18 @@ const loaded = reactive<Record<string, FilterChoice[]>>({})
 const labels = reactive<Record<string, Record<string, string>>>({})
 const loading = reactive<Record<string, boolean>>({})
 const failed = reactive<Record<string, boolean>>({})
+/** A 429 per filter (D50): the server's message (escaped text), and no new request before `notBefore`. */
+const throttled = reactive<Record<string, { message?: string; notBefore: number }>>({})
 const searchTerms = reactive<Record<string, string>>({})
 const controllers = new Map<string, AbortController>()
 const timers = new Map<string, ReturnType<typeof setTimeout>>()
 
 async function loadChoices(control: FilterControl): Promise<void> {
   if (control.type !== 'async_select') {
+    return
+  }
+  const wait = throttled[control.name]
+  if (wait !== undefined && Date.now() < wait.notBefore) {
     return
   }
   controllers.get(control.name)?.abort()
@@ -163,6 +169,11 @@ async function loadChoices(control: FilterControl): Promise<void> {
       return
     }
     loading[control.name] = false
+    if (result.state === 'throttled') {
+      throttled[control.name] = { message: result.message, notBefore: result.notBefore }
+    } else {
+      delete throttled[control.name]
+    }
     if (result.state === 'ready') {
       failed[control.name] = false
       loaded[control.name] = result.items
@@ -277,7 +288,7 @@ const active = computed(() => props.filters.some((control) => props.values[contr
           v-if="failed[control.name]"
           #empty
         >
-          {{ t('ui.state.error') }}
+          {{ throttled[control.name]?.message ?? t('ui.state.error') }}
         </template>
       </USelectMenu>
       <div
