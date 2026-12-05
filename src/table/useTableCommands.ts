@@ -184,8 +184,8 @@ export function useTableCommands(settings: TableCommandsOptions = {}) {
         feedback.failAnswer(answer)
         return
       }
-      // No content (204, or an empty 2xx) is `{}`.
-      const response = answer.body === undefined && !answer.json ? { notify: [] } : readButtonResponse(answer.body)
+      // No content (204, or an empty 2xx) is `{}`; a body that is not JSON (an HTML page) is an error.
+      const response = answer.empty === true ? { notify: [] } : answer.json ? readButtonResponse(answer.body) : undefined
       if (!response) {
         fail(t('ui.state.error'))
         return

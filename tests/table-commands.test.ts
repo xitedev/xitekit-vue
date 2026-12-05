@@ -990,6 +990,21 @@ describe('lazy table widget: row commands and global buttons', () => {
     expect(root().querySelectorAll('[data-xk="table-widget"] tbody tr[data-slot="tr"]')).toHaveLength(1)
   })
 
+  it('an HTML 200 (a login page) or a body with extra keys is an error, not a success', async () => {
+    for (const answer of ['<html>login</html>', JSON.stringify({ notify: [], extra: 1 })]) {
+      const calls = stubWidgetFetch(widgetTable(), () => ['Alpha'], () => new Response(answer, { status: 200 }))
+      await mountDashboard()
+      root().querySelector<HTMLButtonElement>('[data-xk="table-widget"] [data-xk-command="archive"]')!.click()
+      await flush(20)
+      expect(calls.map((call) => call.method)).toEqual(['GET', 'POST'])
+      expect(toastTitles()).toEqual(['Something went wrong'])
+      mounted!.unmount()
+      mounted = undefined
+      server!.restore()
+      useToast().clear()
+    }
+  })
+
   it('follows a localHref redirect of the answer and loads nothing more; a hostile one is not followed', async () => {
     let redirect = '/admin/items'
     const calls = stubWidgetFetch(widgetTable(), () => ['Alpha'], () => new Response(JSON.stringify({ redirect }), { status: 200 }))

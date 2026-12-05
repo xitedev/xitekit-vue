@@ -50,6 +50,8 @@ export interface JsonAnswer {
   json: boolean
   /** A 429's `Retry-After`, in whole seconds (D26, D50), when the header is a number of seconds. */
   retryAfter?: number
+  /** `postJson`: a readable answer without a body (a 204, or an empty 2xx). */
+  empty?: boolean
 }
 
 /** `Retry-After` as whole seconds (at least 1); `undefined` for an absent or unreadable header (an HTTP date included). */
@@ -191,7 +193,7 @@ export async function postJson(target: string, body: unknown, options: PostJsonO
     return answerOf(response, undefined, false)
   }
   if (text === '') {
-    return answerOf(response, undefined, false)
+    return { ...answerOf(response, undefined, false), empty: true }
   }
   try {
     return answerOf(response, JSON.parse(text) as unknown, true)

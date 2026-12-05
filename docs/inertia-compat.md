@@ -10,8 +10,9 @@ This page lists what the check will cover, so a backend built on
 
 ## What the renderer expects today
 
-Spec: `xitekit-spec` 0.3.0-alpha.1 (`2e3f09e`), decisions D16–D34 in its
-`docs/decisions.md`.
+Spec: `xitekit-spec` 0.3.0-alpha.2 (`9603f1f`), decisions D16–D53 in its
+`docs/decisions.md`. What changed with 0.3.0-alpha.2 is listed in
+"Spec 0.3.0-alpha.2 (D35–D53)" below.
 
 | Topic | Expectation | Where |
 | --- | --- | --- |
@@ -23,11 +24,12 @@ Spec: `xitekit-spec` 0.3.0-alpha.1 (`2e3f09e`), decisions D16–D34 in its
 | Form payloads | Input names unique (D28): a form that repeats a name, or uses the `<name>_confirmation` of a field with `confirmation: true`, is not rendered. Application fields on preset forms carry `label` (D29); without it the humanized name is shown | `src/form/FormRenderer.vue`, `src/form/FormBody.vue` |
 | Asset version | Every Inertia `GET` visit sends `X-Inertia-Version` (the `version` of the last page; Inertia 3.11 leaves the header out when it is `""`); a 409 with `X-Inertia-Location` is a full page load (D30) | Inertia client |
 | Plain-JSON calls under `/_xk/` | `Accept: application/json`, `X-Xitekit: 1` (D24), the `XSRF-TOKEN` cookie echoed as `X-XSRF-TOKEN`; the server answers 400 without `X-Xitekit` | `src/http.ts` |
-| Locale switch | `POST /_xk/locale {locale}` (plain JSON, D24) answers 204, then a full reload | `src/layouts/locale.ts` |
+| Locale switch | `POST /_xk/locale {locale}` (plain JSON, D24) answers 204, then a full reload; a 429 shows its `{message}` (D50) | `src/layouts/locale.ts` |
 | Lazy dashboard widgets | `GET {url}` under `/_xk/` (plain JSON, D24), with `?{query}` when the widget's `features` enable controls, answers the bare `{table, data}`; 403/404 with an empty body or `{message}`; 401/419 go to `onSessionExpired` | `src/dashboard/lazy.ts` |
-| Table pages | Inertia partial reload `GET {page path}?{§8.1 query}` with `only: ["data"]` answers the page with `props.data` and `props.errors` (`{}` when empty; SHOULD, D33); a filter value the filter cannot take answers 422 `{errors: {"filter.x": [...]}}` (or a 303 back with `props.errors`); a boolean filter without `options` is `filter[x]=1` / `0` (D32) | `src/table/TableRenderer.vue` |
-| Async filter options | `GET {endpoint}/options/{name}?search=&limit=25` (plain JSON, `X-Xitekit: 1`) answers `{items, hasMore, cursor?}` | `src/table/options.ts` |
-| Row actions | Inertia visit `POST {endpoint}/buttons/{key}` `{rowKey}` answers `303` to the table page with a flash toast in `xk.notify`; failures as a status (403/404 `{message}`, 422 `{errors}` or a 303 back with `props.errors`); a plain-JSON `buttonResponse` is tolerated | `src/table/useTableCommands.ts` |
+| Table pages | Inertia partial reload `GET {page path}?{§8.1 query}` with `only: ["data"]` answers the page with `props.data` and `props.errors` (`{}` when empty; SHOULD, D33); a filter value the filter cannot take is dropped and its message is in `props.errors` (200, D48; a raw 422 is still shown); a boolean filter without `options` is `filter[x]=1` / `0` (D32, D35); a cleared filter with a `default` is sent blank (`filter[x]=`, D36, D37); `meta.filters` is typed (D38) | `src/table/TableRenderer.vue`, `src/table/query.ts` |
+| Async filter options | `GET {endpoint}/options/{name}?search=&limit=25` (plain JSON, `X-Xitekit: 1`) answers `{items, hasMore, cursor?}`; a 429 shows its `{message}` and nothing is asked again before `Retry-After` (D50) | `src/table/options.ts` |
+| Row and global actions | Page table: Inertia visit `POST {endpoint}/buttons/{key}` `{rowKey?, return}` (`return` = the current page URL) answers `303` to `return` with a flash toast in `xk.notify`, or with the refusal (422, 409, 429) in `props.errors` under the command key (D39, D40); 403/404 `{message}` stay statuses. Widget table: the same target as a plain-JSON call without `return`, answered with `buttonResponse` (or 204) | `src/table/useTableCommands.ts` |
+| Rate limits on plain-JSON calls | Every call under `/_xk/` may answer 429 with `Retry-After` and `{message}`: the message is shown as escaped text in that call's error state, a `Location` is never followed, and nothing is retried by itself (D50) | `src/http.ts` |
 
 ## Page forms: save protocol (decided)
 
@@ -403,8 +405,8 @@ router.get(target, {}, { only: ['data'], preserveState: true, preserveScroll: tr
 table pages and dashboard table widgets (`src/table/commands.ts`,
 `src/table/useTableCommands.ts`).
 
-- **What is rendered.** Global `link` commands with an `href` sit in the
-  table toolbar. An `actions` column shows, per row, the row commands that
+- **What is rendered.** Global `link` commands with an `href`, and global
+  `action` commands (D39), sit in the table toolbar. An `actions` column shows, per row, the row commands that
   row lists in `buttons` (in schema order; a row without `buttons` shows
   none); the column is left out when no row command can be shown. A row
   whose key is not a spec key gets no command, so no URL or body is built
@@ -418,10 +420,12 @@ table pages and dashboard table widgets (`src/table/commands.ts`,
   `description`, `color`, `class`, `target`, `href`, `modal`, `size` or
   `confirm` that breaks its definition (on any kind). It is also hidden
   when the table's `can` sets its key to `false` (a UI hint; the server
-  decides).
-  Not rendered: `kind: "modal"` (B03, deferred: no dead button), global
-  `action` commands (the spec defines no target for them; open question),
-  and bulk commands here (`table.actions` belong to the selection, see
+  decides; D43: one `can.<key>` hides that key in every scope). Keys are
+  unique within a scope (D39): a row `archive` and a global `archive` are
+  both shown; a repeated key within one scope keeps its first command.
+  `confirm: ""` still asks (D43).
+  Not rendered: `kind: "modal"` (B03, deferred: no dead button), and bulk
+  commands here (`table.actions` belong to the selection, see
   "Selection, bulk commands, reorder and reveal" below).
 - **Links.** A row `link` goes to the row's `links[key]`, else the command
   `href`; both must be a `localHref`. A row link that is present but
@@ -439,20 +443,28 @@ table pages and dashboard table widgets (`src/table/commands.ts`,
   `window.open(href, '_blank', 'noopener,noreferrer')` for
   `target: "_blank"`. A link whose `confirm` breaks the schema is not
   rendered, like an action (it never navigates unconfirmed).
-- **Actions are Inertia visits.** A row `action` shows its `confirm` first
+- **Actions on a page table are Inertia visits.** A row or global `action` shows its `confirm` first
   (title, message and labels as escaped text; without its own texts
   `ui.confirm.title`, `ui.action.confirm`, `ui.action.cancel`; a `danger`
   confirm has an error-colored button). Cancel, Escape or a click outside
   sends nothing. Then:
 
   ```ts
-  router.post(endpoint + '/buttons/' + encodeURIComponent(key), { rowKey }, { preserveScroll: true })
+  router.post(endpoint + '/buttons/' + encodeURIComponent(key), { rowKey, return: page.url }, { preserveScroll: true })
   ```
 
   The target is a D25 computed target (`buttonTarget`: a spec `endpoint`, a
   command key of the spec pattern, the result a `localHref`), checked again
-  right before the request; the body is exactly `{rowKey}`
-  (`buttonRequest`), the row key as the server sent it (number or string).
+  right before the request; the body is `{rowKey, return}` for a row
+  action (`buttonRequest`, the row key as the server sent it, number or
+  string) and `{return}` for a global action (`globalButtonRequest`, D39).
+  `return` is the current page URL, sent only when it is a `localHref`:
+  the server uses it as the `Location` of its 303 when its path is the
+  table page's, so the user lands on the table as they left it (filters,
+  sort, page; D40). A refusal the user must read (422, 409, 429) comes
+  back the same way, with the message in `props.errors` under the command
+  key; the table's error area shows it and a short error toast says the
+  action did not run.
   Why an Inertia visit and not plain JSON: the canonical answer is the same
   as for page forms (D20, D22): a **303** back to the table page with the
   flash toast in `xk.notify`, so the page props, the rows included, reload
@@ -492,10 +504,17 @@ table pages and dashboard table widgets (`src/table/commands.ts`,
   should answer the canonical 303.
 - **Widgets.** Row links and commands work in dashboard table widgets
   whatever their `features` say (D14) and use the widget table's own
-  `endpoint`. An action in one widget disables the commands of every other
-  widget until it is answered (see "One at a time"). After a successful action a lazy widget loads its rows again
-  with the query on screen (an unchanged widget URL is otherwise never
-  fetched again); an embedded widget gets new rows with the page props.
+  `endpoint`. Their actions are plain-JSON calls (`postJson`: `X-Xitekit:
+  1`, no `return`, no redirect followed by `fetch`), never Inertia visits,
+  so an action never leaves the dashboard (D40). The answer is a
+  `buttonResponse` (or 204, read as `{}`): its toasts are shown, its
+  `redirect` followed when it is a `localHref`; otherwise a lazy widget
+  loads its rows again with the query on screen and an embedded widget
+  reloads the dashboard page (`router.reload()`: the whole page props, a
+  partial reload would carry no widget). 401/419, 403, 404, 409, 422 (its
+  messages), 429 (its `{message}`, D50) and 5xx are error toasts; the
+  rows stay. D40 allows widget actions to run in parallel; the renderer
+  still runs one action at a time in the whole app (see "One at a time").
 - **Redirects the server chooses.** The 303 of the canonical answer is
   followed by the browser's XHR, like a page form save; a `409` with
   `X-Inertia-Location` is a full-page visit. Both are the backend's own
@@ -675,3 +694,55 @@ then the mock host is the reference, and it shows the **canonical** path:
   them only when asked for: `?protocol=json` on the save URL or the form
   page, or the header `X-Xk-Protocol: json`. Do not copy that switch as the
   default.
+
+## Spec 0.3.0-alpha.2 (D35–D53)
+
+What the renderer does for the decisions of 0.3.0-alpha.2 that constrain it.
+
+- **D35, boolean filters.** The control offers the three states: any (the
+  control cleared), yes (`1`) and no (`0`). No two-state switch is used.
+- **D36, D37, filter defaults and blank values.** A filter whose schema has
+  a `default` that `meta.filters` does not report (the user cleared it, or
+  the server dropped an invalid value, D48) is kept as *cleared*
+  (`TableQuery.cleared`), and every later request of the table sends its
+  blank form: `filter[x]=` (scalar), `filter[x][]=` (list),
+  `filter[x][from]=&filter[x][to]=` (range), until the user picks a value
+  or resets (a visit of the page without parameters restores every
+  default). "Clear all" and `resetOnChange` clear filters with a default
+  the same way. A filter without a `default` is simply left out.
+- **D38, D53.** The applied state in `meta.filters` is read typed
+  (`true`/`false`, option values with their type); `"1"`/`"0"` are still
+  read.
+- **D39, D40, actions.** See "Table commands" above.
+- **D42, `perPage`.** A table without `perPageOptions` shows no size
+  control and never sends `perPage`; a page size the table does not offer
+  is never sent either.
+- **D43, commands.** Already conservative: invalid commands are dropped
+  whole, row links win over `href` and a refused row link drops the
+  command for that row, a `link` with `confirm` is a button. New: a global
+  `action` is rendered, and `confirm: ""` asks.
+- **D44, the `meta.ignored` notice** uses the spec dictionary keys
+  `ui.table.ignored.*` (all four locales, Georgian included); the renderer's
+  own copies of those keys are gone. Lines stay escaped text.
+- **D45, `select` values.** A `multiple` select always sends a list (`[]`
+  for nothing, also when the value it got was `null` or absent); a single
+  value outside the options is kept and sent back until the user picks;
+  options are compared by exact JSON value; `attrs` are not bound.
+- **D48, invalid filters on Inertia visits.** The page (or the partial
+  props) arrives with `props.errors` and without the invalid filter; the
+  error area above the table shows the messages and the rows stay. A raw
+  422 from an older server is still shown the same way.
+- **D50, rate limits on plain-JSON calls.** `getJson` and `postJson` read
+  a 429's `{message}` and `Retry-After`. A lazy widget shows the message
+  in its error state (the user may retry); filter and field options show
+  it in the menu and are not asked again before `Retry-After`; the locale
+  switch, selection, bulk runs, reorder, reveal and widget actions show it
+  in an error toast. Nothing is retried by itself, and a `Location` on a
+  429 is never followed. No countdown (a MAY).
+- **D51, forms.** A blank `label` counts as none. `ui.password.current`
+  labels only the password input named `current_password` (not
+  `currentPassword`, and not a `currentPassword: true` field of another
+  name), and that input always gets `autocomplete="current-password"`.
+  Repeated input names already fail closed (D28).
+- **D53, the error area.** Already decided on the raw answer before
+  Inertia's merge (`interceptAbsentErrors`).
