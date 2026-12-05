@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import InlineText from '../components/InlineText.vue'
+import type { ModalOptions } from '../spec'
 import UButton from '@nuxt/ui/components/Button.vue'
 import { computed, reactive, shallowRef, watch } from 'vue'
 import { useXitekitI18n } from '../context'
@@ -93,16 +95,29 @@ function onOpen(value: boolean): void {
     emit('cancel')
   }
 }
+// `size` (1–12 grid columns) as a dialog width; `lg` without one.
+const WIDTHS: NonNullable<ModalOptions['maxWidth']>[] = ['sm', 'sm', 'sm', 'md', 'lg', 'xl', '2xl', '3xl', '4xl', '5xl', '6xl', '7xl']
+
+function dialogWidth(size: number | undefined): NonNullable<ModalOptions['maxWidth']> {
+  return size === undefined ? 'lg' : (WIDTHS[size - 1] ?? 'lg')
+}
 </script>
 
 <template>
   <XitekitDialog
     :open="open"
     :title="shown?.title"
-    :options="{ maxWidth: 'lg' }"
+    :options="{ maxWidth: dialogWidth(shown?.size) }"
     @update:open="onOpen"
   >
     <div data-xk="bulk-fields">
+      <p
+        v-if="shown?.description"
+        class="mb-4 text-sm text-muted"
+        data-xk="bulk-description"
+      >
+        <InlineText :text="shown.description" />
+      </p>
       <FormBody
         v-if="form"
         :schema="form"

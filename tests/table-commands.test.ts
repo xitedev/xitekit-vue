@@ -162,7 +162,7 @@ describe('commands: reading the schema', () => {
       'row',
     )
     // `href` and `target` only steer a link: an action keeps neither.
-    expect(command).toEqual({ key: 'archive', kind: 'action', title: 'Archive', icon: 'i-lucide-archive', color: 'error', newTab: false, confirm: { message: 'Sure?', danger: false } })
+    expect(command).toEqual({ key: 'archive', kind: 'action', title: 'Archive', icon: 'i-lucide-archive', description: 'Hides the item', className: 'font-bold', color: 'error', newTab: false, confirm: { message: 'Sure?', danger: false } })
   })
 
   it('reads the command fixtures of every href rule as refused', () => {

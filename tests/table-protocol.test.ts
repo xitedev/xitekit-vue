@@ -95,6 +95,8 @@ describe('bulk commands', () => {
       color: 'success',
       confirm: { message: 'Sure?', danger: false },
       fields: [{ type: 'text', name: 'note' }],
+      description: 'd',
+      size: 6,
       background: true,
     })
   })

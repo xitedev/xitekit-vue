@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { inlinePlainText } from '../security/inline'
 import UButton from '@nuxt/ui/components/Button.vue'
 import USwitch from '@nuxt/ui/components/Switch.vue'
 import { computed } from 'vue'
@@ -92,6 +93,8 @@ const canSelectAll = computed(() => props.total !== undefined && props.total > p
         :key="command.key"
         :label="command.title"
         :icon="command.icon"
+        :title="command.description === undefined ? undefined : inlinePlainText(command.description)"
+        :class="command.className"
         :color="command.color ?? 'primary'"
         size="sm"
         :loading="running === command.key"

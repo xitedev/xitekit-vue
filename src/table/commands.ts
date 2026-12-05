@@ -1,3 +1,4 @@
+import { inlinePlainText } from '../security/inline'
 import { badgeColor, isIconToken, type BadgeColor } from '../dashboard/cells'
 import { computedTarget, isSafeKey, safeLocalHref } from '../security/href'
 import { readFormRef, type FormRef } from '../form/modal'
@@ -120,6 +121,10 @@ export interface TableCommand {
   confirm?: CommandConfirm
   /** `kind: "modal"`: the form it opens (D59). */
   modal?: FormRef
+  /** `description` as plain text (inline markup dropped), the button's tooltip. */
+  description?: string
+  /** Server `class` (`cssClass`) of the button. */
+  className?: string
 }
 
 /** The properties of `command.schema.json` (`additionalProperties: false`). */
@@ -184,8 +189,9 @@ const OPTIONAL_CHECKS: Record<string, (value: unknown) => boolean> = {
  *   never runs or navigates unconfirmed).
  *
  * A `modal` command (D59) carries its `formRef`. A valid color token the
- * renderer does not know is neutral; `class`, `description` and `size` are
- * not used; `href` and `target` on an action are unused.
+ * renderer does not know is neutral; `description` becomes the button's
+ * tooltip (plain text), `class` its class; `size` (the width of a bulk
+ * fields dialog) is unused here; `href` and `target` on an action are unused.
  */
 export function readCommand(value: unknown, scope: 'global' | 'row'): TableCommand | undefined {
   if (!isRecord(value) || Object.keys(value).some((key) => !COMMAND_PROPERTIES.has(key))) {
@@ -244,6 +250,12 @@ export function readCommand(value: unknown, scope: 'global' | 'row'): TableComma
   }
   if (confirm !== undefined) {
     command.confirm = confirm
+  }
+  if (typeof value.description === 'string' && value.description !== '') {
+    command.description = inlinePlainText(value.description) || undefined
+  }
+  if (typeof value.class === 'string' && value.class.trim() !== '') {
+    command.className = value.class.trim()
   }
   return command
 }

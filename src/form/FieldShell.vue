@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import InlineText from '../components/InlineText.vue'
 import UFormField from '@nuxt/ui/components/FormField.vue'
 import { computed } from 'vue'
 import type { Field } from '../spec'
 
 /**
- * Label, help and server error around one field input. Help is plain text:
- * the restricted inline markup of §8.2 is shown escaped for now.
+ * Label, help and server error around one field input. Help is inline text
+ * (§8.2): `<b>`, `<i>` and safe `<a href>`, everything else escaped.
  */
 const props = defineProps<{
   field: Field
@@ -48,6 +49,12 @@ const error = computed(() => {
     :class="field.class"
     :data-xk-field="field.name"
   >
+    <template
+      v-if="field.help"
+      #help
+    >
+      <InlineText :text="field.help" />
+    </template>
     <slot :invalid="error !== undefined" />
   </UFormField>
 </template>

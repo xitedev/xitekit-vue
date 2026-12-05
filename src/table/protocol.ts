@@ -141,6 +141,12 @@ export interface BulkCommand {
   fields: Field[]
   /** `backgroundOnly`: the run is always sent with `background: true`. */
   background: boolean
+  /** Inline text (§8.2) shown above the fields. */
+  description?: string
+  /** Width of the fields dialog on a 12-column grid. */
+  size?: number
+  /** Server `class` (`cssClass`) of the command's button. */
+  className?: string
 }
 
 const BULK_PROPERTIES = [
@@ -228,6 +234,15 @@ export function readBulkCommand(value: unknown): BulkCommand | undefined {
   }
   if (confirm !== undefined) {
     command.confirm = confirm
+  }
+  if (typeof value.description === 'string' && value.description !== '') {
+    command.description = value.description
+  }
+  if (typeof value.size === 'number') {
+    command.size = value.size
+  }
+  if (typeof value.class === 'string' && value.class.trim() !== '') {
+    command.className = value.class.trim()
   }
   return command
 }
