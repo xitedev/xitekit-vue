@@ -151,4 +151,8 @@ describe('safeAttrs', () => {
     expect(fieldAttrs({ masked: false, attrs })).toEqual(attrs)
     expect(fieldAttrs({ attrs: { as: 'button', title: 't' } })).toEqual({ title: 't' })
   })
+
+  it.each([1, 'true', 'false', 0, null, {}])('fails closed: binds no attrs on a field with masked: %j', (masked) => {
+    expect(fieldAttrs({ masked, attrs: { title: '+995 555 12 34 56' } })).toEqual({})
+  })
 })

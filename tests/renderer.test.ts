@@ -217,7 +217,7 @@ describe('i18n', () => {
     const uk = dictionary('uk')
     const page = await render({ schema: fixture('auth/valid/twofactor.json'), xk: { i18n: {}, locale: 'uk' } })
     expect(page.root.querySelector('h1')?.textContent).toBe(uk['auth.twofactor.title'])
-    expect(page.root.querySelector('[data-xk="submit"]')?.textContent).toContain(uk['ui.action.submit'])
+    expect(page.root.querySelector('[data-xk="submit"]')?.textContent).toContain(uk['auth.twofactor.submit'])
   })
 
   it('prefers the server dictionary over the built-in one', async () => {
@@ -232,7 +232,7 @@ describe('i18n', () => {
     const page = await render({ schema: fixture('auth/valid/profile-password.json'), xk: guest })
     const en = dictionary('en')
     const labels = [...page.root.querySelectorAll('label')].map((label) => label.textContent?.trim())
-    expect(labels).toEqual([en['ui.password.current'], en['auth.field.password'], en['ui.password.confirm']])
+    expect(labels).toEqual([en['ui.password.current'], en['ui.password.new'], en['ui.password.confirm']])
     const confirmation = page.root.querySelector('input[name="password_confirmation"]')
     expect(confirmation?.getAttribute('type')).toBe('password')
     expect(confirmation?.getAttribute('autocomplete')).toBe('new-password')
@@ -542,8 +542,16 @@ describe('save redirects', () => {
     expect(page.root.querySelector('[data-xk="form-alert"]')?.textContent).toContain(dictionary('en')['ui.state.error'])
   })
 
-  it('follows a same-origin absolute redirect as an app path', async () => {
-    const { visits } = await submitWithRedirect(`${window.location.origin}/admin?tab=1`)
+  // 0.3.0-alpha.0: an auth redirect is a localHref, so an absolute URL is
+  // refused even when it points at this origin.
+  it('does not follow a same-origin absolute redirect', async () => {
+    const { page, visits } = await submitWithRedirect(`${window.location.origin}/admin?tab=1`)
+    expect(visits).toEqual(['/_xk/auth/login'])
+    expect(page.root.querySelector('[data-xk="form-alert"]')?.textContent).toContain(dictionary('en')['ui.state.error'])
+  })
+
+  it('follows an app path', async () => {
+    const { visits } = await submitWithRedirect('/admin?tab=1')
     expect(visits).toEqual(['/_xk/auth/login', '/admin?tab=1'])
   })
 })
@@ -592,7 +600,9 @@ describe('redirectAfterSave', () => {
     },
   )
 
-  it.each(['https://other.example/x', 'mailto:someone@example.com', '/%2f%2fevil.example'])(
+  // A saveResponse whose redirect is a spec localHref the renderer still
+  // refuses (a double-encoded separator, an encoded control character).
+  it.each(['/a/%252e%252e/admin', '/a/%252Fb', '/a%0a'])(
     'shows a successful save as saved when the redirect %j of the save answer is refused',
     async (redirect) => {
       const answer = { ...fixture<Record<string, unknown>>('form/defs/saveResponse/valid/redirect.json'), redirect }
@@ -615,6 +625,20 @@ describe('redirectAfterSave', () => {
     expect(visits).toEqual(['/_xk/form/public.contact'])
     expectSavedNotFollowed(page, dictionary('en')['ui.state.saved']!)
   })
+
+  // Since 0.3.0-alpha.0 the redirect of a saveResponse is a localHref: an
+  // absolute or mailto redirect makes the body something other than a save
+  // answer, like a javascript: one.
+  it.each(['https://other.example/x', 'mailto:someone@example.com', '/%2f%2fevil.example'])(
+    'shows an error for a save answer with the redirect %j (not a save answer)',
+    async (redirect) => {
+      const answer = { ...fixture<Record<string, unknown>>('form/defs/saveResponse/valid/redirect.json'), redirect }
+      const { page, visits } = await saveWith('/admin/items', answer)
+      expect(visits).toEqual(['/_xk/form/public.contact'])
+      expect(page.root.querySelector('[data-xk="form-alert"]')?.getAttribute('data-xk-level')).toBe('error')
+      expect(useToast().toasts.value).toEqual([])
+    },
+  )
 
   it('still shows an error for the js-redirect saveResponse fixture (not a save answer)', async () => {
     const { page, visits } = await saveWith('/admin/items', fixture('form/defs/saveResponse/invalid/js-redirect.json'))
@@ -1076,6 +1100,30 @@ describe('masked choice fields', () => {
     await render({ schema, xk: guest }, xitekit)
     expect(seen).toContainEqual(['vip', true])
     expect(seen).toContainEqual(['active', undefined])
+  })
+
+  it('fails closed: a field with a non-boolean masked is readonly and binds no attrs', async () => {
+    const raw = '+995 555 12 34 56'
+    const truthy: Form = {
+      $v: 1,
+      kind: 'form',
+      id: 'admin.contacts.edit',
+      mode: 'page',
+      endpoint: '/_xk/form/admin.contacts.edit',
+      fields: [
+        { type: 'text', name: 'phone', masked: 1, attrs: { title: raw, 'data-raw': raw } },
+        { type: 'textarea', name: 'note', masked: 'true', attrs: { title: raw } },
+        { type: 'text', name: 'other', masked: null, attrs: { title: raw } },
+      ],
+      values: { phone: '•••• •• 56', note: '•••• •• 56', other: '•••• •• 56' },
+    } as unknown as Form
+    const page = await render({ schema: truthy, xk: guest })
+    expectClean(page)
+    for (const name of ['phone', 'other']) {
+      expect((page.root.querySelector(`input[name="${name}"]`) as HTMLInputElement).readOnly, name).toBe(true)
+    }
+    expect((page.root.querySelector('textarea[name="note"]') as HTMLTextAreaElement).readOnly).toBe(true)
+    expect(document.body.innerHTML).not.toContain(raw)
   })
 })
 

@@ -22,6 +22,11 @@ export default defineConfig({
       '@xitedev/xitekit': fileURLToPath(new URL('./src/index.ts', import.meta.url)),
     },
   },
+  // Keep `import.meta.env.DEV` in dist: the host's bundler decides whether
+  // development-only warnings (D18 layout mismatch) are kept. Library mode
+  // would otherwise replace it with `false` at our build time. Build only:
+  // Vitest evaluates defines at runtime and sets `DEV` itself.
+  define: process.env.VITEST ? {} : { 'import.meta.env.DEV': 'import.meta.env.DEV' },
   build: {
     lib: {
       entry: fileURLToPath(new URL('./src/index.ts', import.meta.url)),

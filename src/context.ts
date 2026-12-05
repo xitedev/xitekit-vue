@@ -20,6 +20,11 @@ export interface ResolvedXitekitOptions {
   messages: Readonly<Record<string, I18NDictionary>>
   /** Called for a client action `{event}` (topbar items, palette results). */
   onClientEvent: (name: string) => void
+  /**
+   * Called when a plain-JSON call (a lazy widget) answers 401 or 419: the
+   * session expired or the CSRF token is stale.
+   */
+  onSessionExpired: (status: 401 | 419) => void
 }
 
 export interface XitekitContext {

@@ -5,6 +5,7 @@ import UForm from '@nuxt/ui/components/Form.vue'
 import { computed } from 'vue'
 import { useXitekit, useXitekitI18n } from '../context'
 import { resolveField } from '../registry'
+import { isMasked } from '../security/masked'
 import type { Field, Form, NormalizedErrors } from '../spec'
 import { isBuiltInField } from './fields/builtin'
 import UnsupportedField from './fields/UnsupportedField.vue'
@@ -64,7 +65,7 @@ const fields = computed(() =>
       // Without `can.save` nothing can be saved, so nothing is editable
       // either. A masked field is readonly (spec `masked`), whatever the
       // component: a toggle that is silently not saved is worse than none.
-      field: readonly.value || field.masked === true ? ({ ...field, readonly: true } as Field) : field,
+      field: readonly.value || isMasked(field.masked) ? ({ ...field, readonly: true } as Field) : field,
       component: reason ? UnsupportedField : registered!,
       extra: reason ? { reason } : {},
       rendering: reason ? 'unsupported' as const : builtIn ? 'builtin' as const : 'host' as const,

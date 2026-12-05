@@ -20,6 +20,7 @@ import {
   type Layout,
   type Menu,
   type PageChrome,
+  type PageSchema,
   type SharedProps,
   type Toast,
 } from '../src/index.ts'
@@ -37,6 +38,25 @@ describe('pickLayout', () => {
     expect(pickLayout(fixture('form/valid/create.json'), { ...guest, layout: fixture<Layout>('layout/valid/guest.json') })).toBe('guest')
     expect(pickLayout(undefined, full)).toBe('app')
     expect(pickLayout(undefined, undefined)).toBe('guest')
+  })
+
+  it('renders auth.* presets in the auth layout whatever layout arrives (D18)', () => {
+    const authLayout = fixture<Layout>('layout/valid/auth.json')
+    const appLayout = fixture<Layout>('layout/valid/app.json')
+    for (const path of ['auth/valid/login.json', 'auth/valid/register.json', 'auth/valid/forgot.json', 'auth/valid/reset.json', 'auth/valid/verify.json', 'auth/valid/twofactor.json']) {
+      const schema = fixture<PageSchema>(path)
+      expect(pickLayout(schema, { ...guest, layout: authLayout })).toBe('auth')
+      expect(pickLayout(schema, { ...guest, layout: appLayout })).toBe('auth')
+      expect(pickLayout(schema, { ...guest, layout: undefined })).toBe('auth')
+    }
+  })
+
+  it('uses the auth layout when the server sends it, also for other pages', () => {
+    const authLayout = fixture<Layout>('layout/valid/auth.json')
+    expect(pickLayout(fixture('form/valid/create.json'), { ...guest, layout: authLayout })).toBe('auth')
+    expect(pickLayout(fixture('auth/valid/profile-edit.json'), full)).toBe('app')
+    expect(pickLayout(fixture('dashboard/valid/overview.json'), full)).toBe('app')
+    expect(pickLayout(undefined, { ...guest, layout: { kind: 'other' } as unknown as Layout })).toBe('guest')
   })
 })
 
@@ -132,8 +152,16 @@ describe('unsafe server links', () => {
     expect(clientActionTarget({ url: href })).toEqual({})
   })
 
+  // Client action `url` is a localHref since 0.3.0-alpha.0.
+  it.each(['https://docs.example/x', 'http://docs.example', 'mailto:help@example.com', '?q=1', '#x', '/a/%2e%2e/admin', '/a//b'])(
+    'gives the client action url %j no target',
+    (url) => {
+      expect(clientActionTarget({ url })).toEqual({})
+    },
+  )
+
   it('keeps safe links, external ones marked external', () => {
-    expect(clientActionTarget({ url: 'https://docs.example/x' })).toEqual({ to: 'https://docs.example/x' })
+    expect(clientActionTarget({ url: '/admin/help?x=1' })).toEqual({ to: '/admin/help?x=1' })
     expect(navigationItems([{ type: 'item', id: 'm', title: 'M', href: 'mailto:help@example.com' }] as Menu)).toEqual([
       [{ label: 'M', value: 'm', to: 'mailto:help@example.com', external: true }],
     ])
@@ -229,6 +257,29 @@ describe('switchLocale', () => {
     await switchLocale('/_xk/locale', 'uk', reload)
     expect(fetch).toHaveBeenCalledWith('/_xk/locale', expect.objectContaining({ method: 'POST', body: '{"locale":"uk"}' }))
     expect(reload).toHaveBeenCalledOnce()
+    vi.unstubAllGlobals()
+  })
+
+  // D24: a plain-JSON call under /_xk/ carries X-Xitekit: 1.
+  it('sends X-Xitekit: 1, Accept and the XSRF token', async () => {
+    const fetch = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () => new Response(null, { status: 204 }))
+    vi.stubGlobal('fetch', fetch)
+    vi.stubGlobal('document', { cookie: 'other=1; XSRF-TOKEN=tok%3D1' })
+    await switchLocale('/_xk/locale', 'uk', vi.fn())
+    expect(fetch.mock.calls[0]![1].headers).toEqual({
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      'X-Xitekit': '1',
+      'X-XSRF-TOKEN': 'tok=1',
+    })
+    vi.unstubAllGlobals()
+  })
+
+  it('does not reload when the server answers 400 (missing header)', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 400 })))
+    const reload = vi.fn()
+    await expect(switchLocale('/_xk/locale', 'uk', reload)).rejects.toThrow('HTTP 400')
+    expect(reload).not.toHaveBeenCalled()
     vi.unstubAllGlobals()
   })
 

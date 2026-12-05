@@ -1,6 +1,7 @@
 import type { Translator } from '../i18n/translator'
 import type { Field, Form, FormPreset, FormSaveRequestBody, FormSaveResponse, NormalizedErrors } from './types'
-import { SPEC_HREF_PATTERN } from '../security/href'
+import { computedTarget, safeEndpoint, SPEC_LOCAL_HREF_PATTERN } from '../security/href'
+import { isMasked } from '../security/masked'
 import { isValidationError, normalizeErrors } from '../spec'
 
 /** Name of the confirmation value of a field with `confirmation: true` (§8.6). */
@@ -103,7 +104,7 @@ export function unshownErrorMessages(
 
 /** A field whose value the client sends: rendered, not readonly, not masked. */
 export function isSubmitted(field: Field): boolean {
-  return isRendered(field) && field.readonly !== true && field.masked !== true
+  return isRendered(field) && field.readonly !== true && !isMasked(field.masked)
 }
 
 /**
@@ -185,10 +186,16 @@ export function saveRequest(
 /**
  * Where and how a form is saved (§5): create is `POST {endpoint}`, update is
  * `PUT {endpoint}/{key}`; `submit.method` overrides the method.
+ *
+ * The update target is computed as D25 says: exactly
+ * `endpoint + "/" + encodeURIComponent(String(model.key))`, checked as a
+ * whole (`computedTarget`). `url` is `undefined` when the endpoint is not a
+ * spec `endpoint`, the key is not a spec key (`.`, `..`, a `/` or `\`), or
+ * the computed URL is not a `localHref`: such a form is never sent.
  */
-export function saveTarget(form: Form): { method: 'post' | 'put'; url: string } {
+export function saveTarget(form: Form): { method: 'post' | 'put'; url: string | undefined } {
   const model = form.model
-  const url = model ? `${form.endpoint}/${encodeURIComponent(String(model.key))}` : form.endpoint
+  const url = model ? computedTarget(form.endpoint, model.key) : safeEndpoint(form.endpoint)
   return { method: form.submit?.method ?? (model ? 'put' : 'post'), url }
 }
 
@@ -217,11 +224,12 @@ function onlyKeys(value: JsonRecord, allowed: readonly string[]): boolean {
   return Object.keys(value).every((key) => allowed.includes(key))
 }
 
-// common.schema.json#/$defs: plainText, href, instant, key.
+// common.schema.json#/$defs: plainText, localHref, instant, key. Redirects in
+// save and auth answers are `localHref` since 0.3.0-alpha.0.
 const isPlainText = (value: unknown): boolean => typeof value === 'string' && value.length <= 4000
 const isOptionalPlainText = (value: unknown): boolean => value === undefined || isPlainText(value)
-const isHref = (value: unknown): value is string =>
-  typeof value === 'string' && value.length >= 1 && value.length <= 2048 && SPEC_HREF_PATTERN.test(value)
+const isLocalHref = (value: unknown): value is string =>
+  typeof value === 'string' && value.length >= 1 && value.length <= 2048 && SPEC_LOCAL_HREF_PATTERN.test(value)
 const INSTANT = /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$/
 const isKey = (value: unknown): boolean =>
   Number.isInteger(value) || (typeof value === 'string' && value.length >= 1 && value.length <= 191)
@@ -234,7 +242,7 @@ export function isSaveResponse(value: unknown): value is FormSaveResponse {
   if (value.status !== 'created' && value.status !== 'updated' && value.status !== 'submitted') {
     return false
   }
-  if (!isOptionalPlainText(value.message) || (value.redirect !== undefined && !isHref(value.redirect))) {
+  if (!isOptionalPlainText(value.message) || (value.redirect !== undefined && !isLocalHref(value.redirect))) {
     return false
   }
   const model = value.model
@@ -252,7 +260,7 @@ export function isSaveResponse(value: unknown): value is FormSaveResponse {
 
 /** `auth.schema.json#/$defs/response`: `{redirect, message?}`, nothing else. */
 export function isAuthResponse(value: unknown): value is AuthResponseBody {
-  return isRecord(value) && onlyKeys(value, ['redirect', 'message']) && isHref(value.redirect) && isOptionalPlainText(value.message)
+  return isRecord(value) && onlyKeys(value, ['redirect', 'message']) && isLocalHref(value.redirect) && isOptionalPlainText(value.message)
 }
 
 /** `auth.schema.json#/$defs/response` (the vendored types do not export it). */
@@ -327,16 +335,25 @@ export function formTitle(form: Form, t: Translator): string | undefined {
   return form.preset ? t.t(PRESET_TITLES[form.preset]) : undefined
 }
 
-/** Submit label: `submit.label`, else a preset or generic dictionary label. */
+// D15 (docs/dashboard.md, "Preset titles, submit labels and field labels").
+const PRESET_SUBMITS: Record<FormPreset, string> = {
+  'auth.login': 'auth.login.submit',
+  'auth.register': 'auth.register.submit',
+  'auth.forgot': 'auth.forgot.submit',
+  'auth.reset': 'auth.reset.submit',
+  'auth.verify': 'auth.verify.submit',
+  'auth.twofactor': 'auth.twofactor.submit',
+  'profile.edit': 'auth.profile.save',
+  'profile.password': 'auth.profile.update_password',
+}
+
+/** Submit label: `submit.label`, else the preset's dictionary label (D15), else `ui.action.save`. */
 export function submitLabel(form: Form, t: Translator): string {
   if (form.submit?.label) {
     return form.submit.label
   }
-  if (form.preset === 'auth.login') {
-    return t.t('auth.login.submit')
-  }
-  if (form.preset?.startsWith('auth.')) {
-    return t.t('ui.action.submit')
+  if (form.preset && Object.prototype.hasOwnProperty.call(PRESET_SUBMITS, form.preset)) {
+    return t.t(PRESET_SUBMITS[form.preset])
   }
   return t.t('ui.action.save')
 }
@@ -347,19 +364,36 @@ function humanize(name: string): string {
 }
 
 /**
- * Field label: `label`; for fields without one, `auth.field.<name>` when the
- * dictionary has it, `ui.password.current` for a current-password field, else
- * the humanized field name.
+ * Field label: `label`; for fields without one, first match wins (D15):
+ * - a password input with `autocomplete: "new-password"` -> `ui.password.new`;
+ * - a current-password input (`currentPassword: true`, or a password input
+ *   with `autocomplete: "current-password"` named `currentPassword` or
+ *   `current_password`) -> `ui.password.current`;
+ * - `auth.field.<name>` when the dictionary has it;
+ * - the humanized field name.
+ * The confirmation input of a `confirmation: true` field is labelled
+ * `ui.password.confirm` by the text field itself.
  */
 export function fieldLabel(field: Field, t: Translator): string {
   if (field.label) {
     return field.label
   }
+  if (field.type === 'text') {
+    const autocomplete = (field as { autocomplete?: unknown }).autocomplete
+    if (field.inputType === 'password' && autocomplete === 'new-password') {
+      return t.t('ui.password.new')
+    }
+    const current =
+      ('currentPassword' in field && field.currentPassword === true) ||
+      (field.inputType === 'password' &&
+        autocomplete === 'current-password' &&
+        (field.name === 'currentPassword' || field.name === 'current_password'))
+    if (current) {
+      return t.t('ui.password.current')
+    }
+  }
   if (t.has(`auth.field.${field.name}`)) {
     return t.t(`auth.field.${field.name}`)
-  }
-  if (field.type === 'text' && 'currentPassword' in field && field.currentPassword) {
-    return t.t('ui.password.current')
   }
   return humanize(field.name)
 }

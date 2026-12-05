@@ -6,6 +6,13 @@ import LocaleSwitcher from './LocaleSwitcher.vue'
 import ThemeToggle from './ThemeToggle.vue'
 import Topbar from './Topbar.vue'
 
+withDefaults(defineProps<{
+  /** Render `layout.topbar` items. The auth layout has none (D15). */
+  topbar?: boolean
+}>(), {
+  topbar: true,
+})
+
 const { shared } = usePageContext()
 const layout = computed(() => shared.value?.layout)
 const flags = computed(() => layoutFlags(layout.value, shared.value?.locales?.length ?? 0))
@@ -17,7 +24,7 @@ const flags = computed(() => layoutFlags(layout.value, shared.value?.locales?.le
     data-xk="controls"
   >
     <Topbar
-      v-if="layout?.topbar?.length"
+      v-if="topbar && layout?.topbar?.length"
       :items="layout.topbar"
     />
     <LocaleSwitcher v-if="flags.showLocaleSwitcher" />

@@ -9,15 +9,21 @@ import UnknownKind from './UnknownKind.vue'
 import XitekitShell from './XitekitShell.vue'
 
 /**
- * Inertia page component for every xitekit schema page.
+ * Inertia page component `Xitekit` for every xitekit schema page (D16).
  *
- * Page props: `schema` (a page schema with `kind`), `xk` (shared props,
- * `shared-props.schema.json`) and the Inertia `errors` bag.
+ * Page props (`page.schema.json`): `schema` (the page payload, told apart by
+ * `kind`), `xk` (shared props), the Inertia `errors` bag (one string per key,
+ * D23) and, on table pages only, `data` (the first page of rows).
  */
+// Page props other than the declared ones (`old`, `values`, a payload under
+// another name) are not part of the contract: never fall through to the DOM.
+defineOptions({ inheritAttrs: false })
+
 const props = defineProps<{
   schema?: unknown
   xk?: unknown
   errors?: Record<string, string | string[]>
+  data?: unknown
 }>()
 
 const { registry } = useXitekit()
@@ -27,10 +33,15 @@ const shared = computed(() => readSharedProps(props.xk))
 const component = computed(() => resolveKind(registry, schema.value?.kind))
 const layout = computed(() => pickLayout(schema.value, shared.value))
 const chrome = computed(() => pageChrome(schema.value, shared.value))
+// An empty title counts as none, so the layout falls back to `titleKey`.
 const title = computed(() => {
   const value = schemaValue(schema.value, 'title')
-  return typeof value === 'string' ? value : undefined
+  return typeof value === 'string' && value !== '' ? value : undefined
 })
+// Without `title` a dashboard shows `ui.dashboard.title` (D14).
+const titleKey = computed(() => (schema.value?.kind === 'dashboard' ? 'ui.dashboard.title' : undefined))
+// `data` belongs to table pages only; other kinds never receive it.
+const kindProps = computed(() => (schema.value?.kind === 'table' && props.data !== undefined ? { data: props.data } : {}))
 const registered = computed(() => Object.keys(registry.kinds))
 const page = usePage()
 // A new schema, record or page path mounts a fresh kind component, so no form
@@ -47,6 +58,7 @@ const kindKey = computed(() => `${schemaIdentity(schema.value)}@${pagePath.value
     :shared="shared"
     :chrome="chrome"
     :title="title"
+    :title-key="titleKey"
   >
     <component
       :is="component"
@@ -54,6 +66,7 @@ const kindKey = computed(() => `${schemaIdentity(schema.value)}@${pagePath.value
       :key="kindKey"
       :schema="schema"
       :errors="errors"
+      v-bind="kindProps"
     />
     <UnknownKind
       v-else

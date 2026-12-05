@@ -2,7 +2,7 @@ import { router } from '@inertiajs/vue3'
 import { useToast } from '@nuxt/ui/composables/useToast'
 import { reactive, ref, watch, type Ref } from 'vue'
 import { useXitekitI18n } from '../context'
-import { safeEndpoint, safeRedirect } from '../security/href'
+import { safeRedirect } from '../security/href'
 import { normalizeErrors, schemaIdentity, type Form, type NormalizedErrors } from '../spec'
 import { initialValues, interpretSaveResponse, saveRequest, saveTarget, sensitiveNames, type SaveOutcome } from './model'
 
@@ -86,7 +86,7 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
   }
 
   /**
-   * Follows a server redirect only when it is a same-origin app path
+   * Follows a server redirect only when it is a spec `localHref`
    * (`safeRedirect`). Returns false (and does not navigate) otherwise.
    */
   function follow(href: string, message?: string): boolean {
@@ -156,11 +156,11 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
     }
     const form = schema.value
     // The values (passwords included) go only to a same-origin app path,
-    // never to `//host` or `/\host`. Check the URL actually sent, after the
-    // model key is appended: `endpoint: "/"` plus key `evil.example` is
-    // `//evil.example`.
+    // never to `//host` or `/\host`. `saveTarget` checks the endpoint and the
+    // URL actually sent, after the model key is appended (D25): `endpoint: "/"`
+    // plus key `evil.example` would be `//evil.example`.
     const { method, url } = saveTarget(form)
-    if (safeEndpoint(form.endpoint) === undefined || safeEndpoint(url) === undefined) {
+    if (url === undefined) {
       clearSensitive()
       alert.value = { color: 'error', title: t('ui.state.error') }
       return

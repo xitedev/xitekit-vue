@@ -13,7 +13,7 @@ Status: pre-alpha. The package is `@xitedev/xitekit` at `0.0.0` and is not publi
 - TypeScript
 - Vite library build
 
-The JSON contract lives in [xitekit-spec](https://github.com/xitedev/xitekit-spec). This repo pins it in `spec.lock` (currently `0.2.0-alpha.0`) and vendors the parts it uses in `vendor/xitekit-spec` (see [Spec sync](#spec-sync)).
+The JSON contract lives in [xitekit-spec](https://github.com/xitedev/xitekit-spec). This repo pins it in `spec.lock` (currently `0.3.0-alpha.0`, `0ed35ec`) and vendors the parts it uses in `vendor/xitekit-spec` (see [Spec sync](#spec-sync)).
 
 Related repositories:
 
@@ -106,16 +106,29 @@ What the server sends:
 
 | Inertia component | Props |
 | --- | --- |
-| `Xitekit` | `schema` (a page schema with `kind`, e.g. a `form.schema.json` form), `xk` (`shared-props.schema.json`), `errors` |
+| `Xitekit` | `schema` (the page payload, told apart by `kind`: `form`, `table`, `dashboard`), `xk` (`shared-props.schema.json`), `errors` (one string per key), `data` (table pages only) |
 | `XitekitError` | `status`, optional `message`, `xk` |
 
-`XitekitPage` picks the component for `schema.kind` from the registry (an unknown kind shows a visible error, it does not throw) and a layout: `auth` for forms with an `auth.*` preset, otherwise `shared.xk.layout.kind` (`app` or `guest`). Texts come from the spec dictionaries (`en`, `uk`, `ru`, `ka`), overridden by `xk.i18n` from the server. Layers, lowest first: built-in `en`, app `en` (`createXitekit({ messages })`), built-in locale, app locale, `xk.i18n`.
+`XitekitPage` picks the component for `schema.kind` from the registry (an unknown kind shows a visible error, it does not throw) and a layout: `auth` for forms with an `auth.*` preset, always (D18; development builds warn when the server sends another layout kind for one), otherwise `shared.xk.layout.kind` (`app`, `guest` or `auth`). Texts come from the spec dictionaries (`en`, `uk`, `ru`, `ka`), overridden by `xk.i18n` from the server. Layers, lowest first: built-in `en`, app `en` (`createXitekit({ messages })`), built-in locale, app locale, `xk.i18n`.
 
 Page forms save with an Inertia visit; the canonical answer is a 303 redirect, with `props.errors` (keys relative to `values`: `email`, not `values.email`) when validation fails. Details, the tolerated plain-JSON fallback and what the renderer refuses (unsafe links and redirects, `field.attrs` outside an allowlist) are in [`docs/inertia-compat.md`](docs/inertia-compat.md).
 
-Built in today: the `form` kind (page forms, plus modal/drawer forms through `XitekitDialog`) with `text`, `textarea`, `boolean`, `checkbox` and `radio` fields, and the `guest`, `app`, `auth` and `error` layouts. Other field types and the `table` kind render a "not registered" notice until they land.
+Plain-JSON requests the renderer makes itself under `/_xk/` (lazy widgets, the locale switch) carry `Accept: application/json` and `X-Xitekit: 1` (D24). When one answers 401 or 419, `createXitekit({ onSessionExpired })` is called; the default is `router.reload()`, which the backend answers with its login redirect.
+
+Built in today:
+
+- the `form` kind (page forms, plus modal/drawer forms through `XitekitDialog`) with `text`, `textarea`, `boolean`, `checkbox` and `radio` fields; preset titles, submit labels and field labels from the dictionaries (D15);
+- the `dashboard` kind (D14): title (or `ui.dashboard.title`), description, a grid of `grid.cols` columns; `stat` widgets (value formatted with the display locale, D19; delta with arrow, accessible direction label and tone; optional safe link); read-only `table` widgets, embedded (`table` + `data`) or lazy (`GET {url}` under `/_xk/` with `X-Xitekit: 1`), with loading, error-with-retry, forbidden, not-found and empty states, each with its own `table.id` (D17); widgets follow new props on a preserve-state reload (a lazy widget refetches only when its `url` changes);
+- the `guest`, `app`, `auth` and `error` layouts; `auth.*` presets always render in `auth` (D18), with the `links.forgot` / `links.register` auth links when present (D21: app path or `https://`, navigation only);
+- URL checks for every server URL (`safeHref`, `safeLocalHref`, `safeNavHref`, `safeEndpoint`, `safeWidgetUrl`, `computedTarget` for D25, `notificationHref`), see [`docs/inertia-compat.md`](docs/inertia-compat.md).
+
+Other field types and the `table` page kind render a "not registered" notice until they land.
 
 Not built in yet (deferred to later releases):
+
+- The `table` page kind: search, sort, filters, pagination, selection, row links, row and bulk commands, reveal (next PR). Table widgets on dashboards are read-only until then: `features` switch on no control yet, and action, checkbox and drag-handle columns are left out.
+- Notifications inbox (`GET /_xk/notifications`, polling): not rendered yet. `notificationHref` already applies the D21 rule (`localHref` only) for it.
+- Widget refresh (polling) and widget types beyond `stat` and `table` are not in the spec yet (open questions 5 and 6).
 
 - `translatable` fields: a field with a non-empty `translatable` list shows a visible "not supported yet" notice, its `{locale: text}` value is sent back unchanged, and its `name.<locale>` errors are shown under the notice. A host component registered for the field type can support it.
 - Dependent fields: `dependsOn`, `disableUntilDependenciesSet` and `POST {endpoint}/resolve` are not implemented. Nothing calls `/resolve`, so a field the server hides (`visible: false`) does not appear when another value changes.
@@ -137,7 +150,7 @@ npm run check:scrub
 npm run dev:playground
 ```
 
-`playground/vue-mock` is a Vite app with a mock Inertia host. It serves the vendored spec fixtures as pages: `fixtures/auth/valid/login.json` is `/auth/login`, `fixtures/form/valid/create.json` is `/form/create`, and `/` lists them all. Unknown paths answer 404 with the error page. Saves answer with the canonical Inertia protocol (303, `props.errors` on validation failure); the plain-JSON fallback is served only with `?protocol=json` (see `playground/vue-mock/README.md`).
+`playground/vue-mock` is a Vite app with a mock Inertia host. It serves the vendored spec fixtures as pages: `fixtures/auth/valid/login.json` is `/auth/login`, `fixtures/dashboard/valid/overview.json` is `/dashboard/overview`, `fixtures/form/valid/create.json` is `/form/create`, `fixtures/page/valid/dashboard.json` is `/page/dashboard`, and `/` lists them all. Lazy widget URLs answer the spec's `tableWidgetResponse` fixture, `/mock/dashboard-states` shows every widget failure state, and plain requests under `/_xk/` without `X-Xitekit: 1` answer 400. A successful sign-in goes to the dashboard. Unknown paths answer 404 with the error page. Saves answer with the canonical Inertia protocol (303, `props.errors` on validation failure); the plain-JSON fallback is served only with `?protocol=json` (see `playground/vue-mock/README.md`).
 
 ## Spec sync
 

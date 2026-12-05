@@ -1,3 +1,4 @@
+import { router } from '@inertiajs/vue3'
 import type { App, DefineComponent } from 'vue'
 import XitekitErrorPage from './components/XitekitErrorPage.vue'
 import XitekitPage from './components/XitekitPage.vue'
@@ -24,6 +25,14 @@ export interface XitekitOptions {
    * `xitekit:event` CustomEvent on `window` with `detail.name`.
    */
   onClientEvent?: (name: string) => void
+  /**
+   * Session-expiry handling for plain-JSON calls (a lazy widget answering
+   * 401 or 419). Default: `router.reload()`, an Inertia reload of the
+   * current page, which the server answers with a redirect to its login
+   * page when the session is gone. The reload keeps component state, so a
+   * widget that keeps answering 401 is not requested again in a loop.
+   */
+  onSessionExpired?: (status: 401 | 419) => void
 }
 
 export interface Xitekit extends XitekitContext {
@@ -54,6 +63,7 @@ export function createXitekit(options: XitekitOptions = {}): Xitekit {
     }),
     messages: Object.freeze({ ...options.messages }),
     onClientEvent: options.onClientEvent ?? dispatchClientEvent,
+    onSessionExpired: options.onSessionExpired ?? (() => router.reload()),
   })
   const context: XitekitContext = { registry, options: resolved }
 

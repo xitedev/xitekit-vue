@@ -1,4 +1,4 @@
-/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.2.0-alpha.0. Do not edit. */
+/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.3.0-alpha.0. Do not edit. */
 
 /**
  * Auth and profile pages (§8.6): an ordinary `kind: "form"` page form with a `preset` (`auth.*` or `profile.*`). This schema is the form schema plus a required `preset`; the preset rules (page mode, no model, `/_xk/auth|profile/*` endpoint, `autocomplete` on password and email inputs) live in form.schema.json and apply to every form that carries a preset.
@@ -8,8 +8,11 @@ export type AuthForm = Form;
  * Form schema (§4, §8.6, §8.15). `model` is optional: without it the form creates or submits a standalone payload (auth, profile, filters). Auth and profile pages are ordinary `kind: "form"` forms with an optional `preset` (`auth.*`, `profile.*`); there is no separate auth kind. Values for fields the schema does not contain are ignored on fill and save (allowlist, §6a.6).
  */
 export type Form = FormBody & {
+  [k: string]: unknown | undefined;
+} & {
   kind?: "form";
   preset?: FormPreset;
+  links?: AuthLinks;
 };
 /**
  * Contract generation marker `$v`. Breaking wire changes move to `$v: 2` with a new fixture branch.
@@ -40,14 +43,14 @@ export type PlainText = string;
  */
 export type InlineText = string;
 /**
- * App-relative endpoint path for protocol calls, e.g. `/_xk/table/admin.items`.
+ * Same-origin, app-relative endpoint path for protocol calls (submit, load, resolve, validate, options, upload, selection, actions, reveal, reorder), e.g. `/_xk/table/admin.items`. One or more `/`-separated segments of unreserved characters (`A-Z a-z 0-9 . _ ~ -`); a segment is never empty (`//`), `.` or `..`. Schemes, absolute and protocol-relative URLs, percent-escapes, `\`, whitespace, control characters, query and fragment are rejected, so no encoding or URL-parser normalization can move the path elsewhere. An endpoint never ends with `/` and is never `/`. Computed targets (D25): `{endpoint}/{suffix}` is exactly `endpoint + "/" + suffix`. A fixed suffix (`resolve`, `validate`, `selection`, `reveal`, `reorder`) is appended as is; a path parameter (`{key}`, `{runId}`, `{name}`) is one segment `encodeURIComponent(String(param))` after its fixed prefix (`buttons/`, `actions/`, `actions/runs/`, `options/`, `upload/`). The client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `#/$defs/localHref`.
  *
  * This interface was referenced by `Common`'s JSON-Schema
  * via the `definition` "endpoint".
  */
 export type Endpoint = string;
 /**
- * Primary key of a row or model as the server exposes it.
+ * Primary key of a row or model as the server exposes it. A string key is never `.` or `..` and never contains `/` or `\`: the client appends keys to endpoints as one percent-encoded path segment and puts them into row links and page URLs, `encodeURIComponent` leaves dot segments unchanged, and `localHref` rejects the `%2F` and `%5C` a slash or backslash would become. Path-like identifiers (file paths, nested slugs) need another key. The update target of a model form is exactly `endpoint + "/" + encodeURIComponent(String(key))` (D25): `endpoint` never ends with `/` and is never `/`, the client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `#/$defs/localHref`. An integer key travels as a JSON number, so one above 2^53-1 can reach a JavaScript client as a different id; large ids are string keys (open question 10).
  *
  * This interface was referenced by `Common`'s JSON-Schema
  * via the `definition` "key".
@@ -58,7 +61,14 @@ export type Key = number | string;
  */
 export type Instant = string;
 /**
- * Server-resolved link. Only app-relative paths, query or fragment references, http(s), mailto: and tel: are allowed; script-capable schemes and protocol-relative `//host` (or `/\host`) are rejected.
+ * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Display links that may point elsewhere (menu, cells, breadcrumbs, stat cards, notifications, media) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
+ *
+ * This interface was referenced by `Common`'s JSON-Schema
+ * via the `definition` "localHref".
+ */
+export type LocalHref = string;
+/**
+ * Server-resolved link. Only app-relative paths, query or fragment references, http(s), mailto: and tel: are allowed; script-capable schemes and protocol-relative `//host` (or `/\host`) are rejected. Control characters (C0, DEL, C1) and whitespace (including NBSP, U+2028 and U+FEFF) are rejected anywhere in the string: URL parsers strip tab and newline, so `/\t/host` would otherwise resolve to `//host`. Spaces in a path or query are sent percent-encoded (`%20`).
  *
  * This interface was referenced by `Common`'s JSON-Schema
  * via the `definition` "href".
@@ -241,7 +251,7 @@ export type Icon = string;
  */
 export type Color = string;
 /**
- * Options loaded from `GET {endpoint}/options/{source.options}`. `selected` carries labels for the current value.
+ * Options loaded from `GET {endpoint}/options/{source.options}` (exactly `endpoint + "/options/" + encodeURIComponent(String(source.options))`; the client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `common.schema.json#/$defs/localHref`; D25). `selected` carries labels for the current value.
  */
 export type AsyncSelectField = FieldBase & {
   type?: "async_select";
@@ -376,7 +386,7 @@ export type KeyValueField = FieldBase & {
   addLabel?: PlainText;
 };
 /**
- * Upload via `POST {endpoint}/upload/{name}` returns a temporary token; the value holds tokens and kept media ids.
+ * Upload via `POST {endpoint}/upload/{name}` (exactly `endpoint + "/upload/" + encodeURIComponent(String(name))`; the client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `common.schema.json#/$defs/localHref`; D25) returns a temporary token; the value holds tokens and kept media ids.
  */
 export type FileField = FieldBase & {
   type?: "file";
@@ -450,6 +460,13 @@ export type FormPreset =
   | "profile.edit"
   | "profile.password";
 /**
+ * Navigation-only link that may leave the app (D21): a `localHref`, or an absolute `https://` URL such as an external identity provider's sign-up page. The absolute form has a host of letters, digits, `-` and `.`, an optional port, then an optional path, query and fragment; never `http:`, another scheme (`javascript:`, `data:`, `mailto:`), a protocol-relative `//host`, userinfo (`https://user@host`), a backslash, whitespace or a control character anywhere. It is rendered as a link and never used as a submit, load or redirect target. Used by the auth `links`.
+ *
+ * This interface was referenced by `Common`'s JSON-Schema
+ * via the `definition` "navHref".
+ */
+export type NavHref = LocalHref;
+/**
  * This interface was referenced by `CaseInput`'s JSON-Schema
  * via the `definition` "ability".
  */
@@ -467,7 +484,7 @@ export type Name2 = string;
  */
 export type Name3 = string;
 /**
- * App-relative endpoint path for protocol calls, e.g. `/_xk/table/admin.items`.
+ * Same-origin, app-relative endpoint path for protocol calls (submit, load, resolve, validate, options, upload, selection, actions, reveal, reorder), e.g. `/_xk/table/admin.items`. One or more `/`-separated segments of unreserved characters (`A-Z a-z 0-9 . _ ~ -`); a segment is never empty (`//`), `.` or `..`. Schemes, absolute and protocol-relative URLs, percent-escapes, `\`, whitespace, control characters, query and fragment are rejected, so no encoding or URL-parser normalization can move the path elsewhere. An endpoint never ends with `/` and is never `/`. Computed targets (D25): `{endpoint}/{suffix}` is exactly `endpoint + "/" + suffix`. A fixed suffix (`resolve`, `validate`, `selection`, `reveal`, `reorder`) is appended as is; a path parameter (`{key}`, `{runId}`, `{name}`) is one segment `encodeURIComponent(String(param))` after its fixed prefix (`buttons/`, `actions/`, `actions/runs/`, `options/`, `upload/`). The client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `#/$defs/localHref`.
  */
 export type Endpoint1 = string;
 /**
@@ -507,6 +524,26 @@ export type Ability1 = string;
  */
 export type SortExpression = string;
 /**
+ * This interface was referenced by `CaseInput`'s JSON-Schema
+ * via the `definition` "form".
+ */
+export type CaseForm = {
+  id: Identifier;
+  title?: string;
+  endpoint: Endpoint;
+  url?: LocalHref1;
+  mode: "modal" | "page";
+  save?: Ability2;
+  /**
+   * @minItems 1
+   */
+  fields: [CaseFormField, ...CaseFormField[]];
+};
+/**
+ * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Display links that may point elsewhere (menu, cells, breadcrumbs, stat cards, notifications, media) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
+ */
+export type LocalHref1 = string;
+/**
  * Ability required to save.
  */
 export type Ability2 = string;
@@ -519,15 +556,82 @@ export type Ability3 = string;
  */
 export type Ability4 = string;
 /**
+ * Same-origin, app-relative endpoint path for protocol calls (submit, load, resolve, validate, options, upload, selection, actions, reveal, reorder), e.g. `/_xk/table/admin.items`. One or more `/`-separated segments of unreserved characters (`A-Z a-z 0-9 . _ ~ -`); a segment is never empty (`//`), `.` or `..`. Schemes, absolute and protocol-relative URLs, percent-escapes, `\`, whitespace, control characters, query and fragment are rejected, so no encoding or URL-parser normalization can move the path elsewhere. An endpoint never ends with `/` and is never `/`. Computed targets (D25): `{endpoint}/{suffix}` is exactly `endpoint + "/" + suffix`. A fixed suffix (`resolve`, `validate`, `selection`, `reveal`, `reorder`) is appended as is; a path parameter (`{key}`, `{runId}`, `{name}`) is one segment `encodeURIComponent(String(param))` after its fixed prefix (`buttons/`, `actions/`, `actions/runs/`, `options/`, `upload/`). The client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `#/$defs/localHref`.
+ */
+export type Endpoint2 = string;
+/**
+ * This interface was referenced by `CaseInput`'s JSON-Schema
+ * via the `definition` "dashboardWidget".
+ */
+export type CaseDashboardWidget = CaseStatWidget | CaseTableWidget;
+/**
+ * Ability required to receive the widget at all; without it the widget is absent.
+ */
+export type Ability5 = string;
+/**
+ * `count`: number of rows, a JSON integer. `sum`: exact decimal sum of `column` as money `{amount, currency}` at the canonical scale of `currency`. Both run inside the actor scope (`#/$defs/scope`) and over the rows matching every `where` condition.
+ *
+ * This interface was referenced by `CaseInput`'s JSON-Schema
+ * via the `definition` "aggregate".
+ */
+export type CaseAggregate =
+  | {
+      fn: "count";
+      where?: CaseCondition[];
+    }
+  | {
+      fn: "sum";
+      column: Name;
+      currency: CurrencyCode;
+      where?: CaseCondition[];
+    };
+/**
+ * Same-origin absolute path under `/_xk/` for a lazily loaded widget, without query or fragment. Segment-wise (`common.schema.json#/$defs/endpoint`): no `.` or `..` segment, no empty segment (`//`), no `%` at all (so no `%2e`, `%2f` or `%5c`), no `\`, no whitespace or control characters; the first segment is exactly `_xk` and the next one starts with `a-z` or `0-9`. A URL parser therefore cannot resolve it outside `/_xk/`. Transport: docs/dashboard.md, lazy widget transport. `GET` answers 200 with `#/$defs/tableWidgetResponse`, or 403/404 with an empty body or `common.schema.json#/$defs/errorBody`.
+ *
+ * This interface was referenced by `Dashboard`'s JSON-Schema
+ * via the `definition` "widgetUrl".
+ */
+export type WidgetUrl = Endpoint;
+/**
+ * This interface was referenced by `CaseProtocol`'s JSON-Schema
+ * via the `definition` "step".
+ */
+export type CaseProtocolStep = {
+  [k: string]: unknown | undefined;
+} & {
+  id: string;
+  status: 200 | 201 | 204 | 302 | 303 | 400 | 403 | 404 | 409 | 422;
+  location?: LocalHref2;
+  /**
+   * Schema of the body, relative to `schema/`, e.g. `reveal.schema.json` or `command.schema.json#/$defs/runStarted`.
+   */
+  schema?: string;
+  /**
+   * Expected body, compared as canonical JSON. Absent (and no `bodyFile`): no body, or the `{message}` error shape for 400, 403 and 404.
+   */
+  body?: {
+    [k: string]: unknown | undefined;
+  };
+  /**
+   * Body stored in a sibling file such as `expected.admin.rows.json` or, when an actor has several, `expected.admin.<step>.rows.json`.
+   */
+  bodyFile?: string;
+  ignore?: string[];
+};
+/**
+ * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Display links that may point elsewhere (menu, cells, breadcrumbs, stat cards, notifications, media) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
+ */
+export type LocalHref2 = string;
+/**
  * Manifest `case.json` of a conformance case (§7, docs/fixtures.md). `scenario` cases run requests per actor against `seed.sql` and `input.json`; `search` cases assert the set of matching ids; `money` and `phone` cases are codec vectors.
  */
 export type ConformanceCase = ScenarioCase | SearchCase | MoneyCase | PhoneCase;
 /**
- * Files next to the manifest: `input.json`, `seed.sql`, `actor.json`, `request.json`, and per actor `expected.<actor>.protocol.json` plus optional `expected.<actor>.schema.json` and `expected.<actor>.rows.json`.
+ * Files next to the manifest: `input.json`, `seed.sql`, `actor.json`, `request.json`, and per actor `expected.<actor>.protocol.json` plus optional `expected.<actor>.schema.json` and `expected.<actor>.rows.json`. A `dashboard` subject declares `dashboard` in `input.json`; its expected schema files are `kind: "dashboard"`.
  */
 export type ScenarioCase = CaseHead & {
   kind?: "scenario";
-  subject: "table" | "form";
+  subject: "table" | "form" | "dashboard";
   /**
    * @minItems 1
    */
@@ -889,7 +993,7 @@ export type Command = {
   description?: InlineText;
   color?: Color;
   class?: CssClass;
-  href?: Href1;
+  href?: LocalHref3;
   target?: "_self" | "_blank";
   modal?: FormRef;
   confirm?: Confirm;
@@ -905,9 +1009,9 @@ export type Command = {
   realtime?: boolean;
 };
 /**
- * Server-resolved link. Only app-relative paths, query or fragment references, http(s), mailto: and tel: are allowed; script-capable schemes and protocol-relative `//host` (or `/\host`) are rejected.
+ * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Display links that may point elsewhere (menu, cells, breadcrumbs, stat cards, notifications, media) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
  */
-export type Href1 = string;
+export type LocalHref3 = string;
 /**
  * Confirmation shown before a command runs. A string is the message.
  *
@@ -936,18 +1040,136 @@ export type Date1 = string;
  */
 export type Scalar = string | number | boolean;
 /**
- * Navigate to a URL or emit a named client event. Exactly one of the two.
+ * A JSON number on the wire is an integer within the IEEE 754 double safe range, |n| <= 2^53-1 = 9007199254740991 (docs/decisions.md, D19). Any value with a fractional part travels as a decimal string (`#/$defs/decimal`), money as `money.schema.json`. Used by dashboard stats; older number-typed keys are listed in open question 10.
+ *
+ * This interface was referenced by `Common`'s JSON-Schema
+ * via the `definition` "safeInteger".
+ */
+export type SafeInteger = number;
+/**
+ * Non-integral decimal string in canonical form: optional minus, digits, `.`, at least one fractional digit, last fractional digit non-zero (`"3.75"`, `"-0.5"`). No exponent, no grouping, no leading `+`, no leading zeros, no trailing zeros. An integer is never a decimal string (`"128"` and `"128.0"` are invalid; send `128`), so every figure has exactly one encoding. Money keeps its own rule (`money.schema.json#/$defs/amount`, canonical currency scale).
+ *
+ * This interface was referenced by `Common`'s JSON-Schema
+ * via the `definition` "decimal".
+ */
+export type Decimal = string;
+/**
+ * Navigate to a same-origin URL (`#/$defs/localHref`) or emit a named client event. Exactly one of the two.
  *
  * This interface was referenced by `Common`'s JSON-Schema
  * via the `definition` "clientAction".
  */
 export type ClientAction =
   | {
-      url: Href;
+      url: LocalHref;
     }
   | {
       event: string;
     };
+/**
+ * Stable id of a table, form, menu entry or command, e.g. `admin.items.edit-form`.
+ */
+export type Identifier1 = string;
+/**
+ * One widget, discriminated by `type`. An unknown `type` is invalid.
+ *
+ * This interface was referenced by `Dashboard`'s JSON-Schema
+ * via the `definition` "widget".
+ */
+export type DashboardWidget = StatWidget | TableWidget;
+/**
+ * A single figure with an optional change indicator. The client formats `value` (and `delta.value`) with the display locale; there is no `formatted` key. A stat the actor may not see, or whose figure derives from a value the actor would only see masked, is absent: stats are hidden, never masked.
+ *
+ * This interface was referenced by `Dashboard`'s JSON-Schema
+ * via the `definition` "stat".
+ */
+export type StatWidget = {
+  [k: string]: unknown | undefined;
+} & {
+  type: "stat";
+  id: Identifier;
+  /**
+   * Server-localized label, not empty.
+   */
+  label: PlainText;
+  value: StatValue;
+  delta?: StatDelta;
+  icon?: Icon;
+  href?: Href1;
+  span?: GridSize1;
+};
+/**
+ * The figure, in exactly one encoding (docs/decisions.md, D19): an integer is a JSON number within the safe range (`common.schema.json#/$defs/safeInteger`); a non-integral figure is a canonical decimal string (`common.schema.json#/$defs/decimal`: `"3.75"`; `"128"`, `"128.0"` and `"3.750"` are invalid); money is `{amount, currency}` with the amount at the canonical currency scale (ISO 4217 minor unit, decision S4; a stat has no `precision`). A fractional JSON number, an integer above 2^53-1 and exponent forms are invalid.
+ *
+ * This interface was referenced by `Dashboard`'s JSON-Schema
+ * via the `definition` "statValue".
+ */
+export type StatValue = SafeInteger | Decimal | Money;
+/**
+ * Change against a comparison period chosen by the server. `value` is the magnitude, never negative; the sign is `direction`. It follows the value rule of the stat (D19): a non-negative safe integer or non-negative canonical decimal string, or, for a money stat without `unit`, a non-negative money amount string at the canonical currency scale (`"430.00"` USD). With `unit: "percent"` the value is a percentage (`"12.5"` is 12.5 %); without `unit` it is in the unit of the stat value. `up` and `down` need a non-zero magnitude; `flat` may carry a small non-zero change the server considers negligible. `tone` says whether the change is good or bad and is independent of `direction` (rising costs are `up` and `danger`); without it the tone is `neutral`. Tone `danger` corresponds to notification `type: "error"`.
+ *
+ * This interface was referenced by `Dashboard`'s JSON-Schema
+ * via the `definition` "delta".
+ */
+export type StatDelta = {
+  [k: string]: unknown | undefined;
+} & {
+  value: StatDeltaMagnitude;
+  direction: "up" | "down" | "flat";
+  tone?: Tone;
+  unit?: "percent";
+};
+/**
+ * Non-negative magnitude of a delta: a safe integer, a canonical decimal string, or a money amount string. The stat narrows it (`#/$defs/stat`).
+ *
+ * This interface was referenced by `Dashboard`'s JSON-Schema
+ * via the `definition` "deltaMagnitude".
+ */
+export type StatDeltaMagnitude = NumberMagnitude | MoneyMagnitude;
+/**
+ * Non-negative figure under the number rule (D19): an integer from 0 to 2^53-1, or a positive canonical decimal string.
+ *
+ * This interface was referenced by `Dashboard`'s JSON-Schema
+ * via the `definition` "numberMagnitude".
+ */
+export type NumberMagnitude = number | Decimal;
+/**
+ * Non-negative money amount string (`money.schema.json#/$defs/amount`) at the canonical scale of the stat's currency.
+ *
+ * This interface was referenced by `Dashboard`'s JSON-Schema
+ * via the `definition` "moneyMagnitude".
+ */
+export type MoneyMagnitude = DecimalAmount;
+/**
+ * Semantic tone of an indicator; the renderer maps it to its palette.
+ *
+ * This interface was referenced by `Dashboard`'s JSON-Schema
+ * via the `definition` "tone".
+ */
+export type Tone = "success" | "danger" | "warning" | "neutral" | "info";
+/**
+ * Server-resolved link. Only app-relative paths, query or fragment references, http(s), mailto: and tel: are allowed; script-capable schemes and protocol-relative `//host` (or `/\host`) are rejected. Control characters (C0, DEL, C1) and whitespace (including NBSP, U+2028 and U+FEFF) are rejected anywhere in the string: URL parsers strip tab and newline, so `/\t/host` would otherwise resolve to `//host`. Spaces in a path or query are sent percent-encoded (`%20`).
+ */
+export type Href1 = string;
+/**
+ * Width on a 12-column grid.
+ */
+export type GridSize1 = number;
+/**
+ * A table inside the dashboard: either embedded (`table` with its first page in `data`) or loaded lazily from `url`, never both. Every table rule applies unchanged: scoping, hidden and masked columns, 403/404 bodies, and selection scope by `table.id` plus actor; the widget's `table.id` is never the id of a full-page table (D17). Interactive controls are opt-in per widget through `features` (`#/$defs/tableFeatures`); without it the widget is a read-only first page with row links, row commands and reveal.
+ *
+ * This interface was referenced by `Dashboard`'s JSON-Schema
+ * via the `definition` "table".
+ */
+export type TableWidget = EmbeddedTableWidget | LazyTableWidget;
+/**
+ * Width on a 12-column grid.
+ */
+export type GridSize2 = number;
+/**
+ * Stable id of a table, form, menu entry or command, e.g. `admin.items.edit-form`.
+ */
+export type Identifier2 = string;
 /**
  * Table filter (§2, §8.1). URL form is Spatie style: `filter[name]=v`, `filter[name][]=a&filter[name][]=b`, `filter[name][from]=…&filter[name][to]=…`. Values are validated by filter type; an invalid value is `422` with `errors["filter.<name>"]`, never 500. Masked or hidden columns have no filter.
  */
@@ -999,24 +1221,40 @@ export type FilterValue =
   | [string | number | number | boolean, ...(string | number | number | boolean)[]]
   | FilterRange;
 /**
- * This interface was referenced by `Layout`'s JSON-Schema
- * via the `definition` "slot".
+ * One `sort=` key: a column sort key, `-` prefix for descending.
+ *
+ * This interface was referenced by `Table`'s JSON-Schema
+ * via the `definition` "sortKey".
  */
-export type LayoutSlot =
-  "brand" | "sidebar" | "headerLeft" | "topbar" | "breadcrumbs" | "actions" | "footer";
-export type MenuEntry = MenuItem | MenuGroup | MenuDivider;
+export type SortKey = string;
 /**
- * Server-resolved link. Only app-relative paths, query or fragment references, http(s), mailto: and tel: are allowed; script-capable schemes and protocol-relative `//host` (or `/\host`) are rejected.
+ * `POST {endpoint}/reorder` (exactly `endpoint + "/reorder"`, D25) for `sortableRows` tables (§8.3.2). `up` and `down` (moveUp, moveDown) swap the order value of `key` with its neighbour among the rows the actor can see (actor scope, ordered by the order column, then key); at the edge nothing changes. `order` (drag and drop) gives the new order of `keys`: the server takes the order values those rows already hold, sorts them ascending and assigns them to `keys` in the given order. Every key is loaded through the actor scope first: any key outside it is 404 and nothing changes; then the reorder ability is checked (403). Success is 204 without a body.
+ *
+ * This interface was referenced by `Table`'s JSON-Schema
+ * via the `definition` "reorderRequest".
  */
-export type Href2 = string;
-/**
- * `shared.xk.menu` (§8.4): the menu tree after the server ran canSee, canSeeWhen and badge callbacks. An entry the actor may not see is absent.
- */
-export type Menu = MenuEntry[];
+export type ReorderRequest =
+  | {
+      op: "up" | "down";
+      key: Key;
+    }
+  | {
+      op: "order";
+      /**
+       * @minItems 2
+       */
+      keys: [Key, Key, ...Key[]];
+    };
 /**
  * One cell. `v` is the raw value (scalar, money, phone, or null), already masked when the column is masked. `text` is server-formatted display text; `formatted` is the server display string for client formats (always present for money). A masked cell (`masked: true`) is `{v: mask}` plus at most `class`, `color` and `icon`; every key that could carry or rebuild the raw value (`formatted`, `text`, `href`, `tooltip`, `popover`, `copy`, `filter`, `highlight`, `items`, `media`, `props`, `id`, ...) is rejected (§6a.3).
  *
  * This interface was referenced by `TableData`'s JSON-Schema
+ * via the `definition` "cell".
+ *
+ * This interface was referenced by `TableData1`'s JSON-Schema
+ * via the `definition` "cell".
+ *
+ * This interface was referenced by `TableData2`'s JSON-Schema
  * via the `definition` "cell".
  */
 export type Cell = {
@@ -1075,38 +1313,80 @@ export type Cell = {
   props?: {};
 };
 /**
- * Primary key of a row or model as the server exposes it.
+ * Primary key of a row or model as the server exposes it. A string key is never `.` or `..` and never contains `/` or `\`: the client appends keys to endpoints as one percent-encoded path segment and puts them into row links and page URLs, `encodeURIComponent` leaves dot segments unchanged, and `localHref` rejects the `%2F` and `%5C` a slash or backslash would become. Path-like identifiers (file paths, nested slugs) need another key. The update target of a model form is exactly `endpoint + "/" + encodeURIComponent(String(key))` (D25): `endpoint` never ends with `/` and is never `/`, the client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `#/$defs/localHref`. An integer key travels as a JSON number, so one above 2^53-1 can reach a JavaScript client as a different id; large ids are string keys (open question 10).
  */
 export type Key1 = number | string;
 /**
- * Stable id of a table, form, menu entry or command, e.g. `admin.items.edit-form`.
+ * Width on a 12-column grid.
  */
-export type Identifier1 = string;
+export type GridSize3 = number;
 /**
- * One `sort=` key: a column sort key, `-` prefix for descending.
+ * A zero magnitude in any allowed encoding: `0` or a money amount such as `"0"` or `"0.00"`.
  *
- * This interface was referenced by `Table`'s JSON-Schema
- * via the `definition` "sortKey".
+ * This interface was referenced by `Dashboard`'s JSON-Schema
+ * via the `definition` "zeroMagnitude".
  */
-export type SortKey = string;
+export type ZeroMagnitude = 0 | string;
 /**
- * `POST {endpoint}/reorder` for `sortableRows` tables (§8.3.2). `up` and `down` (moveUp, moveDown) swap the order value of `key` with its neighbour among the rows the actor can see (actor scope, ordered by the order column, then key); at the edge nothing changes. `order` (drag and drop) gives the new order of `keys`: the server takes the order values those rows already hold, sorts them ascending and assigns them to `keys` in the given order. Every key is loaded through the actor scope first: any key outside it is 404 and nothing changes; then the reorder ability is checked (403). Success is 204 without a body.
- *
- * This interface was referenced by `Table`'s JSON-Schema
- * via the `definition` "reorderRequest".
+ * `shared.xk.layout` (§8.5). `kind` picks the page chrome: `app` (signed-in shell with sidebar and topbar), `guest` (public pages that are not auth pages) and `auth` (sign-in, registration, password reset, email verification and two-factor pages: a centered card without app navigation). `auth` allows only `brand`, `showLocaleSwitcher` and `showThemeToggle`; `topbar`, `showNotifications` and `collapsibleSidebar` are invalid with it. A form with an `auth.*` preset is always rendered with `kind: "auth"`: the server must send it for those pages, overriding any global layout (docs/decisions.md, D18); without `shared.xk.layout` the client falls back to `auth` for them. Page-level chrome (breadcrumbs, back) is `$defs/page`. Named slot zones: `brand`, `sidebar`, `headerLeft`, `topbar`, `breadcrumbs`, `actions`, `footer`.
  */
-export type ReorderRequest =
-  | {
-      op: "up" | "down";
-      key: Key;
-    }
-  | {
-      op: "order";
-      /**
-       * @minItems 2
-       */
-      keys: [Key, Key, ...Key[]];
-    };
+export type Layout = {
+  [k: string]: unknown | undefined;
+} & {
+  kind: "app" | "guest" | "auth";
+  showLocaleSwitcher?: boolean;
+  showNotifications?: boolean;
+  showThemeToggle?: boolean;
+  collapsibleSidebar?: boolean;
+  brand?: LayoutBrand;
+  topbar?: TopbarItem[];
+};
+/**
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "slot".
+ */
+export type LayoutSlot =
+  "brand" | "sidebar" | "headerLeft" | "topbar" | "breadcrumbs" | "actions" | "footer";
+export type MenuEntry = MenuItem | MenuGroup | MenuDivider;
+/**
+ * Server-resolved link. Only app-relative paths, query or fragment references, http(s), mailto: and tel: are allowed; script-capable schemes and protocol-relative `//host` (or `/\host`) are rejected. Control characters (C0, DEL, C1) and whitespace (including NBSP, U+2028 and U+FEFF) are rejected anywhere in the string: URL parsers strip tab and newline, so `/\t/host` would otherwise resolve to `//host`. Spaces in a path or query are sent percent-encoded (`%20`).
+ */
+export type Href2 = string;
+/**
+ * `shared.xk.menu` (§8.4): the menu tree after the server ran canSee, canSeeWhen and badge callbacks. An entry the actor may not see is absent.
+ */
+export type Menu = MenuEntry[];
+/**
+ * Inertia page object of every xitekit page (docs/decisions.md, D16): the generic envelope (`envelope.schema.json`) with `component: "Xitekit"` for every kind (form, table, dashboard; auth and profile pages are forms with a `preset`). The page payload is always the prop `schema`; `xk` carries the shared props (`shared-props.schema.json`), `errors` the Inertia error bag, and a table page its first page of rows in `data`. Other props are not part of a xitekit page. A partial reload (`only: ["data"]`) answers the same envelope with `props` reduced to `data` and/or `errors` (`$defs/partialProps`). Lazy widget loads and modal form loads are plain JSON requests, never this envelope.
+ */
+export type XitekitPage = InertiaPageEnvelope & {
+  component: "Xitekit";
+  props: XitekitPageProps | XitekitPartialProps;
+  url: LocalHref4;
+};
+/**
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "props".
+ */
+export type XitekitPageProps = {
+  [k: string]: unknown | undefined;
+} & {
+  schema: XitekitPagePayload;
+  data?: TableData2;
+  xk: SharedProps;
+  errors?: XitekitPageErrors;
+};
+/**
+ * The page payload, discriminated by `kind`. An unknown kind is invalid.
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "payload".
+ */
+export type XitekitPagePayload = Form | Table | Dashboard;
+/**
+ * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Display links that may point elsewhere (menu, cells, breadcrumbs, stat cards, notifications, media) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
+ */
+export type LocalHref4 = string;
 
 /**
  * Index of every root schema; not a wire type.
@@ -1121,6 +1401,7 @@ export interface XitekitSpec {
   column?: Column;
   command?: Command;
   common?: Common;
+  dashboard?: Dashboard;
   diff?: Diff;
   envelope?: InertiaPageEnvelope;
   field?: Field;
@@ -1132,12 +1413,13 @@ export interface XitekitSpec {
   money?: Money;
   notifications?: NotificationsPage;
   options?: OptionsResponse;
+  page?: XitekitPage;
   phone?: Phone;
   reveal?: RevealResponse;
   search?: SearchSpec;
   selection?: Selection;
   "shared-props"?: SharedProps;
-  "table-data"?: TableData;
+  "table-data"?: TableData1;
   table?: Table;
   "validation-error"?: ValidationError;
 }
@@ -1159,7 +1441,7 @@ export interface FormBody {
   modal?: ModalOptions;
   page?: FormPage;
   /**
-   * Initial values keyed by field name. Masked fields carry the mask string. Complex types are structured JSON (money, phone, translatable).
+   * Initial values keyed by field name. Masked fields carry the mask string. Complex types are structured JSON (money, phone, translatable). A password input (`type: "text"`, `inputType: "password"`, and the `<name>_confirmation` input of a field with `confirmation: true`) is never pre-filled: its value is absent, `""` or null, also when the form is shown again after a failed submit (docs/decisions.md, D20; `check:schema`). Other values may carry the submitted input there; there is no separate old-input bag.
    */
   values: {};
   fields: Field[];
@@ -1175,6 +1457,8 @@ export interface FormBody {
   i18n?: string;
 }
 /**
+ * The model being edited. The update target is exactly `endpoint + "/" + encodeURIComponent(String(model.key))` (D25): `endpoint` never ends with `/` and is never `/`, the client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `common.schema.json#/$defs/localHref` (`check:schema` checks it).
+ *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "model".
  */
@@ -1204,7 +1488,7 @@ export interface ModalOptions {
  * via the `definition` "page".
  */
 export interface FormPage {
-  redirectAfterSave?: Href;
+  redirectAfterSave?: LocalHref;
   breadcrumbs?: Breadcrumb[];
   back?: {
     href: Href;
@@ -1265,7 +1549,7 @@ export interface Option {
   color?: Color;
 }
 /**
- * Where async options come from: `GET {endpoint}/options/{options}`.
+ * Where async options come from: `GET {endpoint}/options/{options}` (exactly `endpoint + "/options/" + encodeURIComponent(String(options))`; the client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `common.schema.json#/$defs/localHref`; D25).
  *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "source".
@@ -1415,7 +1699,17 @@ export interface LockedState {
   expiresAt?: Instant1;
 }
 /**
- * Rules for a form with a `preset`: a page without a model, posting to `/_xk/auth/*` or `/_xk/profile/*` (answers are 422 or a redirect, `auth.schema.json#/$defs/response`). Every `password` or `email` text input declares `autocomplete`.
+ * Secondary links of an `auth.*` preset page: `forgot` ("Forgot password?", label `auth.login.forgot_link`) and `register` ("Create an account", label `auth.login.register_link`). A link that is absent MUST NOT be rendered: that is how a backend switches off registration or password reset. The client never builds these URLs itself. Each is a `navHref` (D21): a same-origin `localHref` or an absolute `https://` URL (an external identity provider); navigation only, never a submit target. Only on `auth.*` presets.
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "authLinks".
+ */
+export interface AuthLinks {
+  forgot?: NavHref;
+  register?: NavHref;
+}
+/**
+ * Rules for a form with a `preset`: a page without a model, posting to `/_xk/auth/*` or `/_xk/profile/*`. A failed submit by an Inertia visit answers 303 See Other back to the form page, and the next visit carries the errors in `props.errors` (D20); a JSON client gets 422 (`validation-error.schema.json`). Success is a redirect (`auth.schema.json#/$defs/response`). Every `password` or `email` text input declares `autocomplete`.
  *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "presetRules".
@@ -1427,7 +1721,7 @@ export interface FormPresetRules {
   fields?: {}[];
 }
 /**
- * `POST {endpoint}` (create) or `PUT {endpoint}/{key}` (update). Unknown, hidden (`visible: false`), readonly and masked values are ignored by the server.
+ * `POST {endpoint}` (create) or `PUT {endpoint}/{key}` (update). The update target is exactly `endpoint + "/" + encodeURIComponent(String(model.key))` (D25): the client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `common.schema.json#/$defs/localHref`. Unknown, hidden (`visible: false`), readonly and masked values are ignored by the server. A modal or drawer form, and any JSON client, gets 422 with `validation-error.schema.json` on a failed save; a page-mode form submitted by an Inertia visit gets 303 back to its page and the errors in the next visit (D20).
  *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "saveRequest".
@@ -1449,7 +1743,7 @@ export interface FormSaveResponse {
     label: PlainText;
     updatedAt?: Instant1;
   };
-  redirect?: Href;
+  redirect?: LocalHref;
 }
 /**
  * 409: `updatedAt` did not match the stored model. `updatedAt` is the current lock token. The response never carries the current values: they would have to pass the same visibility and masking as the form (§6a.6), or a 409 would bypass them.
@@ -1463,7 +1757,7 @@ export interface FormConflictResponse {
   updatedAt?: Instant1;
 }
 /**
- * `POST {endpoint}/resolve` after a field with dependents changed.
+ * `POST {endpoint}/resolve` (exactly `endpoint + "/resolve"`, D25) after a field with dependents changed.
  *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "resolveRequest".
@@ -1483,7 +1777,7 @@ export interface FormResolveResponse {
   values: {};
 }
 /**
- * `POST {endpoint}/validate` for live validation of one field.
+ * `POST {endpoint}/validate` (exactly `endpoint + "/validate"`, D25) for live validation of one field.
  *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "validateRequest".
@@ -1533,7 +1827,7 @@ export interface CaseActor {
   };
 }
 /**
- * Language-neutral DSL `input.json` of a conformance case (§7): the resource, its row scope, and the table and/or form as a backend would declare them, including server-only rules (abilities, masks, per-row policies) that never reach the client. Abilities are plain strings matched against `actor.json` abilities.
+ * Language-neutral DSL `input.json` of a conformance case (§7): the resource, its row scope, and the table, form and/or dashboard as a backend would declare them, including server-only rules (abilities, masks, per-row policies) that never reach the client. Abilities are plain strings matched against `actor.json` abilities.
  */
 export interface CaseInput {
   $v: SchemaVersion;
@@ -1541,6 +1835,7 @@ export interface CaseInput {
   scope?: CaseScope;
   table?: CaseTable;
   form?: CaseForm;
+  dashboard?: CaseDashboard;
 }
 /**
  * This interface was referenced by `CaseInput`'s JSON-Schema
@@ -1735,21 +2030,6 @@ export interface CaseCondition {
 }
 /**
  * This interface was referenced by `CaseInput`'s JSON-Schema
- * via the `definition` "form".
- */
-export interface CaseForm {
-  id: Identifier;
-  title?: string;
-  endpoint: Endpoint;
-  mode: "modal" | "page";
-  save?: Ability2;
-  /**
-   * @minItems 1
-   */
-  fields: [CaseFormField, ...CaseFormField[]];
-}
-/**
- * This interface was referenced by `CaseInput`'s JSON-Schema
  * via the `definition` "formField".
  */
 export interface CaseFormField {
@@ -1757,6 +2037,10 @@ export interface CaseFormField {
   type: string;
   label?: string;
   inputType?: string;
+  /**
+   * A password field with a `<name>_confirmation` twin, as on the wire (`field.schema.json` text `confirmation`). Both inputs count as password inputs for the echo check (D20).
+   */
+  confirmation?: boolean;
   required?: boolean;
   options?: Option[];
   see?: Ability3;
@@ -1775,7 +2059,76 @@ export interface CaseFormField {
   dependsOn?: Name[];
 }
 /**
- * `expected.<actor>.protocol.json`: expected response of every request step for one actor, and the side effects after the last step. Bodies compare as canonical JSON, except values at the `ignore` JSON pointers (server-generated tokens and run ids), which only need to exist. A step without `body` and `bodyFile` expects no body: for 204 and 302 the body is empty; for 403 and 404 the body is empty or exactly `{message}` (common.schema.json#/$defs/errorBody), whose text is not compared. Runners apply the case `leaks` to the actual responses of every step, error bodies included.
+ * Dashboard page (docs/dashboard.md) as a backend would declare it. `url` is the page URL; a runner compares the page payload (`props.schema` of the Xitekit page, D16) with `expected.<actor>.schema.json`. Widgets keep their order; a widget whose `see` ability the actor lacks is absent from the payload.
+ *
+ * This interface was referenced by `CaseInput`'s JSON-Schema
+ * via the `definition` "dashboard".
+ */
+export interface CaseDashboard {
+  id: Identifier;
+  title?: string;
+  url: Endpoint2;
+  grid?: DashboardGrid;
+  widgets: CaseDashboardWidget[];
+}
+/**
+ * Widget grid on wide screens. `cols` is the number of columns every widget `span` is measured in; without `grid` it is 12. The client may reflow to fewer columns on narrow screens, keeping the proportions.
+ *
+ * This interface was referenced by `Dashboard`'s JSON-Schema
+ * via the `definition` "grid".
+ */
+export interface DashboardGrid {
+  /**
+   * Number of columns of the widget grid, 1–12. Every `span` on the page counts in these columns and must be <= `cols` (checked by `check:schema`; JSON Schema cannot compare the two).
+   */
+  cols: number;
+}
+/**
+ * Stat computed by the server from `value` over the resource rows inside the actor scope.
+ *
+ * This interface was referenced by `CaseInput`'s JSON-Schema
+ * via the `definition` "statWidget".
+ */
+export interface CaseStatWidget {
+  type: "stat";
+  id: Identifier;
+  label: string;
+  see?: Ability5;
+  span?: GridSize;
+  value: CaseAggregate;
+}
+/**
+ * Lazy table widget serving the case `table`, under its own `tableId` and `endpoint`: a widget table never reuses the id of a full-page table (D17), so selection state is never shared. `GET {url}` answers 200 with `dashboard.schema.json#/$defs/tableWidgetResponse`, 403 for an actor without `see`, 404 for an unknown widget, 400 without the `X-Xitekit: 1` header.
+ *
+ * This interface was referenced by `CaseInput`'s JSON-Schema
+ * via the `definition` "tableWidget".
+ */
+export interface CaseTableWidget {
+  type: "table";
+  id: Identifier;
+  title?: string;
+  see?: Ability;
+  span?: GridSize;
+  url: WidgetUrl;
+  tableId: Identifier;
+  endpoint: Endpoint;
+  features?: TableWidgetFeatures;
+}
+/**
+ * Opt-in interactive controls of a table widget; every flag defaults to `false`, and an absent `features` means all off. With a flag off the client MUST NOT render that control and the server MUST NOT require it: it serves the first page with the table's default sort, no filters and no search, and ignores the matching query parameters on the lazy `url` (`page` and `perPage`; `sort`; `filter[...]`; `search`, `search[...]` and `strict`), listing each in `meta.ignored` with reason `disabled`. With a flag on, the client sends that state as query parameters on the lazy `url` under the table URL contract (§8.1) and replaces the widget's page with the answer. Row links, row commands and reveal work regardless of the flags. Bulk commands, the row checkboxes and `meta.selection` are used only with `selection: true`; selection state stays keyed by `table.id` plus actor (Q17).
+ *
+ * This interface was referenced by `Dashboard`'s JSON-Schema
+ * via the `definition` "tableFeatures".
+ */
+export interface TableWidgetFeatures {
+  pagination?: boolean;
+  sort?: boolean;
+  filters?: boolean;
+  search?: boolean;
+  selection?: boolean;
+}
+/**
+ * `expected.<actor>.protocol.json`: expected response of every request step for one actor, and the side effects after the last step. Bodies compare as canonical JSON, except values at the `ignore` JSON pointers (server-generated tokens and run ids), which only need to exist. A step without `body` and `bodyFile` expects no body: for 204, 302 and 303 the body is empty; for 400, 403 and 404 the body is empty or exactly `{message}` (common.schema.json#/$defs/errorBody), whose text is not compared. Runners apply the case `leaks` to the actual responses of every step, error bodies included.
  */
 export interface CaseProtocol {
   /**
@@ -1783,29 +2136,6 @@ export interface CaseProtocol {
    */
   steps: [CaseProtocolStep, ...CaseProtocolStep[]];
   effects?: CaseEffects;
-}
-/**
- * This interface was referenced by `CaseProtocol`'s JSON-Schema
- * via the `definition` "step".
- */
-export interface CaseProtocolStep {
-  id: string;
-  status: 200 | 201 | 204 | 302 | 403 | 404 | 409 | 422;
-  /**
-   * Schema of the body, relative to `schema/`, e.g. `reveal.schema.json` or `command.schema.json#/$defs/runStarted`.
-   */
-  schema?: string;
-  /**
-   * Expected body, compared as canonical JSON. Absent (and no `bodyFile`): no body, or the `{message}` error shape for 403 and 404.
-   */
-  body?: {
-    [k: string]: unknown | undefined;
-  };
-  /**
-   * Body stored in a sibling file such as `expected.admin.rows.json` or, when an actor has several, `expected.admin.<step>.rows.json`.
-   */
-  bodyFile?: string;
-  ignore?: string[];
 }
 /**
  * This interface was referenced by `CaseProtocol`'s JSON-Schema
@@ -1861,6 +2191,12 @@ export interface CaseRequestStep {
    * Path and query. Brackets in Spatie-style keys are written literally for readability; clients may percent-encode them.
    */
   url: string;
+  /**
+   * Request headers, by name (compared case-insensitively). Without `headers`, a runner sends the session cookie plus, on a step whose `url` is under `/_xk/` (a plain-JSON call), `Accept: application/json` and `X-Xitekit: 1` (D24); page URLs get no extra header. With `headers`, the runner sends exactly these (plus the session cookie): Inertia visits set `X-Inertia: true` (and never get `X-Xitekit` added), and a step under `/_xk/` that sets headers without `X-Xitekit: 1` tests the rejection and expects 400 (`check:cases` enforces this).
+   */
+  headers?: {
+    [k: string]: string | undefined;
+  };
   body?: unknown;
 }
 export interface CaseHead {
@@ -1899,18 +2235,24 @@ export interface CaseData {
   iso4217?: Date;
 }
 /**
- * A query parameter the server dropped instead of failing, in query-string order. `unknown`: not a visible column, filter or search key (a hidden column is reported exactly like a column that does not exist); `masked`: refers to a masked column; `not_allowed`: a visible column that is not in `sort.allowed`, the filters or the SearchSpec allowlist; `disabled`: a feature switched off (e.g. `strict` without `strictToggle`).
+ * A query parameter the server dropped instead of failing, in query-string order. `unknown`: not a visible column, filter or search key (a hidden column is reported exactly like a column that does not exist); `masked`: refers to a masked column; `not_allowed`: a visible column that is not in `sort.allowed`, the filters or the SearchSpec allowlist; `disabled`: a feature switched off (e.g. `strict` without `strictToggle`, or a control a dashboard table widget does not enable in `features`).
  *
  * This interface was referenced by `TableData`'s JSON-Schema
+ * via the `definition` "ignored".
+ *
+ * This interface was referenced by `TableData1`'s JSON-Schema
+ * via the `definition` "ignored".
+ *
+ * This interface was referenced by `TableData2`'s JSON-Schema
  * via the `definition` "ignored".
  */
 export interface IgnoredParam {
   /**
-   * Query key as sent: `filter[status]`, `search[sku]`, `strict`, or `sort`.
+   * Query key as sent: `filter[status]`, `search[sku]`, `strict`, or `sort`; on a lazy dashboard table widget also `page` and `perPage` (reason `disabled` when the widget has pagination off).
    */
   param: string;
   /**
-   * For `sort`: the dropped sort key, e.g. `-phone`.
+   * Echoed only for unbracketed parameters (`sort`, `strict`, `search`, `page`, `perPage`, the legacy `filter` string). For `sort`: the dropped sort key, e.g. `-phone`.
    */
   value?: string;
   reason: "unknown" | "masked" | "not_allowed" | "disabled";
@@ -1944,7 +2286,7 @@ export interface TextFormatOptions {
   asLink?: boolean;
 }
 /**
- * `POST {endpoint}/buttons/{key}` for a row `action` command. The row is re-loaded through scope and the policy is checked for it.
+ * `POST {endpoint}/buttons/{key}` (exactly `endpoint + "/buttons/" + encodeURIComponent(String(key))`; the client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `common.schema.json#/$defs/localHref`; D25) for a row `action` command. The row is re-loaded through scope and the policy is checked for it.
  *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "buttonRequest".
@@ -1957,7 +2299,7 @@ export interface RowCommandRequest {
  * via the `definition` "buttonResponse".
  */
 export interface RowCommandResponse {
-  redirect?: Href;
+  redirect?: LocalHref;
   notify?: Toast[];
 }
 /**
@@ -1974,7 +2316,7 @@ export interface Toast {
   timeout?: number | null;
 }
 /**
- * `POST {endpoint}/actions/{key}`. There is no key list: the server runs on its stored selection for this table and actor (§8.3.1). Any extra key in the body is ignored.
+ * `POST {endpoint}/actions/{key}` (exactly `endpoint + "/actions/" + encodeURIComponent(String(key))`; the client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `common.schema.json#/$defs/localHref`; D25). There is no key list: the server runs on its stored selection for this table and actor (§8.3.1). Any extra key in the body is ignored.
  *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "runRequest".
@@ -1995,7 +2337,7 @@ export interface BulkRunStarted {
   progress?: BulkRunProgress;
 }
 /**
- * `GET {endpoint}/actions/runs/{runId}`. `failed` counts rows refused by the per-row policy or failing in the handler.
+ * `GET {endpoint}/actions/runs/{runId}` (exactly `endpoint + "/actions/runs/" + encodeURIComponent(String(runId))`; the client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `common.schema.json#/$defs/localHref`; D25). `failed` counts rows refused by the per-row policy or failing in the handler.
  *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "runProgress".
@@ -2028,6 +2370,228 @@ export interface Badge {
  */
 export interface ErrorBody {
   message: PlainText;
+}
+/**
+ * Dashboard page (`kind: "dashboard"`, docs/dashboard.md): a page payload like `table` and `form`, holding an ordered list of widgets. A widget the actor may not see is absent, never flagged; an empty `widgets` list is valid. There is no access key on the wire. Widget ids are unique within the page, and so are the `table.id` values of embedded tables; every `span` is <= `grid.cols` (12 without `grid`). `check:schema` checks these rules, which JSON Schema cannot express.
+ */
+export interface Dashboard {
+  $v: SchemaVersion;
+  kind: "dashboard";
+  id: Identifier1;
+  /**
+   * Server-localized title, not empty. Without it the client shows `ui.dashboard.title`.
+   */
+  title?: PlainText;
+  description?: PlainText;
+  grid?: DashboardGrid;
+  /**
+   * Widgets in display order, already filtered for the actor. May be empty.
+   */
+  widgets: DashboardWidget[];
+}
+/**
+ * Table widget with the table schema and its first page inline.
+ *
+ * This interface was referenced by `Dashboard`'s JSON-Schema
+ * via the `definition` "embeddedTable".
+ */
+export interface EmbeddedTableWidget {
+  type: "table";
+  id: Identifier;
+  /**
+   * Server-localized widget title, not empty.
+   */
+  title?: PlainText;
+  span?: GridSize2;
+  /**
+   * Embedded widgets have no URL to re-query, so only `selection` may be switched on; `pagination`, `sort`, `filters` and `search` need a lazy widget.
+   */
+  features?: TableWidgetFeatures & {
+    pagination?: false;
+    sort?: false;
+    filters?: false;
+    search?: false;
+  };
+  table: Table;
+  data: TableData;
+}
+/**
+ * Table schema (§2). Cached by the client; data comes separately (table-data.schema.json). Row scoping never appears here (§6a.1). Hidden columns are absent from `columns`, `sort.allowed`, `filters` and `search`; masked columns are not in `sort.allowed`, `filters` or `search`.
+ */
+export interface Table {
+  $v: SchemaVersion;
+  kind: "table";
+  id: Identifier2;
+  title?: PlainText;
+  endpoint: Endpoint;
+  can?: Can;
+  createForm?: FormRef;
+  editForm?: FormRef;
+  /**
+   * @minItems 1
+   */
+  columns: [Column, ...Column[]];
+  filters?: Filter[];
+  search?: SearchSpec;
+  sort?: TableSort;
+  pagination?: TablePagination;
+  buttons?: {
+    global?: (Command & {
+      scope?: "global";
+    })[];
+    row?: (Command & {
+      scope?: "row";
+    })[];
+  };
+  /**
+   * Bulk commands.
+   */
+  actions?: (Command & {
+    scope?: "bulk";
+  })[];
+  selectable?: boolean;
+  sortableRows?: boolean;
+  breadcrumbs?: Breadcrumb[];
+  i18n?: string;
+}
+/**
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "range".
+ */
+export interface FilterRange {
+  from?: string | number;
+  to?: string | number;
+}
+/**
+ * This interface was referenced by `Table`'s JSON-Schema
+ * via the `definition` "pagination".
+ */
+export interface TablePagination {
+  perPage: number;
+  /**
+   * @minItems 1
+   */
+  perPageOptions?: [number, ...number[]];
+  mode?: "numbered" | "simple";
+}
+/**
+ * Rows and meta of the embedded table, as for a table page.
+ */
+export interface TableData {
+  rows: Row[];
+  meta: TableMeta;
+}
+/**
+ * This interface was referenced by `TableData`'s JSON-Schema
+ * via the `definition` "row".
+ *
+ * This interface was referenced by `TableData1`'s JSON-Schema
+ * via the `definition` "row".
+ *
+ * This interface was referenced by `TableData2`'s JSON-Schema
+ * via the `definition` "row".
+ */
+export interface Row {
+  key: Key;
+  cells: {
+    [k: string]: Cell | undefined;
+  };
+  class?: CssClass;
+  /**
+   * Keys of row commands visible for this row (displayIf and the per-row policy already applied).
+   */
+  buttons?: string[];
+  /**
+   * Per-row same-origin href (`localHref`) of `link` commands, by command key.
+   */
+  links?: {
+    [k: string]: LocalHref | undefined;
+  };
+  selectable?: boolean;
+}
+/**
+ * Effective state after the server applied and cleaned the query. `total` is counted inside the actor scope.
+ *
+ * This interface was referenced by `TableData`'s JSON-Schema
+ * via the `definition` "meta".
+ *
+ * This interface was referenced by `TableData1`'s JSON-Schema
+ * via the `definition` "meta".
+ *
+ * This interface was referenced by `TableData2`'s JSON-Schema
+ * via the `definition` "meta".
+ */
+export interface TableMeta {
+  page: number;
+  perPage: number;
+  total: number;
+  lastPage: number;
+  /**
+   * Effective sort expression; empty when unsorted.
+   */
+  sort: SortExpression | "";
+  search: SearchState;
+  filters: {
+    [k: string]: FilterValue | undefined;
+  };
+  selection?: Selection;
+  ignored: IgnoredParam[];
+}
+/**
+ * Server-side selection state (§3, §8.3.1), scoped by table id and actor, never by Referer. Response of `POST {endpoint}/selection` (exactly `endpoint + "/selection"`, D25) and `meta.selection`. Keys outside the actor scope are dropped; `all` selects within the scope and the current filters.
+ */
+export interface Selection {
+  count: number;
+  showSelected: boolean;
+  state?: LockedState;
+}
+/**
+ * `add` and `remove` need `keys`; `all`, `clear` and `toggleShowSelected` take none.
+ *
+ * This interface was referenced by `Selection`'s JSON-Schema
+ * via the `definition` "request".
+ */
+export interface SelectionRequest {
+  op: "add" | "remove" | "all" | "clear" | "toggleShowSelected";
+  /**
+   * @minItems 1
+   * @maxItems 1000
+   */
+  keys?: [Key, ...Key[]];
+}
+/**
+ * Table widget loaded by the client with `GET {url}` after the page renders.
+ *
+ * This interface was referenced by `Dashboard`'s JSON-Schema
+ * via the `definition` "lazyTable".
+ */
+export interface LazyTableWidget {
+  type: "table";
+  id: Identifier;
+  /**
+   * Server-localized widget title, not empty.
+   */
+  title?: PlainText;
+  span?: GridSize3;
+  features?: TableWidgetFeatures;
+  url: WidgetUrl;
+}
+/**
+ * Body of `GET {url}` for a lazy table widget: the table schema and its first page, the same pair an embedded widget carries.
+ *
+ * This interface was referenced by `Dashboard`'s JSON-Schema
+ * via the `definition` "tableWidgetResponse".
+ */
+export interface TableWidgetResponse {
+  table: Table;
+  data: TableData1;
+}
+/**
+ * Table data props `table.rows` and `table.meta` (§2.1), reloaded with Inertia partial reloads. Cells are structured JSON; there is no raw HTML anywhere (§8.2).
+ */
+export interface TableData1 {
+  rows: Row[];
+  meta: TableMeta;
 }
 /**
  * Audit or print diff (§8.8). The server resolves relations and applies masks; the client shows old → new as text without HTML. Values are JSON scalars, money, phone, or lists of scalars.
@@ -2071,7 +2635,7 @@ export interface InertiaPageEnvelope {
    */
   component: string;
   /**
-   * Page props. Their shape is defined by the page, not by this envelope.
+   * Page props. Their shape is defined by the page, not by this envelope; xitekit pages use `page.schema.json` (component `Xitekit`, D16).
    */
   props: {};
   /**
@@ -2084,33 +2648,13 @@ export interface InertiaPageEnvelope {
   version: string;
 }
 /**
- * This interface was referenced by `undefined`'s JSON-Schema
- * via the `definition` "range".
- */
-export interface FilterRange {
-  from?: string | number;
-  to?: string | number;
-}
-/**
  * `shared.xk.i18n` and the shared dictionaries in `i18n/<locale>.json` (§8.10). Flat dotted keys in the `ui`, `table`, `form` and `auth` namespaces. Placeholders are `{name}`; every locale must use the same keys and placeholders as `i18n/en.json`.
  */
 export interface I18NDictionary {
   [k: string]: string | undefined;
 }
 /**
- * `shared.xk.layout` (§8.5). Page-level chrome (breadcrumbs, back) is `$defs/page`. Named slot zones: `brand`, `sidebar`, `headerLeft`, `topbar`, `breadcrumbs`, `actions`, `footer`.
- */
-export interface Layout {
-  kind: "app" | "guest";
-  showLocaleSwitcher?: boolean;
-  showNotifications?: boolean;
-  showThemeToggle?: boolean;
-  collapsibleSidebar?: boolean;
-  brand?: LayoutBrand;
-  topbar?: TopbarItem[];
-}
-/**
- * This interface was referenced by `Layout`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "brand".
  */
 export interface LayoutBrand {
@@ -2119,7 +2663,7 @@ export interface LayoutBrand {
   href?: Href;
 }
 /**
- * This interface was referenced by `Layout`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "topbarItem".
  */
 export interface TopbarItem {
@@ -2132,7 +2676,7 @@ export interface TopbarItem {
 /**
  * Per-page breadcrumbs and an explicit back link (`null` means none; there is no automatic back).
  *
- * This interface was referenced by `Layout`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "page".
  */
 export interface PageChrome {
@@ -2184,7 +2728,10 @@ export interface Notification {
   id: string;
   title: PlainText;
   message?: PlainText;
-  url?: Href | null;
+  /**
+   * Where the notification leads when clicked: same-origin (`localHref`, D21), or null for none.
+   */
+  url?: LocalHref | null;
   read: boolean;
   createdAt: Instant1;
 }
@@ -2197,7 +2744,7 @@ export interface NotificationSettings {
   channel?: string;
 }
 /**
- * Response of `GET {endpoint}/options/{name}` for async filters and fields. Items are already scoped and authorized for the actor.
+ * Response of `GET {endpoint}/options/{name}` (exactly `endpoint + "/options/" + encodeURIComponent(String(name))`; the client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `common.schema.json#/$defs/localHref`; D25) for async filters and fields. Items are already scoped and authorized for the actor.
  */
 export interface OptionsResponse {
   items: Option[];
@@ -2223,40 +2770,11 @@ export interface OptionsRequest {
   values?: {};
 }
 /**
- * Reveal v1 (§6a.5, §8.16): `POST {endpoint}/reveal {key, column}` returns the raw value only when the actor holds the reveal right for that column. The row is loaded through the actor scope first (out of scope is 404), then the right is checked (403). Every successful call writes an audit entry (common.schema.json#/$defs/auditEntry). This is the only way a client receives a raw sensitive value.
+ * Table data props `table.rows` and `table.meta` (§2.1), reloaded with Inertia partial reloads. Cells are structured JSON; there is no raw HTML anywhere (§8.2).
  */
-export interface RevealResponse {
-  value: (string | number | boolean | null) | Money | Phone;
-}
-/**
- * This interface was referenced by `RevealResponse`'s JSON-Schema
- * via the `definition` "request".
- */
-export interface RevealRequest {
-  key: Key;
-  column: Name;
-}
-/**
- * Server-side selection state (§3, §8.3.1), scoped by table id and actor, never by Referer. Response of `POST {endpoint}/selection` and `meta.selection`. Keys outside the actor scope are dropped; `all` selects within the scope and the current filters.
- */
-export interface Selection {
-  count: number;
-  showSelected: boolean;
-  state?: LockedState;
-}
-/**
- * `add` and `remove` need `keys`; `all`, `clear` and `toggleShowSelected` take none.
- *
- * This interface was referenced by `Selection`'s JSON-Schema
- * via the `definition` "request".
- */
-export interface SelectionRequest {
-  op: "add" | "remove" | "all" | "clear" | "toggleShowSelected";
-  /**
-   * @minItems 1
-   * @maxItems 1000
-   */
-  keys?: [Key, ...Key[]];
+export interface TableData2 {
+  rows: Row[];
+  meta: TableMeta;
 }
 /**
  * `props.xk` shared on every Inertia page (§6, §8.4-8.11). Everything here is already filtered for the current actor.
@@ -2308,109 +2826,40 @@ export interface PaletteResult {
   action: ClientAction;
 }
 /**
- * Table data props `table.rows` and `table.meta` (§2.1), reloaded with Inertia partial reloads. Cells are structured JSON; there is no raw HTML anywhere (§8.2).
- */
-export interface TableData {
-  rows: Row[];
-  meta: TableMeta;
-}
-/**
- * This interface was referenced by `TableData`'s JSON-Schema
- * via the `definition` "row".
- */
-export interface Row {
-  key: Key;
-  cells: {
-    [k: string]: Cell | undefined;
-  };
-  class?: CssClass;
-  /**
-   * Keys of row commands visible for this row (displayIf and the per-row policy already applied).
-   */
-  buttons?: string[];
-  /**
-   * Per-row href of `link` commands, by command key.
-   */
-  links?: {
-    [k: string]: Href | undefined;
-  };
-  selectable?: boolean;
-}
-/**
- * Effective state after the server applied and cleaned the query. `total` is counted inside the actor scope.
+ * Inertia error bag of the page, `{}` when there are no errors. After a failed submit of a page-mode form the server answers 303 See Other to the form page, and this visit carries the errors (docs/decisions.md, D20). Keys are the dotted paths of `validation-error.schema.json`. Each value is ONE non-empty message string, the Inertia convention (D23): when a key has several messages, the server joins them with a single space (`" "`) before sending; the client never joins or splits. This differs on purpose from the 422 body (`validation-error.schema.json`), which keeps a list of messages per key. A message never quotes a submitted password, and there is no `old` or `values` prop: re-sent input travels only in the form's `values`, never for password inputs.
  *
- * This interface was referenced by `TableData`'s JSON-Schema
- * via the `definition` "meta".
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "errors".
  */
-export interface TableMeta {
-  page: number;
-  perPage: number;
-  total: number;
-  lastPage: number;
-  /**
-   * Effective sort expression; empty when unsorted.
-   */
-  sort: SortExpression | "";
-  search: SearchState;
-  filters: {
-    [k: string]: FilterValue | undefined;
-  };
-  selection?: Selection;
-  ignored: IgnoredParam[];
+export interface XitekitPageErrors {
+  [k: string]: string | undefined;
 }
 /**
- * Table schema (§2). Cached by the client; data comes separately (table-data.schema.json). Row scoping never appears here (§6a.1). Hidden columns are absent from `columns`, `sort.allowed`, `filters` and `search`; masked columns are not in `sort.allowed`, `filters` or `search`.
+ * Props of a partial reload (Inertia `only: [...]`, D16): the server sends only the requested props, so `schema` and `xk` are absent. A partial response carries `data` (a table page re-queried with `only: ["data"]`) and/or `errors`, nothing else, and at least one of them. A full visit is validated against `#/$defs/props`.
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "partialProps".
  */
-export interface Table {
-  $v: SchemaVersion;
-  kind: "table";
-  id: Identifier1;
-  title?: PlainText;
-  endpoint: Endpoint;
-  can?: Can;
-  createForm?: FormRef;
-  editForm?: FormRef;
-  /**
-   * @minItems 1
-   */
-  columns: [Column, ...Column[]];
-  filters?: Filter[];
-  search?: SearchSpec;
-  sort?: TableSort;
-  pagination?: TablePagination;
-  buttons?: {
-    global?: (Command & {
-      scope?: "global";
-    })[];
-    row?: (Command & {
-      scope?: "row";
-    })[];
-  };
-  /**
-   * Bulk commands.
-   */
-  actions?: (Command & {
-    scope?: "bulk";
-  })[];
-  selectable?: boolean;
-  sortableRows?: boolean;
-  breadcrumbs?: Breadcrumb[];
-  i18n?: string;
+export interface XitekitPartialProps {
+  data?: TableData1;
+  errors?: XitekitPageErrors;
 }
 /**
- * This interface was referenced by `Table`'s JSON-Schema
- * via the `definition` "pagination".
+ * Reveal v1 (§6a.5, §8.16): `POST {endpoint}/reveal {key, column}` (exactly `endpoint + "/reveal"`, D25) returns the raw value only when the actor holds the reveal right for that column. The row is loaded through the actor scope first (out of scope is 404), then the right is checked (403). Every successful call writes an audit entry (common.schema.json#/$defs/auditEntry). This is the only way a client receives a raw sensitive value.
  */
-export interface TablePagination {
-  perPage: number;
-  /**
-   * @minItems 1
-   */
-  perPageOptions?: [number, ...number[]];
-  mode?: "numbered" | "simple";
+export interface RevealResponse {
+  value: (string | number | boolean | null) | Money | Phone;
 }
 /**
- * Body of a 422 response for forms, filters and auth (§5, §8.1): `{message?, errors}`. Keys are dotted paths, never brackets: `name`; `name.uk` for a translatable value; `items.0.name` for a list element (0-based index, then the element key); `filter.status` for a table filter; `filter.createdAt.from` and `filter.createdAt.to` for one bound of a range filter, `filter.createdAt` when the range as a whole is wrong (e.g. `from` after `to`). Each key has at least one message.
+ * This interface was referenced by `RevealResponse`'s JSON-Schema
+ * via the `definition` "request".
+ */
+export interface RevealRequest {
+  key: Key;
+  column: Name;
+}
+/**
+ * Body of a 422 response for forms, filters and auth (§5, §8.1): `{message?, errors}`. 422 answers JSON requests: modal and drawer forms, live validation, filters, and JSON clients of page forms. A page-mode form submitted by an Inertia visit gets 303 See Other back to its page instead, and the same dotted keys arrive in that page's `props.errors` (docs/decisions.md, D20). Keys are dotted paths, never brackets: `name`; `name.uk` for a translatable value; `items.0.name` for a list element (0-based index, then the element key); `filter.status` for a table filter; `filter.createdAt.from` and `filter.createdAt.to` for one bound of a range filter, `filter.createdAt` when the range as a whole is wrong (e.g. `from` after `to`). Each key has at least one message.
  */
 export interface ValidationError {
   message?: PlainText;

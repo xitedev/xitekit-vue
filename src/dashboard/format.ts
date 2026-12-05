@@ -1,0 +1,185 @@
+import type { StatValue, Tone } from '../spec'
+
+/**
+ * Number rules of the wire (D19) and their display. The server sends values,
+ * never display text; the client formats them with the display locale
+ * through `Intl.NumberFormat`. Decimal strings are formatted as strings
+ * (Intl.NumberFormat v3 string input), so no figure goes through a float.
+ */
+
+/** `common.schema.json#/$defs/decimal`: canonical non-integral decimal string. */
+export const DECIMAL_PATTERN = /^-?(0|[1-9][0-9]*)\.[0-9]*[1-9]$/
+
+/** `money.schema.json#/$defs/amount`: a decimal amount string. */
+const AMOUNT_PATTERN = /^-?(0|[1-9][0-9]*)(\.[0-9]+)?$/
+const CURRENCY_PATTERN = /^[A-Z]{3}$/
+
+export interface MoneyValue {
+  amount: string
+  currency: string
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+export function isDecimalString(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= 40 && DECIMAL_PATTERN.test(value)
+}
+
+export function isMoneyValue(value: unknown): value is MoneyValue {
+  return (
+    isRecord(value) &&
+    Object.keys(value).every((key) => key === 'amount' || key === 'currency') &&
+    typeof value.amount === 'string' &&
+    value.amount.length <= 40 &&
+    AMOUNT_PATTERN.test(value.amount) &&
+    typeof value.currency === 'string' &&
+    CURRENCY_PATTERN.test(value.currency)
+  )
+}
+
+/** A stat value in one of its three encodings (D19). */
+export function isStatValue(value: unknown): value is StatValue {
+  return (typeof value === 'number' && Number.isSafeInteger(value)) || isDecimalString(value) || isMoneyValue(value)
+}
+
+function fractionDigits(decimal: string): number {
+  const dot = decimal.indexOf('.')
+  return dot < 0 ? 0 : Math.min(decimal.length - dot - 1, 100)
+}
+
+/**
+ * `Intl.NumberFormat` for `locale`, retried with `en` when Intl rejects the
+ * locale. Anything else that throws (an unknown currency) throws again and
+ * the caller shows no figure.
+ */
+function numberFormat(locale: string, options: Intl.NumberFormatOptions): Intl.NumberFormat {
+  try {
+    return new Intl.NumberFormat(locale, options)
+  } catch {
+    return new Intl.NumberFormat('en', options)
+  }
+}
+
+// TypeScript's lib types `format` as number | bigint; Intl.NumberFormat v3
+// also takes a numeric string and keeps every digit of it.
+function formatString(format: Intl.NumberFormat, value: string): string {
+  return (format.format as unknown as (value: string) => string)(value)
+}
+
+/** Formats a number or decimal string, keeping the digits the server sent. */
+function formatNumber(value: number | string, locale: string, options: Intl.NumberFormatOptions = {}): string {
+  if (typeof value === 'number') {
+    return numberFormat(locale, options).format(value)
+  }
+  const digits = fractionDigits(value)
+  return formatString(numberFormat(locale, { ...options, minimumFractionDigits: digits, maximumFractionDigits: digits }), value)
+}
+
+/** Money as currency with the CLDR display scale and HALF_UP rounding. */
+function formatMoney(amount: string, currency: string, locale: string): string {
+  // `roundingMode` (Intl.NumberFormat v3) is missing from TypeScript's lib types.
+  const options = { style: 'currency', currency, roundingMode: 'halfExpand' } as Intl.NumberFormatOptions
+  return formatString(numberFormat(locale, options), amount)
+}
+
+/**
+ * Display text of a stat value, or `undefined` when the value is not one of
+ * the D19 encodings (a fractional JSON number, `"128"`, `1e21`, ...) or Intl
+ * cannot format it (an unknown currency): the renderer then shows a dash
+ * instead of guessing.
+ */
+export function formatStatValue(value: unknown, locale: string): string | undefined {
+  try {
+    if (typeof value === 'number') {
+      return Number.isSafeInteger(value) ? formatNumber(value, locale) : undefined
+    }
+    if (isDecimalString(value)) {
+      return formatNumber(value, locale)
+    }
+    if (isMoneyValue(value)) {
+      return formatMoney(value.amount, value.currency, locale)
+    }
+  } catch {
+    return undefined
+  }
+  return undefined
+}
+
+const TONES: readonly Tone[] = ['success', 'danger', 'warning', 'neutral', 'info']
+
+/** Nuxt UI color of a tone. `danger` is the palette entry of notification `error`. */
+export const TONE_COLORS = {
+  success: 'success',
+  danger: 'error',
+  warning: 'warning',
+  neutral: 'neutral',
+  info: 'info',
+} as const satisfies Record<Tone, string>
+
+export interface FormattedDelta {
+  direction: 'up' | 'down' | 'flat'
+  tone: Tone
+  /** The magnitude, formatted; the sign is the direction. */
+  text: string
+  /** Dictionary key of the accessible direction label. */
+  labelKey: 'ui.dashboard.delta_up' | 'ui.dashboard.delta_down' | 'ui.dashboard.delta_flat'
+}
+
+function isNumberMagnitude(value: unknown): value is number | string {
+  return (
+    (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0) ||
+    (isDecimalString(value) && !value.startsWith('-'))
+  )
+}
+
+function isMoneyMagnitude(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= 40 && AMOUNT_PATTERN.test(value) && !value.startsWith('-')
+}
+
+/**
+ * Display of a stat delta (`{value, direction, tone?, unit?}`), or
+ * `undefined` when it does not follow the spec (unknown direction, a
+ * negative or wrongly encoded magnitude); an invalid delta is not shown.
+ * - `unit: "percent"`: the magnitude is a percentage (`"12.5"` is 12.5 %);
+ * - a money stat without `unit`: an amount string in the stat's currency;
+ * - otherwise a number in the unit of the stat value.
+ * An unknown `tone` is `neutral`. A zero `up`/`down` (invalid per spec) is
+ * shown as `flat` with a neutral tone.
+ */
+export function formatDelta(delta: unknown, stat: StatValue | unknown, locale: string): FormattedDelta | undefined {
+  if (!isRecord(delta)) {
+    return undefined
+  }
+  const direction = delta.direction
+  if (direction !== 'up' && direction !== 'down' && direction !== 'flat') {
+    return undefined
+  }
+  const tone: Tone = TONES.includes(delta.tone as Tone) ? (delta.tone as Tone) : 'neutral'
+  const value = delta.value
+  let text: string | undefined
+  try {
+    if (delta.unit === 'percent') {
+      text = isNumberMagnitude(value) ? formatNumber(value, locale, { style: 'unit', unit: 'percent' }) : undefined
+    } else if (delta.unit !== undefined) {
+      text = undefined
+    } else if (isMoneyValue(stat)) {
+      text = isMoneyMagnitude(value) ? formatMoney(value, stat.currency, locale) : undefined
+    } else {
+      text = isNumberMagnitude(value) ? formatNumber(value, locale) : undefined
+    }
+  } catch {
+    text = undefined
+  }
+  if (text === undefined) {
+    return undefined
+  }
+  // `up`/`down` need a non-zero magnitude (invalid otherwise). A zero change
+  // is shown without an arrow, as flat and neutral, never as a rise or fall.
+  if (direction !== 'flat' && Number(value) === 0) {
+    return { direction: 'flat', tone: 'neutral', text, labelKey: 'ui.dashboard.delta_flat' }
+  }
+  return { direction, tone, text, labelKey: `ui.dashboard.delta_${direction}` }
+}
+

@@ -1,0 +1,24 @@
+# gitleaks configuration: the default rules, plus one narrow allowlist.
+#
+# Two vendored spec negatives (D20, xitekit-spec 0.3.0-alpha.0) put the made-up
+# password "Synthetic-Pass-7781" into a form's values on purpose, so the
+# renderer tests can prove it is never echoed; gitleaks' generic-api-key rule
+# matches the `password` key. The files are copied byte for byte from the
+# spec (check:spec), so they cannot carry an inline gitleaks:allow. The
+# allowlist needs both conditions (AND): one of these two files, and a secret
+# that is exactly that synthetic value. Any other finding, in these files or
+# elsewhere, still fails the scan. It pins no commit or line. This mirrors
+# the spec repository's own .gitleaks.toml.
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Vendored D20 negatives: the synthetic password Synthetic-Pass-7781"
+condition = "AND"
+paths = [
+  '''^vendor/xitekit-spec/fixtures/auth/invalid/login-password-value\.json$''',
+  '''^vendor/xitekit-spec/fixtures/page/invalid/auth-login-errors-password-echo\.json$''',
+]
+regexTarget = "secret"
+regexes = ['''^Synthetic-Pass-7781$''']
