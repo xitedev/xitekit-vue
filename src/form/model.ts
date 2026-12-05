@@ -258,7 +258,7 @@ export function saveRequest(
   }
   // D67: the opaque `version`, returned unchanged next to `updatedAt`.
   const version = lock.version ?? form.model?.version
-  if (version !== undefined && isLockVersion(version)) {
+  if (version !== undefined) {
     body.version = version
   }
   if (form.locked) {
@@ -292,6 +292,17 @@ export interface SaveLock {
 /** `form.schema.json#/$defs/lockVersion`: 1 to 128 characters of `[A-Za-z0-9._~-]`. */
 export function isLockVersion(value: unknown): value is string {
   return typeof value === 'string' && value.length >= 1 && value.length <= 128 && /^[A-Za-z0-9._~-]+$/.test(value)
+}
+
+/**
+ * True when `key` is no field's error key: not a field `name`, nor
+ * `name.<anything>` (items, locales, nested host values), nor
+ * `name_confirmation`, for any field of the form, shown or not.
+ */
+export function isFieldlessErrorKey(form: Pick<Form, 'fields'>, key: string): boolean {
+  return !form.fields.some(
+    (field) => key === field.name || key.startsWith(`${field.name}.`) || key === confirmationName(field.name),
+  )
 }
 
 /** What a save answered, reduced to what the UI does next. */

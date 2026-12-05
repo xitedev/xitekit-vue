@@ -63,6 +63,12 @@ describe('modal commands: reading and URLs (D59)', () => {
     const form = editForm(1)
     expect(readLoadedForm(form, 1)).toBeDefined()
     expect(readLoadedForm(form, '1')).toBeDefined()
+    for (const path of ['form/invalid/model-version-bad-char.json', 'form/invalid/model-version-empty.json', 'form/invalid/model-version-too-long.json']) {
+      const invalid = fixture<Form>(path)
+      expect(readLoadedForm({ ...invalid, mode: 'modal' }, invalid.model!.key), path).toBeUndefined()
+    }
+    const valid = fixture<Form>('form/valid/model-version.json')
+    expect(readLoadedForm({ ...valid, mode: 'modal' }, valid.model!.key)).toBeDefined()
     expect(readLoadedForm(form, 2)).toBeUndefined()
     expect(readLoadedForm(form, undefined)).toBeUndefined()
     const create = { ...form, model: undefined }
@@ -229,6 +235,22 @@ describe('modal commands on a page table (D59)', () => {
     await flush(10)
     expect(calls.filter((call) => call.method === 'GET')).toHaveLength(2)
     expect(server!.sent).toEqual([])
+  })
+
+  it.each([
+    ['a field', { name: ['Name is taken.'] }],
+    ['a hidden field', { secret: ['Expired.'] }],
+    ['a nested key of a field', { name: ['x'], 'name.0': ['Bad item.'] }],
+  ])('offers no reload for a 422 on %s (D66)', async (_name, errors) => {
+    const form = editForm(1, { fields: [{ type: 'text', name: 'name', label: 'Name' }, { type: 'text', name: 'secret', label: 'Secret', visible: false }] } as never)
+    stubFetch((call) => (call.method === 'GET' ? json(200, form) : json(422, { message: 'Invalid', errors })))
+    await renderTable()
+    rowButton('edit').click()
+    await flush(10)
+    dialog()!.querySelector<HTMLButtonElement>('[data-xk="submit"]')!.click()
+    await flush(10)
+    expect(dialog()).not.toBeNull()
+    expect(dialog()?.querySelector('[data-xk="modal-reload"]')).toBeNull()
   })
 
   it('sends model.version with the save and never the lock of a 409 (D67)', async () => {

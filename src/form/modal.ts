@@ -2,7 +2,7 @@ import { getJson, retryNotBefore, throttleMessage } from '../http'
 import { isSafeKey, safeEndpoint } from '../security/href'
 import { isFormSchema, type Form, type ModalOptions } from '../spec'
 import { bracketPairs, withQuery } from '../table/query'
-import { duplicateInputNames, hasWellFormedFields } from './model'
+import { duplicateInputNames, hasWellFormedFields, isLockVersion } from './model'
 
 /**
  * Modal commands (D59): a `kind: "modal"` command loads a form by plain
@@ -102,8 +102,12 @@ export function readLoadedForm(body: unknown, key: string | number | undefined):
   if (!isFormSchema(body) || (body as { preset?: unknown }).preset !== undefined || !hasWellFormedFields(body) || duplicateInputNames(body).length > 0) {
     return undefined
   }
-  const model = (body as { model?: { key?: unknown } }).model
+  const model = (body as { model?: { key?: unknown; version?: unknown } }).model
   if (key === undefined ? model !== undefined : !isSafeKey(model?.key) || String(model.key) !== String(key)) {
+    return undefined
+  }
+  // D67: a lock the client cannot send back would save without it.
+  if (model?.version !== undefined && !isLockVersion(model.version)) {
     return undefined
   }
   return body

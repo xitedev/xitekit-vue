@@ -6,7 +6,7 @@ import { safeRedirect } from '../security/href'
 import { postJson, throttleMessage } from '../http'
 import { normalizeErrors, schemaIdentity, type Field, type Form, type NormalizedErrors } from '../spec'
 import { useCallFeedback } from '../table/callFeedback'
-import { initialValues, interpretSaveResponse, saveRequest, saveTarget, sensitiveNames, unshownErrorMessages, isRendered, type SaveLock, type SaveOutcome } from './model'
+import { initialValues, interpretSaveResponse, saveRequest, saveTarget, sensitiveNames, isFieldlessErrorKey, isLockVersion, type SaveLock, type SaveOutcome } from './model'
 import { hasDependents, patchedFields, readResolveResponse, resolveRequest, resolveTarget } from './resolve'
 
 export interface FormAlert {
@@ -73,12 +73,16 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
   // D67 `version`): the next PUT must carry them, not the (older) ones of
   // `schema.model` the page came with.
   const lock = ref<SaveLock>({})
+  // D67: the record has a `version`, and a save answer brought none: the
+  // lock is unknown, so the next save waits for a reload of the form.
+  const staleLock = ref(false)
 
   // New page props bring their own lock tokens.
   watch(
-    () => [schema.value.model?.updatedAt, schema.value.model?.version],
+    () => `${schema.value.model?.updatedAt ?? ''}\n${schema.value.model?.version ?? ''}`,
     () => {
       lock.value = {}
+      staleLock.value = false
     },
   )
 
@@ -97,12 +101,12 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
       errors.value = normalizeErrors(inertiaErrors.value)
       alert.value = undefined
       lock.value = {}
+      staleLock.value = false
     },
   )
 
-  function hasUnshownErrors(bag: NormalizedErrors): boolean {
-    const rendered = view.value.fields.filter(isRendered).map((field) => ({ field, rendering: 'builtin' as const }))
-    return unshownErrorMessages(rendered, bag).length > 0
+  function hasFieldlessErrors(bag: NormalizedErrors): boolean {
+    return Object.entries(bag).some(([key, list]) => list.length > 0 && isFieldlessErrorKey(view.value, key))
   }
 
   function replaceValues(next: Record<string, unknown>): void {
@@ -248,9 +252,9 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
       case 'invalid':
         errors.value = outcome.errors
         alert.value = outcome.message ? { color: 'error', title: outcome.message } : undefined
-        // D66: a modal save refused under a key no field shows (a stale
+        // D66: a modal save refused under a key that is no field's (a stale
         // `locked` token) stays open and offers a reload, as for a 409.
-        if (settings.onSaved !== undefined && hasUnshownErrors(outcome.errors)) {
+        if (settings.onSaved !== undefined && hasFieldlessErrors(outcome.errors)) {
           alert.value = { color: 'error', title: outcome.message ?? t('ui.state.error'), reload: true }
         }
         return
@@ -266,8 +270,12 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
       case 'saved': {
         // Errors of an earlier attempt no longer apply to the saved values.
         errors.value = {}
-        if (outcome.updatedAt || outcome.version !== undefined) {
+        if (outcome.version !== undefined) {
           lock.value = { updatedAt: outcome.updatedAt, version: outcome.version }
+        } else if (lock.value.version !== undefined || schema.value.model?.version !== undefined) {
+          staleLock.value = true
+        } else if (outcome.updatedAt) {
+          lock.value = { updatedAt: outcome.updatedAt }
         }
         if (settings.onSaved) {
           settings.onSaved(outcome)
@@ -335,9 +343,14 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
     // URL actually sent, after the model key is appended (D25): `endpoint: "/"`
     // plus key `evil.example` would be `//evil.example`.
     const { method, url } = saveTarget(form)
-    if (url === undefined) {
+    const version = form.model?.version
+    if (url === undefined || (version !== undefined && !isLockVersion(version))) {
       clearSensitive()
       alert.value = { color: 'error', title: t('ui.state.error') }
+      return
+    }
+    if (staleLock.value) {
+      alert.value = { color: 'warning', title: t('ui.state.conflict'), reload: settings.onSaved !== undefined || undefined }
       return
     }
     alert.value = undefined

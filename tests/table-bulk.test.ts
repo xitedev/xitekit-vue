@@ -312,10 +312,15 @@ describe('bulk commands (POST {endpoint}/actions/{key})', () => {
         ? selectionAnswer(1, { state: { token: TOKEN } })
         : json(422, { message: 'Stale.', errors: { publish: ['The selection changed, reload the page.'] } }),
     )
-    await render()
+    let reloads = 0
+    await render(table(), data(), () => {
+      reloads += 1
+      return data()
+    })
     await selectOne(calls)
     root().querySelector<HTMLButtonElement>('[data-xk-bulk="publish"]')!.click()
     await settle(25)
+    expect(reloads).toBe(1)
     expect(calls.filter((call) => call.url.endsWith('/actions/publish'))).toHaveLength(1)
     expect(calls[1]!.body).toEqual({ fields: {}, background: false, state: { token: TOKEN } })
     expect(toasts()).toEqual([['Something went wrong', 'The selection changed, reload the page.']])
