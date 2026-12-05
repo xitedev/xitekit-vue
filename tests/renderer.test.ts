@@ -739,6 +739,17 @@ describe('JSON fallback answers', () => {
     expect(calls[1]?.data).toMatchObject({ updatedAt: updated.model.updatedAt })
     expect(page.root.querySelector('[data-xk="form-alert"]')).toBeNull()
   })
+
+  it('sends model.version (D67), then the version of the saveResponse with the next PUT', async () => {
+    const schema = { ...fixture<Form>('form/valid/model-version.json'), mode: 'page' } as Form
+    const updated = fixture<{ model: { updatedAt: string; version: string } }>('form/defs/saveResponse/valid/updated-with-version.json')
+    const { calls, send } = await submitAnswering(schema, [{ status: 200, data: JSON.stringify(updated) }])
+    await send()
+    await send()
+    expect(calls).toHaveLength(2)
+    expect(calls[0]?.data).toMatchObject({ updatedAt: schema.model?.updatedAt, version: schema.model?.version })
+    expect(calls[1]?.data).toMatchObject({ updatedAt: updated.model.updatedAt, version: updated.model.version })
+  })
 })
 
 describe('password inputs after a failed save', () => {

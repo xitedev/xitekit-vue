@@ -306,6 +306,21 @@ describe('bulk commands (POST {endpoint}/actions/{key})', () => {
     expect(reloads).toBe(1)
   })
 
+  it('a 422 under the command key of a command without fields shows its message and does not retry (D66)', async () => {
+    const calls = stubFetch((call) =>
+      call.url.endsWith('/selection')
+        ? selectionAnswer(1, { state: { token: TOKEN } })
+        : json(422, { message: 'Stale.', errors: { publish: ['The selection changed, reload the page.'] } }),
+    )
+    await render()
+    await selectOne(calls)
+    root().querySelector<HTMLButtonElement>('[data-xk-bulk="publish"]')!.click()
+    await settle(25)
+    expect(calls.filter((call) => call.url.endsWith('/actions/publish'))).toHaveLength(1)
+    expect(calls[1]!.body).toEqual({ fields: {}, background: false, state: { token: TOKEN } })
+    expect(toasts()).toEqual([['Something went wrong', 'The selection changed, reload the page.']])
+  })
+
   it('a run without final progress is polled about every second until it finishes', async () => {
     let polls = 0
     const calls = stubFetch((call) => {

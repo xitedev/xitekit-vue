@@ -1,4 +1,4 @@
-/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.5.0-alpha.7. Do not edit. */
+/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.5.0-alpha.10. Do not edit. */
 
 /**
  * Auth and profile pages (§8.6): an ordinary `kind: "form"` page form with a `preset` (`auth.*` or `profile.*`). This schema is the form schema plus a required `preset`; the preset rules (page mode, no model, `/_xk/auth|profile/*` endpoint, `autocomplete` on password and email inputs) live in form.schema.json and apply to every form that carries a preset.
@@ -64,9 +64,16 @@ export type Key = SafeInteger | string;
  */
 export type SafeInteger = number;
 /**
- * Optimistic-lock token returned on save; a mismatch is 409.
+ * Optimistic-lock token returned on save; a mismatch is 409. With `version` present, `version` is the lock (D67).
  */
 export type Instant = string;
+/**
+ * Opaque optimistic-lock token chosen by the server (D67): when the loaded model has it, it is the lock instead of `updatedAt`. The client returns it unchanged and never parses it. Content-derived tokens are a keyed MAC under a server-only secret; a per-write counter or random value is recommended.
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "lockVersion".
+ */
+export type LockVersion = string;
 /**
  * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Display links that may point elsewhere (menu, cells, breadcrumbs, stat cards, notifications, media) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
  *
@@ -1500,7 +1507,7 @@ export type Cell1 = {
   props?: {};
 };
 /**
- * `shared.xk.layout` (§8.5). `kind` picks the page chrome: `app` (signed-in shell with sidebar and topbar), `guest` (public pages that are not auth pages) and `auth` (sign-in, registration, password reset, email verification and two-factor pages: a centered card without app navigation). `auth` allows only `brand`, `showLocaleSwitcher` and `showThemeToggle`; `topbar`, `showNotifications` and `collapsibleSidebar` are invalid with it. A form with an `auth.*` preset is always rendered with `kind: "auth"`: the server must send it for those pages, overriding any global layout (docs/decisions.md, D18); without `shared.xk.layout` the client falls back to `auth` for them. Page-level chrome (breadcrumbs, back) is `$defs/page`. Named slot zones: `brand`, `sidebar`, `headerLeft`, `topbar`, `breadcrumbs`, `actions`, `footer`.
+ * `shared.xk.layout` (§8.5). `kind` picks the page chrome: `app` (signed-in shell with sidebar and topbar), `guest` (public pages that are not auth pages) and `auth` (sign-in, registration, password reset, email verification and two-factor pages: a centered card without app navigation). `auth` allows only `brand`, `showLocaleSwitcher` and `showThemeToggle`; `topbar`, `showNotifications` and `collapsibleSidebar` are invalid with it. A form with an `auth.*` preset is always rendered with `kind: "auth"`: the server must send it for those pages, overriding any global layout (docs/decisions.md, D18); without `shared.xk.layout` the client falls back to `auth` for them, and renders every other page in `guest`, never inferring `app` from `user` (D65). A server SHOULD send `layout` on every page. Page-level chrome (breadcrumbs, back) is `$defs/page`. Named slot zones: `brand`, `sidebar`, `headerLeft`, `topbar`, `breadcrumbs`, `actions`, `footer`.
  */
 export type Layout = {
   [k: string]: unknown | undefined;
@@ -1514,6 +1521,9 @@ export type Layout = {
   topbar?: TopbarItem[];
 };
 /**
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "slot".
+ *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "slot".
  */
@@ -1555,6 +1565,20 @@ export type XitekitPageProps = {
  * via the `definition` "payload".
  */
 export type XitekitPagePayload = Form | Table | Dashboard | Detail;
+/**
+ * `shared.xk.layout` (§8.5). `kind` picks the page chrome: `app` (signed-in shell with sidebar and topbar), `guest` (public pages that are not auth pages) and `auth` (sign-in, registration, password reset, email verification and two-factor pages: a centered card without app navigation). `auth` allows only `brand`, `showLocaleSwitcher` and `showThemeToggle`; `topbar`, `showNotifications` and `collapsibleSidebar` are invalid with it. A form with an `auth.*` preset is always rendered with `kind: "auth"`: the server must send it for those pages, overriding any global layout (docs/decisions.md, D18); without `shared.xk.layout` the client falls back to `auth` for them, and renders every other page in `guest`, never inferring `app` from `user` (D65). A server SHOULD send `layout` on every page. Page-level chrome (breadcrumbs, back) is `$defs/page`. Named slot zones: `brand`, `sidebar`, `headerLeft`, `topbar`, `breadcrumbs`, `actions`, `footer`.
+ */
+export type Layout1 = {
+  [k: string]: unknown | undefined;
+} & {
+  kind: "app" | "guest" | "auth";
+  showLocaleSwitcher?: boolean;
+  showNotifications?: boolean;
+  showThemeToggle?: boolean;
+  collapsibleSidebar?: boolean;
+  brand?: LayoutBrand;
+  topbar?: TopbarItem[];
+};
 /**
  * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Display links that may point elsewhere (menu, cells, breadcrumbs, stat cards, notifications, media) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
  */
@@ -1642,6 +1666,7 @@ export interface FormModel {
   key: Key;
   label?: PlainText;
   updatedAt?: Instant;
+  version?: LockVersion;
 }
 /**
  * Modal and drawer presentation (§8.7). A drawer is `mode: slideover`; there is no separate drawer kind.
@@ -1872,7 +1897,7 @@ export interface FormSubmit {
   method?: "post" | "put";
 }
 /**
- * Opaque, server-signed handle for state the client must not change (§8.3.1): the selection, the action being run and its parameters, or locked form values. The client returns the token unchanged. The server reads the locked values from its own storage, scoped to table id and actor, never from the request body or the Referer.
+ * Opaque handle for state the client must not change (§8.3.1): table state (the selection and the run on it) or locked form values. The server reads that state from its own storage, never from the request body or the Referer. Issued only by the backend that owns the table or form, as at least 128 CSPRNG bits or a server-MACed reference with nothing readable in clear, bound to actor, login session, target, use and (for a form) record; the client returns the latest one unchanged and never persists it outside the Inertia page object. `expiresAt` is a hint; the server is authoritative. Without a token the server uses its stored state; a token it cannot resolve is refused (a run: 422 under the command key; a form: a failed save, never a 409), never answered by trusting the body (D66).
  *
  * This interface was referenced by `Common`'s JSON-Schema
  * via the `definition` "lockedState".
@@ -1904,7 +1929,7 @@ export interface FormPresetRules {
   fields?: {}[];
 }
 /**
- * `POST {endpoint}` (create) or `PUT {endpoint}/{key}` (update). The update target is exactly `endpoint + "/" + encodeURIComponent(String(model.key))` (D25): the client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `common.schema.json#/$defs/localHref`. Unknown, hidden (`visible: false`), readonly and masked values are ignored by the server. A modal or drawer form, and any JSON client, gets 422 with `validation-error.schema.json` on a failed save; a page-mode form submitted by an Inertia visit gets 303 back to its page and the errors in the next visit (D20).
+ * `POST {endpoint}` (create) or `PUT {endpoint}/{key}` (update). The update target is exactly `endpoint + "/" + encodeURIComponent(String(model.key))` (D25): the client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `common.schema.json#/$defs/localHref`. Unknown, hidden (`visible: false`), readonly and masked values are ignored by the server. A modal or drawer form, and any JSON client, gets 422 with `validation-error.schema.json` on a failed save; a page-mode form submitted by an Inertia visit gets 303 back to its page and the errors in the next visit (D20). `locked`, when the form carried it, is returned unchanged; a token the server cannot resolve fails the save like a failed save (422, or the 303 of D20), never a 409 (D66).
  *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "saveRequest".
@@ -1913,6 +1938,7 @@ export interface FormSaveRequest {
   values: {};
   updatedAt?: Instant1;
   locked?: LockedState;
+  version?: LockVersion;
 }
 /**
  * JSON answer of a successful save: always with `status` (`created` or `updated`, as the route declares), also for a page form without a preset submitted by a JSON client whose handler only redirects; a bare `{redirect}` is only the answer of the `auth.*` and `profile.*` presets (`auth.schema.json#/$defs/response`, D22, D46). An Inertia visit gets a 303 instead (D20).
@@ -1927,11 +1953,12 @@ export interface FormSaveResponse {
     key: Key;
     label: PlainText;
     updatedAt?: Instant1;
+    version?: LockVersion;
   };
   redirect?: LocalHref;
 }
 /**
- * 409: `updatedAt` did not match the stored model. `updatedAt` is the current lock token. The response never carries the current values: they would have to pass the same visibility and masking as the form (§6a.6), or a 409 would bypass them.
+ * 409: the lock did not match the stored model. `version`, when the model has one, else `updatedAt`, is the current lock token (D67). The response never carries the current values: they would have to pass the same visibility and masking as the form (§6a.6), or a 409 would bypass them. A client reloads the form instead of retrying with this lock.
  *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "conflictResponse".
@@ -1940,6 +1967,7 @@ export interface FormConflictResponse {
   conflict: true;
   message?: PlainText;
   updatedAt?: Instant1;
+  version?: LockVersion;
 }
 /**
  * `POST {endpoint}/resolve` (exactly `endpoint + "/resolve"`, D25) after a field with dependents changed.
@@ -2550,7 +2578,7 @@ export interface Toast {
   timeout?: number | null;
 }
 /**
- * `POST {endpoint}/actions/{key}` (exactly `endpoint + "/actions/" + encodeURIComponent(String(key))`; the client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `common.schema.json#/$defs/localHref`; D25). There is no key list: the server runs on its stored selection for this table and actor (§8.3.1). Any extra key in the body is ignored.
+ * `POST {endpoint}/actions/{key}` (exactly `endpoint + "/actions/" + encodeURIComponent(String(key))`; the client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `common.schema.json#/$defs/localHref`; D25). There is no key list: the server runs on its stored selection for this table and actor (§8.3.1). Any extra key in the body is ignored. The server MUST refuse the run (422 under the command key) when it cannot resolve a `state` that was sent (D66).
  *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "runRequest".
@@ -2788,7 +2816,7 @@ export interface TableMeta {
   ignored: IgnoredParam[];
 }
 /**
- * Server-side selection state (§3, §8.3.1), scoped by table id and actor, never by Referer. Response of `POST {endpoint}/selection` (exactly `endpoint + "/selection"`, D25) and `meta.selection`. Keys outside the actor scope are dropped; `all` selects within the scope and the current filters.
+ * Server-side selection state (§3, §8.3.1), scoped by table id and actor, never by Referer. Response of `POST {endpoint}/selection` (exactly `endpoint + "/selection"`, D25) and `meta.selection`. Keys outside the actor scope are dropped; `all` selects within the scope and the current filters. `state` is the table-state token of D66, also sent with the run.
  */
 export interface Selection {
   count: number;
@@ -2882,7 +2910,7 @@ export interface Detail {
   widgets?: DashboardWidget[];
 }
 /**
- * The record shown. `key` is the record key used for reveal (`{key, column}`) and by any form opened from the page. `updatedAt` is the record's version when the page was built (`common.schema.json#/$defs/instant`); a form opened from the page carries its own `model.updatedAt` as the lock token (Q22).
+ * The record shown. `key` is the record key used for reveal (`{key, column}`) and by any form opened from the page. `updatedAt` is the record's version when the page was built (`common.schema.json#/$defs/instant`); a form opened from the page carries its own `model.updatedAt` (or `model.version`, D67) as the lock token (Q22); the detail `model` has no `version`.
  *
  * This interface was referenced by `Detail`'s JSON-Schema
  * via the `definition` "model".
@@ -2994,6 +3022,9 @@ export interface I18NDictionary {
 /**
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "brand".
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "brand".
  */
 export interface LayoutBrand {
   title: PlainText;
@@ -3001,6 +3032,9 @@ export interface LayoutBrand {
   href?: Href;
 }
 /**
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "topbarItem".
+ *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "topbarItem".
  */
@@ -3013,6 +3047,9 @@ export interface TopbarItem {
 }
 /**
  * Per-page breadcrumbs and an explicit back link (`null` means none; there is no automatic back).
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "page".
  *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "page".
@@ -3122,7 +3159,7 @@ export interface TableData2 {
  */
 export interface SharedProps {
   menu?: Menu;
-  layout?: Layout;
+  layout?: Layout1;
   page?: PageChrome;
   notify?: Toast[];
   notifications?: NotificationSettings;

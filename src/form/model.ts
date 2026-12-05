@@ -223,15 +223,15 @@ export function sensitiveNames(form: Form): string[] {
 }
 
 /**
- * Save request (`form.schema.json#/$defs/saveRequest`): `{values, updatedAt?, locked?}`.
+ * Save request (`form.schema.json#/$defs/saveRequest`): `{values, updatedAt?, version?, locked?}`.
  * Only submitted fields (and their confirmation values) are included; the
  * server ignores everything else anyway (§6a.6). Values are never trimmed here.
  */
 export function saveRequest(
   form: Form,
   values: Readonly<Record<string, unknown>>,
-  /** Lock token from the last JSON `saveResponse`, newer than `form.model.updatedAt`. */
-  updatedAt?: string,
+  /** Lock tokens from the last JSON `saveResponse`, newer than the form's `model`. */
+  lock: SaveLock = {},
 ): FormSaveRequestBody {
   const out: Record<string, unknown> = {}
   for (const field of form.fields) {
@@ -252,9 +252,14 @@ export function saveRequest(
     }
   }
   const body: FormSaveRequestBody = { values: out }
-  const lock = updatedAt ?? form.model?.updatedAt
-  if (lock) {
-    body.updatedAt = lock
+  const updatedAt = lock.updatedAt ?? form.model?.updatedAt
+  if (updatedAt) {
+    body.updatedAt = updatedAt
+  }
+  // D67: the opaque `version`, returned unchanged next to `updatedAt`.
+  const version = lock.version ?? form.model?.version
+  if (version !== undefined && isLockVersion(version)) {
+    body.version = version
   }
   if (form.locked) {
     body.locked = form.locked
@@ -278,6 +283,17 @@ export function saveTarget(form: Form): { method: 'post' | 'put'; url: string | 
   return { method: form.submit?.method ?? (model ? 'put' : 'post'), url }
 }
 
+/** The lock tokens of the record a form saves (Q22, D67). */
+export interface SaveLock {
+  updatedAt?: string
+  version?: string
+}
+
+/** `form.schema.json#/$defs/lockVersion`: 1 to 128 characters of `[A-Za-z0-9._~-]`. */
+export function isLockVersion(value: unknown): value is string {
+  return typeof value === 'string' && value.length >= 1 && value.length <= 128 && /^[A-Za-z0-9._~-]+$/.test(value)
+}
+
 /** What a save answered, reduced to what the UI does next. */
 export type SaveOutcome =
   | { type: 'invalid'; errors: NormalizedErrors; message?: string }
@@ -285,7 +301,7 @@ export type SaveOutcome =
   /** An auth `response` (login, register, ...): go to `href`. */
   | { type: 'redirect'; href: string; message?: string }
   /** A `saveResponse` or an empty 204: the values were saved; `redirect` is where to go next. */
-  | { type: 'saved'; message?: string; updatedAt?: string; redirect?: string }
+  | { type: 'saved'; message?: string; updatedAt?: string; version?: string; redirect?: string }
   | { type: 'failed'; status: number; message?: string }
 
 function messageOf(data: unknown): string | undefined {
@@ -330,10 +346,11 @@ export function isSaveResponse(value: unknown): value is FormSaveResponse {
   }
   return (
     isRecord(model) &&
-    onlyKeys(model, ['key', 'label', 'updatedAt']) &&
+    onlyKeys(model, ['key', 'label', 'updatedAt', 'version']) &&
     isKey(model.key) &&
     isPlainText(model.label) &&
-    (model.updatedAt === undefined || (typeof model.updatedAt === 'string' && INSTANT.test(model.updatedAt)))
+    (model.updatedAt === undefined || (typeof model.updatedAt === 'string' && INSTANT.test(model.updatedAt))) &&
+    (model.version === undefined || isLockVersion(model.version))
   )
 }
 
@@ -378,6 +395,9 @@ export function interpretSaveResponse(status: number, data: unknown, form?: Pick
       const outcome: SaveOutcome = { type: 'saved' }
       if (data.model?.updatedAt) {
         outcome.updatedAt = data.model.updatedAt
+      }
+      if (data.model?.version !== undefined) {
+        outcome.version = data.model.version
       }
       if (data.redirect !== undefined) {
         outcome.redirect = data.redirect

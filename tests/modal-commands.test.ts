@@ -231,6 +231,45 @@ describe('modal commands on a page table (D59)', () => {
     expect(server!.sent).toEqual([])
   })
 
+  it('sends model.version with the save and never the lock of a 409 (D67)', async () => {
+    const calls = stubFetch((call) =>
+      call.method === 'GET' ? json(200, editForm(1, { model: { key: 1, updatedAt: '2026-12-01T10:00:00Z', version: 'r1' } } as never)) : json(409, { conflict: true, version: 'r3' }),
+    )
+    await renderTable()
+    rowButton('edit').click()
+    await flush(10)
+    dialog()!.querySelector<HTMLButtonElement>('[data-xk="submit"]')!.click()
+    await flush(10)
+    expect(dialog()?.querySelector('[data-xk="modal-reload"]')).not.toBeNull()
+    dialog()!.querySelector<HTMLButtonElement>('[data-xk="submit"]')!.click()
+    await flush(10)
+    const puts = calls.filter((call) => call.method === 'PUT')
+    expect(puts.map((call) => call.body)).toEqual([
+      { values: { name: 'Alpha' }, updatedAt: '2026-12-01T10:00:00Z', version: 'r1' },
+      { values: { name: 'Alpha' }, updatedAt: '2026-12-01T10:00:00Z', version: 'r1' },
+    ])
+  })
+
+  it('keeps the dialog open with a reload button when a 422 names no field, as a stale locked token (D66)', async () => {
+    const calls = stubFetch((call) =>
+      call.method === 'GET'
+        ? json(200, editForm(1, { locked: { token: 'tok_0123456789abcdef' } } as never))
+        : json(422, { message: 'The form is out of date.', errors: { locked: ['Reload the page.'] } }),
+    )
+    await renderTable()
+    rowButton('edit').click()
+    await flush(10)
+    dialog()!.querySelector<HTMLButtonElement>('[data-xk="submit"]')!.click()
+    await flush(10)
+    expect(calls.find((call) => call.method === 'PUT')!.body).toMatchObject({ locked: { token: 'tok_0123456789abcdef' } })
+    expect(dialog()?.textContent).toContain('Reload the page.')
+    expect(dialog()?.querySelector('[data-xk="form-alert"]')?.textContent).toContain('Reload the page.')
+    dialog()!.querySelector<HTMLButtonElement>('[data-xk="modal-reload"]')!.click()
+    await flush(10)
+    expect(calls.filter((call) => call.method === 'GET')).toHaveLength(2)
+    expect(calls.filter((call) => call.method === 'PUT')).toHaveLength(1)
+  })
+
   it.each([
     [404, 'Not found'],
     [403, 'You do not have access'],
