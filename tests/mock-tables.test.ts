@@ -5,6 +5,7 @@ import {
   PAGE_COMPONENT,
   buildPageObject,
   findTable,
+  handleTableButton,
   handleTableOptions,
   handleTableVisit,
   handleWidget,
@@ -51,7 +52,16 @@ describe('mock table pages', () => {
     for (const route of tableRoutes()) {
       const page = buildPageObject(route.path)!
       expect(page.component).toBe(PAGE_COMPONENT)
-      expect(page.props.schema).toEqual(route.path === '/page/table' ? readFixture<{ props: { schema: unknown } }>('page/valid/table.json').props.schema : readFixture(route.fixture))
+      const expected = route.path === '/page/table' ? readFixture<{ props: { schema: unknown } }>('page/valid/table.json').props.schema : readFixture(route.fixture)
+      if (route.path === '/table/full') {
+        // The fixture plus the synthetic row link command `open`.
+        const { buttons, ...rest } = page.props.schema as { buttons: { global: unknown[]; row: unknown[] } }
+        const fixtureButtons = (expected as { buttons: { global: unknown[]; row: unknown[] } }).buttons
+        expect(rest).toEqual(Object.fromEntries(Object.entries(expected as object).filter(([key]) => key !== 'buttons')))
+        expect(buttons).toEqual({ global: fixtureButtons.global, row: [{ key: 'open', scope: 'row', kind: 'link', title: 'Open', icon: 'i-lucide-search' }, ...fixtureButtons.row] })
+      } else {
+        expect(page.props.schema).toEqual(expected)
+      }
       expect(isTableSchema(page.props.schema), route.path).toBe(true)
       expect(isTableData(page.props.data), route.path).toBe(true)
     }
@@ -168,6 +178,37 @@ describe('mock table pages', () => {
     expect(answer.data.meta.ignored).toEqual([{ param: 'filter[status]', reason: 'disabled' }])
   })
 
+  it('answers row actions (buttons/{key}) like a backend: 303 + toast, buttonResponse, 404, 422, 403', () => {
+    const path = '/_xk/table/admin.items/buttons/archive'
+    const visit = handleTableButton('POST', path, { rowKey: 2 }, { 'x-inertia': 'true' })!
+    expect(visit.status).toBe(303)
+    expect(visit.headers?.Location).toBe('/table/full')
+    expect(String(visit.headers?.['Set-Cookie'])).toContain('xk_flash=')
+    const answer = handleTableButton('POST', path, { rowKey: 2 }, { 'x-xitekit': '1' })!
+    expect(answer.status).toBe(200)
+    const body = JSON.parse(answer.body!) as { redirect: string; notify: { message: string }[] }
+    expect(Object.keys(body).sort()).toEqual(['notify', 'redirect'])
+    expect(body.redirect).toBe('/table/full')
+    expect(body.notify[0]!.message).toContain('Demo only')
+    expect(handleTableButton('POST', path, { rowKey: 999 }, {})!.status).toBe(404)
+    expect(handleTableButton('POST', path, { rowKey: '2' }, {})!.status).toBe(404)
+    expect(handleTableButton('POST', path, { rowKey: 13 }, {})!.status).toBe(403)
+    for (const bad of [{}, { rowKey: 1.5 }, { rowKey: null }, { rowKey: 1, keys: [1] }, null]) {
+      expect(handleTableButton('POST', path, bad, {})!.status, JSON.stringify(bad)).toBe(422)
+    }
+    // Not a row action of any table: left to the next handler.
+    expect(handleTableButton('POST', '/_xk/table/admin.items/buttons/edit', { rowKey: 2 }, {})).toBeUndefined()
+    expect(handleTableButton('GET', path, { rowKey: 2 }, {})).toBeUndefined()
+  })
+
+  it('serves /table/full with a row link and the archive action on every row', () => {
+    const first = data('/table/full').rows[0] as unknown as { buttons: string[]; links: Record<string, string> }
+    expect(first.buttons).toEqual(['open', 'edit', 'archive'])
+    expect(first.links.open.startsWith('/table/full?search=')).toBe(true)
+    const schema = table('/table/full').schema as { buttons: { row: { key: string }[] } }
+    expect(schema.buttons.row.map((command) => command.key)).toEqual(['open', 'edit', 'archive'])
+  })
+
   it('parses Spatie query strings', () => {
     expect(parseQuery('/x?filter[a][]=1&filter[a][]=2&search=a+b&q=%E0%A4%A&x')).toEqual([
       ['filter[a][]', '1'],
@@ -197,16 +238,16 @@ describe('mock table pages', () => {
       await new Promise((resolve) => server.close(resolve))
     })
 
-    function send(path: string, headers: Record<string, string>): Promise<{ status: number; headers: IncomingHttpHeaders; body: string }> {
+    function send(path: string, headers: Record<string, string>, method = 'GET', payload?: string): Promise<{ status: number; headers: IncomingHttpHeaders; body: string }> {
       return new Promise((resolve, reject) => {
-        const req = request(`${base}${path}`, { method: 'GET', headers }, (res) => {
+        const req = request(`${base}${path}`, { method, headers }, (res) => {
           let text = ''
           res.setEncoding('utf8')
           res.on('data', (chunk: string) => (text += chunk))
           res.on('end', () => resolve({ status: res.statusCode ?? 0, headers: res.headers, body: text }))
         })
         req.on('error', reject)
-        req.end()
+        req.end(payload)
       })
     }
 
@@ -232,6 +273,26 @@ describe('mock table pages', () => {
       const answer = await send(path, { Accept: 'application/json', 'X-Xitekit': '1' })
       expect(answer.status).toBe(200)
       expect(JSON.parse(answer.body)).toEqual({ items: [{ value: 6, label: 'Echo Works' }], hasMore: false, cursor: null })
+    })
+
+    it('answers a row action visit with a 303 whose toast arrives on the table page', async () => {
+      const visit = {
+        'X-Inertia': 'true',
+        'X-Inertia-Version': 'dev',
+        'Content-Type': 'application/json',
+      }
+      const posted = await send('/_xk/table/admin.items/buttons/archive', visit, 'POST', JSON.stringify({ rowKey: 3 }))
+      expect(posted.status).toBe(303)
+      expect(posted.headers.location).toBe('/table/full')
+      const cookie = (posted.headers['set-cookie'] ?? []).map((entry) => entry.split(';')[0]).join('; ')
+      const page = await send('/table/full', { 'X-Inertia': 'true', 'X-Inertia-Version': 'dev', Cookie: cookie })
+      expect(page.status).toBe(200)
+      const props = (JSON.parse(page.body) as { props: { xk: { notify?: { message: string }[] } } }).props
+      expect(props.xk.notify?.some((toast) => toast.message.includes('Demo only'))).toBe(true)
+      expect(String(page.headers['set-cookie'])).toContain('xk_flash=;')
+      // A plain request without X-Xitekit is refused before routing (D24).
+      const plain = await send('/_xk/table/admin.items/buttons/archive', { 'Content-Type': 'application/json' }, 'POST', JSON.stringify({ rowKey: 3 }))
+      expect(plain.status).toBe(400)
     })
 
     it('serves a table page as HTML on a first load', async () => {
