@@ -1,0 +1,84 @@
+import { getCountryCallingCode, isSupportedCountry, parsePhoneNumberFromString, type CountryCode } from 'libphonenumber-js/max'
+
+/**
+ * Phone values (`phone.schema.json`, §8.13, Q11): `{number, country}`, with
+ * `number` in E.164 and `country` the region of the number itself, derived
+ * from the number with libphonenumber metadata (`libphonenumber-js`, max
+ * metadata, as the spec's reference oracle). The field's `country` is only
+ * the default region for national input; `+1 202 555 0143` typed on a UA
+ * form is `US`. Non-geographic numbers (+800, +808, +870, +878, +881, +882,
+ * +883, +888, +979) have no region and are rejected.
+ */
+
+export interface PhoneValue {
+  number: string
+  country: string
+}
+
+export type PhoneParse =
+  | { ok: true; value: PhoneValue; international: string; national: string; uri: string }
+  | { ok: false; error: 'not_a_number' | 'non_geographic' | 'invalid_number' }
+
+/** `phone.schema.json#/properties/number`. */
+const E164 = /^\+(?!(?:800|808|870|878|881|882|883|888|979))[1-9][0-9]{6,14}$/
+const NON_GEOGRAPHIC = /^\+(?:800|808|870|878|881|882|883|888|979)/
+const REGION = /^[A-Z]{2}$/
+
+/** An ISO 3166-1 alpha-2 code that libphonenumber has metadata for. */
+export function isRegion(value: unknown): value is CountryCode {
+  return typeof value === 'string' && REGION.test(value) && isSupportedCountry(value)
+}
+
+/**
+ * Parses what the user typed, with `region` as the default for national
+ * input (the field's `country`). Errors in the spec's order: nothing
+ * parseable, a non-geographic number, a number not valid for its region.
+ */
+export function parsePhone(text: string, region?: unknown): PhoneParse {
+  const trimmed = text.trim()
+  if (trimmed === '' || trimmed.length > 64) {
+    return { ok: false, error: 'not_a_number' }
+  }
+  const parsed = parsePhoneNumberFromString(trimmed, isRegion(region) ? region : undefined)
+  if (parsed === undefined) {
+    return { ok: false, error: 'not_a_number' }
+  }
+  if (NON_GEOGRAPHIC.test(parsed.number) || parsed.country === undefined) {
+    return { ok: false, error: parsed.isPossible() || NON_GEOGRAPHIC.test(parsed.number) ? 'non_geographic' : 'invalid_number' }
+  }
+  if (!parsed.isValid() || !E164.test(parsed.number)) {
+    return { ok: false, error: 'invalid_number' }
+  }
+  return {
+    ok: true,
+    value: { number: parsed.number, country: parsed.country },
+    international: parsed.formatInternational(),
+    national: parsed.formatNational(),
+    uri: parsed.getURI(),
+  }
+}
+
+/**
+ * A wire value the renderer can show: exactly `{number, country}`, with an
+ * E.164 `number` that is valid and whose region is `country`. Anything else
+ * (a string, a national number, a lowercase or wrong region) is `undefined`.
+ */
+export function readPhone(value: unknown): PhoneValue | undefined {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return undefined
+  }
+  const record = value as Record<string, unknown>
+  if (Object.keys(record).some((key) => key !== 'number' && key !== 'country')) {
+    return undefined
+  }
+  if (typeof record.number !== 'string' || !E164.test(record.number) || typeof record.country !== 'string' || !REGION.test(record.country)) {
+    return undefined
+  }
+  const parsed = parsePhone(record.number)
+  return parsed.ok && parsed.value.country === record.country ? parsed.value : undefined
+}
+
+/** `+380` for `UA`; `undefined` for a region without metadata. */
+export function callingCode(region: string): string | undefined {
+  return isRegion(region) ? `+${getCountryCallingCode(region)}` : undefined
+}
