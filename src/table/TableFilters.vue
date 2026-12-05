@@ -6,6 +6,7 @@ import USelectMenu from '@nuxt/ui/components/SelectMenu.vue'
 import { computed, onBeforeUnmount, reactive, watch } from 'vue'
 import { useXitekit, useXitekitI18n } from '../context'
 import { loadFilterOptions } from './options'
+import { canonicalNumberText } from '../number'
 import type { FilterChoice, FilterControl, FilterInput } from './query'
 
 /**
@@ -81,14 +82,16 @@ watch(
 )
 
 /**
- * An input's value as URL text. `UInput type="number"` emits numbers (and
- * `''` when cleared), the others strings.
+ * An input's value as URL text. Number filters are text inputs (D68: no
+ * float on the way), sent in canonical form when the text is a number.
  */
-function inputText(value: unknown): string {
-  if (typeof value === 'number') {
-    return Number.isFinite(value) ? String(value) : ''
-  }
-  return typeof value === 'string' ? value.trim() : ''
+function inputText(value: unknown, control: FilterControl): string {
+  const text = typeof value === 'string' ? value.trim() : ''
+  return isNumberFilter(control) ? (canonicalNumberText(text) ?? text) : text
+}
+
+function isNumberFilter(control: FilterControl): boolean {
+  return control.type === 'number' || control.type === 'number_range'
 }
 
 function emitValue(control: FilterControl): void {
@@ -96,14 +99,14 @@ function emitValue(control: FilterControl): void {
   let value: FilterInput | undefined
   if (control.shape === 'range') {
     const range = draft as { from: unknown; to: unknown }
-    const from = inputText(range.from)
-    const to = inputText(range.to)
+    const from = inputText(range.from, control)
+    const to = inputText(range.to, control)
     value = from === '' && to === '' ? undefined : { from, to }
   } else if (control.shape === 'list') {
     const list = (draft as string[]).filter((item) => item !== '')
     value = list.length > 0 ? list : undefined
   } else {
-    const scalar = inputText(draft)
+    const scalar = inputText(draft, control)
     value = scalar === '' ? undefined : scalar
   }
   // The table clears the filters this one resets: text typed in them goes too.
@@ -132,8 +135,8 @@ function clearAll(): void {
   emit('clear')
 }
 
-function inputType(control: FilterControl): 'text' | 'number' | 'date' {
-  return control.type === 'number' || control.type === 'number_range' ? 'number' : control.type === 'date' || control.type === 'date_range' ? 'date' : 'text'
+function inputType(control: FilterControl): 'text' | 'date' {
+  return control.type === 'date' || control.type === 'date_range' ? 'date' : 'text'
 }
 
 function isChoice(control: FilterControl): boolean {
@@ -298,6 +301,7 @@ const active = computed(() => props.filters.some((control) => props.values[contr
         <UInput
           v-model="(drafts[control.name] as { from: string; to: string }).from"
           :type="inputType(control)"
+          :inputmode="isNumberFilter(control) ? 'decimal' : undefined"
           :placeholder="t('ui.filter.from')"
           :aria-label="`${control.label}: ${t('ui.filter.from')}`"
           data-xk-range="from"
@@ -307,6 +311,7 @@ const active = computed(() => props.filters.some((control) => props.values[contr
         <UInput
           v-model="(drafts[control.name] as { from: string; to: string }).to"
           :type="inputType(control)"
+          :inputmode="isNumberFilter(control) ? 'decimal' : undefined"
           :placeholder="t('ui.filter.to')"
           :aria-label="`${control.label}: ${t('ui.filter.to')}`"
           data-xk-range="to"
@@ -318,6 +323,7 @@ const active = computed(() => props.filters.some((control) => props.values[contr
         v-else
         v-model="drafts[control.name] as string"
         :type="inputType(control)"
+        :inputmode="isNumberFilter(control) ? 'decimal' : undefined"
         :placeholder="control.placeholder"
         :aria-label="control.label"
         size="sm"

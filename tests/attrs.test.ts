@@ -180,3 +180,10 @@ describe('selectAttrs (D63)', () => {
     expect(selectAttrs({})).toEqual({})
   })
 })
+
+describe('attrs numbers (D68)', () => {
+  it('binds safe integers and drops fractions and unsafe integers', () => {
+    expect(safeAttrs({ 'data-n': 3, 'data-f': 1.5, 'data-u': 2 ** 53, 'data-s': '1.5' })).toEqual({ 'data-n': 3, 'data-s': '1.5' })
+    expect(selectAttrs({ attrs: { 'data-n': 3, 'data-f': 1.5 } })).toEqual({ 'data-n': '3' })
+  })
+})

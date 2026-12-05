@@ -153,6 +153,10 @@ describe('reorder requests (D34)', () => {
     expect(reorderRequest('order', [1])).toBeUndefined()
     expect(reorderRequest('order', [1, 2, 1])).toBeUndefined()
     expect(reorderRequest('up', [1, 2])).toBeUndefined()
+    // D68: at most 500 keys.
+    const keys = Array.from({ length: 501 }, (_, index) => index + 1)
+    expect(reorderRequest('order', keys.slice(0, 500))).toEqual({ op: 'order', keys: keys.slice(0, 500) })
+    expect(reorderRequest('order', keys)).toBeUndefined()
   })
 
   it('moves a copy', () => {
@@ -167,6 +171,7 @@ describe('reveal answers', () => {
   it.each([
     [{ value: 'x' }, 'x'],
     [{ value: 12 }, 12],
+    [{ value: '12.5' }, '12.5'],
     [{ value: null }, null],
     [{ value: false }, false],
     [{ value: { amount: '-12.50', currency: 'UAH' } }, { amount: '-12.50', currency: 'UAH' }],
@@ -180,6 +185,8 @@ describe('reveal answers', () => {
     { value: 'x', extra: 1 },
     { value: [1] },
     { value: Number.NaN },
+    { value: 12.5 },
+    { value: 2 ** 53 },
     { value: { amount: '1e5', currency: 'UAH' } },
     { value: { amount: '1', currency: 'uah' } },
     { value: { number: '+800123456789', country: 'UA' } },

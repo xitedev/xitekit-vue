@@ -78,7 +78,7 @@ function formatNumber(value: number | string, locale: string, options: Intl.Numb
 }
 
 /** Money as currency with the CLDR display scale and HALF_UP rounding. */
-function formatMoney(amount: string, currency: string, locale: string): string {
+export function formatMoney(amount: string, currency: string, locale: string): string {
   // `roundingMode` (Intl.NumberFormat v3) is missing from TypeScript's lib types.
   const options = { style: 'currency', currency, roundingMode: 'halfExpand' } as Intl.NumberFormatOptions
   return formatString(numberFormat(locale, options), amount)
@@ -109,9 +109,8 @@ export function formatStatValue(value: unknown, locale: string): string | undefi
 
 /**
  * Display text of a numeric table cell `v` (`format: number`, `percent`,
- * `id`): a safe integer, a canonical decimal string (kept as a string, D19)
- * or, since cell values are outside D19 for now (open question 10), any
- * other finite JSON number. `percent` reads `v` as a percentage (`12.5` is
+ * `id`): a safe integer or a canonical decimal string (kept as a string,
+ * D19, D68). `percent` reads `v` as a percentage (`12.5` is
  * 12.5 %), like a stat delta with `unit: "percent"`. `id` is shown without
  * grouping. `undefined` for anything else (the caller shows `v` as text).
  */
@@ -120,7 +119,7 @@ export function formatCellNumber(value: unknown, locale: string, format: 'number
     format === 'percent' ? { style: 'unit', unit: 'percent' } : format === 'id' ? { useGrouping: false } : {}
   try {
     if (typeof value === 'number') {
-      return Number.isFinite(value) ? formatNumber(value, locale, options) : undefined
+      return Number.isSafeInteger(value) ? formatNumber(value, locale, options) : undefined
     }
     if (isDecimalString(value)) {
       return formatNumber(value, locale, options)

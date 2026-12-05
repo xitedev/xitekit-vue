@@ -43,7 +43,8 @@ export type MockTable = {
   options?: Record<string, { value: number; label: string }[]>
   /**
    * `false`: partial reloads answer `data` without `errors`, like a server
-   * that does not follow the D33 SHOULD (still valid: `page/valid/partial-data.json`).
+   * that breaks D68 (`page/invalid/partial-data-without-errors.json`); the renderer still
+   * tolerates it as D33 described.
    * Otherwise every answer carries `errors` (`{}` when empty, D33).
    */
   partialErrors?: false

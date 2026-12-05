@@ -845,12 +845,14 @@ describe('table page requests (Inertia partial visits of the page URL)', () => {
     expect(requestUrls()[1]).toBe('/items?filter[createdAt][from]=2026-01-01')
   })
 
-  it('filters with a number input and a number range (UInput emits numbers)', async () => {
+  it('filters with a number input and a number range, sent in canonical form (D68)', async () => {
     await renderTable(richTable(), data(['A']))
     await setInput('[data-xk-filter="qty"] input', '3')
     expect(requestUrls()).toEqual(['/items?filter[qty]=3'])
     await setInput('[data-xk-filter="price"] input[data-xk-range="from"], [data-xk-filter="price"] [data-xk-range="from"] input', '10.5')
     expect(requestUrls()[1]).toBe('/items?filter[price][from]=10.5')
+    await setInput('[data-xk-filter="qty"] input', '12345678901234567890.50')
+    expect(requestUrls()[2]).toContain('filter[qty]=12345678901234567890.5')
     expect(mounted!.errors).toEqual([])
   })
 
@@ -1118,13 +1120,13 @@ describe('table page failures', () => {
 
   describe('errors on partial reloads (D33)', () => {
     const partialWithErrors = fixture<{ props: { data: TableData; errors: Record<string, string> } }>('page/valid/partial-data-with-errors.json')
-    const partialWithout = fixture<{ props: { data: TableData } }>('page/valid/partial-data.json')
+    const partialWithout = fixture<{ props: { data: TableData } }>('page/invalid/partial-data-without-errors.json')
 
     function pageErrors(): unknown {
       return JSON.parse(JSON.stringify(usePage().props.errors ?? null))
     }
 
-    it('treats an absent errors as {} on its own visit: props, history and Inertia events (page/valid/partial-data)', async () => {
+    it('treats an absent errors as {} on its own visit: props, history and Inertia events (page/invalid/partial-data-without-errors, tolerated since D68 made it invalid)', async () => {
       expect(partialWithout.props).not.toHaveProperty('errors')
       const events: string[] = []
       const stop = router.on('error', () => {

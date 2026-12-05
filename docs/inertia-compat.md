@@ -935,3 +935,34 @@ What the renderer does for the decisions of 0.3.0-alpha.2 that constrain it.
   conflict answer is ignored. A `saveResponse.model.version` that breaks
   `lockVersion` makes the answer invalid (not saved); a loaded modal form
   with one is not shown, and a page form with one never saves.
+
+## Spec 0.6.0-alpha.0 (D68, breaking)
+
+- **Numbers.** Figures are safe integers or canonical decimal strings, and
+  the renderer does not turn a decimal string into a binary float. Number
+  inputs (fields with `inputType: "number"`, `number` and `number_range`
+  filters) are text inputs with `inputmode="decimal"`, because Nuxt UI
+  parses `type="number"` with `parseFloat`; the typed text is brought to
+  canonical form by string operations (`"1.50"` is `"1.5"`, `"1e5"` is
+  `100000`). A field sends a safe integer as a JSON number and a fraction or
+  a larger integer as a string (`numberInputValue`); a filter sends the
+  canonical text, or what was typed when it is not a number. Revealed money
+  is formatted from its amount string; a revealed number must be a safe
+  integer.
+  Numeric cells format safe integers and decimal strings; a fractional or
+  unsafe JSON number is shown as sent, unformatted. Numbers in `attrs` and
+  in `meta.filters` values are taken only as safe integers. Text field
+  `min` / `max` / `step` are bound as given (strings included).
+- **Display links.** Breadcrumbs, back links, the brand `href` and the stat
+  card `href` must be `localHref`: anything else is dropped (plain text, no
+  link). A menu item links outside only with `external: true`, then as a
+  plain `get` anchor (another `method` drops the link); without it the
+  `href` must be a `localHref` (`#`, `?query`, `mailto:` are not links), and
+  its `method` is not used: menu items always navigate with a `GET`.
+  Cell links, media and the brand logo keep the display-link rule.
+- **`errors` on partial reloads.** Servers now always send it. The D33
+  handling of an absent `errors` stays, as tolerance for older servers.
+- **Unique names.** A form whose input names repeat still fails closed
+  (D28, D51).
+- **Reorder.** An `order` request carries at most 500 keys
+  (`MAX_REORDER_KEYS`); a page larger than that is not reordered.

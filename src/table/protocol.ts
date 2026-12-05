@@ -1,4 +1,5 @@
 import { badgeColor, cellView, isIconToken, type BadgeColor, type CellLabels } from '../dashboard/cells'
+import { formatMoney } from '../dashboard/format'
 import { computedTarget, isSafeKey } from '../security/href'
 import { isMasked } from '../security/masked'
 import type { Column, Field, Row, Table } from '../spec'
@@ -287,7 +288,10 @@ export function readRunStarted(value: unknown): { runId: string; progress?: RunP
 
 export type ReorderRequest = { op: 'up' | 'down'; key: string | number } | { op: 'order'; keys: (string | number)[] }
 
-/** A reorder request with spec keys only (`order`: at least two unique keys), or `undefined`. */
+/** At most 500 keys in an `order` request (D68). */
+export const MAX_REORDER_KEYS = 500
+
+/** A reorder request with spec keys only (`order`: 2 to 500 unique keys), or `undefined`. */
 export function reorderRequest(op: 'up' | 'down' | 'order', keys: readonly unknown[]): ReorderRequest | undefined {
   if (!keys.every(isSafeKey)) {
     return undefined
@@ -295,7 +299,7 @@ export function reorderRequest(op: 'up' | 'down' | 'order', keys: readonly unkno
   const safe = keys as (string | number)[]
   if (op === 'order') {
     const unique = new Set(safe.map((key) => `${typeof key}:${String(key)}`))
-    return safe.length >= 2 && unique.size === safe.length ? { op, keys: [...safe] } : undefined
+    return safe.length >= 2 && safe.length <= MAX_REORDER_KEYS && unique.size === safe.length ? { op, keys: [...safe] } : undefined
   }
   return safe.length === 1 ? { op, key: safe[0]! } : undefined
 }
@@ -337,8 +341,9 @@ export function readRevealResponse(body: unknown): { value: RevealedValue } | un
   if (value === null || typeof value === 'string' || typeof value === 'boolean') {
     return { value }
   }
+  // D68: a revealed number is a safe integer; a fraction is a decimal string.
   if (typeof value === 'number') {
-    return Number.isFinite(value) ? { value } : undefined
+    return Number.isSafeInteger(value) ? { value } : undefined
   }
   if (!isRecord(value)) {
     return undefined
@@ -368,8 +373,8 @@ export function isSelectableRow(row: Row | unknown): row is Row {
 }
 
 /**
- * Display text of a revealed value: money as `amount currency` in the
- * locale's currency format when it fits a double exactly, a phone as its
+ * Display text of a revealed value: money in the locale's currency format
+ * (formatted from the amount string, else `amount currency`), a phone as its
  * E.164 number, any other value formatted by the column `format` like an
  * unmasked cell (plain text, rendered escaped).
  */
@@ -377,12 +382,11 @@ export function revealedText(column: Partial<Column>, value: RevealedValue, loca
   if (isRecord(value)) {
     if ('amount' in value) {
       const { amount, currency } = value as { amount: string; currency: string }
-      if (amount.replace(/[-.]/g, '').length <= 15) {
-        try {
-          return new Intl.NumberFormat(locale, { style: 'currency', currency }).format(Number(amount))
-        } catch {
-          // An unknown currency or locale: the plain form below.
-        }
+      try {
+        // The amount string goes to Intl as a string: no binary float (D68).
+        return formatMoney(amount, currency, locale)
+      } catch {
+        // An unknown currency or locale: the plain form below.
       }
       return `${amount} ${currency}`
     }

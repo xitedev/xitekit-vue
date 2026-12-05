@@ -5,6 +5,7 @@ import { computed, ref } from 'vue'
 import { useXitekitI18n } from '../../context'
 import type { Field } from '../../spec'
 import { fieldAttrs } from '../../security/attrs'
+import { numberInputValue } from '../../number'
 import { isMasked } from '../../security/masked'
 import FieldShell from '../FieldShell.vue'
 import { confirmationName, hasConfirmation, inputAutocomplete, isPasswordField } from '../model'
@@ -19,6 +20,8 @@ const { t } = useXitekitI18n()
 // `currentPassword: true` is a password input whatever `inputType` says.
 const isPassword = computed(() => isPasswordField(props.field))
 const inputType = computed(() => (isPassword.value ? 'password' : (props.field.inputType ?? 'text')))
+const domType = computed(() => (inputType.value === 'number' ? 'text' : inputType.value))
+const inputMode = computed(() => (inputType.value === 'number' ? 'decimal' : undefined))
 const autocomplete = computed(() => inputAutocomplete(props.field))
 const revealed = ref(false)
 const readonly = computed(() => props.field.readonly === true || isMasked(props.field.masked))
@@ -32,10 +35,13 @@ function stringValue(value: unknown): string {
   return typeof value === 'number' ? String(value) : typeof value === 'string' ? value : ''
 }
 
-// Number inputs travel as JSON numbers; everything else as typed (never trimmed).
+// D68: a number input is a text input with a decimal keyboard, so its value
+// arrives as typed (UInput would parse `type="number"` into a float). It is
+// sent as a safe integer or a canonical decimal string (`numberInputValue`).
+// Other inputs go as typed (never trimmed).
 function onInput(name: string, value: unknown): void {
   if (inputType.value === 'number' && typeof value === 'string') {
-    emit('update', name, value === '' || Number.isNaN(Number(value)) ? (value === '' ? null : value) : Number(value))
+    emit('update', name, numberInputValue(value))
     return
   }
   emit('update', name, value)
@@ -55,7 +61,8 @@ function onInput(name: string, value: unknown): void {
         :id="`xk-${form.id}-${field.name}`"
         :model-value="stringValue(values[field.name])"
         :name="field.name"
-        :type="isPassword && revealed ? 'text' : inputType"
+        :type="isPassword && revealed ? 'text' : domType"
+        :inputmode="inputMode ?? extraAttrs.inputmode"
         :autocomplete="autocomplete"
         :placeholder="field.placeholder ?? undefined"
         :required="field.required"
@@ -109,7 +116,8 @@ function onInput(name: string, value: unknown): void {
         :id="`xk-${form.id}-${confirmationName(field.name)}`"
         :model-value="stringValue(values[confirmationName(field.name)])"
         :name="confirmationName(field.name)"
-        :type="isPassword && revealed ? 'text' : inputType"
+        :type="isPassword && revealed ? 'text' : domType"
+        :inputmode="inputMode"
         :autocomplete="autocomplete"
         :required="field.required"
         :disabled="field.disabled"

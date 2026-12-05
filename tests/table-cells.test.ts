@@ -16,7 +16,10 @@ describe('cell formats', () => {
     expect(view({ format: 'number' }, { v: 1234567 }).text).toBe(new Intl.NumberFormat('en').format(1234567))
     expect(view({ format: 'number' }, { v: '1234.5' }).text).toBe('1,234.5')
     expect(view({ format: 'number' }, { v: '1234.5' }, 'uk').text).toBe(new Intl.NumberFormat('uk', { minimumFractionDigits: 1 }).format(1234.5))
-    expect(view({ format: 'percent' }, { v: 12.5 }).text).toBe('12.5%')
+    expect(view({ format: 'percent' }, { v: '12.5' }).text).toBe('12.5%')
+    // D68: a fractional JSON number is not a cell figure; it is not formatted.
+    expect(view({ format: 'percent' }, { v: 12.5 }).text).toBe('12.5')
+    expect(view({ format: 'number' }, { v: 2 ** 53 }).text).toBe(String(2 ** 53))
     expect(view({ format: 'id' }, { v: 123456 }).text).toBe('123456')
     // Not a number: shown as sent, never guessed.
     expect(view({ format: 'number' }, { v: 'n/a' }).text).toBe('n/a')

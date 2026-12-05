@@ -19,6 +19,7 @@ import {
 } from '../src/index.ts'
 import { dictionary, fixture, fixtureDir } from './helpers/fixtures.ts'
 import { inputAutocomplete, isHiddenInput, shownErrorKey, translatableLocales, unshownErrorMessages } from '../src/form/model.ts'
+import { canonicalNumberText, numberInputValue } from '../src/number.ts'
 import type { Field } from '../src/spec.ts'
 
 const en = createPageTranslator('en')
@@ -69,6 +70,28 @@ describe('save requests', () => {
       version: 'r44',
     })
     expect(saveRequest(fixture<Form>('form/valid/with-model.json'), {})).not.toHaveProperty('version')
+  })
+
+  it('sends a number input as a safe integer or a canonical decimal string, never a float (D68)', () => {
+    expect(numberInputValue('')).toBeNull()
+    expect(numberInputValue('42')).toBe(42)
+    expect(numberInputValue('-0')).toBe(0)
+    expect(numberInputValue('007')).toBe(7)
+    expect(numberInputValue('3.75')).toBe('3.75')
+    expect(numberInputValue('1.50')).toBe('1.5')
+    expect(numberInputValue('1.0')).toBe(1)
+    expect(numberInputValue('.5')).toBe('0.5')
+    expect(numberInputValue('-.5')).toBe('-0.5')
+    expect(numberInputValue('-0.0')).toBe(0)
+    expect(numberInputValue('00.5')).toBe('0.5')
+    expect(numberInputValue('1e5')).toBe(100000)
+    expect(numberInputValue('1.5e-3')).toBe('0.0015')
+    expect(numberInputValue('9007199254740993')).toBe('9007199254740993')
+    expect(numberInputValue('12345678901234567890.123456789')).toBe('12345678901234567890.123456789')
+    expect(numberInputValue('abc')).toBe('abc')
+    expect(numberInputValue('1e400')).toBe('1e400')
+    expect(canonicalNumberText('+2.500')).toBe('2.5')
+    expect(canonicalNumberText('.')).toBeUndefined()
   })
 
   it('leaves out hidden, readonly and masked fields', () => {

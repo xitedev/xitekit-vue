@@ -100,8 +100,9 @@ export function normalizeName(name: string): string {
 
 export type AttrValue = string | number | boolean
 
+// D68: a number in `attrs` is a safe integer; a fraction is a decimal string.
 function isAttrValue(value: unknown): value is AttrValue {
-  return typeof value === 'string' || typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value))
+  return typeof value === 'string' || typeof value === 'boolean' || (typeof value === 'number' && Number.isSafeInteger(value))
 }
 
 /** True when `name` may be bound from `field.attrs` (compared case-insensitively). */
@@ -117,7 +118,7 @@ export function isAllowedAttrName(name: string): boolean {
 /**
  * The allowed part of `field.attrs`, with lowercase names (so Vue sets them
  * as plain attributes, never as DOM properties or component props). Values
- * must be strings, finite numbers or booleans, as in the spec.
+ * must be strings, safe integers or booleans, as in the spec (D68).
  */
 export function safeAttrs(attrs: unknown): Record<string, AttrValue> {
   const out: Record<string, AttrValue> = {}
