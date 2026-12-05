@@ -44,9 +44,10 @@ export interface FormAlert {
  *   500 ms after the last change of a sent, non-secret field, `POST
  *   {endpoint}/validate` `{values, field}`; the answer replaces that field's
  *   errors only. An answer is dropped when the value changed meanwhile, a
- *   save is running, or the schema changed; any other answer (404, 5xx,
- *   network) changes nothing, and a 429 pauses live validation until
- *   `Retry-After`.
+ *   save is running, or the schema changed; any other answer (5xx,
+ *   network) changes nothing, a 429 pauses live validation until
+ *   `Retry-After`, and 401/419/403/404 stop it. An edit form sends its
+ *   `model.key` (D70).
  */
 export interface SchemaFormOptions {
   /**
@@ -80,7 +81,7 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
   type Check = { timer?: ReturnType<typeof setTimeout>; controller?: AbortController }
   const checks = new Map<string, Check>()
   let livePausedUntil = 0
-  // A 401/419 on a check: the session is gone; the next save reports it.
+  // 401/419 (session gone; the next save reports it) or 403/404 (record gone or forbidden, D70) on a check: no more checks for this record.
   let liveOff = false
   const processing = ref(false)
   const alert = ref<FormAlert>()
@@ -148,6 +149,7 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
       alert.value = undefined
       lock.value = {}
       staleLock.value = false
+      liveOff = false
     },
   )
 
@@ -262,7 +264,8 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
         livePausedUntil = Date.now() + Math.min(answer.retryAfter ?? 1, 3600) * 1000
         return
       }
-      if (answer.status === 401 || answer.status === 419) {
+      // D70: a gone or forbidden record stops live validation for this form, with no field error.
+      if (answer.status === 401 || answer.status === 419 || answer.status === 403 || answer.status === 404) {
         liveOff = true
         return
       }
