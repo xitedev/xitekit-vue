@@ -1,4 +1,5 @@
 import { keyValueValue } from './keyValue'
+import { fileItems, fileValue, initialFileValue, isFileField } from './upload'
 import { isStringListField, stringList } from './stringList'
 import type { Translator } from '../i18n/translator'
 import type { Field, Form, FormPreset, FormSaveRequestBody, FormSaveResponse, NormalizedErrors } from './types'
@@ -145,6 +146,10 @@ export function shownErrorKey(
   if (rendering === 'builtin' && isStringListField(field)) {
     return ITEM_KEY.test(key.slice(field.name.length + 1)) && key.startsWith(`${field.name}.`)
   }
+  // D69: a built-in `file` / `media_gallery` shows `<name>.<index>` on its item, others on the field.
+  if (rendering === 'builtin' && (field.type === 'file' || field.type === 'media_gallery')) {
+    return key.startsWith(`${field.name}.`)
+  }
   // A built-in `key_value` shows `<name>.<key>` under its row, or on the
   // field; a built-in `component` field shows every nested key on the field.
   if (rendering === 'builtin' && (field.type === 'key_value' || field.type === 'component')) {
@@ -202,6 +207,10 @@ export function initialValues(form: Form): Record<string, unknown> {
     if (field.type === 'key_value' && !isMasked(field.masked)) {
       values[field.name] = keyValueValue(values[field.name])
     }
+    // D69: `{id}` / `{token}` items; without a value, the ids of `existing`.
+    if (isFileField(field) && !isMasked(field.masked)) {
+      values[field.name] = initialFileValue(field, values)
+    }
     if (hasConfirmation(field) && !(confirmationName(field.name) in values)) {
       values[confirmationName(field.name)] = ''
     }
@@ -256,6 +265,9 @@ export function saveRequest(
       out[field.name] = stringList(values[field.name])
     } else if (field.type === 'key_value') {
       out[field.name] = keyValueValue(values[field.name])
+    } else if (isFileField(field)) {
+      // D69: well-formed items only, a list or `null` / one item.
+      out[field.name] = fileValue(field, fileItems(values[field.name]))
     } else if (field.name in values) {
       out[field.name] = values[field.name]
     }

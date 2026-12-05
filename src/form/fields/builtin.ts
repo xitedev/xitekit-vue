@@ -4,6 +4,7 @@ import BooleanField from './BooleanField.vue'
 import CheckboxField from './CheckboxField.vue'
 import ComponentField from './ComponentField.vue'
 import DateTimeField from './DateTimeField.vue'
+import FileField from './FileField.vue'
 import KeyValueField from './KeyValueField.vue'
 import MarkdownField from './MarkdownField.vue'
 import MoneyField from './MoneyField.vue'
@@ -36,6 +37,8 @@ export const builtInFields = Object.freeze({
   markdown: MarkdownField,
   key_value: KeyValueField,
   component: ComponentField,
+  file: FileField,
+  media_gallery: FileField,
 })
 
 const BUILT_IN = new Set<Component>(Object.values(builtInFields))

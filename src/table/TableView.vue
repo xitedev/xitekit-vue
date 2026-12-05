@@ -304,9 +304,11 @@ const selection = useSelection({
   blocked: () => runner.locked.value,
 })
 const bulk = useBulkRun({ endpoint: () => props.table.endpoint, onEnd: () => emit('refresh') })
-/** Bulk commands whose fields all have a component (built in or the host's). */
+// D69 item 12: bulk command fields have no upload endpoint.
+const UPLOAD_TYPES: ReadonlySet<string> = new Set(['file', 'media_gallery'])
+/** Bulk commands whose fields all have a component (built in or the host's) and need no upload. */
 const bulkList = computed(() =>
-  selectionOn.value ? bulkCommands(props.table).filter((command) => command.fields.every((field) => resolveField(registry, field.type) !== undefined)) : [],
+  selectionOn.value ? bulkCommands(props.table).filter((command) => command.fields.every((field) => resolveField(registry, field.type) !== undefined && !UPLOAD_TYPES.has(field.type))) : [],
 )
 const selectionBusy = computed(() => selection.busy.value || runner.locked.value || bulk.running.value !== undefined)
 /** The command whose fields are asked, and the 422 errors of its last run. */

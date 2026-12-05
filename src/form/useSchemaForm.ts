@@ -1,11 +1,12 @@
 import { router } from '@inertiajs/vue3'
 import { useToast } from '@nuxt/ui/composables/useToast'
-import { computed, onScopeDispose, reactive, ref, shallowRef, watch, type Ref } from 'vue'
+import { computed, nextTick, onScopeDispose, reactive, ref, shallowRef, watch, type Ref } from 'vue'
 import { useXitekitI18n } from '../context'
 import { safeRedirect } from '../security/href'
 import { postJson, throttleMessage } from '../http'
 import { normalizeErrors, schemaIdentity, type Field, type Form, type NormalizedErrors } from '../spec'
 import { useCallFeedback } from '../table/callFeedback'
+import { isFileField } from './upload'
 import { initialValues, interpretSaveResponse, saveRequest, saveTarget, sensitiveNames, isFieldlessErrorKey, isLockVersion, type SaveLock, type SaveOutcome } from './model'
 import { hasDependents, patchedFields, readResolveResponse, resolveRequest, resolveTarget } from './resolve'
 
@@ -104,6 +105,27 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
       staleLock.value = false
     },
   )
+
+  // D69 item 9: a save consumed the upload tokens, and the answer carries no
+  // new value: a form that stays reloads its page props and starts its file
+  // values over from them.
+  function reloadUploads(): void {
+    if (!schema.value.fields.some(isFileField)) {
+      return
+    }
+    router.reload({
+      // The new props reach the component after the visit settles.
+      onSuccess: () =>
+        void nextTick(() => {
+          const fresh = initialValues(schema.value)
+          for (const field of schema.value.fields) {
+            if (isFileField(field)) {
+              values[field.name] = fresh[field.name]
+            }
+          }
+        }),
+    })
+  }
 
   function hasFieldlessErrors(bag: NormalizedErrors): boolean {
     return Object.entries(bag).some(([key, list]) => list.length > 0 && isFieldlessErrorKey(view.value, key))
@@ -288,6 +310,7 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
         const next = outcome.redirect ?? schema.value.page?.redirectAfterSave
         if (!next) {
           toast.add({ title: saved, color: 'success' })
+          reloadUploads()
           return
         }
         if (!follow(next, saved)) {
@@ -296,6 +319,7 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
           // user does not submit again and create a duplicate.
           toast.add({ title: saved, color: 'success' })
           alert.value = { color: 'warning', title: t('ui.state.saved') }
+          reloadUploads()
         }
         return
       }

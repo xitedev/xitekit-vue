@@ -1,4 +1,4 @@
-/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.6.0-alpha.0. Do not edit. */
+/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.6.0-alpha.1. Do not edit. */
 
 /**
  * Auth and profile pages (§8.6): an ordinary `kind: "form"` page form with a `preset` (`auth.*` or `profile.*`). This schema is the form schema plus a required `preset`; the preset rules (page mode, no model, `/_xk/auth|profile/*` endpoint, `autocomplete` on password and email inputs) live in form.schema.json and apply to every form that carries a preset.
@@ -420,7 +420,7 @@ export type KeyValueField = FieldBase & {
   addLabel?: PlainText;
 };
 /**
- * Upload via `POST {endpoint}/upload/{name}` (exactly `endpoint + "/upload/" + encodeURIComponent(String(name))`; the client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `common.schema.json#/$defs/localHref`; D25) returns a temporary token; the value holds tokens and kept media ids.
+ * Upload via `POST {endpoint}/upload/{name}` (exactly `endpoint + "/upload/" + encodeURIComponent(String(name))`; the client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `common.schema.json#/$defs/localHref`; D25), one file per request, answered by `upload.schema.json` with a temporary token (D69). The value is `upload.schema.json#/$defs/value`: without `multiple: true`, `null` or one item; with it, a list. An item is `{id}` (one of `existing`, kept) or `{token}` (a new upload).
  */
 export type FileField = FieldBase & {
   type?: "file";
@@ -431,6 +431,10 @@ export type FileField = FieldBase & {
    */
   maxSize?: number;
   existing?: Media[];
+  /**
+   * With `multiple: true`: most items (kept and new together), at least 1 (D69).
+   */
+  maxFiles?: number;
 };
 /**
  * Server-resolved link. Only app-relative paths, query or fragment references, http(s), mailto: and tel: are allowed; script-capable schemes and protocol-relative `//host` (or `/\host`) are rejected. Control characters (C0, DEL, C1) and whitespace (including NBSP, U+2028 and U+FEFF) are rejected anywhere in the string: URL parsers strip tab and newline, so `/\t/host` would otherwise resolve to `//host`. Spaces in a path or query are sent percent-encoded (`%20`).
@@ -439,6 +443,9 @@ export type FileField = FieldBase & {
  * via the `definition` "href".
  */
 export type Href = string;
+/**
+ * A list of stored and newly uploaded media (D69): uploads as for `file`, the value a list of `upload.schema.json#/$defs/item` (`[]` when empty) in the user's order, stored as the media order when `sortable`; at most `maxFiles` items.
+ */
 export type MediaGalleryField = FieldBase & {
   type?: "media_gallery";
   collection?: Name;
@@ -1626,6 +1633,34 @@ export type Layout1 = {
  * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
  */
 export type LocalHref9 = string;
+/**
+ * Opaque handle of a temporary upload (D69): a handle as in D66 item 1 (at least 128 bits from a CSPRNG, or a reference with a MAC of at least 128 bits under a server-only key covering its bindings), bound to the actor and login session, the form id and the field name (D66 item 2 terms), single-use and short-lived. The client sends it back unchanged in the field value only and never parses it, puts it in a URL, persists it beyond the Inertia page object, or logs it.
+ *
+ * This interface was referenced by `UploadResponse`'s JSON-Schema
+ * via the `definition` "token".
+ */
+export type UploadToken = string;
+/**
+ * File name as the server keeps it, for display: a base name (no `/`, `\\`, control character or leading dot), never trusted from the client's part and never a storage path.
+ */
+export type UploadFileName = string;
+/**
+ * This interface was referenced by `UploadResponse`'s JSON-Schema
+ * via the `definition` "item".
+ */
+export type FileValueItem = KeptMedia | NewUpload;
+/**
+ * Value of a `file` or `media_gallery` field (D69). A `file` without `multiple` is `null` or one item; a `file` with `multiple: true` and a `media_gallery` are a list of items (`[]` when empty; `null` is refused), in the user's order. Items are unique by the key the server resolves; at most `maxFiles` when the field has it, and never more than 1000.
+ *
+ * This interface was referenced by `UploadResponse`'s JSON-Schema
+ * via the `definition` "value".
+ */
+export type FileValue = null | FileValueItem | FileValueItem[];
+/**
+ * This interface was referenced by `UploadResponse`'s JSON-Schema
+ * via the `definition` "fileName".
+ */
+export type UploadFileName1 = string;
 
 /**
  * Index of every root schema; not a wire type.
@@ -1661,6 +1696,7 @@ export interface XitekitSpec {
   "shared-props"?: SharedProps;
   "table-data"?: TableData1;
   table?: Table;
+  upload?: UploadResponse;
   "validation-error"?: ValidationError;
 }
 /**
@@ -3275,6 +3311,39 @@ export interface RevealResponse {
 export interface RevealRequest {
   key: Key;
   column: Name;
+}
+/**
+ * Answer (201) of `POST {endpoint}/upload/{name}` (exactly `endpoint + "/upload/" + encodeURIComponent(String(name))`, D25) for a `file` or `media_gallery` field (D69). The request is `multipart/form-data` with exactly one part, `file`, holding one file, and carries `X-Xitekit: 1` (D24). The server stores the file as a temporary upload bound to the actor's session, the form and the field, and answers its `token`; a later save turns the tokens it names into stored media. A refused file is a 422 (`validation-error.schema.json`, messages under the field `name`), a throttled call a 429 (D50).
+ */
+export interface UploadResponse {
+  token: UploadToken;
+  name?: UploadFileName;
+  /**
+   * The type the server detected from the content, not the part's `Content-Type`.
+   */
+  mime?: string;
+  /**
+   * Bytes.
+   */
+  size?: number;
+}
+/**
+ * A stored media item that stays attached: the `id` of one of the field's `existing` media.
+ *
+ * This interface was referenced by `UploadResponse`'s JSON-Schema
+ * via the `definition` "keptMedia".
+ */
+export interface KeptMedia {
+  id: Key;
+}
+/**
+ * A temporary upload to attach on save, by the `token` of its upload answer.
+ *
+ * This interface was referenced by `UploadResponse`'s JSON-Schema
+ * via the `definition` "newUpload".
+ */
+export interface NewUpload {
+  token: UploadToken;
 }
 /**
  * Body of a 422 response for forms, filters and auth (§5, §8.1): `{message?, errors}`. 422 answers JSON requests: modal and drawer forms, live validation, table filters of a plain-JSON call (an Inertia visit or a document request of a table page gets the page with the errors in `props.errors` instead, D48), and JSON clients of page forms. A page-mode form submitted by an Inertia visit gets 303 See Other back to its page instead, and the same dotted keys arrive in that page's `props.errors` (docs/decisions.md, D20). Keys are dotted paths, never brackets: `name`; `name.uk` for a translatable value; `items.0.name` for a list element (0-based index, then the element key); `filter.status` for a table filter; `filter.createdAt.from` and `filter.createdAt.to` for one bound of a range filter, `filter.createdAt` when the range as a whole is wrong (e.g. `from` after `to`). Each key has at least one message. A key matches no field when no rendered field has that name, its `<name>_confirmation` input or a path below it; a renderer shows such errors in the form-level error alert (D27); there is no reserved form-level key. A refused row or global `action` command reports its message under the command `key` (which may contain `-`, so the first segment of a key may too) or under `rowKey` (D40). A rate-limited submit is not a 422: a JSON client gets 429 with `common.schema.json#/$defs/errorBody`, an Inertia visit the 303 above with the message under one key (D26, D27).
