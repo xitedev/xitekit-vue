@@ -1,5 +1,5 @@
 import type { JsonAnswer } from '../http'
-import { computedTarget } from '../security/href'
+import { computedTarget, isSafeKey } from '../security/href'
 import { isValidationError, normalizeErrors, type Field, type Form, type NormalizedErrors } from '../spec'
 import { confirmationName, hasConfirmation, isSubmitted, sensitiveNames } from './model'
 import { resolveRequest } from './resolve'
@@ -9,7 +9,8 @@ import { resolveRequest } from './resolve'
  * (`createXitekit({ liveValidation: true })`), because a server without
  * `POST {endpoint}/validate` would answer every change with a 404. The
  * form posts `{values, field}` to exactly `endpoint + "/validate"` (D25)
- * and gets `{errors}` (200, `{}` when valid) or a 422 validation error.
+ * and gets `{errors}` (200, `{}` when valid) or a 422 validation error;
+ * a 403 or 404 (the record is gone or forbidden, D70) stops it for the form.
  */
 
 /** `endpoint + "/validate"`, a `localHref`, or `undefined` (nothing is sent). */
@@ -26,6 +27,10 @@ export function validateTarget(endpoint: unknown): string | undefined {
  */
 export function validatesLive(form: Form, field: Field | undefined): boolean {
   if (form.preset !== undefined || field === undefined || !isSubmitted(field) || hasConfirmation(field)) {
+    return false
+  }
+  // An edit form whose key cannot be sent would be validated as a create (D70): not at all instead.
+  if (form.model !== undefined && form.model !== null && !isSafeKey(form.model.key)) {
     return false
   }
   const secret = new Set(sensitiveNames(form))
@@ -45,7 +50,7 @@ export function validatesLive(form: Form, field: Field | undefined): boolean {
 export function validateRequest(form: Form, values: Readonly<Record<string, unknown>>, field: string): { values: Record<string, unknown>; field: string; key?: string | number } {
   const body: { values: Record<string, unknown>; field: string; key?: string | number } = { values: resolveRequest(form, values, field).values, field }
   const key = form.model?.key
-  if (typeof key === 'string' || typeof key === 'number') {
+  if (isSafeKey(key)) {
     body.key = key
   }
   return body

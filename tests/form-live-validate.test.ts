@@ -116,6 +116,23 @@ describe('live validation (POST {endpoint}/validate)', () => {
     await type('name', 'ab')
     await settle()
     expect(calls).toHaveLength(1)
+    expect(mounted!.root.querySelector('[role="alert"]')).toBeNull()
+  })
+
+  it('keeps a number key a number, stops after a 403, and skips an edit form with an unsafe key', async () => {
+    const calls = stubFetch([{ status: 403, body: {} }])
+    await render(true, { ...form(), model: { key: 12, updatedAt: '2026-12-01T10:00:00Z' } } as unknown as Form)
+    await type('name', 'a')
+    await settle()
+    expect(calls[0]!.body).toEqual({ values: { name: 'a', email: '' }, field: 'name', key: 12 })
+    await type('name', 'ab')
+    await settle()
+    expect(calls).toHaveLength(1)
+    mounted!.unmount()
+    await render(true, { ...form(), model: { key: '..', updatedAt: '2026-12-01T10:00:00Z' } } as unknown as Form)
+    await type('name', 'a')
+    await settle()
+    expect(calls).toHaveLength(1)
   })
 
   it('never checks or sends a password', async () => {

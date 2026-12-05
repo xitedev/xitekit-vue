@@ -7,7 +7,8 @@
 #### Changed
 
 - Pinned spec `0.6.0-alpha.2` (`eb4d02b`, D70, D71).
-- Live validation sends the form's `model.key` as `key` on edit forms (D70), with the JSON type it came with; a `403` or `404` stops live validation for that form without a field error.
+- Live validation sends the form's `model.key` as `key` on edit forms (D70), with the JSON type it came with (only a safe key; an edit form with an unsafe key is not validated live). The backend must be on spec 0.6.0-alpha.2 or later, because `validateRequest` is a closed object.
+- **Changed behaviour:** a `403` or `404` from `/validate` now stops live validation for that record without a field error (it used to change nothing), so a backend without the route costs one call per form.
 
 ### Datetime display patterns (XIT-136)
 
