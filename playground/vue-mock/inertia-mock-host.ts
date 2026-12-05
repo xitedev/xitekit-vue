@@ -488,6 +488,30 @@ export function handleTableOptions(method: string, url: string): MockResponse | 
 }
 
 /**
+ * `GET {endpoint}/options/{name}` of the `async_select` fields of the form
+ * pages (every one lists the brands).
+ */
+export function handleFormOptions(method: string, url: string): MockResponse | undefined {
+  if (method !== 'GET') {
+    return undefined
+  }
+  const path = pathOf(url)
+  for (const route of routes) {
+    if (route.schema.kind !== 'form') {
+      continue
+    }
+    for (const field of (route.schema.fields as JsonObject[] | undefined) ?? []) {
+      const source = field.source as JsonObject | undefined
+      if (field.type === 'async_select' && typeof source?.options === 'string' && `${String(route.schema.endpoint)}/options/${encodeURIComponent(source.options)}` === path) {
+        const answer = answerOptions(BRANDS, url)
+        return json(answer.status, answer.body)
+      }
+    }
+  }
+  return undefined
+}
+
+/**
  * Feature gates of a lazy widget URL: the `features` of the dashboard
  * fixture widget with that URL (both lazy fixtures share one URL; the one
  * with `features` decides). A URL without features answers none.
@@ -1030,6 +1054,7 @@ export function mockHostMiddleware(html: HtmlSource) {
                 ? handleLogout(method)
                 : (handleWidget(method, url) ??
                   handleTableOptions(method, url) ??
+                  handleFormOptions(method, url) ??
                   handleTableButton(method, url, body, req.headers) ??
                   tableExtras(method, url, body) ??
                   handleSave(method, url, body, locale, protocol))

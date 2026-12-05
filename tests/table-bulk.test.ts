@@ -48,7 +48,7 @@ function table(patch: Record<string, unknown> = {}): Table {
       { key: 'publish', scope: 'bulk', kind: 'action', title: 'Publish' },
       { key: 'archive', scope: 'bulk', kind: 'action', title: 'Archive', confirm: { title: 'Archive them?', message: 'They will be hidden.' } },
       { key: 'label', scope: 'bulk', kind: 'action', title: 'Label', fields: [{ type: 'text', name: 'label', label: 'Label' }] },
-      { key: 'later', scope: 'bulk', kind: 'action', title: 'Later', fields: [{ type: 'datetime', name: 'at', label: 'At' }] },
+      { key: 'later', scope: 'bulk', kind: 'action', title: 'Later', fields: [{ type: 'phone', name: 'at', label: 'At' }] },
     ],
     ...patch,
   } as unknown as Table
