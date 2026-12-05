@@ -319,17 +319,44 @@ describe('auth brand panel and theme toggle', () => {
     expect(images).toEqual(['/logo.svg'])
   })
 
-  it('shows auth.logo with the brand above the form, and the seam mark on the seam and above the form', async () => {
-    const page = await renderWith({ auth: { logo: '/mark.svg', seamMark: '/facet.svg' } })
+  it('shows auth.logo with the brand above the form, without a seam mark', async () => {
+    const page = await renderWith({ auth: { logo: '/mark.svg', panelLogo: '/white.svg' } })
     const brand = page.root.querySelector('[data-xk-layout="auth"] [data-xk="brand"]')!
     expect(brand.querySelector('img')?.getAttribute('src')).toBe('/mark.svg')
-    expect(brand.closest('[data-xk="auth-panel"]')).toBeNull()
-    expect(page.root.querySelector('[data-xk="auth-seam"] img')?.getAttribute('src')).toBe('/facet.svg')
-    expect(page.root.querySelector('[data-xk="auth-content"] [data-xk="auth-mark"]')?.getAttribute('src')).toBe('/facet.svg')
+    expect(brand.querySelector('img')?.className).not.toContain('lg:hidden')
+    expect(page.root.querySelector('[data-xk="auth-panel"] img')?.getAttribute('src')).toBe('/white.svg')
+  })
+
+  it('uses the seam mark as the one logo: on the seam, and above the form below lg', async () => {
+    const page = await renderWith({ auth: { seamMark: '/facet.svg', panelLogo: '/white.svg' } })
+    const seam = page.root.querySelector('[data-xk="auth-seam"]')!
+    expect(seam.getAttribute('data-xk-mark')).toBe('/facet.svg')
+    // Gradient over the form half, white over the panel half.
+    expect(seam.querySelector('[data-xk="auth-seam-form"]')?.className).toContain('bg-primary')
+    expect(seam.querySelector('[data-xk="auth-seam-panel"]')?.className).toContain('bg-white')
+    expect(page.root.querySelector('[data-xk="auth-content"] [data-xk="auth-mark"]')?.getAttribute('data-xk-mark')).toBe('/facet.svg')
+    // No second logo: not beside the title (the server brand logo is dropped), not on the panel.
+    expect(page.root.querySelector('[data-xk="brand"] img')).toBeNull()
+    expect(page.root.querySelector('[data-xk="brand"]')?.textContent).toContain('Example Admin')
+    expect(page.root.querySelector('[data-xk="auth-panel"] img')).toBeNull()
     page.unmount()
+    // A separate logo takes the header below lg instead of the badge.
+    const both = await renderWith({ auth: { seamMark: '/facet.svg', logo: '/mark.svg' } })
+    expect(both.root.querySelector('[data-xk="brand"] img')?.className).toContain('lg:hidden')
+    expect(both.root.querySelector('[data-xk="auth-mark"]')).toBeNull()
+    both.unmount()
+    const alone = await renderWith({ auth: { seamMark: '/facet.svg', panel: false } })
+    expect(alone.root.querySelector('[data-xk="auth-seam"]')).toBeNull()
+    expect(alone.root.querySelector('[data-xk="auth-mark"]')).not.toBeNull()
+    alone.unmount()
     const unsafe = await renderWith({ auth: { seamMark: 'javascript:alert(1)' } })
     expect(unsafe.root.querySelector('[data-xk="auth-seam"]')).toBeNull()
     expect(unsafe.root.querySelector('[data-xk="auth-mark"]')).toBeNull()
+  })
+
+  it('shows auth.logo when the server sends no brand', async () => {
+    mounted = await mount(XitekitPage, { schema: login, xk: { ...authXk, layout: { ...authLayout, brand: undefined } }, errors: {} }, createXitekit({ auth: { logo: '/mark.svg' } }), '/login')
+    expect(mounted.root.querySelector('[data-xk="brand"] img')?.getAttribute('src')).toBe('/mark.svg')
   })
 
   it('renders a component of your own in the panel, and no panel with panel: false', async () => {

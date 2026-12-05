@@ -6,7 +6,7 @@
 
 #### Added
 
-- `auth.seamMark`: a brand mark in a raised badge on the seam between the form and the panel, centred vertically (from `lg` up), with a short entrance; above the form on small screens.
+- `auth.seamMark`: the logo mark (a single-colour SVG, used as a mask) sits bare on the seam between the form and the panel, centred vertically (from `lg` up). The half over the form is painted with the theme gradient and the half over the panel in white, split exactly at the seam, with a short entrance. On small screens, or without the panel, it sits above the form in the gradient. It is the one logo: the header shows the title only, and the panel shows neither a logo nor the title. A separate `logo` replaces the mark below `lg`.
 - `auth.panelLogo`: a light logo variant for the gradient panel.
 
 #### Changed

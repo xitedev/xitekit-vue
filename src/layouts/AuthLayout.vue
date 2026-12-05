@@ -27,12 +27,32 @@ const { options } = useXitekit()
 const brand = computed(() => shared.value?.layout?.brand)
 const auth = computed(() => options.auth ?? {})
 const panel = computed(() => auth.value.panel !== false)
-const formBrand = computed(() => {
-  const logo = safeHref(auth.value.logo)
-  return brand.value && logo ? { ...brand.value, logo } : brand.value
-})
-const panelLogo = computed(() => safeHref(auth.value.panelLogo))
 const seamMark = computed(() => safeHref(auth.value.seamMark))
+const logo = computed(() => safeHref(auth.value.logo))
+// The seam mark is the logo: no second logo beside the title or on the
+// panel. Below `lg` (or without the panel) it sits above the form, unless a
+// separate `logo` is given, which then shows in the header there instead.
+const formBrand = computed(() => {
+  if (seamMark.value) {
+    return brand.value || logo.value ? { title: '', ...brand.value, logo: logo.value } : undefined
+  }
+  return logo.value ? { title: '', ...brand.value, logo: logo.value } : brand.value
+})
+// The mark is a mask, so any single-colour SVG takes the paint of its
+// element: `bg-primary` (the theme gradient) or `bg-white`.
+const markStyle = computed(() =>
+  seamMark.value
+    ? {
+        maskImage: `url(${JSON.stringify(seamMark.value)})`,
+        maskSize: 'contain',
+        maskRepeat: 'no-repeat',
+        maskPosition: 'center',
+      }
+    : undefined,
+)
+const headerLogoClass = computed(() => (seamMark.value && panel.value ? 'lg:hidden' : undefined))
+const markAboveForm = computed(() => seamMark.value !== undefined && logo.value === undefined)
+const panelLogo = computed(() => (seamMark.value ? undefined : safeHref(auth.value.panelLogo)))
 const image = computed(() => safeHref(auth.value.image))
 const year = new Date().getFullYear()
 </script>
@@ -48,6 +68,7 @@ const year = new Date().getFullYear()
           <Brand
             v-if="formBrand"
             :brand="formBrand"
+            :logo-class="headerLogoClass"
             large
           />
         </div>
@@ -58,7 +79,7 @@ const year = new Date().getFullYear()
           :topbar="false"
         />
       </div>
-      <UMain class="flex flex-1 items-start justify-center px-4 pt-6 pb-16 sm:items-center sm:px-6 sm:pt-0">
+      <UMain :class="['flex flex-1 items-start justify-center px-4 pt-6 pb-16 sm:items-center sm:px-6 sm:pt-0', seamMark && panel ? 'lg:pe-16 xl:pe-20' : '']">
         <!-- CSS @starting-style, not <Transition appear>: a hydrated
              server-rendered form must not blink out and fade in again. -->
         <div
@@ -66,35 +87,40 @@ const year = new Date().getFullYear()
           data-xk="auth-content"
         >
           <div
-            v-if="seamMark"
+            v-if="markAboveForm"
             :class="['flex', panel ? 'lg:hidden' : '']"
           >
-            <span class="flex size-14 items-center justify-center rounded-2xl bg-default shadow-lg ring-1 ring-default">
-              <img
-                :src="seamMark"
-                alt=""
-                class="size-8"
-                data-xk="auth-mark"
-              >
-            </span>
+            <span
+              class="size-14 bg-primary"
+              :style="markStyle"
+              role="presentation"
+              data-xk="auth-mark"
+              :data-xk-mark="seamMark"
+            />
           </div>
           <slot />
         </div>
       </UMain>
+      <!-- The bare mark on the seam: one copy masked by the mark and
+           painted with the gradient over the form half, one in white over
+           the panel half, each clipped at the mark's centre line. -->
       <div
         v-if="seamMark && panel"
-        class="absolute top-1/2 right-0 z-20 hidden translate-x-1/2 -translate-y-1/2 lg:block"
+        class="absolute end-0 top-1/2 z-20 hidden size-24 translate-x-1/2 -translate-y-1/2 transition duration-700 ease-out starting:scale-75 starting:opacity-0 motion-reduce:transition-none lg:block rtl:-translate-x-1/2 xl:size-28"
+        role="presentation"
         data-xk="auth-seam"
+        :data-xk-mark="seamMark"
       >
         <span
-          class="flex size-24 items-center justify-center rounded-[1.75rem] bg-default shadow-[0_20px_50px_-12px_rgb(0_0_0/0.45),0_0_60px_-10px_var(--ui-primary)] ring-1 ring-default transition duration-700 ease-out starting:scale-75 starting:opacity-0 motion-reduce:transition-none"
-        >
-          <img
-            :src="seamMark"
-            alt=""
-            class="size-14"
-          >
-        </span>
+          class="absolute inset-0 bg-primary [clip-path:inset(0_50%_0_0)] rtl:[clip-path:inset(0_0_0_50%)]"
+          :style="markStyle"
+          data-xk="auth-seam-form"
+        />
+        <span
+          class="absolute inset-0 bg-white [clip-path:inset(0_0_0_50%)] rtl:[clip-path:inset(0_50%_0_0)]"
+          :style="markStyle"
+          data-xk="auth-seam-panel"
+        />
       </div>
     </div>
     <aside
@@ -116,14 +142,18 @@ const year = new Date().getFullYear()
         class="pointer-events-none absolute -top-32 -right-24 size-[28rem] rounded-full bg-white/15 blur-3xl"
         aria-hidden="true"
       />
-      <div :class="['relative flex flex-1 flex-col justify-between gap-10 p-10 xl:p-14', seamMark ? 'lg:pl-20 xl:pl-24' : '']">
+      <div :class="['relative flex flex-1 flex-col justify-between gap-10 p-10 xl:p-14', seamMark && !auth.aside ? 'lg:ps-20 xl:ps-24' : '']">
         <component
           :is="auth.aside"
           v-if="auth.aside"
           :brand="brand"
         />
         <template v-else>
-          <div class="flex items-center gap-3 text-lg font-semibold">
+          <!-- With a seam mark the brand shows once: the header has the title. -->
+          <div
+            :class="['flex items-center gap-3 text-lg font-semibold', seamMark ? 'invisible' : '']"
+            :aria-hidden="seamMark ? 'true' : undefined"
+          >
             <img
               v-if="panelLogo"
               :src="panelLogo"

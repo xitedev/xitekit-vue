@@ -40,7 +40,7 @@ const sizes = computed(() =>
     @click="set(!dark)"
   >
     <span
-      class="pointer-events-none absolute inset-0 flex items-center justify-between px-[0.45rem] text-dimmed"
+      class="pointer-events-none absolute inset-0 flex items-center justify-between px-[0.45rem] text-muted"
       aria-hidden="true"
     >
       <ThemeIcon
