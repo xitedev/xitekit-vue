@@ -6,10 +6,10 @@ import { emptyQuery, NO_FEATURES, tableControls } from '../table/query'
 import TableView from '../table/TableView.vue'
 
 /**
- * A table without controls: the shared `TableView` with every feature off.
- * The columns of `table.columns` (actions, checkboxes and drag handles left
- * out) and the rows of `data.rows`; every cell as escaped text, a badge, a
- * safe link, relation items or media.
+ * A table without controls: the shared `TableView` with every feature and
+ * the commands off. The columns of `table.columns` (actions, checkboxes and
+ * drag handles left out) and the rows of `data.rows`; every cell as escaped
+ * text, a badge, a safe link, relation items or media.
  */
 const props = defineProps<{
   table: Table
@@ -27,5 +27,6 @@ const query = emptyQuery()
     :data="data"
     :controls="controls"
     :query="query"
+    no-commands
   />
 </template>

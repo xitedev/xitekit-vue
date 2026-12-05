@@ -385,7 +385,8 @@ table pages and dashboard table widgets (`src/table/commands.ts`,
 - **Failures** never pretend success and keep the table usable (the rows
   stay, the commands are enabled again): 403 (`ui.state.forbidden`), 404
   (`ui.state.not_found`), 409 (`ui.state.conflict`), 422 (the messages of a
-  plain 422 body, or of `props.errors` after a 303 back), 5xx, 400 and
+  plain 422 body, or of `props.errors` after a 303 back; on a table page
+  those also show above the table, like any `props.errors`), 5xx, 400 and
   network errors (`ui.state.error`) show an error toast. An Inertia error
   page (`X-Inertia` with a 4xx/5xx status) is **not** rendered for an
   action: the table stays and the toast says why. 401 and 419 show the

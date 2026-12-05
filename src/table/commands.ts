@@ -104,7 +104,8 @@ export interface TableCommand {
   kind: 'link' | 'action'
   title: string
   icon?: string
-  color: BadgeColor
+  /** The command's `color` as a Nuxt UI color; absent when the command has none. */
+  color?: BadgeColor
   /** `kind: "link"`: the command's own `href`, checked (`localHref`). */
   href?: string
   /** `kind: "link"`: `target: "_blank"` (opened with `noopener noreferrer`, outside Inertia). */
@@ -131,7 +132,10 @@ export function readCommand(value: unknown, scope: 'global' | 'row'): TableComma
   if (title === undefined || title.trim() === '') {
     return undefined
   }
-  const command: TableCommand = { key: value.key, kind: value.kind, title, color: badgeColor(value.color), newTab: false }
+  const command: TableCommand = { key: value.key, kind: value.kind, title, newTab: false }
+  if (value.color !== undefined) {
+    command.color = badgeColor(value.color)
+  }
   if (isIconToken(value.icon)) {
     command.icon = value.icon
   }

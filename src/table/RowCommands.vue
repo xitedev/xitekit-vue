@@ -44,7 +44,7 @@ const menu = computed<DropdownMenuItem[]>(() =>
       : {
           label: item.command.title,
           icon: item.command.icon,
-          color: item.command.color,
+          color: item.command.color ?? 'neutral',
           disabled: props.busy === true,
           onSelect: () => emit('activate', item),
         },
@@ -82,7 +82,7 @@ const menu = computed<DropdownMenuItem[]>(() =>
           type="button"
           :label="item.command.title"
           :icon="item.command.icon"
-          :color="item.command.color"
+          :color="item.command.color ?? 'neutral'"
           :loading="running === commandId(item)"
           :disabled="busy"
           variant="ghost"

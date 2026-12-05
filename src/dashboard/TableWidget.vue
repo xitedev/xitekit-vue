@@ -73,6 +73,8 @@ const refreshing = shallowRef(false)
 /** Table parameters of the rows on screen: the last query that loaded (a lazy widget with `features`). */
 let lastQuery: [string, string][] = []
 let controller: AbortController | undefined
+/** False once the widget is unmounted: nothing loads any more. */
+let alive = true
 
 /** A request sent by a control change, kept for a retry. */
 interface QueryRequest {
@@ -200,6 +202,7 @@ watch(
 )
 
 onBeforeUnmount(() => {
+  alive = false
   controller?.abort()
 })
 
@@ -231,7 +234,8 @@ function change(next: TableQuery): void {
  * new rows with the page props.
  */
 function commanded(): void {
-  if (props.view.source === 'lazy' && state.value.state === 'ready') {
+  // The action's answer may have been another page: an unmounted widget loads nothing.
+  if (alive && props.view.source === 'lazy' && state.value.state === 'ready') {
     void load(true)
   }
 }

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { useToast } from '@nuxt/ui/composables/useToast'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { XitekitPage, createXitekit, type SharedProps, type Table, type TableData, type Xitekit } from '../src/index.ts'
+import { ReadonlyTable, XitekitPage, createXitekit, type SharedProps, type Table, type TableData, type Xitekit } from '../src/index.ts'
 import {
   buttonTarget,
   readButtonResponse,
@@ -135,6 +135,9 @@ describe('commands: reading the schema', () => {
     const odd = readCommand({ key: 'a', scope: 'row', kind: 'action', title: 'A', icon: '"><img', color: 'red;x' }, 'row')
     expect(odd?.icon).toBeUndefined()
     expect(odd?.color).toBe('neutral')
+    // No color: the renderer picks one (neutral in rows, primary in the toolbar).
+    expect(readCommand({ key: 'a', scope: 'row', kind: 'action', title: 'A' }, 'row')?.color).toBeUndefined()
+    expect(readCommand({ key: 'a', scope: 'row', kind: 'action', title: 'A', color: 'gray' }, 'row')?.color).toBe('neutral')
   })
 
   it('reads confirm blocks; a broken one drops the command (never unconfirmed)', () => {
@@ -494,6 +497,29 @@ describe('table page: global buttons and row commands', () => {
     expect(root().querySelector('[data-xk="table-page"]')?.getAttribute('data-xk-state')).toBe('ready')
   })
 
+  it("echoes the XSRF-TOKEN cookie as X-XSRF-TOKEN on the action (Inertia's own CSRF handling), never in the URL", async () => {
+    const table = itemsTable()
+    delete (table.buttons!.row![2] as { confirm?: unknown }).confirm
+    document.cookie = 'XSRF-TOKEN=synthetic-token-1'
+    try {
+      await renderItems(table)
+      command('archive')!.click()
+      await flush(15)
+      expect(posts()).toHaveLength(1)
+      expect(posts()[0]!.headers['x-xsrf-token']).toBe('synthetic-token-1')
+      expect(posts()[0]!.url).not.toContain('synthetic-token-1')
+    } finally {
+      document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT'
+    }
+  })
+
+  it('shows no commands in a ReadonlyTable', async () => {
+    mounted = await mount(ReadonlyTable, { table: itemsTable(), data: itemsData() })
+    expect(root().querySelectorAll('tbody tr[data-slot="tr"]')).toHaveLength(2)
+    expect(root().querySelector('[data-xk-command], [data-xk="row-commands"], [data-xk="table-toolbar"]')).toBeNull()
+    expect(root().querySelectorAll('thead th')).toHaveLength(2)
+  })
+
   it('sends an action without confirm at once; a string key stays a string', async () => {
     const table = itemsTable()
     delete (table.buttons!.row![2] as { confirm?: unknown }).confirm
@@ -594,6 +620,9 @@ describe('table page: global buttons and row commands', () => {
     command('archive')!.click()
     await flush(15)
     expect(useToast().toasts.value.map((toast) => [toast.title, toast.description, toast.color])).toEqual([['Something went wrong', '<b>Gone</b>', 'error']])
+    // Rendered as text, never as markup.
+    expect(document.body.innerHTML).toContain('&lt;b&gt;Gone&lt;/b&gt;')
+    expect(document.body.innerHTML).not.toContain('<b>Gone</b>')
   })
 
   it('a 303 back with props.errors shows them in a toast', async () => {

@@ -60,6 +60,8 @@ const props = defineProps<{
   messages?: readonly string[]
   /** A change the owner sent is on its way; `query` is that change. */
   pending?: boolean
+  /** Hide the table's commands (toolbar links, `actions` column), as in `ReadonlyTable`. */
+  noCommands?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -205,7 +207,7 @@ function toggleSort(name: string): void {
 const SORT_ICONS = { asc: 'i-lucide-arrow-up-narrow-wide', desc: 'i-lucide-arrow-down-wide-narrow' } as const
 
 // ---- commands -------------------------------------------------------------
-const commands = computed(() => tableCommands(props.table))
+const commands = computed(() => (props.noCommands ? { global: [], row: [] } : tableCommands(props.table)))
 const runner = useTableCommands(() => emit('commanded'))
 const busy = computed(() => runner.running.value !== undefined || runner.confirming.value !== undefined)
 
@@ -377,7 +379,7 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
           :rel="command.newTab ? 'noopener noreferrer' : undefined"
           :label="command.title"
           :icon="command.icon"
-          :color="command.color === 'neutral' ? 'primary' : command.color"
+          :color="command.color ?? 'primary'"
           :disabled="busy"
           size="sm"
           :data-xk-command="command.key"
