@@ -353,6 +353,16 @@ table pages and dashboard table widgets (`src/table/commands.ts`,
   Same-tab links are Inertia visits (Nuxt UI's `ULink` with
   `router: 'inertia'`); `target: "_blank"` is a plain `<a target="_blank"
   rel="noopener noreferrer">`.
+- **Links with `confirm`** (row or toolbar; `confirm` is allowed on every
+  kind and "shown before a command runs"). Such a link is rendered as a
+  button, not an anchor, so a middle click or "open in new tab" cannot
+  skip the confirmation. The click opens the same dialog as an action;
+  cancel, Escape or a click outside goes nowhere. The confirm button then
+  follows the link it was rendered with (the row's `links[key]`, else the
+  command `href`, checked again): `router.visit(href)`, or
+  `window.open(href, '_blank', 'noopener,noreferrer')` for
+  `target: "_blank"`. A link whose `confirm` breaks the schema is not
+  rendered, like an action (it never navigates unconfirmed).
 - **Actions are Inertia visits.** A row `action` shows its `confirm` first
   (title, message and labels as escaped text; without its own texts
   `ui.confirm.title`, `ui.action.confirm`, `ui.action.cancel`; a `danger`
@@ -375,13 +385,19 @@ table pages and dashboard table widgets (`src/table/commands.ts`,
   cookie) and `X-Inertia`, so D24's `X-Xitekit` is not needed for it. The
   visit keeps scroll and component state (`router.post` defaults to
   `preserveState: true`), and the table follows the new `data` prop.
-- **One at a time.** While an action is on its way (or waiting for its
-  confirmation) every command of that table is disabled and the running
-  one shows a spinner, so a double click sends once and a second command
-  cannot cancel the first (Inertia cancels a sync visit when another
-  starts). A table control change during the action still starts its own
-  visit; the client then stops waiting for the action's answer, which the
-  server may already have run.
+- **One at a time, in the whole app.** Inertia cancels a sync visit when
+  another starts, and there is one router per app. So while an action is
+  on its way, every command of every table is disabled (the page table
+  and every dashboard widget share one lock, provided by
+  `createXitekit().install`); only the table that runs it shows the
+  spinner. While a command of a table waits for its confirmation, that
+  table's commands are disabled too. A double click therefore sends once,
+  and no command, in this table or another widget, can cancel the action.
+  Other visits are not blocked: a table control change (search, sort,
+  filters, pagination of a page table), a menu link or a form save during
+  the action still starts its own visit. The client then stops waiting
+  for the action's answer (no toast; the lock is released), although the
+  server may already have run it.
 - **Failures** never pretend success and keep the table usable (the rows
   stay, the commands are enabled again): 403 (`ui.state.forbidden`), 404
   (`ui.state.not_found`), 409 (`ui.state.conflict`), 422 (the messages of a
@@ -400,7 +416,8 @@ table pages and dashboard table widgets (`src/table/commands.ts`,
   should answer the canonical 303.
 - **Widgets.** Row links and commands work in dashboard table widgets
   whatever their `features` say (D14) and use the widget table's own
-  `endpoint`. After a successful action a lazy widget loads its rows again
+  `endpoint`. An action in one widget disables the commands of every other
+  widget until it is answered (see "One at a time"). After a successful action a lazy widget loads its rows again
   with the query on screen (an unchanged widget URL is otherwise never
   fetched again); an embedded widget gets new rows with the page props.
 - **Redirects the server chooses.** The 303 of the canonical answer is
