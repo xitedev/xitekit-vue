@@ -3,7 +3,7 @@ export { version } from './version'
 export { createXitekit } from './plugin'
 export type { Xitekit, XitekitOptions } from './plugin'
 
-export { defineRegistry, mergeRegistries, resolveField, resolveKind, LAYOUT_NAMES } from './registry'
+export { defineRegistry, mergeRegistries, resolveField, resolveFieldComponent, resolveKind, LAYOUT_NAMES } from './registry'
 export type { KindComponentProps, LayoutName, Registry, RegistryInput } from './registry'
 export { defaultRegistry } from './defaults'
 

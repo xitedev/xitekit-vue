@@ -1,3 +1,4 @@
+import { keyValueValue } from './keyValue'
 import { isStringListField, stringList } from './stringList'
 import type { Translator } from '../i18n/translator'
 import type { Field, Form, FormPreset, FormSaveRequestBody, FormSaveResponse, NormalizedErrors } from './types'
@@ -144,6 +145,11 @@ export function shownErrorKey(
   if (rendering === 'builtin' && isStringListField(field)) {
     return ITEM_KEY.test(key.slice(field.name.length + 1)) && key.startsWith(`${field.name}.`)
   }
+  // A built-in `key_value` shows `<name>.<key>` under its row, or on the
+  // field; a built-in `component` field shows every nested key on the field.
+  if (rendering === 'builtin' && (field.type === 'key_value' || field.type === 'component')) {
+    return key.startsWith(`${field.name}.`)
+  }
   return rendering === 'host' && key.startsWith(`${field.name}.`)
 }
 
@@ -191,6 +197,10 @@ export function initialValues(form: Form): Record<string, unknown> {
     // D60: a missing or `null` list reads as `[]`.
     if (isStringListField(field) && !isMasked(field.masked)) {
       values[field.name] = stringList(values[field.name])
+    }
+    // An object of strings; a missing or `null` value reads as `{}` (as D60 does for lists).
+    if (field.type === 'key_value' && !isMasked(field.masked)) {
+      values[field.name] = keyValueValue(values[field.name])
     }
     if (hasConfirmation(field) && !(confirmationName(field.name) in values)) {
       values[confirmationName(field.name)] = ''
@@ -244,6 +254,8 @@ export function saveRequest(
     } else if (isStringListField(field)) {
       // D60: always an array of strings, `[]` when empty.
       out[field.name] = stringList(values[field.name])
+    } else if (field.type === 'key_value') {
+      out[field.name] = keyValueValue(values[field.name])
     } else if (field.name in values) {
       out[field.name] = values[field.name]
     }

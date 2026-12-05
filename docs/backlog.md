@@ -8,7 +8,7 @@ Related repositories: [xitekit-spec](https://github.com/xitedev/xitekit-spec), [
 
 | Pin | Value |
 | --- | --- |
-| Last code merge | `5318e36` — `[XIT-118]` (#22) |
+| Last code merge | `159ba4b` — `[XIT-119]` (#23) |
 | Pinned spec | `0.6.0-alpha.0` at `3114223110f043348ca4a882e736623709784a7f` (`spec.lock`, D35–D68) |
 | xitekit-rs `main` | `53882b2` — `[XIT-098]` (#13) |
 
@@ -69,7 +69,7 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | --- | --- | --- | --- | --- |
 | VUE-1 | Repin to D35+ and implement the renderer side | P0 | XIT-077 merged on xitekit-spec `main` | Done (XIT-087; later repins XIT-094, XIT-093, XIT-110, XIT-113, XIT-114, XIT-118, XIT-119) |
 | VUE-2 | Selection, bulk actions, reorder UI, reveal | P2 | — | Done (XIT-081) |
-| VUE-3 | Remaining form field types | P2 | — | Partly done: `datetime`, `time`, `money`, `async_select` (XIT-082), `phone` (XIT-085), `tags` / `text_list` (XIT-110, D60). Open: editor, file and `component` fields |
+| VUE-3 | Remaining form field types | P2 | — | Partly done: `datetime`, `time`, `money`, `async_select` (XIT-082), `phone` (XIT-085), `tags` / `text_list` (XIT-110, D60), `rich_text`, `markdown`, `key_value`, `component` (XIT-120). Open: `file`, `media_gallery` (wait for a spec decision on the upload answer and value) |
 | VUE-4 | Browser E2E of the table and dashboard screens | P2 | — | Done (XIT-083) |
 | VUE-5 | Notifications inbox, translatable fields, dependent fields, `kind: "modal"` commands, decorations | P2 | Widget polling is still open (spec still-open item 5) | Partly done: translatable and dependent fields (XIT-090), inbox and modal commands (XIT-093). Decorations and the rest: later |
 
