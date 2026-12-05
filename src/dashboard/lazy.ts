@@ -141,7 +141,8 @@ export async function loadStatWidget(url: unknown, valueType: string | undefined
     part.valueType = valueType
   }
   if (record.delta !== undefined) {
-    // A malformed comparison period refuses the answer, as the schema does (D64).
+    // A malformed comparison period (D64) refuses the answer; other invalid
+    // deltas are only hidden, as on embedded stats.
     const label = typeof record.delta === 'object' && record.delta !== null ? (record.delta as Record<string, unknown>).label : undefined
     if (label !== undefined && !isDeltaLabel(label)) {
       return { state: 'error', reason: 'invalid' }

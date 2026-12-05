@@ -217,13 +217,22 @@ describe('select field', () => {
   it('ignores attrs D63 does not allow, and keeps its own combobox state (D63)', async () => {
     await render(form([fixture<Form['fields'][number]>('field/valid/select-attrs-ignored.json')], {}))
     const button = trigger('status')
-    expect(button.getAttribute('aria-describedby')).not.toBe('status-help')
+    expect(button.hasAttribute('aria-describedby')).toBe(false)
     expect(button.getAttribute('aria-expanded')).toBe('false')
-    expect(button.getAttribute('role')).not.toBe('listbox')
+    expect(button.getAttribute('role')).toBe(null)
     expect(button.getAttribute('tabindex')).toBe('0')
     expect(button.hasAttribute('inputmode')).toBe(false)
     expect(mounted!.root.querySelector('[data-xk-field="status"]')?.getAttribute('data-xk-field')).toBe('status')
     expect(mounted!.root.querySelectorAll('[data-xk-field]')).toHaveLength(1)
+  })
+
+  it('keeps the trigger state and hooks the renderer sets over server data-* attrs (D63)', async () => {
+    await render(form([{ type: 'select', name: 'tier', label: 'Tier', options: [{ value: 'a', label: 'A' }], attrs: { 'data-state': 'open', 'data-disabled': 'x', 'data-xk': 'select-clear', 'data-test': 'tier' } }], {}))
+    const button = trigger('tier')
+    expect(button.getAttribute('data-state')).toBe('closed')
+    expect(button.hasAttribute('data-disabled')).toBe(false)
+    expect(button.hasAttribute('data-xk')).toBe(false)
+    expect(button.getAttribute('data-test')).toBe('tier')
   })
 
   it('shows "no options" for an empty option list', async () => {

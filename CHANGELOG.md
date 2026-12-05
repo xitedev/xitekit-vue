@@ -8,7 +8,7 @@
 
 - Spec pinned to `xitekit-spec` 0.5.0-alpha.7 (`5ef95eb`), through 0.5.0-alpha.6.
 - D64: a stat delta shows `delta.label` (the comparison period) as escaped text after the change, read as direction, change, period; a malformed label hides an embedded delta and refuses a lazy stat answer. The screen-reader direction and the change are now separated by a space.
-- D63: `select` and `async_select` now bind `attrs` on the menu trigger: plain `aria-*` (not the combobox state, the accessible name or id references), `data-*` (not `data-xk-*` or `data-slot`) and a string `title`; other names are ignored, a masked field binds none (`selectAttrs`).
+- D63: `select` and `async_select` now bind `attrs` on the menu trigger: plain `aria-*` (not the combobox state, the accessible name or id references), `data-*` (not the renderer's `data-xk` hooks or the trigger's own `data-slot`, `data-state`, `data-disabled`, `data-placeholder`, `data-highlighted`, `data-reka-*`) and a string `title`; other names are ignored, a masked field binds none (`selectAttrs`).
 
 ### Spec 0.5.0-alpha.5 (D61, D62, XIT-113)
 

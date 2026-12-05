@@ -175,6 +175,13 @@ const SELECT_DENIED_ARIA: ReadonlySet<string> = new Set([
   'aria-flowto',
 ])
 
+/**
+ * `data-*` names the trigger sets itself, which a fallthrough attr would
+ * override: the renderer's `data-xk` hook, Nuxt UI's `data-slot` styling hook
+ * and the reka-ui state the theme styles on.
+ */
+const SELECT_DENIED_DATA: ReadonlySet<string> = new Set(['data-xk', 'data-slot', 'data-state', 'data-disabled', 'data-placeholder', 'data-highlighted'])
+
 function isSelectAttrName(lower: string): boolean {
   if (lower === 'title') {
     return true
@@ -182,8 +189,7 @@ function isSelectAttrName(lower: string): boolean {
   if (lower.startsWith('aria-')) {
     return lower.length > 5 && !SELECT_DENIED_ARIA.has(lower)
   }
-  // `data-slot` is the Nuxt UI styling hook the trigger sets itself.
-  return lower.startsWith('data-') && lower.length > 5 && !lower.startsWith('data-xk-') && lower !== 'data-slot'
+  return lower.startsWith('data-') && lower.length > 5 && !lower.startsWith('data-xk-') && !lower.startsWith('data-reka-') && !SELECT_DENIED_DATA.has(lower)
 }
 
 /**

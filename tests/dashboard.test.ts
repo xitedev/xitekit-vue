@@ -197,6 +197,7 @@ describe('stat deltas', () => {
     const delta = page.root.querySelector(`[data-xk-widget="${stat.id}"] [data-xk="stat-delta"]`)!
     const period = delta.querySelector('[data-xk="stat-delta-period"]')!
     expect(period.textContent).toBe(label)
+    expect(period.className).toContain('whitespace-normal')
     expect(period.querySelector('b')).toBeNull()
     expect(delta.querySelector('[title]')).toBeNull()
     expect(delta.textContent).toBe(`${en['ui.dashboard.delta_up']} 0.5% ${label}`)
@@ -902,6 +903,15 @@ describe('lazy stats (D56)', () => {
     const valueType = typeof answer.valueType === 'string' ? answer.valueType : undefined
     const result = await loadStatWidget(STAT_URL, valueType)
     expect(result.state === 'ready' ? statDisplay(result.part, 'en').kind : result.state).toMatch(/^(invalid|error)$/)
+  })
+
+  it('shows the period of a lazy delta after the change (D64)', async () => {
+    const answer = fixture<{ delta: { label: string } }>('dashboard/defs/statWidgetResponse/valid/delta-label.json')
+    stubFetch(() => json(200, answer))
+    await render(lazyStat())
+    const delta = stat()?.querySelector('[data-xk="stat-delta"]')
+    expect(delta?.querySelector('[data-xk="stat-delta-period"]')?.textContent).toBe(answer.delta.label)
+    expect(delta?.textContent).toBe(`${en['ui.dashboard.delta_down']} 0.5% ${answer.delta.label}`)
   })
 
   it('refuses an answer whose valueType is not the widget’s', async () => {

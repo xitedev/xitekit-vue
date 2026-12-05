@@ -888,7 +888,9 @@ What the renderer does for the decisions of 0.3.0-alpha.2 that constrain it.
   (`selectAttrs`). Allowed: `aria-*` other than the combobox state, the
   accessible name and id references (`aria-expanded`, `aria-controls`,
   `aria-label`, `aria-describedby`, ... as D63 lists them), `data-*` other
-  than `data-xk-*` and `data-slot` (Nuxt UI's styling hook), and a string
+  than `data-xk` / `data-xk-*` (the renderer's hooks), `data-reka-*`,
+  `data-slot`, `data-state`, `data-disabled`, `data-placeholder` and
+  `data-highlighted` (the trigger's own Nuxt UI and reka-ui state), and a string
   `title`. Names are bound lowercase, numbers and booleans as their JSON
   text. Everything else (`role`, `tabindex`, `inputmode`, ...) is ignored,
   and attributes the renderer sets itself win. A masked field binds none.

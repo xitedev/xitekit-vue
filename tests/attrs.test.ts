@@ -169,7 +169,7 @@ describe('selectAttrs (D63)', () => {
   })
 
   it('drops combobox state, names, id references, data-xk-*, data-slot and everything else', () => {
-    const denied = ['aria-expanded', 'aria-controls', 'aria-activedescendant', 'aria-haspopup', 'aria-autocomplete', 'aria-invalid', 'aria-required', 'aria-disabled', 'aria-readonly', 'aria-multiselectable', 'aria-busy', 'aria-hidden', 'aria-selected', 'aria-checked', 'aria-pressed', 'aria-modal', 'aria-live', 'aria-atomic', 'aria-relevant', 'aria-label', 'aria-labelledby', 'aria-describedby', 'aria-errormessage', 'aria-owns', 'aria-details', 'aria-flowto', 'data-xk-field', 'data-slot', 'role', 'tabindex', 'id', 'name', 'value', 'class', 'inputmode', 'pattern', 'dir', 'lang', 'onclick', 'style', 'aria-', 'data-']
+    const denied = ['aria-expanded', 'aria-controls', 'aria-activedescendant', 'aria-haspopup', 'aria-autocomplete', 'aria-invalid', 'aria-required', 'aria-disabled', 'aria-readonly', 'aria-multiselectable', 'aria-busy', 'aria-hidden', 'aria-selected', 'aria-checked', 'aria-pressed', 'aria-modal', 'aria-live', 'aria-atomic', 'aria-relevant', 'aria-label', 'aria-labelledby', 'aria-describedby', 'aria-errormessage', 'aria-owns', 'aria-details', 'aria-flowto', 'data-xk-field', 'data-xk', 'data-slot', 'data-state', 'data-disabled', 'data-placeholder', 'data-highlighted', 'data-reka-collection-item', 'role', 'tabindex', 'id', 'name', 'value', 'class', 'inputmode', 'pattern', 'dir', 'lang', 'onclick', 'style', 'aria-', 'data-']
     expect(selectAttrs({ attrs: Object.fromEntries(denied.map((name) => [name, 'x'])) })).toEqual({})
     expect(selectAttrs({ attrs: { title: 1, 'data-x': { a: 1 }, 'data-y': Number.NaN } })).toEqual({})
   })
