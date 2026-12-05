@@ -27,9 +27,11 @@ export const VENDOR_PATHS = [
   'i18n/ru.json',
   'i18n/uk.json',
   'fixtures/auth', // gitleaks:allow (generic-api-key false positive on "auth")
+  'fixtures/case-protocol/invalid/too-many-requests-with-location.json',
   'fixtures/column',
   'fixtures/command',
   'fixtures/common/defs/endpoint',
+  'fixtures/common/defs/errorBody',
   'fixtures/common/defs/href',
   'fixtures/common/defs/key',
   'fixtures/common/defs/localHref',

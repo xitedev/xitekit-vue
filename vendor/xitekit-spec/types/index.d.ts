@@ -1,4 +1,4 @@
-/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.3.0-alpha.0. Do not edit. */
+/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.3.0-alpha.1. Do not edit. */
 
 /**
  * Auth and profile pages (§8.6): an ordinary `kind: "form"` page form with a `preset` (`auth.*` or `profile.*`). This schema is the form schema plus a required `preset`; the preset rules (page mode, no model, `/_xk/auth|profile/*` endpoint, `autocomplete` on password and email inputs) live in form.schema.json and apply to every form that carries a preset.
@@ -600,14 +600,14 @@ export type CaseProtocolStep = {
   [k: string]: unknown | undefined;
 } & {
   id: string;
-  status: 200 | 201 | 204 | 302 | 303 | 400 | 403 | 404 | 409 | 422;
+  status: 200 | 201 | 204 | 302 | 303 | 400 | 403 | 404 | 409 | 422 | 429;
   location?: LocalHref2;
   /**
    * Schema of the body, relative to `schema/`, e.g. `reveal.schema.json` or `command.schema.json#/$defs/runStarted`.
    */
   schema?: string;
   /**
-   * Expected body, compared as canonical JSON. Absent (and no `bodyFile`): no body, or the `{message}` error shape for 400, 403 and 404.
+   * Expected body, compared as canonical JSON. Absent (and no `bodyFile`): no body, or the `{message}` error shape for 400, 403 and 404; exactly that shape for 429.
    */
   body?: {
     [k: string]: unknown | undefined;
@@ -1171,7 +1171,7 @@ export type GridSize2 = number;
  */
 export type Identifier2 = string;
 /**
- * Table filter (§2, §8.1). URL form is Spatie style: `filter[name]=v`, `filter[name][]=a&filter[name][]=b`, `filter[name][from]=…&filter[name][to]=…`. Values are validated by filter type; an invalid value is `422` with `errors["filter.<name>"]`, never 500. Masked or hidden columns have no filter.
+ * Table filter (§2, §8.1). URL form is Spatie style: `filter[name]=v`, `filter[name][]=a&filter[name][]=b`, `filter[name][from]=…&filter[name][to]=…`. Values are validated by filter type; an invalid value is `422` with `errors["filter.<name>"]`, never 500. A `boolean` filter without `options` is sent as `filter[name]=1` (true) or `filter[name]=0` (false), and any other value is such a 422; a `boolean` filter with `options` sends the chosen option's `value` (docs/decisions.md, D32). Masked or hidden columns have no filter.
  */
 export type Filter = {
   type:
@@ -1444,6 +1444,9 @@ export interface FormBody {
    * Initial values keyed by field name. Masked fields carry the mask string. Complex types are structured JSON (money, phone, translatable). A password input (`type: "text"`, `inputType: "password"`, and the `<name>_confirmation` input of a field with `confirmation: true`) is never pre-filled: its value is absent, `""` or null, also when the form is shown again after a failed submit (docs/decisions.md, D20; `check:schema`). Other values may carry the submitted input there; there is no separate old-input bag.
    */
   values: {};
+  /**
+   * Input names MUST be unique within a form: no two fields share a `name`, and a `text` field with `confirmation: true` also owns `<name>_confirmation`, which no other field may use (docs/decisions.md, D28). Values, errors and re-sent input are keyed by name. JSON Schema cannot express this across items; it is a backend and renderer requirement.
+   */
   fields: Field[];
   /**
    * UX hints per field; the server is the source of truth.
@@ -1709,7 +1712,7 @@ export interface AuthLinks {
   register?: NavHref;
 }
 /**
- * Rules for a form with a `preset`: a page without a model, posting to `/_xk/auth/*` or `/_xk/profile/*`. A failed submit by an Inertia visit answers 303 See Other back to the form page, and the next visit carries the errors in `props.errors` (D20); a JSON client gets 422 (`validation-error.schema.json`). Success is a redirect (`auth.schema.json#/$defs/response`). Every `password` or `email` text input declares `autocomplete`.
+ * Rules for a form with a `preset`: a page without a model, posting to `/_xk/auth/*` or `/_xk/profile/*`. A failed submit by an Inertia visit answers 303 See Other back to the form page, and the next visit carries the errors in `props.errors` (D20); a JSON client gets 422 (`validation-error.schema.json`). Success is a redirect (`auth.schema.json#/$defs/response`). Every `password` or `email` text input declares `autocomplete`. No field is required by any preset: an `auth.login` without the `remember` checkbox conforms (D31). A rate-limited submit answers like a failed one: 303 with the message under `email` on `auth.*` presets for an Inertia visit, 429 with `Retry-After` and `{message}` for a JSON client (D26, D27). A field the server adds that no dictionary row labels (docs/dashboard.md, "Field labels") MUST carry `label` (D29).
  *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "presetRules".
@@ -2128,7 +2131,7 @@ export interface TableWidgetFeatures {
   selection?: boolean;
 }
 /**
- * `expected.<actor>.protocol.json`: expected response of every request step for one actor, and the side effects after the last step. Bodies compare as canonical JSON, except values at the `ignore` JSON pointers (server-generated tokens and run ids), which only need to exist. A step without `body` and `bodyFile` expects no body: for 204, 302 and 303 the body is empty; for 400, 403 and 404 the body is empty or exactly `{message}` (common.schema.json#/$defs/errorBody), whose text is not compared. Runners apply the case `leaks` to the actual responses of every step, error bodies included.
+ * `expected.<actor>.protocol.json`: expected response of every request step for one actor, and the side effects after the last step. Bodies compare as canonical JSON, except values at the `ignore` JSON pointers (server-generated tokens and run ids), which only need to exist. A step without `body` and `bodyFile` expects no body: for 204, 302 and 303 the body is empty; for 400, 403 and 404 the body is empty or exactly `{message}` (common.schema.json#/$defs/errorBody), whose text is not compared; a 429 (a rate-limited submit of a JSON client, docs/decisions.md D26) always has that body, so a 429 step without a body expects exactly `{message}`. Response headers other than `Location` (such as the `Retry-After` of a 429) are not compared. Runners apply the case `leaks` to the actual responses of every step, error bodies included.
  */
 export interface CaseProtocol {
   /**
@@ -2192,7 +2195,7 @@ export interface CaseRequestStep {
    */
   url: string;
   /**
-   * Request headers, by name (compared case-insensitively). Without `headers`, a runner sends the session cookie plus, on a step whose `url` is under `/_xk/` (a plain-JSON call), `Accept: application/json` and `X-Xitekit: 1` (D24); page URLs get no extra header. With `headers`, the runner sends exactly these (plus the session cookie): Inertia visits set `X-Inertia: true` (and never get `X-Xitekit` added), and a step under `/_xk/` that sets headers without `X-Xitekit: 1` tests the rejection and expects 400 (`check:cases` enforces this).
+   * Request headers, by name (compared case-insensitively). Without `headers`, a runner sends the session cookie plus, on a step whose `url` is under `/_xk/` (a plain-JSON call), `Accept: application/json` and `X-Xitekit: 1` (D24); page URLs get no extra header. With `headers`, the runner sends exactly these (plus the session cookie, and `X-Inertia-Version` with the backend's current asset version on an Inertia `GET`, D30): Inertia visits set `X-Inertia: true` (and never get `X-Xitekit` added), and a step under `/_xk/` that sets headers without `X-Xitekit: 1` tests the rejection and expects 400 (`check:cases` enforces this).
    */
   headers?: {
     [k: string]: string | undefined;
@@ -2363,7 +2366,7 @@ export interface Badge {
   color?: Color;
 }
 /**
- * Body of a 403 or 404 response when the server sends one: a single human-readable `message` and nothing else. The message text is not part of the contract (conformance steps do not compare it), but it must never carry data the actor may not see.
+ * Body of a 403 or 404 response when the server sends one, and of every 429 (a rate-limited submit by a JSON client, with `Retry-After` in whole seconds, at least 1; docs/decisions.md D26): a single human-readable `message` and nothing else. The message text is not part of the contract (conformance steps do not compare it), but it must never carry data the actor may not see.
  *
  * This interface was referenced by `Common`'s JSON-Schema
  * via the `definition` "errorBody".
@@ -2826,7 +2829,7 @@ export interface PaletteResult {
   action: ClientAction;
 }
 /**
- * Inertia error bag of the page, `{}` when there are no errors. After a failed submit of a page-mode form the server answers 303 See Other to the form page, and this visit carries the errors (docs/decisions.md, D20). Keys are the dotted paths of `validation-error.schema.json`. Each value is ONE non-empty message string, the Inertia convention (D23): when a key has several messages, the server joins them with a single space (`" "`) before sending; the client never joins or splits. This differs on purpose from the 422 body (`validation-error.schema.json`), which keeps a list of messages per key. A message never quotes a submitted password, and there is no `old` or `values` prop: re-sent input travels only in the form's `values`, never for password inputs.
+ * Inertia error bag of the page, `{}` when there are no errors. After a failed submit of a page-mode form the server answers 303 See Other to the form page, and this visit carries the errors (docs/decisions.md, D20); a rate-limited Inertia submit is answered the same way, with the message under one key (`email` on `auth.*` presets; D26, D27). Keys are the dotted paths of `validation-error.schema.json`. Each value is ONE non-empty message string, the Inertia convention (D23): when a key has several messages, the server joins them with a single space (`" "`) before sending; the client never joins or splits. This differs on purpose from the 422 body (`validation-error.schema.json`), which keeps a list of messages per key. A message never quotes a submitted password, and there is no `old` or `values` prop: re-sent input travels only in the form's `values`, never for password inputs.
  *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "errors".
@@ -2835,7 +2838,7 @@ export interface XitekitPageErrors {
   [k: string]: string | undefined;
 }
 /**
- * Props of a partial reload (Inertia `only: [...]`, D16): the server sends only the requested props, so `schema` and `xk` are absent. A partial response carries `data` (a table page re-queried with `only: ["data"]`) and/or `errors`, nothing else, and at least one of them. A full visit is validated against `#/$defs/props`.
+ * Props of a partial reload (Inertia `only: [...]`, D16): the server sends only the requested props (and `errors`, D33), so `schema` and `xk` are absent. A partial response carries `data` (a table page re-queried with `only: ["data"]`) and/or `errors`, nothing else, and at least one of them. A server SHOULD send `errors` (`{}` when there are none) in every response, partial reloads included; a renderer MUST NOT treat an absent `errors` on a partial reload as "no change" for the table's own error area, where it counts as `{}` (docs/decisions.md, D33). A full visit is validated against `#/$defs/props`.
  *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "partialProps".
@@ -2859,7 +2862,7 @@ export interface RevealRequest {
   column: Name;
 }
 /**
- * Body of a 422 response for forms, filters and auth (§5, §8.1): `{message?, errors}`. 422 answers JSON requests: modal and drawer forms, live validation, filters, and JSON clients of page forms. A page-mode form submitted by an Inertia visit gets 303 See Other back to its page instead, and the same dotted keys arrive in that page's `props.errors` (docs/decisions.md, D20). Keys are dotted paths, never brackets: `name`; `name.uk` for a translatable value; `items.0.name` for a list element (0-based index, then the element key); `filter.status` for a table filter; `filter.createdAt.from` and `filter.createdAt.to` for one bound of a range filter, `filter.createdAt` when the range as a whole is wrong (e.g. `from` after `to`). Each key has at least one message.
+ * Body of a 422 response for forms, filters and auth (§5, §8.1): `{message?, errors}`. 422 answers JSON requests: modal and drawer forms, live validation, filters, and JSON clients of page forms. A page-mode form submitted by an Inertia visit gets 303 See Other back to its page instead, and the same dotted keys arrive in that page's `props.errors` (docs/decisions.md, D20). Keys are dotted paths, never brackets: `name`; `name.uk` for a translatable value; `items.0.name` for a list element (0-based index, then the element key); `filter.status` for a table filter; `filter.createdAt.from` and `filter.createdAt.to` for one bound of a range filter, `filter.createdAt` when the range as a whole is wrong (e.g. `from` after `to`). Each key has at least one message. A key matches no field when no rendered field has that name, its `<name>_confirmation` input or a path below it; a renderer shows such errors in the form-level error alert (D27); there is no reserved form-level key. A rate-limited submit is not a 422: a JSON client gets 429 with `common.schema.json#/$defs/errorBody`, an Inertia visit the 303 above with the message under one key (D26, D27).
  */
 export interface ValidationError {
   message?: PlainText;

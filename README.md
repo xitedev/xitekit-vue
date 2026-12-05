@@ -13,7 +13,7 @@ Status: pre-alpha. The package is `@xitedev/xitekit` at `0.0.0` and is not publi
 - TypeScript
 - Vite library build
 
-The JSON contract lives in [xitekit-spec](https://github.com/xitedev/xitekit-spec). This repo pins it in `spec.lock` (currently `0.3.0-alpha.0`, `0ed35ec`) and vendors the parts it uses in `vendor/xitekit-spec` (see [Spec sync](#spec-sync)).
+The JSON contract lives in [xitekit-spec](https://github.com/xitedev/xitekit-spec). This repo pins it in `spec.lock` (currently `0.3.0-alpha.1`, `2e3f09e`) and vendors the parts it uses in `vendor/xitekit-spec` (see [Spec sync](#spec-sync)).
 
 Related repositories:
 

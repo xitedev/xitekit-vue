@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Spec 0.3.0-alpha.1 (D26–D34)
+
+#### Changed
+
+- Spec pinned to `xitekit-spec` 0.3.0-alpha.1 (`2e3f09e`): `spec.lock` and `vendor/xitekit-spec` are re-pinned (regenerated `types/index.d.ts`: status `429` in `CaseProtocolStep`, new descriptions). A backward-compatible release of the contract: every 0.3.0-alpha.0 payload stays valid. The new valid fixtures (`auth/valid/{login-without-remember,profile-edit-application-field}`, `page/valid/{auth-login-throttled,partial-data-with-errors}`, `filter/valid/{boolean,boolean-options}`) are vendored and run through the existing fixture sweeps; `fixtures/common/defs/errorBody` (the 429 body) and `case-protocol/invalid/too-many-requests-with-location.json` are vendored too.
+
 ### R1.4a: row commands, global buttons, select field, ignored parameters
 
 #### Added

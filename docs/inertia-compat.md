@@ -10,7 +10,7 @@ This page lists what the check will cover, so a backend built on
 
 ## What the renderer expects today
 
-Spec: `xitekit-spec` 0.3.0-alpha.0 (`0ed35ec`), decisions D16–D25 in its
+Spec: `xitekit-spec` 0.3.0-alpha.1 (`2e3f09e`), decisions D16–D34 in its
 `docs/decisions.md`.
 
 | Topic | Expectation | Where |
