@@ -2,14 +2,20 @@
 import UButton from '@nuxt/ui/components/Button.vue'
 import UInput from '@nuxt/ui/components/Input.vue'
 import USelectMenu from '@nuxt/ui/components/SelectMenu.vue'
-import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue'
 import { useXitekit, useXitekitI18n } from '../../context'
 import { selectAttrs } from '../../security/attrs'
 import { isMasked } from '../../security/masked'
 import type { Field, Option } from '../../spec'
-import { currentValues, keyValue, loadFieldOptions, minInput, optionKey, pageLimit, readFieldOptions } from '../asyncSelect'
+import { currentValues, isOptionValue, keyValue, loadFieldOptions, minInput, optionKey, pageLimit, readFieldOptions } from '../asyncSelect'
 import FieldShell from '../FieldShell.vue'
 import { dependencies } from '../resolve'
+import { readFormRef, type ModalRequest } from '../modal'
+import type { SaveOutcome } from '../model'
+import { isSafeKey } from '../../security/href'
+
+// Loaded on demand: the dialog's form renders fields, this one included.
+const ModalCommandDialog = defineAsyncComponent(() => import('../ModalCommandDialog.vue'))
 import type { FieldComponentEmits, FieldComponentProps } from '../types'
 
 /**
@@ -22,7 +28,11 @@ import type { FieldComponentEmits, FieldComponentProps } from '../types'
  * loads. 401/419 go to `onSessionExpired`; any other failure shows the
  * error state and the next open tries again. `nullable`, `disabled`,
  * `readonly` and masks work as in `select`. `tree` indents by `depth`.
- * `create` and `edit` are not built in yet.
+ * `create` opens its form (D59 `formRef`, `fill` `$q` = the search text) in
+ * a nested dialog: the saved record (`saveResponse.model` `{key, label}`)
+ * becomes the value (added to a `multiple` one). `edit` opens the form of
+ * the selected record (`key`) and takes the new label. Neither follows a
+ * redirect or reloads the page, so the outer form keeps what was typed.
  */
 type AsyncSelectFieldSpec = Extract<Field, { type: 'async_select' }>
 
@@ -49,23 +59,23 @@ const failed = ref(false)
 /** A 429 (D50): the server's message, shown as escaped text, and no new request before `notBefore`. */
 const throttled = ref<{ message?: string; notBefore: number }>()
 const term = ref('')
+const lastSearch = ref('')
 let controller: AbortController | undefined
 let timer: ReturnType<typeof setTimeout> | undefined
 
 const values = computed(() => currentValues(props.values[props.field.name], multiple.value))
 /** The values of the fields this one depends on (`dependsOn`): sent with every options request. */
 const dependencyValues = computed(() => Object.fromEntries(dependencies(props.field).map((name) => [name, props.values[name]])))
+function resetOptions(): void {
+  controller?.abort()
+  loading.value = false
+  loaded.value = undefined
+  hasMore.value = false
+  cursor.value = undefined
+}
+
 // Options loaded for other dependency values are stale: the next open loads afresh.
-watch(
-  () => JSON.stringify(dependencyValues.value),
-  () => {
-    controller?.abort()
-    loading.value = false
-    loaded.value = undefined
-    hasMore.value = false
-    cursor.value = undefined
-  },
-)
+watch(() => JSON.stringify(dependencyValues.value), resetOptions)
 const current = computed(() => {
   const keys = values.value.map(optionKey)
   return multiple.value ? keys : keys[0]
@@ -156,6 +166,10 @@ function onOpen(open: boolean): void {
 
 function onSearchTerm(next: string): void {
   term.value = next
+  // The menu clears its search when it closes; `create` fills `$q` from the last real search.
+  if (next.trim() !== '') {
+    lastSearch.value = next.trim()
+  }
   clearTimeout(timer)
   timer = setTimeout(() => void load(), 250)
 }
@@ -170,6 +184,58 @@ function onUpdate(next: unknown): void {
     return
   }
   emit('update', props.field.name, keyValue(next) ?? null)
+}
+
+const locked = computed(() => props.field.disabled === true || props.field.readonly === true || masked.value)
+const createRef = computed(() => (locked.value ? undefined : readFormRef(props.field.create)))
+/** The one selected value `edit` can load (a key of the spec pattern). */
+const editable = computed(() => {
+  const key = values.value[0]
+  return !multiple.value && values.value.length === 1 && (typeof key === 'string' || typeof key === 'number') && isSafeKey(key) ? key : undefined
+})
+const editRef = computed(() => (locked.value || editable.value === undefined ? undefined : readFormRef(props.field.edit)))
+const currentLabel = computed(() => items.value.find((item) => item.value === current.value)?.label)
+const dialog = shallowRef<{ request: ModalRequest; edited?: string | number }>()
+
+function openCreate(): void {
+  if (createRef.value) {
+    dialog.value = { request: { ref: createRef.value, search: lastSearch.value, title: `${t('ui.action.create')}: ${props.label}` } }
+  }
+}
+
+function openEdit(): void {
+  if (editRef.value && editable.value !== undefined) {
+    dialog.value = { request: { ref: editRef.value, key: editable.value, title: `${t('ui.action.edit')}: ${currentLabel.value ?? props.label}` }, edited: editable.value }
+  }
+}
+
+function onSaved(outcome: Extract<SaveOutcome, { type: 'saved' }>): void {
+  const edited = dialog.value?.edited
+  dialog.value = undefined
+  // Options already loaded may miss or mislabel the record: the next open loads afresh.
+  resetOptions()
+  const model = outcome.model
+  if (model === undefined || locked.value) {
+    return
+  }
+  if (edited !== undefined) {
+    // The answer's key may differ in JSON type only (`"3"` and `3`): the label goes to the value shown.
+    if (String(model.key) === String(edited)) {
+      labels[optionKey(edited)] = { value: edited, label: model.label }
+    }
+    return
+  }
+  if (!isOptionValue(model.key) || (typeof model.key === 'number' && !Number.isSafeInteger(model.key))) {
+    return
+  }
+  lastSearch.value = ''
+  labels[optionKey(model.key)] = { value: model.key, label: model.label }
+  if (multiple.value) {
+    const present = values.value.some((value) => String(value) === String(model.key))
+    emit('update', props.field.name, present ? values.value : [...values.value, model.key])
+    return
+  }
+  emit('update', props.field.name, model.key)
 }
 
 function onClear(): void {
@@ -248,6 +314,26 @@ onBeforeUnmount(() => {
         </template>
       </USelectMenu>
       <UButton
+        v-if="editRef"
+        icon="i-lucide-pencil"
+        color="neutral"
+        variant="ghost"
+        size="sm"
+        :aria-label="`${t('ui.action.edit')}: ${currentLabel ?? label}`"
+        data-xk="async-select-edit"
+        @click="openEdit"
+      />
+      <UButton
+        v-if="createRef"
+        icon="i-lucide-plus"
+        color="neutral"
+        variant="ghost"
+        size="sm"
+        :aria-label="`${t('ui.action.create')}: ${label}`"
+        data-xk="async-select-create"
+        @click="openCreate"
+      />
+      <UButton
         v-if="clearable"
         icon="i-lucide-x"
         color="neutral"
@@ -259,4 +345,11 @@ onBeforeUnmount(() => {
       />
     </div>
   </FieldShell>
+  <ModalCommandDialog
+    v-if="dialog"
+    :request="dialog.request"
+    nested
+    @saved="onSaved"
+    @close="dialog = undefined"
+  />
 </template>

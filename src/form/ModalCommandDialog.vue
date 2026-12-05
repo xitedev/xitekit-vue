@@ -23,14 +23,21 @@ import ModalForm from './ModalForm.vue'
  * was. Closing without a save refreshes nothing. While a save is on its
  * way the dialog does not close; a changed form with `confirmDirtyClose`
  * asks first (`ui.state.unsaved_changes`).
+ *
+ * `nested` (a form opened from a field of another form, such as an
+ * `async_select` `create` / `edit`): after a save it only emits `saved` with
+ * the answer; no redirect is followed and nothing is refreshed, so the
+ * outer form keeps what was typed.
  */
 const props = defineProps<{
   request?: ModalRequest
+  nested?: boolean
 }>()
 
 const emit = defineEmits<{
   close: []
   refresh: []
+  saved: [outcome: Extract<SaveOutcome, { type: 'saved' }>]
 }>()
 
 const { t, translator } = useXitekitI18n()
@@ -147,6 +154,10 @@ function saved(outcome: Extract<SaveOutcome, { type: 'saved' }>): void {
   open.value = false
   if (outcome.message) {
     toast.add({ title: outcome.message, color: 'success' })
+  }
+  if (props.nested) {
+    emit('saved', outcome)
+    return
   }
   const redirect = outcome.redirect === undefined ? undefined : safeRedirect(outcome.redirect)
   if (redirect !== undefined) {

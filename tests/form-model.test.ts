@@ -170,11 +170,13 @@ describe('save responses', () => {
     expect(interpretSaveResponse(201, fixture('form/defs/saveResponse/valid/redirect.json'))).toEqual({
       type: 'saved',
       redirect: '/admin/items/13',
+      model: { key: 13, label: 'New' },
     })
     expect(interpretSaveResponse(200, fixture('form/defs/saveResponse/valid/updated.json'))).toEqual({
       type: 'saved',
       message: 'Saved.',
       updatedAt: '2026-12-04T12:00:00Z',
+      model: { key: 12, label: 'Alpha Widget v2' },
     })
     expect(interpretSaveResponse(204, '')).toEqual({ type: 'saved' })
     expect(interpretSaveResponse(204, undefined)).toEqual({ type: 'saved' })
@@ -214,8 +216,13 @@ describe('save responses', () => {
   })
 
   it('reads the new version of a saveResponse (D67)', () => {
-    const answer = fixture<{ model: { updatedAt: string; version: string } }>('form/defs/saveResponse/valid/updated-with-version.json')
-    expect(interpretSaveResponse(200, answer)).toEqual({ type: 'saved', updatedAt: answer.model.updatedAt, version: answer.model.version })
+    const answer = fixture<{ model: { key: number; label: string; updatedAt: string; version: string } }>('form/defs/saveResponse/valid/updated-with-version.json')
+    expect(interpretSaveResponse(200, answer)).toEqual({
+      type: 'saved',
+      updatedAt: answer.model.updatedAt,
+      version: answer.model.version,
+      model: { key: answer.model.key, label: answer.model.label },
+    })
     expect(interpretSaveResponse(409, fixture('form/defs/conflictResponse/valid/with-version.json'))).toMatchObject({ type: 'conflict' })
   })
 
