@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Async filter options by cursor (VUE-5, XIT-129)
+
+#### Added
+
+- An `async_select` filter whose options answer says `hasMore` with a `cursor` offers "Load more" (`ui.form.load_more`) at the bottom of its menu: the next page (`cursor=`) is appended, duplicates skipped. A new search starts again from the first page.
+
 ### Command description, size and class; inline text (VUE-5, XIT-128)
 
 #### Added

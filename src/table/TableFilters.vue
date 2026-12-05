@@ -151,10 +151,13 @@ const failed = reactive<Record<string, boolean>>({})
 /** A 429 per filter (D50): the server's message (escaped text), and no new request before `notBefore`. */
 const throttled = reactive<Record<string, { message?: string; notBefore: number }>>({})
 const searchTerms = reactive<Record<string, string>>({})
+/** `cursor` of the next page while the last answer said `hasMore`. */
+const cursors = reactive<Record<string, string | undefined>>({})
 const controllers = new Map<string, AbortController>()
 const timers = new Map<string, ReturnType<typeof setTimeout>>()
 
-async function loadChoices(control: FilterControl): Promise<void> {
+/** Loads the first page for the current search, or (`more`) the next page by `cursor`, appended. */
+async function loadChoices(control: FilterControl, more = false): Promise<void> {
   if (control.type !== 'async_select') {
     return
   }
@@ -167,7 +170,7 @@ async function loadChoices(control: FilterControl): Promise<void> {
   controllers.set(control.name, controller)
   loading[control.name] = true
   try {
-    const result = await loadFilterOptions(props.endpoint, control.source, { search: searchTerms[control.name] ?? '', limit: 25 }, { signal: controller.signal })
+    const result = await loadFilterOptions(props.endpoint, control.source, { search: searchTerms[control.name] ?? '', limit: 25, cursor: more ? cursors[control.name] : undefined }, { signal: controller.signal })
     if (controller.signal.aborted) {
       return
     }
@@ -179,7 +182,8 @@ async function loadChoices(control: FilterControl): Promise<void> {
     }
     if (result.state === 'ready') {
       failed[control.name] = false
-      loaded[control.name] = result.items
+      loaded[control.name] = more ? [...(loaded[control.name] ?? []), ...result.items.filter((item) => !loaded[control.name]?.some((known) => known.value === item.value))] : result.items
+      cursors[control.name] = result.hasMore ? result.cursor : undefined
       const seen = (labels[control.name] ??= {})
       for (const item of result.items) {
         seen[item.value] = item.label
@@ -188,6 +192,7 @@ async function loadChoices(control: FilterControl): Promise<void> {
       // Nothing loaded: the next open tries again.
       failed[control.name] = true
       delete loaded[control.name]
+      delete cursors[control.name]
       if (result.state === 'expired') {
         options.onSessionExpired(result.status)
       }
@@ -287,6 +292,21 @@ const active = computed(() => props.filters.some((control) => props.values[contr
         @update:open="(open: boolean) => onOpen(control, open)"
         @update:model-value="(value: unknown) => onChoice(control, value)"
       >
+        <template
+          v-if="cursors[control.name] !== undefined && !loading[control.name]"
+          #content-bottom
+        >
+          <UButton
+            color="neutral"
+            variant="ghost"
+            size="sm"
+            block
+            data-xk="filter-options-more"
+            @click="loadChoices(control, true)"
+          >
+            {{ t('ui.form.load_more') }}
+          </UButton>
+        </template>
         <template
           v-if="failed[control.name]"
           #empty

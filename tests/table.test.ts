@@ -891,6 +891,32 @@ describe('table page requests (Inertia partial visits of the page URL)', () => {
     expect(requestUrls()).toEqual(['/items?filter[brand_id]=2'])
   })
 
+  it('loads more async filter options by cursor while hasMore, appended', async () => {
+    const urls: string[] = []
+    const pages: Record<string, unknown> = {
+      '/_xk/table/admin.items/options/brand_id?limit=25': { items: [{ value: 1, label: 'Alpha' }, { value: 2, label: 'Beta' }], hasMore: true, cursor: 'c2' },
+      '/_xk/table/admin.items/options/brand_id?limit=25&cursor=c2': { items: [{ value: 2, label: 'Beta' }, { value: 3, label: 'Gamma' }], hasMore: false },
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        urls.push(String(input))
+        const page = pages[String(input)]
+        return page === undefined ? new Response('{}', { status: 404 }) : new Response(JSON.stringify(page), { status: 200 })
+      }),
+    )
+    await renderTable(richTable(), data(['A']))
+    root().querySelector<HTMLButtonElement>('[data-xk-filter="brand_id"] button')!.click()
+    await flush(15)
+    const options = () => [...document.body.querySelectorAll<HTMLElement>('[role="option"]')].map((element) => element.textContent?.trim())
+    expect(options()).toEqual(['Alpha', 'Beta'])
+    document.body.querySelector<HTMLButtonElement>('[data-xk="filter-options-more"]')!.click()
+    await flush(15)
+    expect(urls).toEqual(['/_xk/table/admin.items/options/brand_id?limit=25', '/_xk/table/admin.items/options/brand_id?limit=25&cursor=c2'])
+    expect(options()).toEqual(['Alpha', 'Beta', 'Gamma'])
+    expect(document.body.querySelector('[data-xk="filter-options-more"]')).toBeNull()
+  })
+
   it('shows a disabled declared option that cannot be picked', async () => {
     const table = richTable()
     ;(table.filters![0] as { options: unknown[] }).options = [
