@@ -98,8 +98,12 @@ describe('money bounds', () => {
     expect(amountBound('-1', { min: '-0.5' })).toBe('min')
     expect(amountBound('0.30', { step: '0.1' })).toBeUndefined()
     expect(amountBound('0.35', { step: '0.1' })).toBe('step')
-    expect(amountBound('12.50', { min: '0.50', step: '1' })).toBeUndefined()
-    expect(amountBound('12.00', { min: '0.50', step: '1' })).toBe('step')
+    expect(amountBound('-0.35', { step: '0.1' })).toBe('step')
+    expect(amountBound('-0.30', { step: '0.1' })).toBeUndefined()
+    expect(amountBound('12.50', { min: '1.00', step: '0.50' })).toBeUndefined()
+    // Where step counts from is not in the spec: no step hint when min is off the step grid.
+    expect(amountBound('12.00', { min: '0.50', step: '1' })).toBeUndefined()
+    expect(amountBound('12.10', { min: '0.50', step: '1' })).toBeUndefined()
     expect(amountBound('99999999999999999999.99', { max: '99999999999999999999.98' })).toBe('max')
     expect(amountBound('5', { min: 1, max: 'x', step: '0' })).toBeUndefined()
   })
@@ -116,10 +120,15 @@ describe('money field', () => {
     await type(input, '10.25')
     expect(mounted!.root.querySelector('[data-xk="money-bound"]')?.textContent?.trim()).toBe('Use steps of 0.50')
     await type(input, '10.5')
-    expect(mounted!.root.querySelector('[data-xk="money-bound"]')).toBeNull()
+    expect(mounted!.root.querySelector('[data-xk="money-bound"]')?.textContent?.trim()).toBe('')
     await type(input, '250')
     expect(mounted!.root.querySelector('[data-xk="money-bound"]')?.textContent?.trim()).toBe('At most 100.00')
     expect(await saved(visit)).toEqual({ price: { amount: '250.00', currency: 'UAH' } })
+  })
+
+  it('gives no hint on a readonly field', async () => {
+    await render(form([{ type: 'money', name: 'price', label: 'Price', currency: 'UAH', min: '10.00', readonly: true }], { price: { amount: '5.00', currency: 'UAH' } }))
+    expect(mounted!.root.querySelector('[data-xk="money-bound"]')?.textContent?.trim()).toBe('')
   })
 
   it('renders the spec fixture with its amount and fixed currency', async () => {

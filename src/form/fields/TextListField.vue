@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import UButton from '@nuxt/ui/components/Button.vue'
 import UInput from '@nuxt/ui/components/Input.vue'
-import { computed } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { useXitekitI18n } from '../../context'
 import type { Field } from '../../spec'
 import { isMasked } from '../../security/masked'
@@ -59,7 +59,17 @@ function move(index: number, by: -1 | 1): void {
   const next = [...items.value]
   ;[next[index], next[to]] = [next[to], next[index]]
   emit('update', props.field.name, next)
+  // Focus follows the moved item, on the same button while it can move further.
+  void nextTick(() => {
+    const rows = list.value?.querySelectorAll('[data-xk="text-list-item"]')
+    const row = rows?.[to]
+    const same = row?.querySelector<HTMLButtonElement>(`[data-xk="text-list-move-${by < 0 ? 'up' : 'down'}"]`)
+    const other = row?.querySelector<HTMLButtonElement>(`[data-xk="text-list-move-${by < 0 ? 'down' : 'up'}"]`)
+    ;(same && !same.disabled ? same : other)?.focus()
+  })
 }
+
+const list = ref<HTMLElement | null>(null)
 
 function add(): void {
   if (canAdd.value) {
@@ -86,6 +96,7 @@ function add(): void {
     />
     <div
       v-else
+      ref="list"
       class="w-full space-y-2"
       :data-xk-text-list="field.name"
     >
@@ -115,7 +126,7 @@ function add(): void {
               variant="ghost"
               size="sm"
               :disabled="index === 0"
-              :aria-label="`${t('ui.table.move_up')} ${index + 1}`"
+              :aria-label="`${t('ui.table.move_up')}: ${item || index + 1}`"
               data-xk="text-list-move-up"
               @click="move(index, -1)"
             />
@@ -125,7 +136,7 @@ function add(): void {
               variant="ghost"
               size="sm"
               :disabled="index === items.length - 1"
-              :aria-label="`${t('ui.table.move_down')} ${index + 1}`"
+              :aria-label="`${t('ui.table.move_down')}: ${item || index + 1}`"
               data-xk="text-list-move-down"
               @click="move(index, 1)"
             />

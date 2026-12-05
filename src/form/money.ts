@@ -120,8 +120,9 @@ function scaleOf(amount: string): number {
 
 /**
  * Which `min` / `max` / `step` bound an amount breaks, if any (a courtesy
- * hint; the server checks). Bounds that are not amounts are ignored; a
- * `step` counts from `min`, else from 0, as HTML does.
+ * hint; the server checks). Bounds that are not amounts are ignored. The
+ * spec does not say where `step` counts from, so it is checked only when
+ * `min` is absent or itself a multiple of `step` (then 0 and `min` agree).
  */
 export function amountBound(amount: string, bounds: { min?: unknown; max?: unknown; step?: unknown }): 'min' | 'max' | 'step' | undefined {
   if (!AMOUNT.test(amount)) {
@@ -139,7 +140,8 @@ export function amountBound(amount: string, bounds: { min?: unknown; max?: unkno
   if (max !== undefined && value > units(max, scale)) {
     return 'max'
   }
-  if (step !== undefined && units(step, scale) > 0n && (value - units(min ?? '0', scale)) % units(step, scale) !== 0n) {
+  const stepUnits = step === undefined ? 0n : units(step, scale)
+  if (stepUnits > 0n && (min === undefined || units(min, scale) % stepUnits === 0n) && value % stepUnits !== 0n) {
     return 'step'
   }
   return undefined

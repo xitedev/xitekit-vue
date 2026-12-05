@@ -1003,7 +1003,27 @@ describe('translatable fields', () => {
     expect(page.root.querySelector('[data-xk="unsupported-field"]')).toBeNull()
     expect(page.root.querySelector('[data-xk-translatable="body"]')?.textContent).toContain('Body (UK)')
     expect(page.root.querySelector('[data-xk-field="body.en"]')?.textContent).toContain('Text')
-    expect(page.root.querySelector<HTMLTextAreaElement>('[data-xk-field="notes.uk"] textarea')?.value).toBe('# Нотатки')
+    const notes = page.root.querySelector<HTMLTextAreaElement>('[data-xk-field="notes.en"] textarea')!
+    notes.value = '# Notes'
+    notes.dispatchEvent(new Event('input', { bubbles: true }))
+    await flush()
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
+    submitForm(page)
+    await flush()
+    expect((visit.mock.calls[0]![1]?.data as { values: Record<string, unknown> }).values).toEqual({
+      body: { uk: '<p>Текст</p>', en: '<p>Text</p>' },
+      notes: { uk: '# Нотатки', en: '# Notes' },
+    })
+  })
+
+  it('shows name.<locale> errors on that locale editor', async () => {
+    const page = await render({
+      schema: { ...schema, fields: [{ type: 'rich_text', name: 'body', label: 'Body', translatable: ['uk', 'en'] }], values: { body: { uk: '', en: '' } } } as Form,
+      xk: guest,
+      errors: { 'body.en': 'Too short.' },
+    })
+    expect(page.root.querySelector('[data-xk-field="body.en"]')?.textContent).toContain('Too short.')
+    expect(page.root.querySelector('[data-xk-field="body.uk"]')?.textContent).not.toContain('Too short.')
   })
 
   it('keeps locales the field does not list and starts a missing locale empty', async () => {

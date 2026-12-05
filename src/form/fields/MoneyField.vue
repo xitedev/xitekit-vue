@@ -57,24 +57,6 @@ const scale = computed(() => (currency.value === undefined ? 0 : maxScale(curren
 const canonical = computed(() => (currency.value === undefined ? 0 : currencyScale(currency.value)))
 const unusable = computed(() => currency.value === undefined)
 
-// The amount as typed, checked against the bounds (the value may lag with `lazy`).
-const bound = computed(() => {
-  const amount = normalizeAmount(text.value, canonical.value, scale.value)
-  return typeof amount === 'string' ? amountBound(amount, props.field) : undefined
-})
-const boundHint = computed(() => {
-  switch (bound.value) {
-    case 'min':
-      return t('ui.money.min', { min: String(props.field.min) })
-    case 'max':
-      return t('ui.money.max', { max: String(props.field.max) })
-    case 'step':
-      return t('ui.money.step', { step: String(props.field.step) })
-    default:
-      return undefined
-  }
-})
-
 const text = ref('')
 watch(
   value,
@@ -92,6 +74,27 @@ watch(
   },
   { immediate: true },
 )
+
+// The amount as typed, checked against the bounds (the value may lag with `lazy`).
+const bound = computed(() => {
+  if (props.field.readonly === true || props.field.disabled === true || unusable.value) {
+    return undefined
+  }
+  const amount = normalizeAmount(text.value, canonical.value, scale.value)
+  return typeof amount === 'string' ? amountBound(amount, props.field) : undefined
+})
+const boundHint = computed(() => {
+  switch (bound.value) {
+    case 'min':
+      return t('ui.money.min', { min: String(props.field.min) })
+    case 'max':
+      return t('ui.money.max', { max: String(props.field.max) })
+    case 'step':
+      return t('ui.money.step', { step: String(props.field.step) })
+    default:
+      return undefined
+  }
+})
 
 const maskText = computed(() => {
   const raw = props.values[props.field.name]
@@ -223,11 +226,11 @@ function onCurrency(next: unknown): void {
         @update:model-value="onCurrency"
       />
     </div>
-    <!-- Nuxt UI's form field owns the input's aria-invalid / aria-describedby: the hint is announced instead. -->
+    <!-- Nuxt UI's form field owns the input's aria-invalid / aria-describedby: the hint is announced instead, from a live region that is always there. -->
     <p
-      v-if="!masked && boundHint"
+      v-if="!masked"
       role="status"
-      class="mt-1 text-sm text-warning"
+      :class="boundHint ? 'mt-1 text-sm text-warning' : 'sr-only'"
       data-xk="money-bound"
     >
       {{ boundHint }}
