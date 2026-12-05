@@ -47,6 +47,10 @@ export function installInertiaServer(serverOptions: StubServerOptions = {}): Stu
   const routes = new Map<string, StubRoute>()
   const requests: StubRequest[] = []
   const sent: (StubRequest & { aborted: boolean })[] = []
+  // Answers still on their way when the test ends. A late answer would land in
+  // the next test's router and history (a stale `?sort=` in its URL).
+  const pending = new Set<ReturnType<typeof setTimeout>>()
+  let closed = false
 
   function answer(request: StubRequest, hops = 0): { status: number; body: string; headers: Record<string, string> } | 'network-error' {
     requests.push(request)
@@ -124,8 +128,12 @@ export function installInertiaServer(serverOptions: StubServerOptions = {}): Stu
       const parsed = typeof body === 'string' && body.length > 0 ? (JSON.parse(body) as unknown) : body
       this.record = { method: this.method, url: this.url, headers: { ...this.requestHeaders }, body: parsed, aborted: false }
       sent.push(this.record)
-      setTimeout(() => {
-        if (this.aborted) {
+      if (closed) {
+        return
+      }
+      const timer = setTimeout(() => {
+        pending.delete(timer)
+        if (this.aborted || closed) {
           return
         }
         this.record = undefined
@@ -139,6 +147,7 @@ export function installInertiaServer(serverOptions: StubServerOptions = {}): Stu
         this.responseHeaders = result.headers
         this.onload?.()
       }, serverOptions.delay ?? 0)
+      pending.add(timer)
     }
 
     abort(): void {
@@ -158,6 +167,11 @@ export function installInertiaServer(serverOptions: StubServerOptions = {}): Stu
       routes.set(`${method.toUpperCase()} ${path}`, handler)
     },
     restore() {
+      closed = true
+      for (const timer of pending) {
+        clearTimeout(timer)
+      }
+      pending.clear()
       vi.unstubAllGlobals()
     },
   }
