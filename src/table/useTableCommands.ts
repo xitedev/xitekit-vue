@@ -1,0 +1,209 @@
+import { router } from '@inertiajs/vue3'
+import { useToast } from '@nuxt/ui/composables/useToast'
+import { shallowRef } from 'vue'
+import { useXitekit, useXitekitI18n } from '../context'
+import { claimToast, toNuxtToast } from '../layouts/toasts'
+import { isSafeKey, safeLocalHref } from '../security/href'
+import { normalizeErrors, type Toast } from '../spec'
+import { readButtonResponse, type RowCommand } from './commands'
+
+type ActionCommand = Extract<RowCommand, { kind: 'action' }>
+
+const TOAST_TYPES = new Set(['success', 'info', 'warning', 'error'])
+
+/** A flash toast of a JSON `buttonResponse` the renderer may show: id, message, type, optional timeout. */
+function isToast(value: unknown): value is Toast {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false
+  }
+  const toast = value as Record<string, unknown>
+  return (
+    typeof toast.id === 'string' &&
+    toast.id !== '' &&
+    typeof toast.message === 'string' &&
+    typeof toast.type === 'string' &&
+    TOAST_TYPES.has(toast.type) &&
+    (toast.description === undefined || typeof toast.description === 'string') &&
+    (toast.timeout === undefined || toast.timeout === null || (typeof toast.timeout === 'number' && toast.timeout >= 0))
+  )
+}
+
+function parseBody(data: unknown): unknown {
+  if (typeof data !== 'string') {
+    return data
+  }
+  if (data === '') {
+    return undefined
+  }
+  try {
+    return JSON.parse(data)
+  } catch {
+    return undefined
+  }
+}
+
+/** Identity of one command on one row (for the pending state and the dialog). */
+export function commandId(item: RowCommand): string {
+  return item.kind === 'action' ? `${typeof item.rowKey}:${String(item.rowKey)}:${item.command.key}` : `link:${item.command.key}:${item.href}`
+}
+
+/**
+ * Runs row `action` commands for one table: the confirmation first (when the
+ * command has `confirm`; cancelling sends nothing), then an Inertia visit
+ * `router.post(target, {rowKey}, {preserveScroll: true})` to the checked
+ * `buttons/{key}` target. The canonical answer is a 303 back to the table
+ * with a flash toast in `xk.notify`; Inertia follows it and the page props
+ * (rows included) reload. One action runs at a time per table: while it is on
+ * its way every row command of the table is disabled, so a second click can
+ * neither send it twice nor cancel it.
+ *
+ * Failures never pretend success and keep the table usable: 403, 404, 409,
+ * 422 (`props.errors` of a 303 back, or a plain 422 body), 5xx, a network
+ * error, an Inertia error page (not rendered: the table stays) show an error
+ * toast; 401/419 also call `onSessionExpired`. A backend that answers the
+ * visit with plain JSON instead of a 303 is tolerated: an empty 2xx or a
+ * spec `buttonResponse` shows its toasts and follows its `redirect` when it
+ * is a `localHref` (else the page props reload); any other 2xx is an error.
+ *
+ * `onDone` runs after a successful action (a lazy widget reloads its rows).
+ */
+export function useTableCommands(onDone?: () => void) {
+  const { t } = useXitekitI18n()
+  const { options } = useXitekit()
+  const toast = useToast()
+
+  /** The action on its way, if any. */
+  const running = shallowRef<string>()
+  /** The action waiting for its confirmation, if any. */
+  const confirming = shallowRef<ActionCommand>()
+
+  function fail(title: string, messages: string[] = []): void {
+    const description = messages.filter((message) => message !== '').slice(0, 3).join(' ')
+    toast.add({ title, description: description === '' ? undefined : description, color: 'error', icon: 'i-lucide-triangle-alert' })
+  }
+
+  function failStatus(status: number, messages: string[] = []): void {
+    switch (status) {
+      case 403:
+        fail(t('ui.state.forbidden'), messages)
+        return
+      case 404:
+        fail(t('ui.state.not_found'), messages)
+        return
+      case 409:
+        fail(t('ui.state.conflict'))
+        return
+      default:
+        fail(t('ui.state.error'), messages)
+    }
+  }
+
+  /** A plain-JSON 2xx answer to the visit (tolerated fallback). */
+  function jsonAnswer(status: number, data: unknown): void {
+    const body = parseBody(data)
+    if (body === undefined && (status === 204 || data === '' || data === undefined)) {
+      router.reload()
+      onDone?.()
+      return
+    }
+    const answer = readButtonResponse(body)
+    if (!answer) {
+      fail(t('ui.state.error'))
+      return
+    }
+    for (const item of answer.notify) {
+      if (isToast(item) && claimToast(item.id)) {
+        toast.add(toNuxtToast(item))
+      }
+    }
+    const redirect = safeLocalHref(answer.redirect)
+    if (redirect !== undefined) {
+      router.visit(redirect)
+    } else {
+      // No redirect, or one the renderer refuses: stay and reload the rows.
+      router.reload()
+    }
+    onDone?.()
+  }
+
+  function send(item: ActionCommand): void {
+    if (running.value !== undefined) {
+      return
+    }
+    // Checked again right before the request: only a localHref and a spec key go out.
+    const target = safeLocalHref(item.target)
+    if (target === undefined || !isSafeKey(item.rowKey)) {
+      fail(t('ui.state.error'))
+      return
+    }
+    const id = commandId(item)
+    running.value = id
+    router.post(
+      target,
+      { rowKey: item.rowKey },
+      {
+        preserveScroll: true,
+        onFinish: () => {
+          if (running.value === id) {
+            running.value = undefined
+          }
+        },
+        onSuccess: () => {
+          onDone?.()
+        },
+        onError: (errors) => {
+          fail(t('ui.state.error'), Object.values(normalizeErrors(errors)).flat())
+        },
+        onNetworkError: () => {
+          fail(t('ui.state.error'))
+          return false
+        },
+        onHttpException: (response) => {
+          const status = response.status
+          if (status >= 200 && status < 300 && response.headers['x-inertia'] === undefined) {
+            jsonAnswer(status, response.data)
+            return false
+          }
+          if (status === 401 || status === 419) {
+            fail(t('ui.state.error'))
+            options.onSessionExpired(status)
+            return false
+          }
+          // An Inertia error page (X-Inertia) is not rendered: the table stays usable.
+          const body = response.headers['x-inertia'] === undefined ? parseBody(response.data) : undefined
+          const messages = status === 422 ? Object.values(normalizeErrors(body)).flat() : []
+          failStatus(status, messages)
+          return false
+        },
+      },
+    )
+  }
+
+  /** A click on a row action: confirm first when the command asks for it. */
+  function activate(item: RowCommand): void {
+    if (item.kind !== 'action' || running.value !== undefined || confirming.value !== undefined) {
+      return
+    }
+    if (item.command.confirm !== undefined) {
+      confirming.value = item
+      return
+    }
+    send(item)
+  }
+
+  /** The dialog's confirm button: sends the action that was waiting. */
+  function confirm(): void {
+    const item = confirming.value
+    confirming.value = undefined
+    if (item) {
+      send(item)
+    }
+  }
+
+  /** The dialog was closed without confirming: nothing is sent. */
+  function cancel(): void {
+    confirming.value = undefined
+  }
+
+  return { running, confirming, activate, confirm, cancel }
+}

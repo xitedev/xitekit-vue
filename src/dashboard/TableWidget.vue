@@ -98,8 +98,12 @@ function reset(): void {
   lastQuery = []
 }
 
-/** The first load, a new `url`, or a retry from the error state: with the last query that loaded. */
-async function load(): Promise<void> {
+/**
+ * The first load, a new `url`, or a retry from the error state: with the
+ * last query that loaded. `keepRows`: the rows on screen stay while it loads
+ * (after a row command).
+ */
+async function load(keepRows = false): Promise<void> {
   if (props.view.source !== 'lazy') {
     return
   }
@@ -108,7 +112,7 @@ async function load(): Promise<void> {
   controller = current
   pending.value = undefined
   failure.value = undefined
-  if (state.value.state === 'ready' && lastQuery.length > 0) {
+  if (state.value.state === 'ready' && (keepRows || lastQuery.length > 0)) {
     refreshing.value = true
   } else {
     state.value = { state: 'loading' }
@@ -221,6 +225,17 @@ function change(next: TableQuery): void {
   void reload({ pairs, query: next })
 }
 
+/**
+ * A row command succeeded. A lazy widget loads its rows again with the query
+ * on screen (the page props carry no rows for it); an embedded widget gets
+ * new rows with the page props.
+ */
+function commanded(): void {
+  if (props.view.source === 'lazy' && state.value.state === 'ready') {
+    void load(true)
+  }
+}
+
 function retryFailed(): void {
   if (failure.value?.retry) {
     void reload(failure.value.retry)
@@ -313,6 +328,7 @@ const canRetry = computed(
         :messages="failure?.messages"
         :pending="pending !== undefined"
         @change="change"
+        @commanded="commanded"
       />
     </template>
     <div
@@ -349,7 +365,7 @@ const canRetry = computed(
             size="sm"
             icon="i-lucide-rotate-cw"
             data-xk="widget-retry"
-            @click="load"
+            @click="load()"
           />
         </template>
       </UAlert>

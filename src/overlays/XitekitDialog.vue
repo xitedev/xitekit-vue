@@ -36,7 +36,10 @@ const widthClass = computed(() => dialogWidthClass(props.options))
     :ui="{ content: widthClass }"
   >
     <slot name="trigger" />
-    <template #body>
+    <template
+      v-if="$slots.default"
+      #body
+    >
       <slot />
     </template>
     <template
@@ -56,7 +59,10 @@ const widthClass = computed(() => dialogWidthClass(props.options))
     :ui="{ content: widthClass }"
   >
     <slot name="trigger" />
-    <template #body>
+    <template
+      v-if="$slots.default"
+      #body
+    >
       <slot />
     </template>
     <template

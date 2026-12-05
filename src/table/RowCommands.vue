@@ -1,0 +1,112 @@
+<script setup lang="ts">
+import type { DropdownMenuItem } from '@nuxt/ui'
+import UButton from '@nuxt/ui/components/Button.vue'
+import UDropdownMenu from '@nuxt/ui/components/DropdownMenu.vue'
+import { computed } from 'vue'
+import { useXitekitI18n } from '../context'
+import type { RowCommand } from './commands'
+import { commandId } from './useTableCommands'
+
+/**
+ * The commands of one row (an `actions` cell): up to `INLINE_MAX` as a
+ * compact button group, more behind a dropdown. Links navigate (an Inertia
+ * visit, or a new tab with `noopener noreferrer` for `target: "_blank"`);
+ * actions are emitted for the table's runner, which confirms and sends them.
+ * Titles are escaped text. While any action of the table is on its way
+ * (`busy`) every command is disabled; the running one shows a spinner.
+ */
+const props = defineProps<{
+  items: readonly RowCommand[]
+  /** `commandId` of the action on its way, if any. */
+  running?: string
+  /** An action of this table is running or waiting for its confirmation. */
+  busy?: boolean
+}>()
+
+const emit = defineEmits<{
+  activate: [item: RowCommand]
+}>()
+
+const { t } = useXitekitI18n()
+
+const INLINE_MAX = 3
+
+const menu = computed<DropdownMenuItem[]>(() =>
+  props.items.map((item) =>
+    item.kind === 'link'
+      ? {
+          label: item.command.title,
+          icon: item.command.icon,
+          to: item.href,
+          target: item.command.newTab ? '_blank' : undefined,
+          disabled: props.busy === true,
+        }
+      : {
+          label: item.command.title,
+          icon: item.command.icon,
+          color: item.command.color,
+          disabled: props.busy === true,
+          onSelect: () => emit('activate', item),
+        },
+  ),
+)
+</script>
+
+<template>
+  <div
+    v-if="items.length > 0"
+    class="flex items-center justify-end gap-1"
+    data-xk="row-commands"
+  >
+    <template v-if="items.length <= INLINE_MAX">
+      <template
+        v-for="item in items"
+        :key="item.command.key"
+      >
+        <UButton
+          v-if="item.kind === 'link'"
+          :to="item.href"
+          :target="item.command.newTab ? '_blank' : undefined"
+          :rel="item.command.newTab ? 'noopener noreferrer' : undefined"
+          :label="item.command.title"
+          :icon="item.command.icon"
+          :disabled="busy"
+          color="neutral"
+          variant="ghost"
+          size="xs"
+          :data-xk-command="item.command.key"
+          data-xk-command-kind="link"
+        />
+        <UButton
+          v-else
+          type="button"
+          :label="item.command.title"
+          :icon="item.command.icon"
+          :color="item.command.color"
+          :loading="running === commandId(item)"
+          :disabled="busy"
+          variant="ghost"
+          size="xs"
+          :data-xk-command="item.command.key"
+          data-xk-command-kind="action"
+          @click="emit('activate', item)"
+        />
+      </template>
+    </template>
+    <UDropdownMenu
+      v-else
+      :items="menu"
+      :content="{ align: 'end' }"
+    >
+      <UButton
+        icon="i-lucide-ellipsis"
+        color="neutral"
+        variant="ghost"
+        size="xs"
+        :loading="running !== undefined && items.some((item) => running === commandId(item))"
+        :aria-label="t('ui.table.actions')"
+        data-xk="row-commands-menu"
+      />
+    </UDropdownMenu>
+  </div>
+</template>

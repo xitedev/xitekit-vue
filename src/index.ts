@@ -83,7 +83,7 @@ export {
 export type { WidgetView } from './dashboard/model'
 export { loadTableWidget } from './dashboard/lazy'
 export type { LazyWidgetResult, LoadOptions } from './dashboard/lazy'
-export { cellView, formatDateValue, isIconToken } from './dashboard/cells'
+export { badgeColor, cellView, formatDateValue, isIconToken } from './dashboard/cells'
 export type { BadgeColor, CellItem, CellLabels, CellMedia, CellView } from './dashboard/cells'
 export { XITEKIT_HEADER, getJson, xitekitHeaders } from './http'
 export type { GetJsonOptions, JsonAnswer } from './http'
@@ -123,6 +123,17 @@ export type {
 } from './table/query'
 export { loadFilterOptions, readOptionsResponse } from './table/options'
 export type { OptionsResult } from './table/options'
+export {
+  buttonTarget,
+  isCommandKey,
+  readButtonResponse,
+  readCommand,
+  readConfirm,
+  rowCommands,
+  tableCommands,
+} from './table/commands'
+export type { CommandConfirm, RowCommand, TableCommand, TableCommands } from './table/commands'
+export { useTableCommands } from './table/useTableCommands'
 
 export { default as FormRenderer } from './form/FormRenderer.vue'
 export { default as XitekitAuthLinks } from './form/AuthLinks.vue'

@@ -1,0 +1,753 @@
+// @vitest-environment happy-dom
+import { useToast } from '@nuxt/ui/composables/useToast'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { XitekitPage, createXitekit, type SharedProps, type Table, type TableData, type Xitekit } from '../src/index.ts'
+import {
+  buttonTarget,
+  readButtonResponse,
+  readCommand,
+  readConfirm,
+  rowCommands,
+  tableCommands,
+  type TableCommand,
+} from '../src/table/commands.ts'
+import { fixture, fixtureDir } from './helpers/fixtures.ts'
+import { installInertiaServer, type StubAnswer, type StubRequest, type StubServer } from './helpers/inertia-server.ts'
+import { flush, mount, type Mounted } from './helpers/mount.ts'
+
+// Without the fixture's flash toast, so the toasts a test sees are the ones it caused.
+const app: SharedProps = { ...fixture<SharedProps>('shared-props/valid/full.json'), notify: [] }
+const fullTable = fixture<Table>('table/valid/full.json')
+
+let mounted: Mounted | undefined
+let server: StubServer | undefined
+
+afterEach(() => {
+  mounted?.unmount()
+  mounted = undefined
+  server?.restore()
+  server = undefined
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+  useToast().clear()
+})
+
+const ENDPOINT = '/_xk/table/admin.items'
+const ARCHIVE = `${ENDPOINT}/buttons/archive`
+
+/** Hostile `localHref` values: none may be rendered, followed or requested. */
+const HOSTILE_HREFS = [
+  '//evil.example/x',
+  '/\\evil.example',
+  'https://evil.example/x',
+  'javascript:alert(1)',
+  'data:text/html,x',
+  '/a\tb',
+  '/a\nb',
+  '/a b',
+  '/a/%2e%2e/logout',
+  '/a/%2F/b',
+  '/a/%5c/b',
+  '/a/%252e%252e/b',
+  '/./x',
+  '/x/../y',
+  '\\\\evil.example',
+  ' /x',
+  '',
+  42,
+  null,
+  { href: '/x' },
+]
+
+// ---------------------------------------------------------------------------
+// Pure readers
+
+describe('commands: reading the schema', () => {
+  it('reads the valid command fixtures; modal and bulk commands are not rendered', () => {
+    expect(readCommand(fixture('command/valid/global-link.json'), 'global')).toMatchObject({
+      key: 'create',
+      kind: 'link',
+      href: '/admin/items/create',
+      newTab: false,
+    })
+    expect(readCommand(fixture('command/valid/row-link.json'), 'row')).toMatchObject({ key: 'open', kind: 'link' })
+    expect(readCommand(fixture('command/valid/row-action.json'), 'row')).toMatchObject({
+      key: 'archive',
+      kind: 'action',
+      confirm: { title: 'Archive item?', message: 'It will be hidden from lists.', danger: true },
+    })
+    expect(readCommand(fixture('command/valid/row-modal.json'), 'row')).toBeUndefined()
+    expect(readCommand(fixture('command/valid/bulk.json'), 'row')).toBeUndefined()
+    expect(readCommand(fixture('command/valid/bulk.json'), 'global')).toBeUndefined()
+  })
+
+  it.each(fixtureDir('command/invalid'))('renders nothing unsafe for %s', (_path, command) => {
+    for (const scope of ['global', 'row'] as const) {
+      const read = readCommand(command, scope)
+      if (read?.href !== undefined) {
+        // Only a localHref ever comes out.
+        expect(read.href.startsWith('/') && !read.href.startsWith('//') && !read.href.includes('\\')).toBe(true)
+      }
+    }
+    expect(readCommand(fixture('command/invalid/href-javascript.json'), 'global')).toBeUndefined()
+  })
+
+  it('reads the command fixtures of every href rule as refused', () => {
+    for (const name of ['href-backslash-host', 'href-https-absolute', 'href-javascript', 'href-newline-in-path', 'href-protocol-relative', 'href-tab-in-path']) {
+      const command = fixture(`command/invalid/${name}.json`) as { scope: 'global' | 'row' }
+      expect(readCommand(command, command.scope), name).toBeUndefined()
+    }
+  })
+
+  it.each(HOSTILE_HREFS)('drops a link command whose href is %j', (href) => {
+    expect(readCommand({ key: 'open', scope: 'row', kind: 'link', title: 'Open', href }, 'row')).toBeUndefined()
+  })
+
+  it('drops commands with a bad key, scope, kind, title or target', () => {
+    const base = { key: 'archive', scope: 'row', kind: 'action', title: 'Archive' }
+    expect(readCommand(base, 'row')).toBeDefined()
+    for (const patch of [
+      { key: 'Archive' },
+      { key: '../x' },
+      { key: 'a/b' },
+      { key: 'a'.repeat(65) },
+      { key: 7 },
+      { scope: 'global' },
+      { scope: 'bulk' },
+      { kind: 'modal' },
+      { kind: 'script' },
+      { title: '' },
+      { title: '   ' },
+      { title: 'x'.repeat(4001) },
+      { title: 3 },
+    ]) {
+      expect(readCommand({ ...base, ...patch }, 'row'), JSON.stringify(patch)).toBeUndefined()
+    }
+    expect(readCommand({ key: 'open', scope: 'row', kind: 'link', title: 'Open', target: '_top' }, 'row')).toBeUndefined()
+    expect(readCommand({ key: 'open', scope: 'row', kind: 'link', title: 'Open', target: '_blank' }, 'row')?.newTab).toBe(true)
+  })
+
+  it('keeps icon tokens of the spec pattern only and maps colors', () => {
+    expect(readCommand({ key: 'a', scope: 'row', kind: 'action', title: 'A', icon: 'i-lucide-archive', color: 'danger' }, 'row')).toMatchObject({
+      icon: 'i-lucide-archive',
+      color: 'error',
+    })
+    const odd = readCommand({ key: 'a', scope: 'row', kind: 'action', title: 'A', icon: '"><img', color: 'red;x' }, 'row')
+    expect(odd?.icon).toBeUndefined()
+    expect(odd?.color).toBe('neutral')
+  })
+
+  it('reads confirm blocks; a broken one drops the command (never unconfirmed)', () => {
+    expect(readConfirm(undefined)).toBeUndefined()
+    expect(readConfirm('Sure?')).toEqual({ message: 'Sure?', danger: false })
+    expect(readConfirm('')).toEqual({ message: '', danger: false })
+    expect(readConfirm({ message: 'M', title: 'T', confirmLabel: 'Yes', cancelLabel: 'No', danger: true })).toEqual({
+      message: 'M',
+      title: 'T',
+      confirmLabel: 'Yes',
+      cancelLabel: 'No',
+      danger: true,
+    })
+    for (const broken of [{}, { title: 'T' }, { message: 3 }, { message: 'M', extra: 1 }, { message: 'M', danger: 'yes' }, { message: 'M', title: 5 }, 3, [], null, 'x'.repeat(4001)]) {
+      expect(readConfirm(broken), JSON.stringify(broken)).toBeNull()
+    }
+    expect(readCommand({ key: 'a', scope: 'row', kind: 'action', title: 'A', confirm: { title: 'no message' } }, 'row')).toBeUndefined()
+  })
+
+  it('reads the table: global links only, can=false hides, duplicates keep the first', () => {
+    const commands = tableCommands(fullTable)
+    expect(commands.global.map((command) => command.key)).toEqual(['create'])
+    // The modal "edit" is deferred (B03): not rendered.
+    expect(commands.row.map((command) => command.key)).toEqual(['archive'])
+
+    const table = {
+      can: { archive: false, create: true },
+      buttons: {
+        global: [
+          { key: 'create', scope: 'global', kind: 'link', title: 'Create', href: '/items/new' },
+          { key: 'import', scope: 'global', kind: 'action', title: 'Import' },
+          { key: 'nohref', scope: 'global', kind: 'link', title: 'No href' },
+          { key: 'create', scope: 'global', kind: 'link', title: 'Second', href: '/elsewhere' },
+        ],
+        row: [
+          { key: 'archive', scope: 'row', kind: 'action', title: 'Archive' },
+          { key: 'open', scope: 'row', kind: 'link', title: 'Open' },
+          { key: 'open', scope: 'row', kind: 'action', title: 'Duplicate' },
+        ],
+      },
+    } as unknown as Table
+    const read = tableCommands(table)
+    // A global action has no target in the spec: only links.
+    expect(read.global.map((command) => [command.key, command.href])).toEqual([['create', '/items/new']])
+    expect(read.row.map((command) => [command.key, command.kind])).toEqual([['open', 'link']])
+    expect(tableCommands({ buttons: 'x' } as unknown as Table)).toEqual({ global: [], row: [] })
+    expect(tableCommands({} as Table)).toEqual({ global: [], row: [] })
+  })
+})
+
+describe('commands: targets (D25) and rows', () => {
+  it('builds exactly endpoint + "/buttons/" + key', () => {
+    expect(buttonTarget(ENDPOINT, 'archive')).toBe(ARCHIVE)
+    expect(buttonTarget('/x', 'mark-read_2')).toBe('/x/buttons/mark-read_2')
+  })
+
+  it.each(['/', '//evil.example', '/\\evil', 'https://evil.example/x', '/a/', '/a/../b', '/a/%2e', '/a b', '/a?x=1', '', 3, `/${'a'.repeat(2100)}`])(
+    'refuses the endpoint %j',
+    (endpoint) => {
+      expect(buttonTarget(endpoint, 'archive')).toBeUndefined()
+    },
+  )
+
+  it.each(['Archive', '../x', 'a/b', 'a\\b', '.', '..', '', 'a'.repeat(65), 7, null])('refuses the command key %j', (key) => {
+    expect(buttonTarget(ENDPOINT, key)).toBeUndefined()
+  })
+
+  it('refuses a target that grows past the localHref length', () => {
+    const endpoint = `/${'a'.repeat(2040)}`
+    expect(buttonTarget(endpoint, 'archive')).toBeUndefined()
+  })
+
+  const archive = readCommand({ key: 'archive', scope: 'row', kind: 'action', title: 'Archive' }, 'row')!
+  const open = readCommand({ key: 'open', scope: 'row', kind: 'link', title: 'Open', href: '/items' }, 'row')!
+  const view = readCommand({ key: 'view', scope: 'row', kind: 'link', title: 'View' }, 'row')!
+  const all: TableCommand[] = [archive, open, view]
+
+  it('shows only the commands the row lists, in schema order', () => {
+    const row = { key: 12, cells: {}, buttons: ['view', 'archive', 'unknown', 'Bad/key'], links: { view: '/items/12' } }
+    expect(rowCommands(ENDPOINT, all, row)).toEqual([
+      { command: archive, kind: 'action', target: ARCHIVE, rowKey: 12 },
+      { command: view, kind: 'link', href: '/items/12' },
+    ])
+  })
+
+  it('shows nothing for a row without buttons or with a broken list', () => {
+    for (const buttons of [undefined, null, 'archive', { archive: true }]) {
+      expect(rowCommands(ENDPOINT, all, { key: 1, cells: {}, buttons })).toEqual([])
+    }
+    expect(rowCommands(ENDPOINT, all, { key: 1, cells: {}, buttons: [] })).toEqual([])
+  })
+
+  it.each(['a/b', 'a\\b', '.', '..', '', 2 ** 53, 1.5, -0.5, null, undefined, { id: 1 }, 'x'.repeat(192)])(
+    'gives a row with the key %j no command at all',
+    (key) => {
+      expect(rowCommands(ENDPOINT, all, { key, cells: {}, buttons: ['archive', 'open', 'view'], links: { view: '/items/1' } })).toEqual([])
+    },
+  )
+
+  it('keeps string keys as strings in the body', () => {
+    expect(rowCommands(ENDPOINT, [archive], { key: 'ord-7', cells: {}, buttons: ['archive'] })).toEqual([
+      { command: archive, kind: 'action', target: ARCHIVE, rowKey: 'ord-7' },
+    ])
+  })
+
+  it.each(HOSTILE_HREFS)('drops a row link %j instead of falling back to the command href', (href) => {
+    const row = { key: 3, cells: {}, buttons: ['open', 'view'], links: { open: href, view: href } }
+    expect(rowCommands(ENDPOINT, all, row)).toEqual([])
+  })
+
+  it('falls back to the command href when the row has no link of its own; no href at all drops it', () => {
+    const row = { key: 3, cells: {}, buttons: ['open', 'view'] }
+    expect(rowCommands(ENDPOINT, all, row)).toEqual([{ command: open, kind: 'link', href: '/items' }])
+  })
+
+  it('reads only own link keys (no prototype lookups)', () => {
+    const proto = readCommand({ key: 'constructor', scope: 'row', kind: 'link', title: 'Proto' }, 'row')!
+    expect(rowCommands(ENDPOINT, [proto], { key: 1, cells: {}, buttons: ['constructor'], links: {} })).toEqual([])
+  })
+
+  it('builds no action for a table whose endpoint is refused', () => {
+    expect(rowCommands('//evil.example', all, { key: 1, cells: {}, buttons: ['archive'] })).toEqual([])
+  })
+
+  it('reads a buttonResponse body and nothing else', () => {
+    expect(readButtonResponse({})).toEqual({ redirect: undefined, notify: [] })
+    expect(readButtonResponse({ redirect: '/items', notify: [{ id: 'a' }] })).toEqual({ redirect: '/items', notify: [{ id: 'a' }] })
+    for (const bad of [undefined, null, [], 'x', { ok: true }, { notify: 'x' }, { redirect: '/x', component: 'Xitekit' }]) {
+      expect(readButtonResponse(bad), JSON.stringify(bad)).toBeUndefined()
+    }
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Rendered table page
+
+/** A demo-like items table: a global "Create" link, a row modal "Edit", a row "Archive" action with a confirm, a row "Open" link. */
+function itemsTable(patch: Partial<Table> = {}): Table {
+  return {
+    $v: 1,
+    kind: 'table',
+    id: 'admin.items',
+    title: 'Items',
+    endpoint: ENDPOINT,
+    columns: [
+      { type: 'text', name: 'id', title: 'ID', format: 'id' },
+      { type: 'text', name: 'name', title: 'Name' },
+      { type: 'actions', name: 'actions' },
+    ],
+    buttons: {
+      global: [{ key: 'create', scope: 'global', kind: 'link', title: 'Create', href: '/admin/items/create' }],
+      row: [
+        { key: 'edit', scope: 'row', kind: 'modal', title: 'Edit', modal: { form: 'admin.items.edit-form' } },
+        { key: 'open', scope: 'row', kind: 'link', title: 'Open' },
+        { key: 'archive', scope: 'row', kind: 'action', title: 'Archive', confirm: 'Archive this item?' },
+      ],
+    },
+    ...patch,
+  } as unknown as Table
+}
+
+function itemsData(names: string[] = ['Alpha', 'Beta'], buttons: string[] = ['edit', 'open', 'archive']): TableData {
+  return {
+    rows: names.map((name, index) => ({
+      key: index + 1,
+      cells: { id: { v: index + 1 }, name: { v: name } },
+      buttons,
+      links: { open: `/admin/items/${index + 1}` },
+    })),
+    meta: { page: 1, perPage: 25, total: names.length, lastPage: 1, sort: '', search: { term: '', fields: {}, strict: false }, filters: {}, ignored: [] },
+  } as unknown as TableData
+}
+
+interface PageOptions {
+  url?: string
+  xitekit?: Xitekit
+  delay?: number
+  /** Answer to `POST {ARCHIVE}`. Default: 303 back to the page with a toast and new rows. */
+  archive?: (request: StubRequest) => StubAnswer
+}
+
+async function renderItems(schema: Table = itemsTable(), initial: TableData = itemsData(), options: PageOptions = {}): Promise<Mounted> {
+  const url = options.url ?? '/admin/items'
+  server = installInertiaServer({ delay: options.delay })
+  let next = initial
+  server.route('GET', url, (request) => ({
+    page: { component: 'Test', url: new URL(request.url, window.location.origin).pathname, props: { schema, xk: app, data: next } },
+  }))
+  server.route('GET', '/admin/items/1', () => ({ page: { component: 'Test', url: '/admin/items/1', props: { schema, xk: app, data: initial } } }))
+  server.route(
+    'POST',
+    ARCHIVE,
+    options.archive ??
+      (() => {
+        next = itemsData(['Beta'])
+        return { redirect: url }
+      }),
+  )
+  mounted = await mount(XitekitPage, { schema, xk: app, errors: {}, data: initial }, options.xitekit ?? createXitekit(), url)
+  await flush(5)
+  return mounted
+}
+
+function root(): HTMLElement {
+  return mounted!.root
+}
+
+function command(key: string, row = 0): HTMLElement | null {
+  return root().querySelectorAll('[data-xk="row-commands"]')[row]?.querySelector<HTMLElement>(`[data-xk-command="${key}"]`) ?? null
+}
+
+function posts(): StubRequest[] {
+  return (server?.sent ?? []).filter((request) => request.method.toUpperCase() === 'POST')
+}
+
+function okButton(): HTMLButtonElement | null {
+  return document.body.querySelector<HTMLButtonElement>('[data-xk="command-confirm-ok"]')
+}
+
+function cancelButton(): HTMLButtonElement | null {
+  return document.body.querySelector<HTMLButtonElement>('[data-xk="command-confirm-cancel"]')
+}
+
+function toastTitles(): string[] {
+  return useToast().toasts.value.map((toast) => String(toast.title))
+}
+
+describe('table page: global buttons and row commands', () => {
+  it('renders the demo-like page: Create in the toolbar, Open and Archive per row, no Edit (modal deferred)', async () => {
+    await renderItems()
+    expect(mounted!.errors).toEqual([])
+    const create = root().querySelector<HTMLAnchorElement>('[data-xk="table-toolbar"] a[data-xk-command="create"]')
+    expect(create?.getAttribute('href')).toBe('/admin/items/create')
+    expect(create?.textContent?.trim()).toBe('Create')
+    expect(root().querySelectorAll('[data-xk="row-commands"]')).toHaveLength(2)
+    expect(command('open')?.getAttribute('href')).toBe('/admin/items/1')
+    expect(command('open', 1)?.getAttribute('href')).toBe('/admin/items/2')
+    expect(command('archive')?.tagName).toBe('BUTTON')
+    expect(command('archive')?.textContent?.trim()).toBe('Archive')
+    expect(root().querySelector('[data-xk-command="edit"]')).toBeNull()
+    // The actions column header has an accessible name.
+    expect(root().querySelector('thead')?.textContent).toContain('Actions')
+    expect(server!.sent).toEqual([])
+  })
+
+  it('renders the spec full table fixture with its global and row commands', async () => {
+    const data = fixture<TableData>('table-data/valid/full.json')
+    server = installInertiaServer()
+    mounted = await mount(XitekitPage, { schema: fullTable, xk: app, errors: {}, data }, createXitekit(), '/admin/items')
+    await flush(5)
+    expect(root().querySelector('[data-xk="table-toolbar"] a[href="/admin/items/create"]')).not.toBeNull()
+    expect(root().querySelector('[data-xk-command="archive"]')).not.toBeNull()
+    expect(root().querySelector('[data-xk-command="edit"]')).toBeNull()
+  })
+
+  it('shows a row only the commands its buttons list', async () => {
+    const data = itemsData(['Alpha', 'Beta'])
+    ;(data.rows[1] as { buttons?: string[] }).buttons = ['open']
+    delete (data.rows[0] as { buttons?: string[] }).buttons
+    await renderItems(itemsTable(), data)
+    expect(command('archive', 0)).toBeNull()
+    // Row 0 has no buttons: its cell is empty (no group at all).
+    expect(root().querySelectorAll('[data-xk="row-commands"]')).toHaveLength(1)
+    expect(root().querySelector('[data-xk="row-commands"] [data-xk-command="open"]')?.getAttribute('href')).toBe('/admin/items/2')
+    expect(root().querySelector('[data-xk-command="archive"]')).toBeNull()
+  })
+
+  it('leaves the actions column out when no row command can be shown', async () => {
+    await renderItems(itemsTable({ buttons: { global: [], row: [{ key: 'edit', scope: 'row', kind: 'modal', title: 'Edit', modal: { form: 'f' } }] } } as never))
+    expect(root().querySelectorAll('thead th')).toHaveLength(2)
+    expect(root().querySelector('[data-xk="table-toolbar"]')).toBeNull()
+  })
+
+  it.each(HOSTILE_HREFS.filter((href) => typeof href === 'string'))('renders no link for the row link %j', async (href) => {
+    const data = itemsData(['Alpha'])
+    ;(data.rows[0] as { links: Record<string, unknown> }).links = { open: href }
+    await renderItems(itemsTable(), data)
+    expect(command('open')).toBeNull()
+    for (const anchor of root().querySelectorAll('[data-xk="table-view"] a[href]')) {
+      const value = anchor.getAttribute('href')!
+      expect(value.startsWith('/') && !value.startsWith('//') && !value.includes('\\')).toBe(true)
+    }
+  })
+
+  it('renders no action for a table whose endpoint is refused, and sends nothing', async () => {
+    await renderItems(itemsTable({ endpoint: '//evil.example/x' } as never))
+    expect(root().querySelector('[data-xk-command="archive"]')).toBeNull()
+    expect(command('open')).not.toBeNull()
+    expect(server!.sent).toEqual([])
+  })
+
+  it('navigates a row link with an Inertia visit', async () => {
+    await renderItems()
+    command('open')!.click()
+    await flush(10)
+    const visit = server!.sent.find((request) => request.url.endsWith('/admin/items/1'))
+    expect(visit?.method.toUpperCase()).toBe('GET')
+    expect(visit?.headers['x-inertia']).toBe('true')
+  })
+
+  it('opens a _blank link as a plain anchor with noopener noreferrer', async () => {
+    const table = itemsTable()
+    ;(table.buttons!.row![1] as { target?: string }).target = '_blank'
+    ;(table.buttons!.global![0] as { target?: string }).target = '_blank'
+    await renderItems(table)
+    for (const anchor of [command('open'), root().querySelector('[data-xk="table-toolbar"] a')]) {
+      expect(anchor?.getAttribute('target')).toBe('_blank')
+      expect(anchor?.getAttribute('rel')).toBe('noopener noreferrer')
+    }
+  })
+
+  it('confirms first; cancel sends nothing', async () => {
+    await renderItems()
+    command('archive')!.click()
+    await flush(5)
+    expect(document.body.textContent).toContain('Archive this item?')
+    expect(document.body.textContent).toContain('Are you sure?')
+    expect(posts()).toEqual([])
+    cancelButton()!.click()
+    await flush(5)
+    expect(okButton()).toBeNull()
+    expect(posts()).toEqual([])
+    // Escape closes it the same way.
+    command('archive')!.click()
+    await flush(5)
+    document.body.querySelector('[role="dialog"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flush(5)
+    expect(posts()).toEqual([])
+  })
+
+  it('confirm sends POST {endpoint}/buttons/{key} {rowKey} as an Inertia visit; the 303 answer reloads rows and toasts', async () => {
+    const schema = itemsTable()
+    let next = itemsData(['Beta'])
+    await renderItems(schema, itemsData(), {
+      archive: () => ({ redirect: '/admin/items' }),
+    })
+    server!.route('GET', '/admin/items', () => ({
+      page: {
+        component: 'Test',
+        url: '/admin/items',
+        props: { schema, xk: { ...app, notify: [{ id: 'archived-1', type: 'success', message: 'Archived.' }] }, data: next },
+      },
+    }))
+    command('archive', 1)!.click()
+    await flush(5)
+    okButton()!.click()
+    await flush(15)
+    expect(posts()).toHaveLength(1)
+    const post = posts()[0]!
+    expect(post.url.replace(window.location.origin, '')).toBe(ARCHIVE)
+    expect(post.body).toEqual({ rowKey: 2 })
+    expect(post.headers['x-inertia']).toBe('true')
+    expect(post.headers['x-xitekit']).toBeUndefined()
+    expect(root().querySelectorAll('tbody tr[data-slot="tr"]')).toHaveLength(1)
+    expect(toastTitles()).toContain('Archived.')
+    next = itemsData(['Gamma'])
+    expect(root().querySelector('[data-xk="table-page"]')?.getAttribute('data-xk-state')).toBe('ready')
+  })
+
+  it('sends an action without confirm at once; a string key stays a string', async () => {
+    const table = itemsTable()
+    delete (table.buttons!.row![2] as { confirm?: unknown }).confirm
+    const data = itemsData(['Alpha'])
+    ;(data.rows[0] as { key: unknown }).key = 'ord-7'
+    await renderItems(table, data)
+    command('archive')!.click()
+    await flush(15)
+    expect(okButton()).toBeNull()
+    expect(posts().map((request) => request.body)).toEqual([{ rowKey: 'ord-7' }])
+  })
+
+  it('renders confirm texts as escaped text', async () => {
+    const table = itemsTable()
+    ;(table.buttons!.row![2] as { confirm?: unknown }).confirm = {
+      title: '<img src=x onerror=alert(1)>',
+      message: '<b>bold</b>',
+      confirmLabel: '<i>go</i>',
+      cancelLabel: 'Keep',
+      danger: true,
+    }
+    ;(table.buttons!.row![2] as { title: string }).title = '<script>x</script>'
+    await renderItems(table)
+    expect(command('archive')?.textContent?.trim()).toBe('<script>x</script>')
+    command('archive')!.click()
+    await flush(5)
+    const dialog = document.body.querySelector('[role="dialog"]')!
+    expect(dialog.textContent).toContain('<img src=x onerror=alert(1)>')
+    expect(dialog.textContent).toContain('<b>bold</b>')
+    expect(dialog.querySelector('img, b, i, script')).toBeNull()
+    expect(okButton()?.textContent?.trim()).toBe('<i>go</i>')
+    expect(cancelButton()?.textContent?.trim()).toBe('Keep')
+    // The dialog is labelled by its title.
+    const labelledBy = dialog.getAttribute('aria-labelledby')
+    expect(labelledBy && document.getElementById(labelledBy)?.textContent).toContain('<img src=x onerror=alert(1)>')
+  })
+
+  it('disables every command while an action is on its way: a double click sends once', async () => {
+    const table = itemsTable()
+    delete (table.buttons!.row![2] as { confirm?: unknown }).confirm
+    await renderItems(table, itemsData(), { delay: 60 })
+    const button = command('archive') as HTMLButtonElement
+    button.click()
+    button.click()
+    await flush(1)
+    ;(command('archive', 1) as HTMLButtonElement).click()
+    await flush(1)
+    expect(posts()).toHaveLength(1)
+    expect((command('archive') as HTMLButtonElement).disabled).toBe(true)
+    expect((command('archive', 1) as HTMLButtonElement).disabled).toBe(true)
+    expect(command('open')?.getAttribute('aria-disabled')).toBe('true')
+    expect(command('open')?.getAttribute('href')).toBeNull()
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    await flush(10)
+    expect(posts()).toHaveLength(1)
+    expect((command('archive') as HTMLButtonElement | null)?.disabled ?? false).toBe(false)
+  })
+
+  it.each([
+    [403, 'You do not have access'],
+    [404, 'Not found'],
+    [409, 'Someone else changed this record. Reload to see the latest version.'],
+    [500, 'Something went wrong'],
+    [503, 'Something went wrong'],
+    [400, 'Something went wrong'],
+  ])('a plain %i shows an error toast and keeps the table usable', async (status, title) => {
+    const table = itemsTable()
+    delete (table.buttons!.row![2] as { confirm?: unknown }).confirm
+    await renderItems(table, itemsData(), { archive: () => ({ status, body: { message: 'x' } }) })
+    command('archive')!.click()
+    await flush(15)
+    expect(toastTitles()).toEqual([title])
+    expect(root().querySelector('[data-xk="table-page"]')?.getAttribute('data-xk-state')).toBe('ready')
+    expect(root().querySelectorAll('tbody tr[data-slot="tr"]')).toHaveLength(2)
+    // Usable again: the command can be sent once more.
+    expect((command('archive') as HTMLButtonElement).disabled).toBe(false)
+    command('archive')!.click()
+    await flush(15)
+    expect(posts()).toHaveLength(2)
+  })
+
+  it('an Inertia error page (403) is not rendered: the table stays and a toast says why', async () => {
+    const table = itemsTable()
+    delete (table.buttons!.row![2] as { confirm?: unknown }).confirm
+    await renderItems(table, itemsData(), {
+      archive: () => ({ page: { component: 'XitekitError', url: '/admin/items', props: { status: 403, xk: app } }, status: 403 }),
+    })
+    command('archive')!.click()
+    await flush(15)
+    expect(toastTitles()).toEqual(['You do not have access'])
+    expect(root().querySelector('[data-xk="table-page"]')).not.toBeNull()
+  })
+
+  it('a plain 422 shows its messages as escaped text', async () => {
+    const table = itemsTable()
+    delete (table.buttons!.row![2] as { confirm?: unknown }).confirm
+    await renderItems(table, itemsData(), { archive: () => ({ status: 422, body: { message: 'Invalid', errors: { rowKey: ['<b>Gone</b>'] } } }) })
+    command('archive')!.click()
+    await flush(15)
+    expect(useToast().toasts.value.map((toast) => [toast.title, toast.description, toast.color])).toEqual([['Something went wrong', '<b>Gone</b>', 'error']])
+  })
+
+  it('a 303 back with props.errors shows them in a toast', async () => {
+    const schema = itemsTable()
+    delete (schema.buttons!.row![2] as { confirm?: unknown }).confirm
+    await renderItems(schema, itemsData(), { archive: () => ({ redirect: '/admin/items?failed=1' }) })
+    server!.route('GET', '/admin/items', (request) => ({
+      page: {
+        component: 'Test',
+        url: '/admin/items',
+        props: { schema, xk: app, data: itemsData(), errors: request.url.includes('failed=1') ? { rowKey: 'That item cannot be archived.' } : {} },
+      },
+    }))
+    command('archive')!.click()
+    await flush(15)
+    expect(useToast().toasts.value.map((toast) => toast.description)).toEqual(['That item cannot be archived.'])
+  })
+
+  it('a network error shows an error toast and re-enables the command', async () => {
+    const table = itemsTable()
+    delete (table.buttons!.row![2] as { confirm?: unknown }).confirm
+    await renderItems(table, itemsData(), { archive: () => ({ networkError: true }) })
+    command('archive')!.click()
+    await flush(15)
+    expect(toastTitles()).toEqual(['Something went wrong'])
+    expect((command('archive') as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it.each([401, 419])('a %i shows an error and calls onSessionExpired', async (status) => {
+    const onSessionExpired = vi.fn()
+    const table = itemsTable()
+    delete (table.buttons!.row![2] as { confirm?: unknown }).confirm
+    await renderItems(table, itemsData(), { xitekit: createXitekit({ onSessionExpired }), archive: () => ({ status, body: {} }) })
+    command('archive')!.click()
+    await flush(15)
+    expect(onSessionExpired).toHaveBeenCalledWith(status)
+    expect(toastTitles()).toEqual(['Something went wrong'])
+  })
+
+  describe('a plain-JSON answer to the visit (tolerated fallback)', () => {
+    async function answer(body: unknown, status = 200): Promise<void> {
+      const table = itemsTable()
+      delete (table.buttons!.row![2] as { confirm?: unknown }).confirm
+      await renderItems(table, itemsData(), { archive: () => ({ status, body }) })
+      server!.route('GET', '/admin/items/done', () => ({ page: { component: 'Test', url: '/admin/items/done', props: { schema: table, xk: app, data: itemsData(['Done']) } } }))
+      command('archive')!.click()
+      await flush(20)
+    }
+
+    function gets(): string[] {
+      return server!.sent.filter((request) => request.method.toUpperCase() === 'GET').map((request) => request.url.replace(window.location.origin, ''))
+    }
+
+    it('follows a localHref redirect and shows the toasts', async () => {
+      await answer({ redirect: '/admin/items/done', notify: [{ id: 'j1', type: 'info', message: 'Archived (JSON).' }] })
+      expect(gets()).toEqual(['/admin/items/done'])
+      expect(toastTitles()).toEqual(['Archived (JSON).'])
+    })
+
+    it.each(HOSTILE_HREFS.filter((href) => typeof href === 'string' && href !== ''))('never follows the redirect %j: reloads the page instead', async (redirect) => {
+      await answer({ redirect })
+      expect(gets()).toEqual(['/admin/items'])
+    })
+
+    it('reloads after an empty 204', async () => {
+      await answer('', 204)
+      expect(gets()).toEqual(['/admin/items'])
+      expect(toastTitles()).toEqual([])
+    })
+
+    it.each([{ ok: true }, '<html>login</html>', { redirect: '/x', component: 'Xitekit' }])('treats any other 2xx body (%j) as an error', async (body) => {
+      await answer(body)
+      expect(gets()).toEqual([])
+      expect(toastTitles()).toEqual(['Something went wrong'])
+    })
+
+    it('drops malformed toasts', async () => {
+      await answer({ notify: [{ id: 'ok', type: 'success', message: 'Fine.' }, { id: 'bad', type: 'shout', message: 'No.' }, { message: 'no id' }, 'x'] })
+      expect(toastTitles()).toEqual(['Fine.'])
+    })
+  })
+
+  it('puts more than three row commands behind a labelled dropdown', async () => {
+    const table = itemsTable()
+    const row = table.buttons!.row!
+    row.push(
+      { key: 'copy', scope: 'row', kind: 'link', title: 'Copy', href: '/admin/items/copy' } as never,
+      { key: 'print', scope: 'row', kind: 'link', title: 'Print', href: '/admin/items/print' } as never,
+      { key: 'publish', scope: 'row', kind: 'action', title: 'Publish' } as never,
+    )
+    await renderItems(table, itemsData(['Alpha'], ['open', 'archive', 'copy', 'print', 'publish']))
+    expect(root().querySelector('[data-xk-command]:not([data-xk-command="create"])')).toBeNull()
+    const trigger = root().querySelector<HTMLButtonElement>('[data-xk="row-commands-menu"]')!
+    expect(trigger.getAttribute('aria-label')).toBe('Actions')
+    // Keyboard opens the menu (reka-ui opens on Enter, Space or ArrowDown).
+    trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    await flush(10)
+    const items = [...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+    expect(items.map((item) => item.textContent?.trim())).toEqual(['Open', 'Archive', 'Copy', 'Print', 'Publish'])
+    expect(document.body.querySelector('[role="menu"] a[href="/admin/items/1"]')).not.toBeNull()
+    items[1]!.click()
+    await flush(10)
+    expect(document.body.textContent).toContain('Archive this item?')
+    expect(posts()).toEqual([])
+    okButton()!.click()
+    await flush(15)
+    expect(posts().map((request) => request.body)).toEqual([{ rowKey: 1 }])
+  })
+
+  it('gives every command button and link an accessible name', async () => {
+    await renderItems()
+    for (const element of root().querySelectorAll<HTMLElement>('[data-xk-command], [data-xk="row-commands-menu"]')) {
+      const name = element.getAttribute('aria-label') ?? element.textContent?.trim() ?? ''
+      expect(name.length).toBeGreaterThan(0)
+    }
+  })
+})
+
+describe('lazy table widget: row commands and global buttons', () => {
+  const dashboard = {
+    $v: 1,
+    kind: 'dashboard',
+    id: 'admin.home',
+    title: 'Home',
+    widgets: [{ id: 'items', type: 'table', title: 'Items', url: '/_xk/dashboard/admin.home/widgets/items' }],
+  }
+
+  it('shows the toolbar and row commands, posts an action and reloads its rows', async () => {
+    const table = itemsTable({ id: 'admin.home.items' } as never)
+    delete (table.buttons!.row![2] as { confirm?: unknown }).confirm
+    let names = ['Alpha', 'Beta']
+    const calls: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        calls.push(String(input))
+        return new Response(JSON.stringify({ table, data: itemsData(names) }), { status: 200 })
+      }),
+    )
+    server = installInertiaServer()
+    server.route('POST', ARCHIVE, () => {
+      names = ['Beta']
+      return { redirect: '/admin' }
+    })
+    server.route('GET', '/admin', () => ({ page: { component: 'Test', url: '/admin', props: { schema: dashboard, xk: app } } }))
+    mounted = await mount(XitekitPage, { schema: dashboard, xk: app, errors: {} }, createXitekit(), '/admin')
+    await flush(15)
+    const widget = root().querySelector('[data-xk="table-widget"]')!
+    expect(widget.getAttribute('data-xk-state')).toBe('ready')
+    expect(widget.querySelector('[data-xk="table-toolbar"] a[href="/admin/items/create"]')).not.toBeNull()
+    widget.querySelector<HTMLButtonElement>('[data-xk-command="archive"]')!.click()
+    await flush(20)
+    expect(posts().map((request) => [request.url.replace(window.location.origin, ''), request.body])).toEqual([[ARCHIVE, { rowKey: 1 }]])
+    expect(calls).toEqual(['/_xk/dashboard/admin.home/widgets/items', '/_xk/dashboard/admin.home/widgets/items'])
+    expect(root().querySelectorAll('[data-xk="table-widget"] tbody tr[data-slot="tr"]')).toHaveLength(1)
+  })
+})
