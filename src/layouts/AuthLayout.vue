@@ -10,11 +10,12 @@ import Controls from './parts/Controls.vue'
 /**
  * Sign-in, sign-up, password reset and 2FA pages: the form on one side and,
  * from `lg` up, a brand panel on the other (`createXitekit({ auth })`:
- * logo, tagline, description, image, or a component of your own), painted
- * with the theme's `--xk-primary-gradient` (solid primary without one) and
- * a faint dot pattern. On small screens the brand sits above the form. The
- * form rises in once on load (Tailwind transitions; none under
- * `prefers-reduced-motion`).
+ * light logo, tagline, description, image, or a component of your own),
+ * painted with the theme's `--xk-primary-gradient` (solid primary without
+ * one) and a faint dot pattern. The brand (with `auth.logo`) stays above the
+ * form at every width; an optional `seamMark` badge sits on the seam
+ * between the halves (above the form on small screens). The form and the
+ * badge rise in once on load (CSS only; none under `prefers-reduced-motion`).
  */
 defineProps<{
   chrome?: PageChrome
@@ -26,7 +27,12 @@ const { options } = useXitekit()
 const brand = computed(() => shared.value?.layout?.brand)
 const auth = computed(() => options.auth ?? {})
 const panel = computed(() => auth.value.panel !== false)
-const logo = computed(() => safeHref(auth.value.logo) ?? safeHref(brand.value?.logo))
+const formBrand = computed(() => {
+  const logo = safeHref(auth.value.logo)
+  return brand.value && logo ? { ...brand.value, logo } : brand.value
+})
+const panelLogo = computed(() => safeHref(auth.value.panelLogo))
+const seamMark = computed(() => safeHref(auth.value.seamMark))
 const image = computed(() => safeHref(auth.value.image))
 const year = new Date().getFullYear()
 </script>
@@ -36,12 +42,13 @@ const year = new Date().getFullYear()
     :class="['min-h-svh bg-default', panel ? 'lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]' : '']"
     data-xk-layout="auth"
   >
-    <div class="flex min-h-svh flex-col">
+    <div class="relative flex min-h-svh flex-col">
       <div class="flex items-center justify-between gap-4 p-4 sm:px-6">
-        <div :class="['min-w-0', panel ? 'lg:invisible' : '']">
+        <div class="min-w-0">
           <Brand
-            v-if="brand"
-            :brand="brand"
+            v-if="formBrand"
+            :brand="formBrand"
+            large
           />
         </div>
         <!-- The auth layout has no app navigation: locale switcher and
@@ -58,9 +65,37 @@ const year = new Date().getFullYear()
           class="w-full max-w-sm space-y-6 transition duration-500 ease-out starting:translate-y-3 starting:opacity-0 motion-reduce:transition-none"
           data-xk="auth-content"
         >
+          <div
+            v-if="seamMark"
+            :class="['flex', panel ? 'lg:hidden' : '']"
+          >
+            <span class="flex size-14 items-center justify-center rounded-2xl bg-default shadow-lg ring-1 ring-default">
+              <img
+                :src="seamMark"
+                alt=""
+                class="size-8"
+                data-xk="auth-mark"
+              >
+            </span>
+          </div>
           <slot />
         </div>
       </UMain>
+      <div
+        v-if="seamMark && panel"
+        class="absolute top-1/2 right-0 z-20 hidden translate-x-1/2 -translate-y-1/2 lg:block"
+        data-xk="auth-seam"
+      >
+        <span
+          class="flex size-24 items-center justify-center rounded-[1.75rem] bg-default shadow-[0_20px_50px_-12px_rgb(0_0_0/0.45),0_0_60px_-10px_var(--ui-primary)] ring-1 ring-default transition duration-700 ease-out starting:scale-75 starting:opacity-0 motion-reduce:transition-none"
+        >
+          <img
+            :src="seamMark"
+            alt=""
+            class="size-14"
+          >
+        </span>
+      </div>
     </div>
     <aside
       v-if="panel"
@@ -81,7 +116,7 @@ const year = new Date().getFullYear()
         class="pointer-events-none absolute -top-32 -right-24 size-[28rem] rounded-full bg-white/15 blur-3xl"
         aria-hidden="true"
       />
-      <div class="relative flex flex-1 flex-col justify-between gap-10 p-10 xl:p-14">
+      <div :class="['relative flex flex-1 flex-col justify-between gap-10 p-10 xl:p-14', seamMark ? 'lg:pl-20 xl:pl-24' : '']">
         <component
           :is="auth.aside"
           v-if="auth.aside"
@@ -90,8 +125,8 @@ const year = new Date().getFullYear()
         <template v-else>
           <div class="flex items-center gap-3 text-lg font-semibold">
             <img
-              v-if="logo"
-              :src="logo"
+              v-if="panelLogo"
+              :src="panelLogo"
               alt=""
               class="h-9 w-auto max-w-40"
             >

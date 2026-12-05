@@ -309,14 +309,27 @@ describe('auth brand panel and theme toggle', () => {
     document.documentElement.classList.remove('dark', 'light')
   })
 
-  it('shows the tagline, description and a safe logo from createXitekit({ auth })', async () => {
-    const page = await renderWith({ auth: { tagline: 'Every price, one place.', description: 'Sign in to go on.', logo: '/logo.svg', image: 'javascript:alert(1)' } })
+  it('shows the tagline, description and a safe panel logo from createXitekit({ auth })', async () => {
+    const page = await renderWith({ auth: { tagline: 'Every price, one place.', description: 'Sign in to go on.', panelLogo: '/logo.svg', image: 'javascript:alert(1)' } })
     const panel = page.root.querySelector('[data-xk="auth-panel"]')!
     expect(panel).not.toBeNull()
     expect(panel.querySelector('[data-xk="auth-tagline"]')?.textContent?.trim()).toBe('Every price, one place.')
     expect(panel.textContent).toContain('Sign in to go on.')
     const images = [...panel.querySelectorAll('img')].map((img) => img.getAttribute('src'))
     expect(images).toEqual(['/logo.svg'])
+  })
+
+  it('shows auth.logo with the brand above the form, and the seam mark on the seam and above the form', async () => {
+    const page = await renderWith({ auth: { logo: '/mark.svg', seamMark: '/facet.svg' } })
+    const brand = page.root.querySelector('[data-xk-layout="auth"] [data-xk="brand"]')!
+    expect(brand.querySelector('img')?.getAttribute('src')).toBe('/mark.svg')
+    expect(brand.closest('[data-xk="auth-panel"]')).toBeNull()
+    expect(page.root.querySelector('[data-xk="auth-seam"] img')?.getAttribute('src')).toBe('/facet.svg')
+    expect(page.root.querySelector('[data-xk="auth-content"] [data-xk="auth-mark"]')?.getAttribute('src')).toBe('/facet.svg')
+    page.unmount()
+    const unsafe = await renderWith({ auth: { seamMark: 'javascript:alert(1)' } })
+    expect(unsafe.root.querySelector('[data-xk="auth-seam"]')).toBeNull()
+    expect(unsafe.root.querySelector('[data-xk="auth-mark"]')).toBeNull()
   })
 
   it('renders a component of your own in the panel, and no panel with panel: false', async () => {
@@ -352,6 +365,7 @@ describe('auth brand panel and theme toggle', () => {
     await flush()
     expect(toggle.getAttribute('aria-checked')).toBe('true')
     expect(toggle.getAttribute('data-state')).toBe('dark')
+    expect([...toggle.querySelectorAll('svg[data-xk-icon]')].at(-1)?.getAttribute('data-xk-icon')).toBe('moon')
     expect(window.localStorage.getItem('vueuse-color-scheme')).toBe('dark')
     expect(document.documentElement.classList.contains('dark')).toBe(true)
     toggle.click()

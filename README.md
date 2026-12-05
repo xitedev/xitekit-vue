@@ -154,7 +154,9 @@ Sign-in, sign-up, password reset and two-factor pages use a split layout: the fo
 ```ts
 createXitekit({
   auth: {
-    logo: '/logo-white.svg', // else layout.brand.logo; shown on the gradient, so use a light variant
+    logo: '/logo.svg',            // beside the brand title above the form, at every width; else layout.brand.logo
+    panelLogo: '/logo-white.svg', // light variant on the gradient panel; without it the panel shows the title only
+    seamMark: '/mark.svg',        // brand mark in a badge on the seam between the halves (above the form on phones)
     tagline: 'Every price, one place.',
     description: 'One line under the tagline.',
     image: '/auth-preview.png', // optional picture under the text
@@ -164,7 +166,7 @@ createXitekit({
 })
 ```
 
-`logo` and `image` go through the same URL check as links (a `javascript:` or `data:` URL is dropped). `tagline` and `description` are plain strings, not translated. The form rises in once on load; the theme toggle in the app header and on auth pages is a switch (`role="switch"`, checked = dark) with a sliding knob. Both use CSS transitions only and stay still under `prefers-reduced-motion`. The toggle stores the choice like Nuxt UI's colour mode (`localStorage['vueuse-color-scheme']` and the `dark` class on `<html>`), and follows changes made by the host's own Nuxt UI controls or another tab.
+`logo`, `panelLogo`, `seamMark` and `image` go through the same URL check as links (a `javascript:` or `data:` URL is dropped). `tagline` and `description` are plain strings, not translated. The form rises in once on load; the theme toggle in the app header and on auth pages is a switch (`role="switch"`, checked = dark) with a sliding knob. Both use CSS transitions only and stay still under `prefers-reduced-motion`. The toggle stores the choice like Nuxt UI's colour mode (`localStorage['vueuse-color-scheme']` and the `dark` class on `<html>`), and follows changes made by the host's own Nuxt UI controls or another tab.
 
 What the server sends:
 

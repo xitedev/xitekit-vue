@@ -2,7 +2,16 @@
 
 ## [Unreleased]
 
-### Theme switch icons inline (XIT-142 follow-up)
+### Auth logo, seam mark and theme switch icons (XIT-142 follow-up)
+
+#### Added
+
+- `auth.seamMark`: a brand mark in a raised badge on the seam between the form and the panel, centred vertically (from `lg` up), with a short entrance; above the form on small screens.
+- `auth.panelLogo`: a light logo variant for the gradient panel.
+
+#### Changed
+
+- **Changed meaning:** `auth.logo` is now the logo beside the brand title above the form, shown at every width (the brand used to be hidden there from `lg` up). The panel takes `panelLogo`.
 
 #### Fixed
 
