@@ -6,7 +6,7 @@
 
 #### Added
 
-- An `async_select` filter whose options answer says `hasMore` with a `cursor` offers "Load more" (`ui.form.load_more`) at the bottom of its menu: the next page (`cursor=`) is appended, duplicates skipped. A new search starts again from the first page.
+- An `async_select` filter whose options answer says `hasMore` with a `cursor` offers "Load more" (`ui.form.load_more`) at the bottom of its menu: the next page (`cursor=`) is appended, duplicates skipped. A new search drops the cursor at once and starts again from the first page; a failed next page keeps the loaded options and shows its error above "Load more", which stays (busy while loading). The `async_select` form field pages the same way now.
 
 ### Command description, size and class; inline text (VUE-5, XIT-128)
 
