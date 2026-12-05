@@ -286,8 +286,10 @@ router.get(target, {}, { only: ['data'], preserveState: true, preserveScroll: tr
   `0`. Clearing a sort goes back to the default sort.
 - **State.** The controls show `data.meta` (the state the server applied
   after it cleaned the query), never the client's guess; a new `data` prop
-  (the partial reload's answer, back/forward, a full reload) replaces it and
-  clears earlier failures. `meta.ignored` is not shown yet.
+  (the partial reload's answer, back/forward, a full reload) clears earlier
+  failures and replaces the search draft and the filters whose value it
+  changes. Other filter inputs keep text typed but not applied (see rapid
+  changes below). `meta.ignored` is not shown yet.
 - **Rapid changes.** While a visit (or a lazy widget reload) is on its
   way, its query is the base of the next change: Inertia cancels the
   earlier visit when the next one starts (a widget aborts its fetch), so

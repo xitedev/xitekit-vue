@@ -24,7 +24,8 @@ import TableFilters from './TableFilters.vue'
  * off) and never requests anything itself: every change is emitted as the
  * next `TableQuery`, and the owner turns it into a request (an Inertia visit
  * for a page, a plain-JSON load for a lazy widget). New `query` props (the
- * effective state of the next answer) replace whatever was typed.
+ * effective state of the next answer) replace the search draft and the
+ * filters whose value changes; other filter inputs keep their typed text.
  *
  * Rapid changes: `query` is the owner's base, the query it sent last while
  * that request is on its way (`pending`), else the server's state. Every
