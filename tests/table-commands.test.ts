@@ -1280,18 +1280,21 @@ describe('one action at a time across tables', () => {
     return widget(index).querySelectorAll('[data-xk="row-commands"]')[row]!.querySelector<HTMLButtonElement>('[data-xk-command="archive"]')!
   }
 
-  async function renderDashboard(): Promise<string[]> {
+  async function renderDashboard(): Promise<{ calls: string[]; release: () => void }> {
     // Both widgets use the same endpoint, command keys and row keys: only the owner shows the spinner.
     const table = itemsTable()
     delete (table.buttons!.row![2] as { confirm?: unknown }).confirm
     const calls: string[] = []
+    // The action answers only when the test releases it, so a slow runner cannot end the lock early.
+    let release: () => void = () => {}
+    const answered = new Promise<void>((resolve) => (release = resolve))
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: string, init: RequestInit = {}) => {
         if (init.method === 'POST') {
-          // Widget actions are plain JSON (D40); a slow one holds the lock.
+          // Widget actions are plain JSON (D40); a pending one holds the lock.
           calls.push(`POST ${String(input)}`)
-          await new Promise((resolve) => setTimeout(resolve, 60))
+          await answered
           return new Response(null, { status: 204 })
         }
         calls.push(String(input))
@@ -1302,11 +1305,11 @@ describe('one action at a time across tables', () => {
     server.route('GET', '/admin', () => ({ page: { component: 'Test', url: '/admin', props: { schema: dashboard, xk: app } } }))
     mounted = await mount(XitekitPage, { schema: dashboard, xk: app, errors: {} }, createXitekit(), '/admin')
     await flush(15)
-    return calls
+    return { calls, release }
   }
 
   it('an action in one widget disables the commands of the other; a click there sends nothing and cancels nothing', async () => {
-    const calls = await renderDashboard()
+    const { calls, release } = await renderDashboard()
     expect(widget(0).getAttribute('data-xk-state')).toBe('ready')
     expect(widget(1).getAttribute('data-xk-state')).toBe('ready')
     archiveIn(0).click()
@@ -1321,6 +1324,7 @@ describe('one action at a time across tables', () => {
     archiveIn(1).click()
     await flush(1)
     expect(calls.filter((call) => call.startsWith('POST'))).toHaveLength(1)
+    release()
     await new Promise((resolve) => setTimeout(resolve, 250))
     await flush(15)
     // The first action ran to its end: its widget heard the answer and reloaded.
