@@ -8,20 +8,24 @@ Related repositories: [xitekit-spec](https://github.com/xitedev/xitekit-spec), [
 
 | Pin | Value |
 | --- | --- |
-| This repo `main` | `603ebf198078f83edad08ca32aa5628ba402cd74` — `[XIT-075]` |
-| Pinned spec | `0.3.0-alpha.1` at `2e3f09eeb1d0d494ef2ff3e7d6f77cbb9a05afd4` (`spec.lock`) |
-| xitekit-rs `main` | `5a54c0b9020c01c6d2342875bc6452b1b084abfd` — `[XIT-076]` |
+| This repo `main` | `4733d98` — `[XIT-093]` (#17) |
+| Pinned spec | `0.5.0-alpha.2` at `11b4324abf7e911f11029902e3265580a1a8decd` (`spec.lock`, D35–D59) |
+| xitekit-rs `main` | `53882b2` — `[XIT-098]` (#13) |
 
-Already on `main`: the `form`, `table` and `dashboard` kinds against D16–D34; field types `text`, `textarea`, `boolean`, `checkbox`, `radio`, `select`; table search, sort, filters (including `async_select` options) and pagination; global `link` commands and row `link` / `action` commands; `meta.ignored` notice; auth layouts and rate-limited submits (D26–D27) with no `Retry-After` countdown yet.
+Done: flaky table test (XIT-080), VUE-2 (XIT-081), VUE-3 (XIT-082), VUE-4 E2E (XIT-083), the
+phone field (XIT-085), VUE-1, the repin onto D35–D53 (XIT-087), the repin onto 0.5.0-alpha.0
+with detail pages and typed and lazy stats (XIT-094, D54–D57), and from VUE-5: translatable and
+dependent fields (XIT-090), the notifications inbox and modal commands with the repin onto
+0.5.0-alpha.2 (XIT-093, D58–D59). See `CHANGELOG.md`.
 
-**In flight on the spec:** XIT-077 (`xit-077-spec-d35`) is writing D35+. Do not implement those questions as if they were already on the pinned spec. Do not edit the spec repository from this work.
-
-Re-read `origin/main` and the pinned `vendor/xitekit-spec` (or a local spec checkout at the pin, then the merged D35+ commit once it exists) before starting.
+Next: `tags` / `text_list` fields (XIT-110) once spec Q18 (XIT-099, D60) merges. The rest of
+VUE-5 and the README "Not built in yet" list stay open. Re-read `origin/main` and the pinned
+`vendor/xitekit-spec` before starting.
 
 ## How to run a task
 
 1. Take **one** task from the index. If `Can start` is not "now", wait for the dependency.
-2. Request a new task id from the register in [xitedev/tasks](https://github.com/xitedev/tasks) if you do not already have one. Ids are issued only into that register. **Do not invent an `XIT-NNN`. Do not edit `REGISTER.md` yourself.**
+2. Get a task id before you start. The coordinator issues the next free `XIT-NNN` and records it in the register in [xitedev/tasks](https://github.com/xitedev/tasks) (`REGISTER.md`). **Do not invent an `XIT-NNN`.**
 3. Branch from a fresh `origin/main`: `xit-NNN-short-slug`.
 4. Open a pull request titled `[XIT-NNN] …` (English body: What / Why / How verified / Deferred / Open questions). No private names, no AI trailers.
 5. Review loop: fix, then re-review, until the review is **clean (0 blocker, 0 should)** before asking to merge.
@@ -59,11 +63,11 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 
 | Id | Title | Priority | Dependencies | Can start |
 | --- | --- | --- | --- | --- |
-| VUE-1 | Repin to D35+ and implement the renderer side | P0 | XIT-077 merged on xitekit-spec `main` | After XIT-077 |
-| VUE-2 | Selection, bulk actions, reorder UI, reveal | P2 | Spec already has the shapes (D34 for reorder). Canonical action-visit errors (U5) are pending D35+; follow the merged rule if it has landed, otherwise keep today's visit / JSON behaviour and list any remainder as a question. | Now (or after VUE-1 if you prefer one pin) |
-| VUE-3 | Remaining form field types | P2 | Q18 (`tags`, `text_list`) is still open on the spec; those two wait or follow the merged note. `async_select` / `datetime` / `money` / `phone` do not. | Now |
-| VUE-4 | Browser E2E of the table and dashboard screens | P2 | Exercises what is already on `main`; extend after VUE-1 / VUE-2 if those have merged | Now |
-| VUE-5 | Notifications inbox, translatable fields, dependent fields, `kind: "modal"` commands, decorations | P2 | Notifications transport is in the spec; widget polling is still open (spec still-open item 5) | Later |
+| VUE-1 | Repin to D35+ and implement the renderer side | P0 | XIT-077 merged on xitekit-spec `main` | Done (XIT-087; later repins XIT-094, XIT-093) |
+| VUE-2 | Selection, bulk actions, reorder UI, reveal | P2 | — | Done (XIT-081) |
+| VUE-3 | Remaining form field types | P2 | `tags` / `text_list` wait on spec Q18 (XIT-099, D60) | Done except `tags` / `text_list` (XIT-082, phone XIT-085; `tags` / `text_list` = XIT-110) |
+| VUE-4 | Browser E2E of the table and dashboard screens | P2 | — | Done (XIT-083) |
+| VUE-5 | Notifications inbox, translatable fields, dependent fields, `kind: "modal"` commands, decorations | P2 | Widget polling is still open (spec still-open item 5) | Partly done: translatable and dependent fields (XIT-090), inbox and modal commands (XIT-093). Decorations and the rest: later |
 
 Priority: **P0** is what a downstream app needs for a complete auth flow and dashboard on the next contract (the 422-on-visit and dictionary work lives in VUE-1). Auth, dashboard, filters, row commands, buttons and `select` already work on current `main`. **P2** is deferred table and form surface.
 
