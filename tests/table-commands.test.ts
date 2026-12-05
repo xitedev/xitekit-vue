@@ -67,7 +67,7 @@ const HOSTILE_HREFS = [
 // Pure readers
 
 describe('commands: reading the schema', () => {
-  it('reads the valid command fixtures; modal and bulk commands are not rendered', () => {
+  it('reads the valid command fixtures; bulk commands are not row or toolbar commands', () => {
     expect(readCommand(fixture('command/valid/global-link.json'), 'global')).toMatchObject({
       key: 'create',
       kind: 'link',
@@ -80,7 +80,7 @@ describe('commands: reading the schema', () => {
       kind: 'action',
       confirm: { title: 'Archive item?', message: 'It will be hidden from lists.', danger: true },
     })
-    expect(readCommand(fixture('command/valid/row-modal.json'), 'row')).toBeUndefined()
+    expect(readCommand(fixture('command/valid/row-modal.json'), 'row')).toMatchObject({ key: 'edit', kind: 'modal', modal: { form: 'admin.items.edit-form', endpoint: '/_xk/form/admin.items.edit-form', mode: 'modal' } })
     expect(readCommand(fixture('command/valid/bulk.json'), 'row')).toBeUndefined()
     expect(readCommand(fixture('command/valid/bulk.json'), 'global')).toBeUndefined()
   })
@@ -90,10 +90,10 @@ describe('commands: reading the schema', () => {
     expect(readCommand(command, 'global')).toBeUndefined()
   })
 
-  it.each(fixtureDir('command/valid'))('renders the valid fixture %s in its own scope unless it is deferred', (_path, command) => {
-    const { scope, kind } = command as { scope: string; kind: string }
+  it.each(fixtureDir('command/valid'))('renders the valid fixture %s in its own scope unless it is a bulk command', (_path, command) => {
+    const { scope } = command as { scope: string }
     const read = readCommand(command, scope === 'global' ? 'global' : 'row')
-    if (scope === 'bulk' || kind === 'modal') {
+    if (scope === 'bulk') {
       expect(read).toBeUndefined()
     } else {
       expect(read).toBeDefined()
@@ -235,8 +235,8 @@ describe('commands: reading the schema', () => {
   it('reads the table: global links and actions (D39), can=false hides, duplicates keep the first', () => {
     const commands = tableCommands(fullTable)
     expect(commands.global.map((command) => command.key)).toEqual(['create'])
-    // The modal "edit" is deferred (B03): not rendered.
-    expect(commands.row.map((command) => command.key)).toEqual(['archive'])
+    // The modal "edit" opens its form (D59).
+    expect(commands.row.map((command) => command.key)).toEqual(['edit', 'archive'])
 
     const table = {
       can: { archive: false, create: true },
@@ -444,7 +444,7 @@ function toastTitles(): string[] {
 }
 
 describe('table page: global buttons and row commands', () => {
-  it('renders the demo-like page: Create in the toolbar, Open and Archive per row, no Edit (modal deferred)', async () => {
+  it('renders the demo-like page: Create in the toolbar, Open, Edit and Archive per row', async () => {
     await renderItems()
     expect(mounted!.errors).toEqual([])
     const create = root().querySelector<HTMLAnchorElement>('[data-xk="table-toolbar"] a[data-xk-command="create"]')
@@ -455,7 +455,8 @@ describe('table page: global buttons and row commands', () => {
     expect(command('open', 1)?.getAttribute('href')).toBe('/admin/items/2')
     expect(command('archive')?.tagName).toBe('BUTTON')
     expect(command('archive')?.textContent?.trim()).toBe('Archive')
-    expect(root().querySelector('[data-xk-command="edit"]')).toBeNull()
+    expect(command('edit')?.tagName).toBe('BUTTON')
+    expect(command('edit')?.getAttribute('data-xk-command-kind')).toBe('modal')
     // The actions column header has an accessible name.
     expect(root().querySelector('thead')?.textContent).toContain('Actions')
     expect(server!.sent).toEqual([])
@@ -468,7 +469,7 @@ describe('table page: global buttons and row commands', () => {
     await flush(5)
     expect(root().querySelector('[data-xk="table-toolbar"] a[href="/admin/items/create"]')).not.toBeNull()
     expect(root().querySelector('[data-xk-command="archive"]')).not.toBeNull()
-    expect(root().querySelector('[data-xk-command="edit"]')).toBeNull()
+    expect(root().querySelector('[data-xk-command="edit"]')?.getAttribute('data-xk-command-kind')).toBe('modal')
   })
 
   it('shows a row only the commands its buttons list', async () => {
@@ -503,7 +504,7 @@ describe('table page: global buttons and row commands', () => {
   })
 
   it('leaves the actions column out when no row command can be shown', async () => {
-    await renderItems(itemsTable({ buttons: { global: [], row: [{ key: 'edit', scope: 'row', kind: 'modal', title: 'Edit', modal: { form: 'f' } }] } } as never))
+    await renderItems(itemsTable({ buttons: { global: [], row: [{ key: 'edit', scope: 'row', kind: 'modal', title: 'Edit', modal: { form: 'f', endpoint: '//evil' } }] } } as never))
     expect(root().querySelectorAll('thead th')).toHaveLength(2)
     expect(root().querySelector('[data-xk="table-toolbar"]')).toBeNull()
   })

@@ -33,6 +33,7 @@ export const VENDOR_PATHS = [
   'fixtures/common/defs/can',
   'fixtures/common/defs/endpoint',
   'fixtures/common/defs/errorBody',
+  'fixtures/common/defs/formRef',
   'fixtures/common/defs/href',
   'fixtures/common/defs/key',
   'fixtures/common/defs/localHref',

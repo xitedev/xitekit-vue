@@ -1,0 +1,155 @@
+import { getJson, retryNotBefore, throttleMessage } from '../http'
+import { isSafeKey, safeEndpoint } from '../security/href'
+import { isFormSchema, type Form, type ModalOptions } from '../spec'
+import { bracketPairs, withQuery } from '../table/query'
+import { duplicateInputNames, hasWellFormedFields } from './model'
+
+/**
+ * Modal commands (D59): a `kind: "modal"` command loads a form by plain
+ * JSON and saves it with the JSON form protocol, all inside a dialog.
+ */
+
+/** `common.schema.json#/$defs/formRef`, read. */
+export interface FormRef {
+  form: string
+  endpoint?: string
+  mode?: 'modal' | 'slideover' | 'page'
+  fill?: Readonly<Record<string, string | number | boolean | null>>
+}
+
+/** A modal command ready to open: the form reference, the record it edits, and the search text for `$q`. */
+export interface ModalRequest {
+  ref: FormRef
+  /** The row key (row command) or `model.key` (detail page); absent for a global command, which creates. */
+  key?: string | number
+  /** The table's current search text, for `fill` values `$q`. */
+  search?: string
+  /** The command's title, shown while the form loads. */
+  title: string
+}
+
+const IDENTIFIER = /^[a-z0-9][a-z0-9_.-]*$/
+const NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/** Reads a `formRef`; `undefined` when it breaks its definition (the command is then dropped). */
+export function readFormRef(value: unknown): FormRef | undefined {
+  if (!isRecord(value) || Object.keys(value).some((key) => key !== 'form' && key !== 'endpoint' && key !== 'mode' && key !== 'fill')) {
+    return undefined
+  }
+  if (typeof value.form !== 'string' || value.form.length > 191 || !IDENTIFIER.test(value.form)) {
+    return undefined
+  }
+  const ref: FormRef = { form: value.form }
+  if (value.endpoint !== undefined) {
+    const endpoint = safeEndpoint(value.endpoint)
+    if (endpoint === undefined) {
+      return undefined
+    }
+    ref.endpoint = endpoint
+  }
+  if (value.mode !== undefined) {
+    if (value.mode !== 'modal' && value.mode !== 'slideover' && value.mode !== 'page') {
+      return undefined
+    }
+    ref.mode = value.mode
+  }
+  if (value.fill !== undefined) {
+    if (!isRecord(value.fill)) {
+      return undefined
+    }
+    const fill: Record<string, string | number | boolean | null> = {}
+    for (const [name, entry] of Object.entries(value.fill)) {
+      // A number other than a safe integer has no D58 wire form: the command is dropped rather than sent without it.
+      const scalar = entry === null || typeof entry === 'string' || typeof entry === 'boolean' || (typeof entry === 'number' && Number.isSafeInteger(entry))
+      if (name.length > 128 || !NAME.test(name) || !scalar) {
+        return undefined
+      }
+      fill[name] = entry
+    }
+    ref.fill = fill
+  }
+  return ref
+}
+
+/**
+ * `GET {endpoint}?key=…&fill[name]=…` (D59 §1, §2): `formRef.endpoint`, or
+ * `/_xk/form/` + `encodeURIComponent(form)` without one; `key` as
+ * `encodeURIComponent(String(key))`; `fill` in the encoding of D58, a value
+ * `$q` replaced by the search text. `undefined` when the endpoint, the key
+ * or the whole URL breaks its rule.
+ */
+export function modalLoadTarget(request: Pick<ModalRequest, 'ref' | 'key' | 'search'>): string | undefined {
+  const base = request.ref.endpoint ?? safeEndpoint(`/_xk/form/${encodeURIComponent(request.ref.form)}`)
+  if (base === undefined || (request.key !== undefined && !isSafeKey(request.key))) {
+    return undefined
+  }
+  const pairs: [string, string][] = request.key === undefined ? [] : [['key', String(request.key)]]
+  const fill = Object.fromEntries(Object.entries(request.ref.fill ?? {}).map(([name, value]) => [name, value === '$q' ? (request.search ?? '') : value]))
+  pairs.push(...bracketPairs('fill', fill))
+  return withQuery(base, pairs)
+}
+
+/**
+ * A loaded form that can be rendered: a well-formed form without a `preset`
+ * (auth and profile pages are page forms, never a modal), input names unique
+ * (D28), `model` exactly when a key was sent.
+ */
+export function readLoadedForm(body: unknown, key: string | number | undefined): Form | undefined {
+  if (!isFormSchema(body) || (body as { preset?: unknown }).preset !== undefined || !hasWellFormedFields(body) || duplicateInputNames(body).length > 0) {
+    return undefined
+  }
+  const model = (body as { model?: { key?: unknown } }).model
+  if (key === undefined ? model !== undefined : !isSafeKey(model?.key) || String(model.key) !== String(key)) {
+    return undefined
+  }
+  return body
+}
+
+/** The loaded form's dialog options with the command's `formRef.mode` applied (`page` shows as `modal`, D59 §4). */
+export function modalOptions(form: Form, mode: FormRef['mode']): ModalOptions {
+  const options: ModalOptions = { ...(form.modal ?? {}) }
+  if (mode !== undefined) {
+    options.mode = mode === 'slideover' ? 'slideover' : 'modal'
+  }
+  return options
+}
+
+export type ModalLoad =
+  | { state: 'ready'; form: Form }
+  | { state: 'not_found' | 'forbidden' | 'error' }
+  | { state: 'expired'; status: 401 | 419 }
+  | { state: 'throttled'; notBefore: number; message?: string }
+
+/** Loads a modal form (D59 §3). Throws only when `signal` aborts. */
+export async function loadModalForm(request: Pick<ModalRequest, 'ref' | 'key' | 'search'>, signal?: AbortSignal): Promise<ModalLoad> {
+  const target = modalLoadTarget(request)
+  if (target === undefined) {
+    return { state: 'error' }
+  }
+  const answer = await getJson(target, { signal })
+  if (answer === 'network') {
+    return { state: 'error' }
+  }
+  switch (answer.status) {
+    case 200: {
+      const form = answer.json ? readLoadedForm(answer.body, request.key) : undefined
+      return form ? { state: 'ready', form } : { state: 'error' }
+    }
+    case 401:
+      return { state: 'expired', status: 401 }
+    case 419:
+      return { state: 'expired', status: 419 }
+    case 403:
+      return { state: 'forbidden' }
+    case 404:
+      return { state: 'not_found' }
+    case 429:
+      return { state: 'throttled', notBefore: retryNotBefore(answer) ?? Date.now(), message: throttleMessage(answer) }
+    default:
+      return { state: 'error' }
+  }
+}

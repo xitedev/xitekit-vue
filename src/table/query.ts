@@ -628,7 +628,7 @@ export function widgetQueryTarget(url: unknown, pairs: readonly (readonly [strin
 }
 
 /** `base?query`, checked as a whole; `base` alone without pairs; `undefined` when refused. */
-function withQuery(base: string, pairs: readonly (readonly [string, string])[]): string | undefined {
+export function withQuery(base: string, pairs: readonly (readonly [string, string])[]): string | undefined {
   if (pairs.length === 0) {
     return base
   }
@@ -650,7 +650,14 @@ export interface OptionsRequest {
   values?: Readonly<Record<string, unknown>>
 }
 
-function optionValuePairs(values: Readonly<Record<string, unknown>> | undefined): [string, string][] {
+/**
+ * Values as bracketed query parameters (D58): `prefix[name]=v` for a scalar,
+ * `prefix[name][]=v` per item of a list; strings as they are, safe integers
+ * in decimal, booleans `1`/`0`, `null` and `undefined` empty. Objects (and
+ * any other value) are not sent, nor are names outside the spec pattern.
+ * Used for `values` of options requests and `fill` of modal loads (D59).
+ */
+export function bracketPairs(prefix: string, values: Readonly<Record<string, unknown>> | undefined): [string, string][] {
   const out: [string, string][] = []
   const scalar = (value: unknown): string | undefined =>
     typeof value === 'string' ? value : typeof value === 'number' && Number.isSafeInteger(value) ? String(value) : typeof value === 'boolean' ? (value ? '1' : '0') : value === null || value === undefined ? '' : undefined
@@ -662,14 +669,14 @@ function optionValuePairs(values: Readonly<Record<string, unknown>> | undefined)
       for (const item of value) {
         const text = scalar(item)
         if (text !== undefined) {
-          out.push([`values[${name}][]`, text])
+          out.push([`${prefix}[${name}][]`, text])
         }
       }
       continue
     }
     const text = scalar(value)
     if (text !== undefined) {
-      out.push([`values[${name}]`, text])
+      out.push([`${prefix}[${name}]`, text])
     }
   }
   return out
@@ -699,7 +706,7 @@ export function optionsTarget(endpoint: unknown, name: unknown, request: Options
   if (typeof request.cursor === 'string' && request.cursor !== '' && request.cursor.length <= 512) {
     pairs.push(['cursor', request.cursor])
   }
-  pairs.push(...optionValuePairs(request.values))
+  pairs.push(...bracketPairs('values', request.values))
   return withQuery(base, pairs)
 }
 

@@ -10,6 +10,9 @@ import TableCell from '../dashboard/TableCell.vue'
 import WidgetGrid from '../dashboard/WidgetGrid.vue'
 import { isSafeKey } from '../security/href'
 import { normalizeErrors, type Detail } from '../spec'
+import { router } from '@inertiajs/vue3'
+import ModalCommandDialog from '../form/ModalCommandDialog.vue'
+import type { ModalRequest } from '../form/modal'
 import CommandConfirm from '../table/CommandConfirm.vue'
 import { detailCommands, globalCommands } from '../table/commands'
 import { revealedText } from '../table/protocol'
@@ -32,8 +35,9 @@ import { detailSections, itemClass, sectionClass, type DetailItemView } from './
  * - Commands (`scope: "global"`): a link navigates; an action is an Inertia
  *   visit to `endpoint/buttons/{key}` with `{return}` (D39, D40), confirmed
  *   first when it has `confirm`. A refusal comes back in `props.errors`
- *   under the command key and shows above the sections. `modal` is not
- *   rendered yet.
+ *   under the command key and shows above the sections. A `modal` opens
+ *   its form for `model.key` (D59) and, after a save without `redirect`,
+ *   the page is visited again (a full reload).
  * - Widgets (stats and table widgets) below the sections, on the dashboard
  *   grid with every dashboard rule.
  *
@@ -61,7 +65,14 @@ const widgets = computed(() => (Array.isArray(props.schema.widgets) ? props.sche
 
 // ---- commands ----------------------------------------------------------------
 const runner = useTableCommands()
-const commands = computed(() => globalCommands(props.schema.endpoint, detailCommands(props.schema.buttons)))
+// A modal edits this record (`key` = `model.key`, D59): without a spec key it is not shown.
+const commands = computed(() =>
+  globalCommands(props.schema.endpoint, detailCommands(props.schema.buttons)).filter((item) => item.kind !== 'modal' || recordKey.value !== undefined),
+)
+const modalRequest = computed<ModalRequest | undefined>(() => {
+  const item = runner.opened.value
+  return item === undefined || recordKey.value === undefined ? undefined : { ref: item.command.modal, key: recordKey.value, title: item.command.title }
+})
 
 // ---- reveal --------------------------------------------------------------------
 const reveal = useReveal(() => props.schema.endpoint)
@@ -128,12 +139,12 @@ function toggle(item: DetailItemView): void {
         >
           <!-- An action, or a link with confirm, is a button: nothing opens a confirmed link without the confirmation. -->
           <UButton
-            v-if="item.kind === 'action' || item.command.confirm"
+            v-if="item.kind !== 'link' || item.command.confirm"
             type="button"
             :label="item.command.title"
             :icon="item.command.icon"
             :color="item.command.color ?? 'primary'"
-            :disabled="runner.locked.value"
+            :disabled="runner.locked.value || runner.opened.value !== undefined"
             :loading="item.kind === 'action' && runner.running.value === commandId(item)"
             size="sm"
             :data-xk-command="item.command.key"
@@ -264,6 +275,11 @@ function toggle(item: DetailItemView): void {
       :confirm="runner.confirming.value?.command.confirm"
       @confirm="runner.confirm"
       @cancel="runner.cancel"
+    />
+    <ModalCommandDialog
+      :request="modalRequest"
+      @close="runner.closeModal"
+      @refresh="router.reload()"
     />
   </div>
 </template>

@@ -3,7 +3,7 @@ import { useToast } from '@nuxt/ui/composables/useToast'
 import { computed, onScopeDispose, reactive, ref, shallowRef, watch, type Ref } from 'vue'
 import { useXitekitI18n } from '../context'
 import { safeRedirect } from '../security/href'
-import { postJson } from '../http'
+import { postJson, throttleMessage } from '../http'
 import { normalizeErrors, schemaIdentity, type Field, type Form, type NormalizedErrors } from '../spec'
 import { useCallFeedback } from '../table/callFeedback'
 import { initialValues, interpretSaveResponse, saveRequest, saveTarget, sensitiveNames, type SaveOutcome } from './model'
@@ -13,6 +13,8 @@ export interface FormAlert {
   color: 'error' | 'warning'
   title: string
   description?: string
+  /** A modal form's 409 (D59 §5): the dialog offers to load the form again. */
+  reload?: boolean
 }
 
 /**
@@ -37,7 +39,16 @@ export interface FormAlert {
  *   nothing; an answer that would repeat an input name (D28) is dropped.
  *   Everything pending is dropped when the schema identity changes.
  */
-export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<string, string | string[]> | undefined>) {
+export interface SchemaFormOptions {
+  /**
+   * A modal form (D59 §5): save with the JSON form protocol (`fetch`, never
+   * an Inertia visit), and hand a successful save to the caller, which
+   * closes the dialog and refreshes where the command was.
+   */
+  onSaved?: (outcome: Extract<SaveOutcome, { type: 'saved' }>) => void
+}
+
+export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<string, string | string[]> | undefined>, settings: SchemaFormOptions = {}) {
   const { t } = useXitekitI18n()
   const toast = useToast()
   const feedback = useCallFeedback()
@@ -233,7 +244,7 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
         alert.value = outcome.message ? { color: 'error', title: outcome.message } : undefined
         return
       case 'conflict':
-        alert.value = { color: 'warning', title: outcome.message ?? t('ui.state.conflict') }
+        alert.value = { color: 'warning', title: outcome.message ?? t('ui.state.conflict'), reload: settings.onSaved !== undefined || undefined }
         return
       case 'redirect':
         // An auth answer whose redirect is refused: nothing to show as done.
@@ -246,6 +257,10 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
         errors.value = {}
         if (outcome.updatedAt) {
           updatedAt.value = outcome.updatedAt
+        }
+        if (settings.onSaved) {
+          settings.onSaved(outcome)
+          return
         }
         const saved = outcome.message ?? t('ui.state.saved')
         // The answer's own redirect, else spec §4 `page.redirectAfterSave`:
@@ -272,6 +287,32 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
     }
   }
 
+  /** A modal form's save (D59 §5): plain JSON, answered with `saveResponse`, 422, 409 or 429; never a 303. */
+  async function submitJson(method: 'post' | 'put', url: string): Promise<void> {
+    processing.value = true
+    try {
+      const answer = await postJson(url, saveRequest(view.value, values, updatedAt.value), { method: method === 'put' ? 'PUT' : 'POST' })
+      if (answer === 'network') {
+        clearSensitive()
+        alert.value = { color: 'error', title: t('ui.state.error'), description: t('ui.action.retry') }
+        return
+      }
+      if (answer.status === 401 || answer.status === 419) {
+        clearSensitive()
+        feedback.failAnswer(answer)
+        return
+      }
+      if (answer.status === 429) {
+        clearSensitive()
+        alert.value = { color: 'error', title: throttleMessage(answer) ?? t('ui.state.error') }
+        return
+      }
+      apply(interpretSaveResponse(answer.status, answer.empty === true ? undefined : answer.body, view.value))
+    } finally {
+      processing.value = false
+    }
+  }
+
   function submit(): void {
     // `can.save: false`: inputs are readonly, but Enter still submits a form.
     if (processing.value || schema.value.can?.save === false) {
@@ -289,6 +330,10 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
       return
     }
     alert.value = undefined
+    if (settings.onSaved) {
+      void submitJson(method, url)
+      return
+    }
     router.visit(url, {
       method,
       data: saveRequest(form, values, updatedAt.value) as never,

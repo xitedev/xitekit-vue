@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+### Modal commands and spec 0.5.0-alpha.2 (VUE-5, XIT-093)
+
+#### Added
+
+- D59, modal commands: `kind: "modal"` commands on table rows and toolbars, widget tables and detail pages open `ModalCommandDialog`. The form loads with a plain-JSON `GET` of `formRef.endpoint` (default `/_xk/form/{form}`) with `key` and `fill[name]`; a load that is not a valid form for that key, 403, 404, 429 or 5xx shows a message and no form. The save uses the JSON form protocol (`useSchemaForm(schema, errors, { onSaved })`): 422 and 409 keep the dialog open (409 with a reload button), and after a save the dialog closes, shows `message` and follows `redirect` or refreshes the origin (page table `only: ["data"]`, lazy widget re-GET, embedded widget and detail page full reload).
+- `src/form/modal.ts`: `readFormRef`, `modalLoadTarget`, `readLoadedForm`, `modalOptions`, `loadModalForm`. `bracketPairs` and `withQuery` in `src/table/query.ts` (the D58 encoding, shared by options `values` and modal `fill`). `postJson` takes a `method` and reads 409 bodies.
+- Mock host: `/table/full`'s `edit` opens `admin.items.edit-form` (load, 422, save). E2E spec `e2e/modal.spec.ts`.
+
+#### Changed
+
+- Spec pinned to `xitekit-spec` 0.5.0-alpha.2 (`11b4324`), through 0.5.0-alpha.1 (D58: the options `values` encoding the renderer already used). `fixtures/common/defs/formRef` is vendored too.
+
 ### Notifications inbox (VUE-5, XIT-093)
 
 #### Added

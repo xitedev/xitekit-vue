@@ -150,7 +150,10 @@ export async function getJson(target: string, options: GetJsonOptions = {}): Pro
   }
 }
 
-export type PostJsonOptions = GetJsonOptions
+export interface PostJsonOptions extends GetJsonOptions {
+  /** `POST` by default; a modal form saves an existing record with `PUT` (or its `submit.method`, D59). */
+  method?: 'POST' | 'PUT'
+}
 
 /**
  * A plain-JSON `POST` the renderer makes itself (selection, bulk runs,
@@ -158,7 +161,8 @@ export type PostJsonOptions = GetJsonOptions
  * `xitekitHeaders` plus `Content-Type: application/json`, no redirect
  * followed. `target` must already be checked by the caller. The body is
  * parsed for 2xx, 422 and 429 answers (the run handle, the reveal value,
- * the validation messages, the throttle `{message}`). Returns `"network"`
+ * the validation messages, the throttle `{message}`), and for a 409 (the
+ * `conflictResponse` of a modal form save). Returns `"network"`
  * when no answer arrived; throws only when `signal` aborts.
  */
 export async function postJson(target: string, body: unknown, options: PostJsonOptions = {}): Promise<JsonAnswer | 'network'> {
@@ -166,7 +170,7 @@ export async function postJson(target: string, body: unknown, options: PostJsonO
   let response: Response
   try {
     response = await request(target, {
-      method: 'POST',
+      method: options.method ?? 'POST',
       credentials: 'same-origin',
       redirect: 'error',
       headers: xitekitHeaders({ 'Content-Type': 'application/json' }),
@@ -179,7 +183,8 @@ export async function postJson(target: string, body: unknown, options: PostJsonO
     }
     return 'network'
   }
-  const readable = (response.status >= 200 && response.status < 300) || response.status === 422 || response.status === 429
+  // 409: a form save's `conflictResponse` (D59).
+  const readable = (response.status >= 200 && response.status < 300) || response.status === 409 || response.status === 422 || response.status === 429
   if (!readable) {
     return answerOf(response, undefined, false)
   }

@@ -1,5 +1,6 @@
 import { badgeColor, isIconToken, type BadgeColor } from '../dashboard/cells'
 import { computedTarget, isSafeKey, safeLocalHref } from '../security/href'
+import { readFormRef, type FormRef } from '../form/modal'
 import type { Row, Table } from '../spec'
 
 /**
@@ -20,7 +21,10 @@ import type { Row, Table } from '../spec'
  *   exactly `endpoint + "/buttons/" + encodeURIComponent(key)` (D25,
  *   `buttonTarget`), itself a `localHref`.
  *
- * Not rendered (deferred): `kind: "modal"` (B03). Bulk commands
+ * - a `modal` command opens its form in a dialog (D59, `ModalCommandDialog`):
+ *   on a row with `key` = the row key, in the toolbar without one.
+ *
+ * Bulk commands
  * (`table.actions`) are read by `protocol.ts` and run with the selection.
  * Keys are unique within each scope (D39): the same key may name a row and
  * a global command, and `can.<key>: false` hides both (D43).
@@ -103,7 +107,7 @@ export function readConfirm(value: unknown): CommandConfirm | undefined | null {
 /** A command the renderer can show, read from the schema. */
 export interface TableCommand {
   key: string
-  kind: 'link' | 'action'
+  kind: 'link' | 'action' | 'modal'
   title: string
   icon?: string
   /** The command's `color` as a Nuxt UI color; absent when the command has none. */
@@ -112,8 +116,10 @@ export interface TableCommand {
   href?: string
   /** `kind: "link"`: `target: "_blank"` (opened with `noopener noreferrer`, outside Inertia). */
   newTab: boolean
-  /** The confirmation to show before the request (`action`) or the navigation (`link`). */
+  /** The confirmation to show before the request (`action`), the navigation (`link`) or the dialog (`modal`). */
   confirm?: CommandConfirm
+  /** `kind: "modal"`: the form it opens (D59). */
+  modal?: FormRef
 }
 
 /** The properties of `command.schema.json` (`additionalProperties: false`). */
@@ -139,40 +145,10 @@ const COMMAND_PROPERTIES = new Set([
 /** Allowed on `scope: "bulk"` only (the schema's `else` branch sets them to `false`). */
 const BULK_ONLY_PROPERTIES = ['fields', 'backgroundOnly', 'realtime'] as const
 
-/** `common.schema.json#/$defs/identifier`. */
-const IDENTIFIER = /^[a-z0-9][a-z0-9_.-]*$/
-/** `common.schema.json#/$defs/name`. */
-const NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
 /** `common.schema.json#/$defs/color`. */
 const COLOR = /^[a-z][a-z0-9-]*$/
 /** `common.schema.json#/$defs/cssClass`. */
 const CSS_CLASS = /^[^<>"'`]*$/
-
-function isFill(value: unknown): boolean {
-  return (
-    isRecord(value) &&
-    Object.entries(value).every(
-      ([name, entry]) =>
-        name.length <= 128 &&
-        NAME.test(name) &&
-        (entry === null || typeof entry === 'string' || typeof entry === 'boolean' || (typeof entry === 'number' && Number.isFinite(entry))),
-    )
-  )
-}
-
-/** `common.schema.json#/$defs/formRef` (`modal` is not rendered yet, but a broken one is not tolerated). */
-function isFormRef(value: unknown): boolean {
-  if (!isRecord(value) || Object.keys(value).some((key) => key !== 'form' && key !== 'mode' && key !== 'fill')) {
-    return false
-  }
-  if (typeof value.form !== 'string' || value.form.length > 191 || !IDENTIFIER.test(value.form)) {
-    return false
-  }
-  if (value.mode !== undefined && value.mode !== 'modal' && value.mode !== 'slideover' && value.mode !== 'page') {
-    return false
-  }
-  return value.fill === undefined || isFill(value.fill)
-}
 
 /**
  * The optional properties of a row or global command, each checked against
@@ -185,7 +161,7 @@ const OPTIONAL_CHECKS: Record<string, (value: unknown) => boolean> = {
   color: (value) => typeof value === 'string' && value.length <= 32 && COLOR.test(value),
   class: (value) => typeof value === 'string' && value.length <= 512 && CSS_CLASS.test(value),
   target: (value) => value === '_self' || value === '_blank',
-  modal: isFormRef,
+  modal: (value) => readFormRef(value) !== undefined,
   size: (value) => typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 12,
 }
 
@@ -207,7 +183,7 @@ const OPTIONAL_CHECKS: Record<string, (value: unknown) => boolean> = {
  * - a broken `confirm` (on any kind: a command the server wants confirmed
  *   never runs or navigates unconfirmed).
  *
- * Valid but not rendered: `kind: "modal"` (B03). A valid color token the
+ * A `modal` command (D59) carries its `formRef`. A valid color token the
  * renderer does not know is neutral; `class`, `description` and `size` are
  * not used; `href` and `target` on an action are unused.
  */
@@ -221,7 +197,11 @@ export function readCommand(value: unknown, scope: 'global' | 'row'): TableComma
   if (!isCommandKey(value.key) || value.scope !== scope) {
     return undefined
   }
-  if (value.kind !== 'link' && value.kind !== 'action') {
+  if (value.kind !== 'link' && value.kind !== 'action' && value.kind !== 'modal') {
+    return undefined
+  }
+  // The schema: a `modal` command needs its form.
+  if (value.kind === 'modal' && value.modal === undefined) {
     return undefined
   }
   for (const [key, check] of Object.entries(OPTIONAL_CHECKS)) {
@@ -242,6 +222,9 @@ export function readCommand(value: unknown, scope: 'global' | 'row'): TableComma
     return undefined
   }
   const command: TableCommand = { key: value.key, kind: value.kind, title, newTab: false }
+  if (value.kind === 'modal') {
+    command.modal = readFormRef(value.modal)
+  }
   if (value.color !== undefined) {
     command.color = badgeColor(value.color)
   }
@@ -299,23 +282,23 @@ function readList(value: unknown, scope: 'global' | 'row', can: JsonRecord): Tab
   return out
 }
 
-/** The commands of `table.buttons` the renderer shows (`kind: "modal"` is left out). */
+/** The commands of `table.buttons` the renderer shows. */
 export function tableCommands(table: Pick<Table, 'buttons' | 'can'>): TableCommands {
   const buttons = isRecord(table.buttons) ? table.buttons : {}
   const can = isRecord(table.can) ? table.can : {}
   return {
-    global: readList(buttons.global, 'global', can).filter((command) => command.kind === 'action' || command.href !== undefined),
+    global: readList(buttons.global, 'global', can).filter((command) => command.kind !== 'link' || command.href !== undefined),
     row: readList(buttons.row, 'row', can),
   }
 }
 
 /**
  * The commands of a detail page (D54): `scope: "global"` links and actions
- * of its flat `buttons` list (`modal` is left out, as on a table). `can` is
+ * and modals of its flat `buttons` list (a modal edits `model.key`, D59). `can` is
  * not used on a detail page: a command the actor may not run is absent.
  */
 export function detailCommands(buttons: unknown): TableCommand[] {
-  return readList(buttons, 'global', {}).filter((command) => command.kind === 'action' || command.href !== undefined)
+  return readList(buttons, 'global', {}).filter((command) => command.kind !== 'link' || command.href !== undefined)
 }
 
 /**
@@ -349,8 +332,26 @@ export interface ActionCommand {
   rowKey?: string | number
 }
 
+/** A modal command ready to open (D59): the command, and the row it edits (absent in the toolbar, which creates). */
+export interface ModalCommand {
+  command: TableCommand & { modal: FormRef }
+  kind: 'modal'
+  rowKey?: string | number
+}
+
 /** A row or toolbar command ready to render: the command, plus where it goes. */
-export type RowCommand = LinkCommand | ActionCommand
+export type RowCommand = LinkCommand | ActionCommand | ModalCommand
+
+function modalCommand(command: TableCommand, rowKey?: string | number): ModalCommand | undefined {
+  if (command.modal === undefined) {
+    return undefined
+  }
+  const out: ModalCommand = { command: command as TableCommand & { modal: FormRef }, kind: 'modal' }
+  if (rowKey !== undefined) {
+    out.rowKey = rowKey
+  }
+  return out
+}
 
 /** A toolbar (global) link ready to render; `tableCommands` keeps only links with a checked `href`. */
 export function globalLink(command: TableCommand): LinkCommand | undefined {
@@ -369,6 +370,13 @@ export function globalCommands(endpoint: unknown, commands: readonly TableComman
       const link = globalLink(command)
       if (link) {
         out.push(link)
+      }
+      continue
+    }
+    if (command.kind === 'modal') {
+      const modal = modalCommand(command)
+      if (modal) {
+        out.push(modal)
       }
       continue
     }
@@ -408,6 +416,13 @@ export function rowCommands(endpoint: unknown, commands: readonly TableCommand[]
       const href = own_ !== undefined ? safeLocalHref(own_) : command.href
       if (href !== undefined) {
         out.push({ command, kind: 'link', href })
+      }
+      continue
+    }
+    if (command.kind === 'modal') {
+      const modal = modalCommand(command, rowKey)
+      if (modal) {
+        out.push(modal)
       }
       continue
     }

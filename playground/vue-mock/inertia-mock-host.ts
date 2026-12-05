@@ -435,8 +435,8 @@ function reorderTable(schema: JsonObject): JsonObject {
 /**
  * The full table fixture plus a synthetic row link command `open` (the rows
  * carry `links.open`), so the playground shows a row link next to the
- * fixture's `archive` action. The fixture's `edit` (`kind: "modal"`) is
- * not rendered by the renderer yet.
+ * fixture's `archive` action. The fixture's `edit` (`kind: "modal"`)
+ * opens `admin.items.edit-form` (`handleModalForm`).
  */
 /** `/table/full` also gets the spec's boolean filter fixture (`active`: every third row is inactive). */
 function withActiveFilter(schema: JsonObject): JsonObject {
@@ -1274,6 +1274,57 @@ export function handleNotifications(method: string, url: string): MockResponse |
   return undefined
 }
 
+const MODAL_FORM_PATH = '/_xk/form/admin.items.edit-form'
+const MODAL_SAVE_ENDPOINT = '/_xk/form/admin.items'
+
+/**
+ * The `edit` modal command of `/table/full` (D59): `GET
+ * /_xk/form/admin.items.edit-form?key=N` answers a bare form for item N
+ * (404 for an unknown key), `PUT /_xk/form/admin.items/N` saves its name
+ * (422 when empty) and answers a `saveResponse`.
+ */
+export function handleModalForm(method: string, url: string, body: unknown): MockResponse | undefined {
+  const path = pathOf(url)
+  const table = tables.find((entry) => entry.path === '/table/full')
+  if (!table) {
+    return undefined
+  }
+  const find = (key: string | undefined) => table.items.find((item) => String(item.key) === key)
+  if (method === 'GET' && path === MODAL_FORM_PATH) {
+    const item = find(new Map(parseQuery(url)).get('key'))
+    if (!item) {
+      return json(404, { message: 'Not Found' })
+    }
+    return json(200, {
+      $v: 1,
+      kind: 'form',
+      id: 'admin.items.edit-form',
+      mode: 'modal',
+      title: 'Edit item',
+      endpoint: MODAL_SAVE_ENDPOINT,
+      model: { key: item.key, label: String(item.values.name), updatedAt: '2026-12-01T10:00:00Z' },
+      fields: [{ type: 'text', name: 'name', label: 'Name', required: true }],
+      values: { name: item.values.name },
+    })
+  }
+  const match = method === 'PUT' ? new RegExp(`^${MODAL_SAVE_ENDPOINT.replace(/\./g, '\\.')}/([^/]+)$`).exec(path) : null
+  if (!match) {
+    return undefined
+  }
+  const item = find(decodeURIComponent(match[1]!))
+  if (!item) {
+    return json(404, { message: 'Not Found' })
+  }
+  const values = (body as { values?: { name?: unknown } } | null)?.values
+  const name = typeof values?.name === 'string' ? values.name.trim() : ''
+  if (name === '') {
+    return json(422, { message: 'The given data was invalid.', errors: { name: ['The name field is required.'] } })
+  }
+  item.values.name = name
+  ;(item.row.cells as JsonObject).name = { v: name }
+  return json(200, { status: 'updated', message: 'Item saved', model: { key: item.key, label: name, updatedAt: '2026-12-01T10:00:01Z' } })
+}
+
 /** `POST /_xk/auth/logout` (the renderer's default logout endpoint): 303 to the login page. */
 export function handleLogout(method: string): MockResponse | undefined {
   return method === 'POST' ? seeOther('/auth/login') : undefined
@@ -1358,6 +1409,7 @@ export function mockHostMiddleware(html: HtmlSource) {
                 : (handleWidget(method, url) ??
                   handleTableOptions(method, url) ??
                   handleNotifications(method, url) ??
+                  handleModalForm(method, url, body) ??
                   handleDependent(method, url, body) ??
                   handleFormOptions(method, url) ??
                   handleTableButton(method, url, body, req.headers) ??
