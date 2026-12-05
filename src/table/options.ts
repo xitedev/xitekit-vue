@@ -42,11 +42,11 @@ function choice(value: unknown): FilterChoice | undefined {
 }
 
 /**
- * Reads an options answer: exactly `{items, hasMore, cursor?}` with valid
- * options. Anything else (an HTML login page, extra keys, an item without a
- * label) is refused as a whole.
+ * Reads an options answer: exactly `{items, hasMore, cursor?}`, each item
+ * accepted by `read`. Anything else (an HTML login page, extra keys, an item
+ * without a label) is refused as a whole.
  */
-export function readOptionsResponse(body: unknown): { items: FilterChoice[]; hasMore: boolean; cursor?: string } | undefined {
+export function readOptionsPage<T>(body: unknown, read: (item: unknown) => T | undefined): { items: T[]; hasMore: boolean; cursor?: string } | undefined {
   if (
     !isRecord(body) ||
     !Object.keys(body).every((key) => key === 'items' || key === 'hasMore' || key === 'cursor') ||
@@ -56,19 +56,24 @@ export function readOptionsResponse(body: unknown): { items: FilterChoice[]; has
   ) {
     return undefined
   }
-  const items: FilterChoice[] = []
+  const items: T[] = []
   for (const item of body.items) {
-    const parsed = choice(item)
+    const parsed = read(item)
     if (parsed === undefined) {
       return undefined
     }
     items.push(parsed)
   }
-  const result: { items: FilterChoice[]; hasMore: boolean; cursor?: string } = { items, hasMore: body.hasMore }
+  const result: { items: T[]; hasMore: boolean; cursor?: string } = { items, hasMore: body.hasMore }
   if (typeof body.cursor === 'string' && body.cursor !== '') {
     result.cursor = body.cursor
   }
   return result
+}
+
+/** An options answer of a filter: values as their URL form. */
+export function readOptionsResponse(body: unknown): { items: FilterChoice[]; hasMore: boolean; cursor?: string } | undefined {
+  return readOptionsPage(body, choice)
 }
 
 /**

@@ -1,0 +1,219 @@
+// @vitest-environment happy-dom
+import { router } from '@inertiajs/vue3'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { XitekitPage, createXitekit, type Form, type SharedProps } from '../src/index.ts'
+import { currentValues, keyValue, minInput, optionKey, pageLimit, readFieldOption, readFieldOptions } from '../src/form/asyncSelect.ts'
+import { fixture } from './helpers/fixtures.ts'
+import { flush, mount, type Mounted } from './helpers/mount.ts'
+
+const guest: SharedProps = { i18n: {}, locale: 'en', user: null }
+
+let mounted: Mounted | undefined
+
+afterEach(() => {
+  mounted?.unmount()
+  mounted = undefined
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+  vi.useRealTimers()
+})
+
+describe('async select codec', () => {
+  it('keys values by JSON type, so 1, "1" and true stay distinct', () => {
+    expect([optionKey(1), optionKey('1'), optionKey(true)]).toEqual(['n:1', 's:1', 'b:true'])
+    expect(keyValue('n:1')).toBe(1)
+    expect(keyValue('s:1')).toBe('1')
+    expect(keyValue('b:false')).toBe(false)
+    expect(keyValue('s:')).toBe('')
+    for (const bad of ['n:1.5', 'n:01', 'n:9007199254740993', 'b:yes', 'x:1', '1', '', null, 1, '__proto__']) {
+      expect(keyValue(bad), String(bad)).toBeUndefined()
+    }
+  })
+
+  it('reads options with their raw values and refuses anything else', () => {
+    expect(readFieldOption({ value: 3, label: 'Acme', depth: 1 })).toEqual({ value: 3, label: 'Acme', depth: 1 })
+    for (const bad of [{ value: 1.5, label: 'x' }, { value: 'a' }, { value: 'a', label: 'A', html: '<b>' }, { value: 'a', label: 'A', disabled: 'yes' }, { value: 'a', label: 'A', depth: -1 }, null, 'a']) {
+      expect(readFieldOption(bad), JSON.stringify(bad)).toBeUndefined()
+    }
+    expect(readFieldOptions([{ value: 1, label: 'One' }, { value: {}, label: 'x' }])).toEqual([{ value: 1, label: 'One' }])
+    expect(readFieldOptions('x')).toEqual([])
+  })
+
+  it('reads the current value, the page limit and the minimum input', () => {
+    expect(currentValues(3, false)).toEqual([3])
+    expect(currentValues(null, false)).toEqual([])
+    expect(currentValues([1, 'a', 1.5, {}], true)).toEqual([1, 'a'])
+    expect(currentValues(1, true)).toEqual([])
+    expect([pageLimit(20), pageLimit(0), pageLimit(101), pageLimit('5')]).toEqual([20, 25, 25, 25])
+    expect([minInput(2), minInput(0), minInput(-1), minInput(1.5)]).toEqual([2, 0, 0, 0])
+  })
+})
+
+function form(fields: Form['fields'], values: Record<string, unknown>, endpoint = '/_xk/form/admin.items.edit'): Form {
+  return { $v: 1, kind: 'form', id: 'admin.items.edit', mode: 'page', endpoint, fields, values } as Form
+}
+
+const BRAND = fixture<Form['fields'][number]>('field/valid/async-select.json')
+
+function answer(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+}
+
+function stubFetch(handler: (url: string) => Response): ReturnType<typeof vi.fn> {
+  const fetch = vi.fn(async (url: string) => handler(url))
+  vi.stubGlobal('fetch', fetch)
+  return fetch
+}
+
+async function render(schema: Form, errors: Record<string, string> = {}, onSessionExpired = vi.fn()): Promise<Mounted> {
+  mounted = await mount(XitekitPage, { schema, xk: guest, errors }, createXitekit({ onSessionExpired }))
+  await flush()
+  return mounted
+}
+
+function trigger(name: string): HTMLElement {
+  return mounted!.root.querySelector<HTMLElement>(`[data-xk-field="${name}"] button`)!
+}
+
+async function open(name: string): Promise<HTMLElement[]> {
+  trigger(name).click()
+  await flush(10)
+  return [...document.body.querySelectorAll<HTMLElement>('[role="option"]')]
+}
+
+async function saved(visit: ReturnType<typeof vi.spyOn>): Promise<Record<string, unknown>> {
+  mounted!.root.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+  await flush()
+  const call = visit.mock.calls.at(-1) as [string, { data: { values: Record<string, unknown> } }] | undefined
+  return call?.[1].data.values ?? {}
+}
+
+describe('async select field', () => {
+  it('renders the spec fixture with the selected label before anything loads', async () => {
+    const fetch = stubFetch(() => answer({ items: [], hasMore: false }))
+    const page = await render(form([BRAND], { brand_id: 3 }))
+    expect(page.errors).toEqual([])
+    expect(page.root.querySelector('[data-xk="unsupported-field"]')).toBeNull()
+    expect(trigger('brand_id').textContent).toContain('Acme')
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('loads options on open from {endpoint}/options/{name} with the limit and X-Xitekit, and sends the typed value', async () => {
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
+    const fetch = stubFetch(() =>
+      answer({ items: [{ value: 3, label: 'Acme' }, { value: '3', label: 'Three (text)' }, { value: 7, label: 'Globex' }], hasMore: false }),
+    )
+    await render(form([BRAND], { brand_id: 3 }))
+    const options = await open('brand_id')
+    expect(fetch).toHaveBeenCalledOnce()
+    const [url, init] = fetch.mock.calls[0] as [string, RequestInit]
+    expect(url).toBe('/_xk/form/admin.items.edit/options/brand_id?limit=20')
+    expect((init.headers as Record<string, string>)['X-Xitekit']).toBe('1')
+    expect(init.redirect).toBe('error')
+    options.find((element) => element.textContent?.includes('Three (text)'))!.click()
+    await flush(10)
+    expect(await saved(visit)).toEqual({ brand_id: '3' })
+    ;(await open('brand_id')).find((element) => element.textContent?.includes('Globex'))!.click()
+    await flush(10)
+    expect(await saved(visit)).toEqual({ brand_id: 7 })
+  })
+
+  it('searches after a pause, and waits for minInputLength characters', async () => {
+    const fetch = stubFetch(() => answer({ items: [{ value: 1, label: 'Acme' }], hasMore: false }))
+    await render(form([{ ...BRAND, minInputLength: 2 } as Form['fields'][number]], {}))
+    await open('brand_id')
+    expect(fetch).not.toHaveBeenCalled()
+    const search = document.body.querySelector<HTMLInputElement>('[role="listbox"]')!.closest('[data-slot="content"]')!.querySelector('input')!
+    search.value = 'a'
+    search.dispatchEvent(new Event('input', { bubbles: true }))
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    await flush()
+    expect(fetch).not.toHaveBeenCalled()
+    search.value = 'ac me'
+    search.dispatchEvent(new Event('input', { bubbles: true }))
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    await flush()
+    expect(fetch).toHaveBeenCalledOnce()
+    expect(fetch.mock.calls[0]![0]).toBe('/_xk/form/admin.items.edit/options/brand_id?search=ac%20me&limit=20')
+  })
+
+  it('loads more with the cursor while hasMore', async () => {
+    const fetch = stubFetch((url) =>
+      url.includes('cursor=') ? answer({ items: [{ value: 2, label: 'Second' }], hasMore: false }) : answer({ items: [{ value: 1, label: 'First' }], hasMore: true, cursor: 'c1' }),
+    )
+    await render(form([BRAND], {}))
+    await open('brand_id')
+    const more = document.body.querySelector<HTMLButtonElement>('[data-xk="async-select-more"]')!
+    expect(more.textContent).toContain('Load more')
+    more.click()
+    await flush(10)
+    expect(fetch.mock.calls[1]![0]).toBe('/_xk/form/admin.items.edit/options/brand_id?limit=20&cursor=c1')
+    const labels = [...document.body.querySelectorAll('[role="option"]')].map((element) => element.textContent?.trim())
+    expect(labels).toEqual(['First', 'Second'])
+    expect(document.body.querySelector('[data-xk="async-select-more"]')).toBeNull()
+  })
+
+  it('refuses a malformed answer as a whole and shows the error state', async () => {
+    stubFetch(() => answer({ items: [{ value: 1, label: 'Ok' }, { value: 2, label: '<b>x</b>', html: true }], hasMore: false }))
+    await render(form([BRAND], {}))
+    const options = await open('brand_id')
+    expect(options).toHaveLength(0)
+    expect(document.body.textContent).toContain('Something went wrong')
+  })
+
+  it('hands 401 and 419 to onSessionExpired', async () => {
+    for (const status of [401, 419]) {
+      stubFetch(() => answer({}, status))
+      const onSessionExpired = vi.fn()
+      await render(form([BRAND], {}), {}, onSessionExpired)
+      await open('brand_id')
+      expect(onSessionExpired).toHaveBeenCalledWith(status)
+      mounted!.unmount()
+      mounted = undefined
+      document.body.innerHTML = ''
+    }
+  })
+
+  it('requests nothing for an endpoint or source that would leave the app', async () => {
+    const fetch = stubFetch(() => answer({ items: [], hasMore: false }))
+    await render(form([BRAND], {}, '//evil.example/x'))
+    await open('brand_id')
+    mounted!.unmount()
+    document.body.innerHTML = ''
+    await render(form([{ ...BRAND, source: { options: '../../x' } } as Form['fields'][number]], {}))
+    await open('brand_id')
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('multiple and nullable: sends a list, clears to []', async () => {
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
+    stubFetch(() => answer({ items: [{ value: 1, label: 'One' }, { value: 2, label: 'Two' }], hasMore: false }))
+    await render(form([{ ...BRAND, multiple: true, nullable: true, selected: [{ value: 1, label: 'One' }] } as Form['fields'][number]], { brand_id: [1] }))
+    ;(await open('brand_id')).find((element) => element.textContent?.includes('Two'))!.click()
+    await flush(10)
+    expect(await saved(visit)).toEqual({ brand_id: [1, 2] })
+    mounted!.root.querySelector<HTMLButtonElement>('[data-xk="select-clear"]')!.click()
+    await flush(10)
+    expect(await saved(visit)).toEqual({ brand_id: [] })
+  })
+
+  it('escapes labels and shows the error under the field', async () => {
+    stubFetch(() => answer({ items: [{ value: 1, label: '<img src=x onerror=alert(1)>' }], hasMore: false }))
+    const page = await render(form([BRAND], {}), { brand_id: 'Pick a brand.' })
+    expect(page.root.querySelector('[data-xk-field="brand_id"]')?.textContent).toContain('Pick a brand.')
+    await open('brand_id')
+    expect(document.body.textContent).toContain('<img src=x onerror=alert(1)>')
+    expect(document.body.querySelector('[role="listbox"] img')).toBeNull()
+  })
+
+  it('a masked field shows its mask, readonly, and is never sent', async () => {
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
+    const fetch = stubFetch(() => answer({ items: [], hasMore: false }))
+    await render(form([{ ...BRAND, masked: true, readonly: true, mask: { kind: 'phone', keep: 0 } } as Form['fields'][number]], { brand_id: '•••' }))
+    const input = mounted!.root.querySelector<HTMLInputElement>('[data-xk-field="brand_id"] input')!
+    expect(input.value).toBe('•••')
+    expect(input.readOnly).toBe(true)
+    expect(await saved(visit)).not.toHaveProperty('brand_id')
+    expect(fetch).not.toHaveBeenCalled()
+  })
+})

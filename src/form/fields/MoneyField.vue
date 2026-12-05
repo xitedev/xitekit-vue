@@ -1,0 +1,208 @@
+<script setup lang="ts">
+import UInput from '@nuxt/ui/components/Input.vue'
+import USelectMenu from '@nuxt/ui/components/SelectMenu.vue'
+import { computed, ref, watch } from 'vue'
+import { useXitekitI18n } from '../../context'
+import { fieldAttrs } from '../../security/attrs'
+import { isMasked } from '../../security/masked'
+import type { Field } from '../../spec'
+import FieldShell from '../FieldShell.vue'
+import { currencyScale, isCurrency, isPartialAmount, maxScale, normalizeAmount, readMoney } from '../money'
+import type { FieldComponentEmits, FieldComponentProps } from '../types'
+
+/**
+ * `type: "money"` (`field.schema.json#/$defs/money`, §8.13): an amount input
+ * and, with `currencies`, a currency picker (else `currency` is fixed and
+ * shown next to the amount). The value is `{amount, currency}` with `amount`
+ * a plain decimal string at the canonical scale (`money.ts`), or `null`
+ * when the input is empty. The input refuses what cannot become an amount
+ * (letters, a second separator, more decimals than `precision` or the
+ * currency allows), so nothing invalid is sent and nothing is rounded.
+ * `lazy` sends the value when the input is left instead of on each
+ * keystroke. `min`, `max` and `step` are left to the server. A field
+ * without any currency it could send is disabled. A masked field shows its
+ * mask, readonly.
+ */
+type MoneyFieldSpec = Extract<Field, { type: 'money' }>
+
+const props = defineProps<FieldComponentProps<MoneyFieldSpec>>()
+const emit = defineEmits<FieldComponentEmits>()
+const { t, locale } = useXitekitI18n()
+
+const masked = computed(() => isMasked(props.field.masked))
+const extraAttrs = computed(() => fieldAttrs(props.field))
+const value = computed(() => readMoney(props.values[props.field.name]))
+
+/** Currencies the user may pick: `currencies`, else the fixed `currency`. */
+const choices = computed<string[]>(() => {
+  const list = Array.isArray(props.field.currencies) ? props.field.currencies.filter(isCurrency) : []
+  if (list.length > 0) {
+    return [...new Set(list)]
+  }
+  return isCurrency(props.field.currency) ? [props.field.currency] : []
+})
+const picked = ref<string>()
+const currency = computed(() => {
+  if (picked.value !== undefined && choices.value.includes(picked.value)) {
+    return picked.value
+  }
+  const current = value.value?.currency
+  if (current !== undefined && choices.value.includes(current)) {
+    return current
+  }
+  return choices.value[0]
+})
+const scale = computed(() => (currency.value === undefined ? 0 : maxScale(currency.value, props.field.precision)))
+const canonical = computed(() => (currency.value === undefined ? 0 : currencyScale(currency.value)))
+const unusable = computed(() => currency.value === undefined)
+
+const text = ref('')
+watch(
+  value,
+  (next) => {
+    // The server's (or our own) value replaces the text unless it already means the same.
+    if (next === undefined) {
+      if (props.values[props.field.name] === null || props.values[props.field.name] === undefined) {
+        text.value = ''
+      }
+      return
+    }
+    if (normalizeAmount(text.value, canonical.value, scale.value) !== next.amount) {
+      text.value = next.amount
+    }
+  },
+  { immediate: true },
+)
+
+const maskText = computed(() => {
+  const raw = props.values[props.field.name]
+  return typeof raw === 'string' ? raw : ''
+})
+
+const currencyItems = computed(() =>
+  choices.value.map((code) => {
+    let label = code
+    try {
+      const symbol = new Intl.NumberFormat(locale.value, { style: 'currency', currency: code, currencyDisplay: 'narrowSymbol' })
+        .formatToParts(0)
+        .find((part) => part.type === 'currency')?.value
+      label = symbol && symbol !== code ? `${code} (${symbol})` : code
+    } catch {
+      // An unknown code stays as it is.
+    }
+    return { label, value: code }
+  }),
+)
+
+function commit(): void {
+  if (currency.value === undefined) {
+    return
+  }
+  const amount = normalizeAmount(text.value, canonical.value, scale.value)
+  if (amount === undefined) {
+    return
+  }
+  emit('update', props.field.name, amount === null ? null : { amount, currency: currency.value })
+}
+
+function onInput(next: unknown): void {
+  const raw = typeof next === 'string' ? next : String(next ?? '')
+  if (!isPartialAmount(raw.trim(), scale.value)) {
+    // Refused: the input goes back to the last accepted text.
+    const input = document.getElementById(`xk-${props.form.id}-${props.field.name}`)
+    if (input instanceof HTMLInputElement) {
+      input.value = text.value
+    }
+    return
+  }
+  text.value = raw
+  if (props.field.lazy !== true) {
+    commit()
+  }
+}
+
+function onCurrency(next: unknown): void {
+  if (typeof next !== 'string' || !choices.value.includes(next)) {
+    return
+  }
+  picked.value = next
+  const decimals = text.value.split(/[.,]/)[1]
+  if (decimals !== undefined && decimals.length > scale.value) {
+    // The new currency allows fewer decimals: the amount waits for the user.
+    return
+  }
+  commit()
+}
+</script>
+
+<template>
+  <FieldShell
+    v-slot="{ invalid }"
+    :field="field"
+    :label="label"
+    :errors="errors"
+    :error-keys="[field.name, `${field.name}.amount`, `${field.name}.currency`]"
+  >
+    <UInput
+      v-if="masked"
+      :id="`xk-${form.id}-${field.name}`"
+      :model-value="maskText"
+      :name="field.name"
+      readonly
+      class="w-full"
+      data-xk-masked=""
+    />
+    <div
+      v-else
+      class="flex w-full items-center gap-2"
+      :data-xk-money="field.name"
+      :data-xk-currency="currency"
+    >
+      <UInput
+        v-bind="extraAttrs"
+        :id="`xk-${form.id}-${field.name}`"
+        :model-value="text"
+        :name="`${field.name}[amount]`"
+        type="text"
+        inputmode="decimal"
+        autocomplete="off"
+        :placeholder="field.placeholder ?? undefined"
+        :disabled="field.disabled || unusable"
+        :readonly="field.readonly || undefined"
+        :required="field.required"
+        :aria-invalid="invalid || undefined"
+        class="min-w-0 flex-1"
+        @update:model-value="onInput"
+        @change="commit"
+        @blur="commit"
+      >
+        <template
+          v-if="field.prepend"
+          #leading
+        >
+          <span class="text-sm text-muted">{{ field.prepend }}</span>
+        </template>
+        <template
+          v-if="choices.length === 1 || field.append"
+          #trailing
+        >
+          <span class="text-sm text-muted">{{ field.append ?? currency }}</span>
+        </template>
+      </UInput>
+      <USelectMenu
+        v-if="choices.length > 1"
+        :model-value="currency"
+        :items="currencyItems"
+        value-key="value"
+        label-key="label"
+        :search-input="false"
+        :name="`${field.name}[currency]`"
+        :disabled="field.disabled || field.readonly"
+        :aria-label="`${label}: ${t('ui.money.currency')}`"
+        class="w-32"
+        data-xk="money-currency"
+        @update:model-value="onCurrency"
+      />
+    </div>
+  </FieldShell>
+</template>

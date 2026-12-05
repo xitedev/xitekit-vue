@@ -42,9 +42,9 @@ describe('registry', () => {
     expect(resolveField(registry, 'text')).toBeUndefined()
   })
 
-  it('ships form, table and dashboard, five field types and every layout by default', () => {
+  it('ships form, table and dashboard, the built-in field types and every layout by default', () => {
     expect(Object.keys(defaultRegistry.kinds)).toEqual(['form', 'table', 'dashboard'])
-    expect(Object.keys(defaultRegistry.fields).sort()).toEqual(['boolean', 'checkbox', 'radio', 'select', 'text', 'textarea'])
+    expect(Object.keys(defaultRegistry.fields).sort()).toEqual(['async_select', 'boolean', 'checkbox', 'datetime', 'money', 'radio', 'select', 'text', 'textarea', 'time'])
     expect(Object.keys(defaultRegistry.layouts).sort()).toEqual([...LAYOUT_NAMES].sort())
   })
 })

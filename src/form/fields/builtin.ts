@@ -1,10 +1,14 @@
 import type { Component } from 'vue'
+import AsyncSelectField from './AsyncSelectField.vue'
 import BooleanField from './BooleanField.vue'
 import CheckboxField from './CheckboxField.vue'
+import DateTimeField from './DateTimeField.vue'
+import MoneyField from './MoneyField.vue'
 import RadioField from './RadioField.vue'
 import SelectField from './SelectField.vue'
 import TextareaField from './TextareaField.vue'
 import TextField from './TextField.vue'
+import TimeField from './TimeField.vue'
 
 /** The field components the library ships, by field type. */
 export const builtInFields = Object.freeze({
@@ -14,6 +18,10 @@ export const builtInFields = Object.freeze({
   checkbox: CheckboxField,
   radio: RadioField,
   select: SelectField,
+  async_select: AsyncSelectField,
+  datetime: DateTimeField,
+  time: TimeField,
+  money: MoneyField,
 })
 
 const BUILT_IN = new Set<Component>(Object.values(builtInFields))
