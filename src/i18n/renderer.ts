@@ -13,6 +13,7 @@ import type { I18NDictionary } from '../../vendor/xitekit-spec/types/index'
 export const rendererDictionaries: Readonly<Record<string, I18NDictionary>> = Object.freeze({
   en: {
     'ui.table.move_up': 'Move up',
+    'ui.form.retry_in': 'Try again in {seconds} s',
     'ui.money.min': 'At least {min}',
     'ui.money.max': 'At most {max}',
     'ui.money.step': 'Use steps of {step}',
@@ -53,6 +54,7 @@ export const rendererDictionaries: Readonly<Record<string, I18NDictionary>> = Ob
   },
   uk: {
     'ui.table.move_up': 'Перемістити вище',
+    'ui.form.retry_in': 'Спробуйте через {seconds} с',
     'ui.money.min': 'Не менше {min}',
     'ui.money.max': 'Не більше {max}',
     'ui.money.step': 'Крок {step}',
@@ -93,6 +95,7 @@ export const rendererDictionaries: Readonly<Record<string, I18NDictionary>> = Ob
   },
   ru: {
     'ui.table.move_up': 'Переместить выше',
+    'ui.form.retry_in': 'Повторите через {seconds} с',
     'ui.money.min': 'Не меньше {min}',
     'ui.money.max': 'Не больше {max}',
     'ui.money.step': 'Шаг {step}',

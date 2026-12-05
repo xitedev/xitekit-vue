@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Form reveal and throttled saves (XIT-127)
+
+#### Added
+
+- Reveal (§6a.5) of a masked `revealable` form field of a stored record: a "Show" button calls `POST {endpoint}/reveal` with `{key: model.key, column: <field name>}` and shows the value next to the field, as text; the field stays masked and is never sent. "Hide" drops it; it is dropped when the record changes. A failure keeps the mask and shows the error toast, as for cells.
+- A save answered `429` (page or modal form) disables the submit button and counts down `Retry-After` seconds (1 s without the header) on it (`ui.form.retry_in`; en, uk, ru), as D50 allows.
+
 ### async_select create and edit (VUE-3, XIT-126)
 
 #### Added

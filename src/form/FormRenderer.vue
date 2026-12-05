@@ -115,6 +115,7 @@ const headingTag = usePageHeadingTag()
       :values="form.values"
       :errors="form.errors.value"
       :processing="form.processing.value"
+      :wait="form.wait.value"
       :alert="form.alert.value"
       @update="form.update"
       @submit="form.submit"
@@ -156,6 +157,7 @@ const headingTag = usePageHeadingTag()
         :values="form.values"
         :errors="form.errors.value"
         :processing="form.processing.value"
+        :wait="form.wait.value"
         :alert="form.alert.value"
         :actions="false"
         @update="form.update"
@@ -173,8 +175,9 @@ const headingTag = usePageHeadingTag()
             v-if="canSave"
             type="submit"
             :form="formId"
-            :label="submitLabel(schema, translator)"
+            :label="form.wait.value > 0 ? t('ui.form.retry_in', { seconds: form.wait.value }) : submitLabel(schema, translator)"
             :loading="form.processing.value"
+            :disabled="form.wait.value > 0"
             data-xk="submit"
           />
         </div>

@@ -168,8 +168,10 @@ describe('429 to a submit (D26, a JSON answer the renderer tolerates)', () => {
     expect(input('email').value).toBe('typed@example.test')
     expect(input('password').value).toBe('')
     expect(document.body.innerHTML).not.toContain('typed-secret')
-    // The form stays usable (no countdown yet: see the README).
-    expect((document.querySelector('button[type="submit"]') as HTMLButtonElement).disabled).toBe(false)
+    // The submit waits out Retry-After with a countdown.
+    const button = document.querySelector('button[type="submit"]') as HTMLButtonElement
+    expect(button.disabled).toBe(true)
+    expect(button.textContent).toContain('42')
   })
 
   it('never follows a Location on a 429 (case-protocol/invalid/too-many-requests-with-location)', async () => {

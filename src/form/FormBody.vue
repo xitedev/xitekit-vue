@@ -6,7 +6,10 @@ import { computed, watch } from 'vue'
 import { useXitekit, useXitekitI18n } from '../context'
 import { isDevBuild } from '../dev'
 import { resolveField } from '../registry'
+import { isSafeKey } from '../security/href'
 import { isMasked } from '../security/masked'
+import { revealedText } from '../table/protocol'
+import { useReveal } from '../table/useReveal'
 import type { Field, Form, NormalizedErrors } from '../spec'
 import { isBuiltInField } from './fields/builtin'
 import TranslatableField from './fields/TranslatableField.vue'
@@ -23,8 +26,11 @@ const props = withDefaults(defineProps<{
   alert?: FormAlert
   /** Render the submit button (dialogs put it in their footer instead). */
   actions?: boolean
+  /** Seconds before a throttled save may be sent again (D50): the submit button waits. */
+  wait?: number
 }>(), {
   alert: undefined,
+  wait: 0,
   actions: true,
 })
 
@@ -34,7 +40,7 @@ const emit = defineEmits<{
 }>()
 
 const { registry } = useXitekit()
-const { t, translator } = useXitekitI18n()
+const { t, translator, locale } = useXitekitI18n()
 
 // Tailwind needs literal class names.
 const SPANS: Record<number, string> = {
@@ -88,6 +94,34 @@ const fields = computed(() =>
     }
   }),
 )
+// §6a.5: a masked `revealable` field of a stored record can show its value
+// on demand (`POST {endpoint}/reveal {key, column: name}`, audited by the
+// server). The value is display-only: the field stays masked and unsent.
+const reveal = useReveal(() => props.schema.endpoint)
+const recordKey = computed(() => (isSafeKey(props.schema.model?.key) ? props.schema.model.key : undefined))
+watch(() => `${String(props.schema.id)}\n${String(recordKey.value)}`, reveal.clear)
+
+function revealable(field: Field): boolean {
+  return recordKey.value !== undefined && isMasked(field.masked) && (field as { revealable?: unknown }).revealable === true
+}
+
+function revealedValue(field: Field): string | undefined {
+  const shown = recordKey.value === undefined ? undefined : reveal.value(recordKey.value, field.name)
+  return shown === undefined ? undefined : revealedText({ name: field.name }, shown.value, locale.value, { yes: t('ui.common.yes'), no: t('ui.common.no') })
+}
+
+function toggleReveal(field: Field): void {
+  const key = recordKey.value
+  if (key === undefined) {
+    return
+  }
+  if (reveal.value(key, field.name)) {
+    reveal.hide(key, field.name)
+  } else {
+    void reveal.reveal(key, field.name)
+  }
+}
+
 const submitText = computed(() => submitLabel(props.schema, translator.value))
 
 // D29: an application field on a preset form without `label` and without a
@@ -181,6 +215,28 @@ const alerts = computed<(FormAlert & { messages?: string[] })[]>(() => {
           v-bind="entry.extra"
           @update="(name: string, value: unknown) => emit('update', name, value)"
         />
+        <div
+          v-if="revealable(entry.field)"
+          class="mt-1 flex items-center gap-2 text-sm"
+          data-xk="field-reveal"
+          :data-xk-revealed="revealedValue(entry.field) !== undefined ? 'true' : 'false'"
+        >
+          <UButton
+            :icon="revealedValue(entry.field) !== undefined ? 'i-lucide-eye-off' : 'i-lucide-eye'"
+            color="neutral"
+            variant="ghost"
+            size="xs"
+            :loading="recordKey !== undefined && reveal.isLoading(recordKey, entry.field.name)"
+            :label="t(revealedValue(entry.field) !== undefined ? 'ui.action.hide' : 'ui.action.reveal')"
+            :aria-label="`${t(revealedValue(entry.field) !== undefined ? 'ui.action.hide' : 'ui.action.reveal')}: ${entry.label}`"
+            data-xk="field-reveal-toggle"
+            @click="toggleReveal(entry.field)"
+          />
+          <span
+            v-if="revealedValue(entry.field) !== undefined"
+            data-xk="field-revealed"
+          >{{ revealedValue(entry.field) }}</span>
+        </div>
       </div>
     </div>
     <div
@@ -189,9 +245,10 @@ const alerts = computed<(FormAlert & { messages?: string[] })[]>(() => {
     >
       <UButton
         type="submit"
-        :label="submitText"
+        :label="wait > 0 ? t('ui.form.retry_in', { seconds: wait }) : submitText"
         :icon="schema.submit?.icon"
         :loading="processing"
+        :disabled="wait > 0"
         :block="schema.preset !== undefined"
         data-xk="submit"
       />
