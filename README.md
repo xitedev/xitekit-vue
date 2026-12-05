@@ -147,6 +147,17 @@ The gradient (`--xk-primary-gradient`) paints the solid primary surfaces Nuxt UI
 
 Only CSS gradients (`linear-`, `radial-`, `conic-`, `repeating-`) and plain colours are taken, with no `url()`, quotes or anything that could end the style sheet; a refused value is skipped (a development build warns). The rules sit in `@layer components`, so a utility on the element (`bg-none`) still wins, and expect Tailwind without a class `prefix`. The style element (`<style data-xk-theme>`) is added to `<head>` on install in the browser; a server-rendered app puts `themeCss(theme)` in such an element itself, which install then reuses.
 
+### Motion
+
+Short CSS enter animations, with no animation library:
+- New table rows rise in. Rows are keyed by record key, so only rows new to the page animate.
+- The rows dim while a table reloads.
+- A changed stat value rises in.
+- Field errors and form alerts rise in.
+- The auth form rises in, and the theme switch knob springs.
+
+They use Nuxt UI's own keyframes and Tailwind's `motion-safe:` / `motion-reduce:` variants, so `prefers-reduced-motion` turns them off. `createXitekit({ motion: false })` turns them off for everyone. Modals, slideovers, toasts and menus keep Nuxt UI's own transitions.
+
 ### Icons
 
 Every icon the renderer and Nuxt UI draw by themselves comes from a bundled Lucide subset (`lucideIcons`, under 100 icons, about 22 KB). It is registered with Iconify on install, so these icons render offline, under SSR and without calls to the Iconify API. This needs the host to have one copy of `@iconify/vue`, the one Nuxt UI uses.

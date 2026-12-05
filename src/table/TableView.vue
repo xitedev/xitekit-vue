@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { MOTION, rowIds, useMotion } from '../motion'
 import type { TableColumn } from '@nuxt/ui'
 import UAlert from '@nuxt/ui/components/Alert.vue'
 import UButton from '@nuxt/ui/components/Button.vue'
@@ -386,6 +387,8 @@ const reorderActive = computed(
 )
 const reorder = useReorder({ endpoint: () => props.table.endpoint, data: () => props.data, onEnd: () => emit('refresh') })
 const rows = computed(() => reorder.rows.value ?? props.data.rows)
+const motion = useMotion()
+const rowId = computed(() => rowIds(rows.value))
 let dragFrom: number | undefined
 
 function rowIndexAt(target: EventTarget | null): number | undefined {
@@ -906,6 +909,8 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
       :columns="columns"
       :empty="empty"
       :loading="loading"
+      :get-row-id="rowId"
+      :ui="{ tr: motion(MOTION.rise), tbody: [motion(MOTION.dim), loading ? 'opacity-60' : ''].filter(Boolean).join(' ') }"
       :meta="tableMeta"
       :data-xk-table="table.id"
       @dragover="onDragOver"

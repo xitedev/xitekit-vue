@@ -31,6 +31,8 @@ export interface ResolvedXitekitOptions {
   liveValidation: boolean
   /** The auth pages' brand panel. */
   auth: XitekitAuthOptions
+  /** Enter animations of rows, values, errors and auth pages (`useMotion`). */
+  motion: boolean
 }
 
 /** The brand panel of the auth layout (sign-in, sign-up, password reset, 2FA). */

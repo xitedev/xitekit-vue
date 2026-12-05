@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { MOTION, useMotion } from '../motion'
 import UAlert from '@nuxt/ui/components/Alert.vue'
 import UButton from '@nuxt/ui/components/Button.vue'
 import UForm from '@nuxt/ui/components/Form.vue'
@@ -164,6 +165,7 @@ const alerts = computed<(FormAlert & { messages?: string[] })[]>(() => {
   // A warning (conflict, saved but not redirected) stays as it is.
   return [...(props.alert ? [props.alert] : []), { color: 'error', title: t('ui.state.error'), messages }]
 })
+const motion = useMotion()
 </script>
 
 <template>
@@ -180,6 +182,7 @@ const alerts = computed<(FormAlert & { messages?: string[] })[]>(() => {
       :key="index"
       :color="entry.color"
       :icon="ALERT_ICONS[entry.color]"
+      :class="motion(MOTION.rise)"
       variant="subtle"
       :title="entry.title"
       :description="entry.description"
