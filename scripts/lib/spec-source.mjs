@@ -38,6 +38,7 @@ export const VENDOR_PATHS = [
   'fixtures/common/defs/localHref',
   'fixtures/common/defs/navHref',
   'fixtures/dashboard',
+  'fixtures/detail',
   'fixtures/envelope',
   'fixtures/field',
   'fixtures/filter',

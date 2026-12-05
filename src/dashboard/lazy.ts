@@ -1,4 +1,5 @@
-import { getJson, throttleMessage, type GetJsonOptions } from '../http'
+import { getJson, retryNotBefore, throttleMessage, type GetJsonOptions } from '../http'
+import { safeWidgetUrl } from '../security/href'
 import { widgetQueryTarget } from '../table/query'
 import { normalizeErrors, type Table, type TableData } from '../spec'
 import { isTableWidgetResponse } from './model'
@@ -79,4 +80,67 @@ export async function loadTableWidget(url: unknown, options: LoadOptions = {}): 
     return { state: 'error', reason: 'invalid', retry: true }
   }
   return { state: 'ready', table: answer.body.table, data: answer.body.data }
+}
+
+/**
+ * Outcome of a lazy stat load (D56): `ready` with the value part of the
+ * stat (`statWidgetResponse`), or the states of a lazy table widget. A 429
+ * (D50) carries its `{message}` and when the user may retry (`notBefore`).
+ */
+export type LazyStatResult =
+  | { state: 'ready'; part: { valueType?: string; value: unknown; delta?: unknown } }
+  | { state: 'forbidden' }
+  | { state: 'not_found' }
+  | { state: 'expired'; status: 401 | 419 }
+  | { state: 'error'; reason: 'refused' | 'status' | 'network' | 'invalid'; status?: number; message?: string; notBefore?: number }
+
+/**
+ * Loads a lazy stat (D56): `GET {url}` as plain JSON with `X-Xitekit: 1`
+ * (D24), no query, no redirect followed. The URL must be a spec `widgetUrl`;
+ * otherwise nothing is requested. The answer must be exactly `{valueType?,
+ * value, delta?}` with the widget's own `valueType` (present exactly when
+ * the widget has one); anything else is the error state. Throws only when
+ * `signal` aborts.
+ */
+export async function loadStatWidget(url: unknown, valueType: string | undefined, options: GetJsonOptions = {}): Promise<LazyStatResult> {
+  const target = safeWidgetUrl(url)
+  if (target === undefined) {
+    return { state: 'error', reason: 'refused' }
+  }
+  const answer = await getJson(target, options)
+  if (answer === 'network') {
+    return { state: 'error', reason: 'network' }
+  }
+  switch (answer.status) {
+    case 200:
+      break
+    case 403:
+      return { state: 'forbidden' }
+    case 404:
+      return { state: 'not_found' }
+    case 401:
+    case 419:
+      return { state: 'expired', status: answer.status }
+    case 429:
+      return { state: 'error', reason: 'status', status: 429, message: throttleMessage(answer), notBefore: retryNotBefore(answer) }
+    default:
+      return { state: 'error', reason: 'status', status: answer.status }
+  }
+  const body = answer.json ? answer.body : undefined
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+    return { state: 'error', reason: 'invalid' }
+  }
+  const record = body as Record<string, unknown>
+  const keys = Object.keys(record)
+  if (!keys.includes('value') || keys.some((key) => key !== 'valueType' && key !== 'value' && key !== 'delta') || record.valueType !== valueType) {
+    return { state: 'error', reason: 'invalid' }
+  }
+  const part: { valueType?: string; value: unknown; delta?: unknown } = { value: record.value }
+  if (valueType !== undefined) {
+    part.valueType = valueType
+  }
+  if (record.delta !== undefined) {
+    part.delta = record.delta
+  }
+  return { state: 'ready', part }
 }

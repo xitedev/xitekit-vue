@@ -42,8 +42,8 @@ describe('registry', () => {
     expect(resolveField(registry, 'text')).toBeUndefined()
   })
 
-  it('ships form, table and dashboard, the built-in field types and every layout by default', () => {
-    expect(Object.keys(defaultRegistry.kinds)).toEqual(['form', 'table', 'dashboard'])
+  it('ships form, table, dashboard and detail, the built-in field types and every layout by default', () => {
+    expect(Object.keys(defaultRegistry.kinds)).toEqual(['form', 'table', 'dashboard', 'detail'])
     expect(Object.keys(defaultRegistry.fields).sort()).toEqual(['async_select', 'boolean', 'checkbox', 'datetime', 'money', 'phone', 'radio', 'select', 'text', 'textarea', 'time'])
     expect(Object.keys(defaultRegistry.layouts).sort()).toEqual([...LAYOUT_NAMES].sort())
   })
@@ -54,7 +54,7 @@ describe('createXitekit', () => {
     const xitekit = createXitekit({ registry: defineRegistry({ kinds: { report: A } }) })
     expect(xitekit.version).toBe(version)
     expect(version).toBe('0.0.0')
-    expect(Object.keys(xitekit.registry.kinds).sort()).toEqual(['dashboard', 'form', 'report', 'table'])
+    expect(Object.keys(xitekit.registry.kinds).sort()).toEqual(['dashboard', 'detail', 'form', 'report', 'table'])
   })
 
   it('can drop the defaults', () => {

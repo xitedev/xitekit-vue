@@ -24,6 +24,8 @@ import {
   handleLogout,
   handleSave,
   handleWidget,
+  handleDetail,
+  DETAIL_REVEALED,
   injectPage,
   lazyWidgetUrls,
   lookupPage,
@@ -257,7 +259,14 @@ describe('inertia mock host', () => {
   })
 
   it('answers lazy widget URLs with the tableWidgetResponse table and synthetic orders, unknown widgets with 404', () => {
-    expect(lazyWidgetUrls()).toEqual(['/_xk/dashboard/admin.sales/widgets/top-products'])
+    expect(lazyWidgetUrls()).toEqual([
+      '/_xk/dashboard/admin.dashboard/widgets/last-sign-in',
+      '/_xk/dashboard/admin.dashboard/widgets/recent-orders',
+      '/_xk/dashboard/admin.dashboard/widgets/revenue-year',
+      '/_xk/dashboard/admin.sales/widgets/top-products',
+      '/_xk/items/12/widgets/orders',
+      '/_xk/items/12/widgets/revenue',
+    ])
     const ok = handleWidget('GET', '/_xk/dashboard/admin.sales/widgets/top-products?page=2')!
     expect(ok.status).toBe(200)
     const body = JSON.parse(ok.body!) as { table: { id: string; columns: unknown[] }; data: { rows: unknown[]; meta: { page: number } } }
@@ -274,6 +283,30 @@ describe('inertia mock host', () => {
     expect(handleWidget('POST', '/_xk/dashboard/admin.sales/widgets/top-products')).toBeUndefined()
     expect(handleWidget('GET', '/_xk/mock/widgets/forbidden')?.status).toBe(403)
     expect(handleWidget('GET', '/_xk/mock/widgets/malformed')?.headers?.['Content-Type']).toContain('text/html')
+  })
+
+  it('answers lazy stats with the statWidgetResponse of their valueType (D56)', () => {
+    const datetime = handleWidget('GET', '/_xk/dashboard/admin.dashboard/widgets/last-sign-in')!
+    expect(datetime.status).toBe(200)
+    expect(JSON.parse(datetime.body!)).toEqual(readFixture('dashboard/defs/statWidgetResponse/valid/datetime.json'))
+    const money = handleWidget('GET', '/_xk/items/12/widgets/revenue')!
+    expect(JSON.parse(money.body!)).toEqual(readFixture('dashboard/defs/statWidgetResponse/valid/money.json'))
+    expect(JSON.parse(handleWidget('GET', '/_xk/items/12/widgets/orders')!.body!)).toHaveProperty('table')
+  })
+
+  it('answers the detail page commands and reveal (D54)', () => {
+    const inertia = { 'x-inertia': 'true' }
+    const archived = handleDetail('POST', '/_xk/items/12/buttons/archive', { return: '/page/detail?tab=1' }, inertia)!
+    expect(archived.status).toBe(303)
+    expect(archived.headers?.Location).toBe('/page/detail?tab=1')
+    const elsewhere = handleDetail('POST', '/_xk/items/12/buttons/archive', { return: '//evil.example/' }, inertia)!
+    expect(elsewhere.headers?.Location).toMatch(/^\/page\/detail/)
+    expect(JSON.parse(handleDetail('POST', '/_xk/items/12/buttons/archive', {}, { 'x-xitekit': '1' })!.body!).notify).toHaveLength(1)
+    expect(handleDetail('POST', '/_xk/items/12/buttons/edit', {}, inertia)).toBeUndefined()
+    expect(JSON.parse(handleDetail('POST', '/_xk/items/12/reveal', { key: 12, column: 'phone' }, {})!.body!)).toEqual({ value: DETAIL_REVEALED })
+    expect(handleDetail('POST', '/_xk/items/12/reveal', { key: 12, column: 'name' }, {})!.status).toBe(404)
+    expect(handleDetail('POST', '/_xk/items/12/reveal', { key: 13, column: 'phone' }, {})!.status).toBe(404)
+    expect(handleDetail('GET', '/_xk/items/12/reveal', {}, {})).toBeUndefined()
   })
 
   it('requires X-Xitekit: 1 on plain requests under /_xk/, not on Inertia visits (D24)', () => {

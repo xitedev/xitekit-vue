@@ -23,6 +23,13 @@ import { fixture, fixtureDir } from './helpers/fixtures.ts'
 import { flush, mount, type Mounted } from './helpers/mount.ts'
 
 /**
+ * Invalid table data the renderer refuses as a whole (the error state, no
+ * row): a row key outside the safe integer range (D57) cannot be sent back
+ * as the same key, so no row command, reveal or selection may use it.
+ */
+const REFUSED_DATA = new Set(['table-data/invalid/row-key-above-safe.json'])
+
+/**
  * Negative spec fixtures rendered as they are: a server that breaks the
  * contract must not get the renderer to request, link to or render anything
  * the contract forbids.
@@ -196,8 +203,13 @@ describe('invalid table-data fixtures embedded as widget data', () => {
     await flush(10)
     expect(mounted.errors).toEqual([])
     expect(calls).toEqual([])
-    // The checks below must run against a rendered table: every fixture is
-    // shown (none is refused), with exactly its rows.
+    if (REFUSED_DATA.has(path)) {
+      expect(mounted.root.querySelector('[data-xk="table-widget"]')?.getAttribute('data-xk-state')).toBe('error')
+      expect(mounted.root.querySelector('tbody > tr[data-slot="tr"]')).toBeNull()
+      return
+    }
+    // The checks below must run against a rendered table: every other
+    // fixture is shown, with exactly its rows.
     const widget = mounted.root.querySelector('[data-xk="table-widget"]')
     expect(widget?.getAttribute('data-xk-state')).toBe('ready')
     expect(widget?.querySelectorAll('tbody > tr[data-slot="tr"]').length).toBe((data.rows ?? []).length)
@@ -342,6 +354,11 @@ describe('invalid table-data fixtures as table page data', () => {
     expect(mounted.errors).toEqual([])
     expect(calls).toEqual([])
     const page = mounted.root.querySelector('[data-xk="table-page"]')
+    if (REFUSED_DATA.has(path)) {
+      expect(page?.getAttribute('data-xk-state')).toBe('error')
+      expect(page?.querySelector('tbody > tr[data-slot="tr"]')).toBeNull()
+      return
+    }
     expect(page?.getAttribute('data-xk-state')).toBe('ready')
     expect(page?.querySelectorAll('tbody > tr[data-slot="tr"]').length).toBe((data.rows ?? []).length)
     expectSafeDom(mounted.root)

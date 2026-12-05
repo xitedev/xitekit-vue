@@ -2,6 +2,23 @@
 
 ## [Unreleased]
 
+### Spec 0.5.0-alpha.0 (D54–D57, XIT-094)
+
+#### Changed
+
+- Spec pinned to `xitekit-spec` 0.5.0-alpha.0 (`0ba3a22`), through 0.4.0-alpha.0: `spec.lock` and `vendor/xitekit-spec` re-pinned (`Detail` types, `ui.dashboard.no_value` in all four locales). `fixtures/detail` is vendored too.
+- D57 (breaking in the spec): an integer key outside the safe integer range was already refused by `isSafeKey`; table data with such a row key (`table-data/invalid/row-key-above-safe.json`) is now covered and shows the error state with no row.
+- `DashboardRenderer` renders its widgets through the new `WidgetGrid` (exported as `XitekitWidgetGrid`), shared with detail pages.
+- `pageChrome` reads a top-level `back` too (detail pages).
+
+#### Added
+
+- D54, detail pages: `kind: "detail"` is built in (`DetailRenderer`). Title, description, back link and breadcrumbs; sections of labelled values formatted with the table cell component (a value with `color` is a badge, with `media` a media cell); `columns` (1–4, two by default for several values) and item `span`. A masked value shows its mask and a reveal button (`POST {endpoint}/reveal` `{key: model.key, column: item name}`, as a table reveal). `scope: "global"` `link` and `action` commands (actions confirm first, then an Inertia visit to `{endpoint}/buttons/{key}` with `{return}`; a refusal in `props.errors` shows above the sections); `row`, `bulk` and `modal` commands are not shown. Widgets on the dashboard grid. Two items with one `name` or no `sections` list fail closed (`ui.state.error`). `detailSections`, `itemColumn`, `detailCommands` are exported.
+- D55, stat value types: `statDisplay` formats `text`, `date`, `datetime` (display locale and browser time zone, as date cells), `badge` (`{text, color?}`) and `link` (`{label, href}`, `localHref` only) stats; `value: null` with a `valueType` shows `ui.dashboard.no_value`; a `delta` next to a `valueType`, a `link` stat with a card `href`, or a broken value shows a dash and nothing of the value.
+- D56, lazy stats: a stat with `url` loads its value with one plain-JSON `GET` per mount (`loadStatWidget`): a skeleton while it loads, `ui.state.forbidden` / `ui.state.not_found`, or `ui.state.error` with a retry (never before a 429's `Retry-After`; the 429 message is shown). An answer must be exactly `{valueType?, value, delta?}` with the widget's own `valueType`. The money scale (S4) is not re-checked on the client, as for embedded stats.
+- Mock host: `/page/detail` and `/page/detail-command-error` with their record commands (303 back with a toast) and reveal; lazy stats of the dashboard and detail fixtures are answered with the `statWidgetResponse` fixture of their `valueType`.
+- E2E: the detail page (values, back link, lazy stat, reveal, a confirmed action, a refusal).
+
 ### Spec 0.3.0-alpha.2 (D35–D53, VUE-1)
 
 #### Changed

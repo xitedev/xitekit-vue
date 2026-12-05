@@ -10,14 +10,15 @@ This page lists what the check will cover, so a backend built on
 
 ## What the renderer expects today
 
-Spec: `xitekit-spec` 0.3.0-alpha.2 (`9603f1f`), decisions D16–D53 in its
+Spec: `xitekit-spec` 0.5.0-alpha.0 (`0ba3a22`), decisions D16–D57 in its
 `docs/decisions.md`. What changed with 0.3.0-alpha.2 is listed in
-"Spec 0.3.0-alpha.2 (D35–D53)" below.
+"Spec 0.3.0-alpha.2 (D35–D53)" below, and with 0.4.0-alpha.0 and
+0.5.0-alpha.0 in "Spec 0.4.0-alpha.0 and 0.5.0-alpha.0 (D54–D57)".
 
 | Topic | Expectation | Where |
 | --- | --- | --- |
 | Page component | `Xitekit` for every schema page whatever its kind (D16), `XitekitError` for HTTP error pages (both renamable via `createXitekit({ pageComponent, errorComponent })`) | `src/plugin.ts` |
-| Schema page props | `schema` (the page payload, told apart by `kind`: `form`, `table`, `dashboard`), `xk` (`shared-props.schema.json`), `errors` (one string per key, D23) and, on table pages only, `data`. Other props are ignored and never reach the DOM. | `src/components/XitekitPage.vue` |
+| Schema page props | `schema` (the page payload, told apart by `kind`: `form`, `table`, `dashboard`, `detail`), `xk` (`shared-props.schema.json`), `errors` (one string per key, D23) and, on table pages only, `data`. Other props are ignored and never reach the DOM. | `src/components/XitekitPage.vue` |
 | Error page props | `status`, optional `message`, `xk` | `src/components/XitekitErrorPage.vue` |
 | Layout | `auth` for a form with an `auth.*` preset, always (D18); otherwise `xk.layout.kind` (`app`, `guest`, `auth`); `guest` without a layout (open question 9) | `src/layouts/chrome.ts` |
 | Save responses | Canonical (D20): Inertia 303 back to the form page, with `props.errors` on validation failure, and on a rate-limited submit (D26, the message under one key, `email` on `auth.*`). Tolerated fallback: plain JSON (422 `validation-error`, 409 `conflictResponse`, 429 `{message}`, 2xx auth `response` / `saveResponse`) | `src/form/useSchemaForm.ts`, `src/form/model.ts` |
@@ -746,3 +747,43 @@ What the renderer does for the decisions of 0.3.0-alpha.2 that constrain it.
   Repeated input names already fail closed (D28).
 - **D53, the error area.** Already decided on the raw answer before
   Inertia's merge (`interceptAbsentErrors`).
+
+## Spec 0.4.0-alpha.0 and 0.5.0-alpha.0 (D54–D57)
+
+- **D54, detail pages.** `kind: "detail"` renders with `DetailRenderer`:
+  props `schema`, `xk`, `errors` (no `data`). `back` and `breadcrumbs` at
+  the top level feed the layout, as on a form page. Each item's `value` is
+  a table cell and goes through `cellView` with a column made from the
+  cell (`badge` with `color`, `media` with `media`, else `text`; `format`
+  comes from the cell). A masked value shows its mask and a reveal button:
+  `POST {endpoint}/reveal` `{key: model.key, column: name}`, plain JSON,
+  the value kept in memory only until hidden, the record changes or the
+  page unmounts; any failure keeps the mask and shows an error toast.
+  Commands: `scope: "global"` `link` (a `localHref`) and `action` (confirm
+  first, then `router.post(endpoint + "/buttons/" + key, {return})`, the
+  303 lands back on the page). A refusal comes back in `props.errors`
+  under the command key and shows above the sections. `row`, `bulk` and
+  `modal` commands are not shown (the modal is deferred, as on tables).
+  Widgets use the dashboard grid and rules. Two items with the same `name`
+  (the reveal column) or a missing `sections` list show `ui.state.error`
+  and no value.
+- **D55, stat value types.** `text` (1–120 characters), `date` (a real
+  calendar date), `datetime` (a UTC instant with second precision and
+  `Z`), `badge` (`{text, color?}`, a color token) and `link` (`{label,
+  href}`, `localHref` only, no card `href`). `null` shows
+  `ui.dashboard.no_value`. A `delta` next to a `valueType` or a value that
+  breaks its encoding shows a dash and nothing of the value.
+- **D56, lazy stats.** One `GET {url}` per mount (and per click on retry),
+  `X-Xitekit: 1`, no redirect followed; the URL must be a `widgetUrl`, or
+  nothing is requested. The answer must be exactly `{valueType?, value,
+  delta?}`, with the widget's own `valueType`. 403 and 404 show
+  `ui.state.forbidden` and `ui.state.not_found` without retry; 401/419
+  call `onSessionExpired`; 429 shows its `{message}` and a retry that
+  does nothing before `Retry-After`; anything else shows `ui.state.error`
+  with a retry. No timer, focus or visibility reload. The money scale
+  (S4) is a server-side rule and is not re-checked: money is formatted
+  with the CLDR scale.
+- **D57, integer keys.** Keys are already checked with `isSafeKey`
+  (`Number.isSafeInteger` for numbers), so a row with an integer key above
+  2^53−1 never gets a command, reveal or selection; table data with such a
+  row shows the error state. String keys are sent back as strings.

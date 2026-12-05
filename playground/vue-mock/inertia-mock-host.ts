@@ -272,20 +272,41 @@ export function statesDashboard(): JsonObject {
   }
 }
 
-/** Lazy widget URLs of the dashboard fixtures, answered with the response fixture. */
-export function lazyWidgetUrls(): string[] {
-  const urls = new Set<string>()
-  for (const route of routes) {
-    if (route.schema.kind !== 'dashboard') {
-      continue
-    }
-    for (const widget of (route.schema.widgets as JsonObject[] | undefined) ?? []) {
-      if (typeof widget.url === 'string') {
-        urls.add(widget.url)
+/** The schemas that carry widgets: the dashboard fixtures and the dashboard and detail Xitekit pages. */
+function widgetHosts(): JsonObject[] {
+  return [
+    ...routes.map((route) => route.schema),
+    ...pageRoutes.map((route) => route.page.props.schema as JsonObject),
+  ].filter((schema) => schema.kind === 'dashboard' || schema.kind === 'detail')
+}
+
+/** Lazy widgets of the dashboard and detail fixtures by URL: table widgets get the table answer, stats a `statWidgetResponse` (D56). */
+export function lazyWidgets(): Map<string, JsonObject> {
+  const out = new Map<string, JsonObject>()
+  for (const schema of widgetHosts()) {
+    for (const widget of (schema.widgets as JsonObject[] | undefined) ?? []) {
+      if (typeof widget.url === 'string' && !out.has(widget.url)) {
+        out.set(widget.url, widget)
       }
     }
   }
-  return [...urls].sort()
+  return out
+}
+
+export function lazyWidgetUrls(): string[] {
+  return [...lazyWidgets().keys()].sort()
+}
+
+/** The answer of a lazy stat: the `statWidgetResponse` fixture of its `valueType` (`money.json` without one). */
+export function statAnswer(valueType: unknown): JsonObject {
+  const dir = 'dashboard/defs/statWidgetResponse/valid'
+  for (const file of readdirSync(join(FIXTURES_DIR, dir)).filter((name) => name.endsWith('.json')).sort()) {
+    const answer = readFixture(`${dir}/${file}`)
+    if (valueType === undefined ? file === 'money.json' : answer.valueType === valueType) {
+      return answer
+    }
+  }
+  return { value: 0 }
 }
 
 const routes = fixtureRoutes()
@@ -563,6 +584,62 @@ export function handleTableButton(
   return undefined
 }
 
+/** The mock value of a revealed detail item (D54): the same for every masked item. */
+export const DETAIL_REVEALED = '+1 555 010 4567'
+
+/**
+ * The record commands and reveal of the detail pages (D54). Demo only:
+ * nothing changes.
+ *
+ * - `POST {endpoint}/buttons/{key}` of an `action`: an Inertia visit gets a
+ *   303 to `return` when its path is the detail page's (else the page
+ *   path) with an `xk.notify` toast; a plain-JSON client gets
+ *   `buttonResponse` `{notify}`.
+ * - `POST {endpoint}/reveal` `{key, column}`: `{value}` when `key` is the
+ *   record's and `column` names a masked item, else 404 `{message}`.
+ */
+export function handleDetail(
+  method: string,
+  url: string,
+  body: unknown,
+  headers: Readonly<Record<string, string | string[] | undefined>>,
+): MockResponse | undefined {
+  if (method !== 'POST') {
+    return undefined
+  }
+  const path = pathOf(url)
+  const record = body !== null && typeof body === 'object' && !Array.isArray(body) ? (body as Record<string, unknown>) : {}
+  // Two fixtures show the same record: the page the visit came from (`return`) goes first.
+  const back = typeof record.return === 'string' ? pathOf(record.return) : undefined
+  const details = pageRoutes
+    .filter((route) => (route.page.props.schema as JsonObject).kind === 'detail')
+    .sort((a, b) => Number(b.path === back) - Number(a.path === back))
+  for (const route of details) {
+    const schema = route.page.props.schema as JsonObject
+    const endpoint = String(schema.endpoint)
+    if (path === `${endpoint}/reveal`) {
+      const items = ((schema.sections as JsonObject[] | undefined) ?? []).flatMap((section) => (section.items as JsonObject[] | undefined) ?? [])
+      const item = items.find((entry) => entry.name === record.column)
+      const masked = (item?.value as JsonObject | undefined)?.masked === true
+      return record.key === (schema.model as JsonObject).key && masked ? json(200, { value: DETAIL_REVEALED }) : json(404, { message: 'Not Found' })
+    }
+    const command = ((schema.buttons as JsonObject[] | undefined) ?? []).find(
+      (entry) => entry.kind === 'action' && `${endpoint}/buttons/${encodeURIComponent(String(entry.key))}` === path,
+    )
+    if (!command) {
+      continue
+    }
+    const toast: MockToast = { id: toastId(), type: 'info', message: `Demo only: ${String(command.title)} did not change the record.` }
+    if (headers['x-inertia'] !== 'true') {
+      return json(200, { notify: [toast] })
+    }
+    const value = record.return
+    const location = typeof value === 'string' && value.startsWith('/') && !value.startsWith('//') && back === route.path ? value : route.path
+    return seeOther(location, [flashCookie(FLASH_COOKIE, [toast])])
+  }
+  return undefined
+}
+
 /** Selection, bulk runs, reorder and reveal of the table pages (`mock-bulk.ts`). */
 function tableExtras(method: string, url: string, body: unknown): MockResponse | undefined {
   const answer = handleTableExtras(tables, method, pathOf(url), body)
@@ -710,7 +787,11 @@ export function lookupPage(url: string, locale: string = DEFAULT_LOCALE, flash: 
   }
   const pageRoute = pageRoutes.find((entry) => entry.path === path)
   if (pageRoute) {
-    return { component: PAGE_COMPONENT, props: pageRoute.page.props }
+    const props = pageRoute.page.props
+    if (flash.errors === undefined && flash.notify === undefined) {
+      return { component: PAGE_COMPONENT, props }
+    }
+    return { component: PAGE_COMPONENT, props: { ...props, xk: withNotify(props.xk as JsonObject, flash.notify), errors: flash.errors ?? props.errors } }
   }
   const route = routes.find((entry) => entry.path === path)
   if (!route) {
@@ -1047,9 +1128,10 @@ export function missingXitekitHeader(headers: Readonly<Record<string, string | s
 }
 
 /**
- * `GET {url}` of a lazy table widget: the `tableWidgetResponse` fixture for
- * the lazy widgets of the dashboard fixtures, the fixed answers of the
- * states dashboard, 404 `{message}` for any other widget URL.
+ * `GET {url}` of a lazy widget of the dashboard and detail fixtures: the
+ * `tableWidgetResponse` fixture for a table, a `statWidgetResponse` fixture
+ * for a stat (D56); the fixed answers of the states dashboard; 404
+ * `{message}` for any other dashboard widget URL.
  */
 export function handleWidget(method: string, url: string): MockResponse | undefined {
   const path = pathOf(url)
@@ -1061,7 +1143,11 @@ export function handleWidget(method: string, url: string): MockResponse | undefi
     const contentType = state.body?.startsWith('<') ? 'text/html; charset=utf-8' : 'application/json'
     return { status: state.status, headers: { 'Content-Type': contentType }, body: state.body }
   }
-  if (lazyWidgetUrls().includes(path)) {
+  const lazy = lazyWidgets().get(path)
+  if (lazy?.type === 'stat') {
+    return json(200, statAnswer(lazy.valueType))
+  }
+  if (lazy) {
     const fixture = readFixture<{ table: JsonObject }>('dashboard/defs/tableWidgetResponse/valid/recent-orders.json')
     const table: MockTable = { path, fixture: 'dashboard/defs/tableWidgetResponse/valid/recent-orders.json', schema: interactiveWidgetTable(fixture.table), items: orderItems() }
     const answer = answerTable(table, url, widgetGates(url))
@@ -1158,6 +1244,7 @@ export function mockHostMiddleware(html: HtmlSource) {
                   handleTableOptions(method, url) ??
                   handleFormOptions(method, url) ??
                   handleTableButton(method, url, body, req.headers) ??
+                  handleDetail(method, url, body, req.headers) ??
                   tableExtras(method, url, body) ??
                   handleSave(method, url, body, locale, protocol))
           send(res, response ?? json(404, { message: 'Not Found' }))

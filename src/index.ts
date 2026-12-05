@@ -64,6 +64,10 @@ export type { DialogComponent, DialogContentGuards } from './overlays/dialog'
 
 export { default as DashboardRenderer } from './dashboard/DashboardRenderer.vue'
 export { default as XitekitStatWidget } from './dashboard/StatWidget.vue'
+export { default as XitekitWidgetGrid } from './dashboard/WidgetGrid.vue'
+export { default as DetailRenderer } from './detail/DetailRenderer.vue'
+export { detailSections, itemColumn } from './detail/model'
+export type { DetailItemView, DetailSectionView } from './detail/model'
 export { default as XitekitTableWidget } from './dashboard/TableWidget.vue'
 export { default as ReadonlyTable } from './dashboard/ReadonlyTable.vue'
 export { DECIMAL_PATTERN, TONE_COLORS, formatCellNumber, formatDelta, formatStatValue, isDecimalString, isMoneyValue, isStatValue } from './dashboard/format'
@@ -82,8 +86,10 @@ export {
   widgetView,
 } from './dashboard/model'
 export type { WidgetView } from './dashboard/model'
-export { loadTableWidget } from './dashboard/lazy'
-export type { LazyWidgetResult, LoadOptions } from './dashboard/lazy'
+export { loadStatWidget, loadTableWidget } from './dashboard/lazy'
+export type { LazyStatResult, LazyWidgetResult, LoadOptions } from './dashboard/lazy'
+export { STAT_VALUE_TYPES, statDisplay } from './dashboard/stat'
+export type { StatDisplay } from './dashboard/stat'
 export { badgeColor, cellView, formatDateValue, isIconToken } from './dashboard/cells'
 export type { BadgeColor, CellItem, CellLabels, CellMedia, CellView } from './dashboard/cells'
 export { XITEKIT_HEADER, getJson, xitekitHeaders } from './http'
@@ -126,6 +132,8 @@ export { loadFilterOptions, readOptionsResponse } from './table/options'
 export type { OptionsResult } from './table/options'
 export {
   buttonTarget,
+  detailCommands,
+  globalCommands,
   globalLink,
   isCommandKey,
   readButtonResponse,

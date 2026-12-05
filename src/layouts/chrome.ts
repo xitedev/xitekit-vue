@@ -71,7 +71,8 @@ function safeCrumb(crumb: Breadcrumb): Breadcrumb {
 
 /**
  * Breadcrumbs and back link for a page. A schema's own `page` block (forms)
- * or top-level `breadcrumbs` (tables) wins over `shared.xk.page`.
+ * or top-level `breadcrumbs` and `back` (tables, detail pages) wins over
+ * `shared.xk.page`.
  * Links that fail `safeHref` are dropped: such a crumb is plain text, such a
  * back link is absent.
  */
@@ -80,7 +81,9 @@ export function pageChrome(schema: PageSchema | undefined, shared: SharedProps |
   const crumbs = schemaValue(schema, 'breadcrumbs')
   const ownCrumbs = Array.isArray(crumbs) ? (crumbs as Breadcrumb[]) : undefined
   const fromShared = shared?.page
-  const back = own && 'back' in own ? (own.back ?? null) : (fromShared?.back ?? null)
+  // A detail page carries `back` at the top level, like `breadcrumbs` on a table (D54).
+  const topBack = schemaValue(schema, 'back') as { href?: unknown } | undefined
+  const back = own && 'back' in own ? (own.back ?? null) : (topBack ?? fromShared?.back ?? null)
   const backHref = safeHref(back?.href)
   return {
     breadcrumbs: (own?.breadcrumbs ?? ownCrumbs ?? fromShared?.breadcrumbs ?? []).map(safeCrumb),
