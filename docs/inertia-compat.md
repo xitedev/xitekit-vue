@@ -10,12 +10,13 @@ This page lists what the check will cover, so a backend built on
 
 ## What the renderer expects today
 
-Spec: `xitekit-spec` 0.5.0-alpha.2 (`11b4324`), decisions D16–D59 in its
+Spec: `xitekit-spec` 0.5.0-alpha.3 (`2d2743e`), decisions D16–D60 in its
 `docs/decisions.md`. What changed with 0.3.0-alpha.2 is listed in
 "Spec 0.3.0-alpha.2 (D35–D53)" below, with 0.4.0-alpha.0 and
 0.5.0-alpha.0 in "Spec 0.4.0-alpha.0 and 0.5.0-alpha.0 (D54–D57)", and
 with 0.5.0-alpha.1 and 0.5.0-alpha.2 in "Spec 0.5.0-alpha.1 and
-0.5.0-alpha.2 (D58, D59)".
+0.5.0-alpha.2 (D58, D59)", and with 0.5.0-alpha.3 in "Spec 0.5.0-alpha.3
+(D60)".
 
 | Topic | Expectation | Where |
 | --- | --- | --- |
@@ -842,3 +843,23 @@ What the renderer does for the decisions of 0.3.0-alpha.2 that constrain it.
     a new `GET` of its rows, an embedded widget and a detail page with
     `router.reload()`. Closing without a save refreshes nothing.
   - while the dialog is open the table's other commands are disabled.
+
+## Spec 0.5.0-alpha.3 (D60)
+
+- **`tags` and `text_list`** are built in. The value is read as a string
+  array (missing, `null` or anything else is `[]`; items that are not
+  strings are dropped) and always sent as one.
+- `tags`: a multiple input menu over `suggestions` (plus the labels the
+  value already has). A typed label is offered as a new item unless
+  `allowCreate` is `false`. Every change is trimmed (Unicode White_Space),
+  empty and control-character items and those over 255 code points are
+  dropped, duplicates are dropped (the first wins), and with `allowCreate:
+  false` only suggestions (or labels already in the value) are kept. A
+  change that would grow the value past `maxItems` (at most 1000) is
+  refused.
+- `text_list`: one input per item (at most 255 characters), with remove and
+  add (`addLabel`, else `ui.form.add_item`) until `maxItems` (at most 1000).
+  Items are sent as edited; the server trims and drops empty items.
+- Errors: `<name>` on the field; `<name>.<index>` (index as sent) under the
+  item for `text_list`, and on the field prefixed with the label for
+  `tags`. Neither goes to the form alert.

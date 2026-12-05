@@ -9,17 +9,17 @@ Related repositories: [xitekit-spec](https://github.com/xitedev/xitekit-spec), [
 | Pin | Value |
 | --- | --- |
 | Last code merge | `4733d98` — `[XIT-093]` (#17) |
-| Pinned spec | `0.5.0-alpha.2` at `11b4324abf7e911f11029902e3265580a1a8decd` (`spec.lock`, D35–D59) |
+| Pinned spec | `0.5.0-alpha.3` at `2d2743e8103ca8798517c119cd9e9ffb8d6b6ffc` (`spec.lock`, D35–D60) |
 | xitekit-rs `main` | `53882b2` — `[XIT-098]` (#13) |
 
 Done: flaky table test (XIT-080), VUE-2 (XIT-081), VUE-3 (XIT-082), VUE-4 E2E (XIT-083), the
 phone field (XIT-085), VUE-1, the repin onto D35–D53 (XIT-087), the repin onto 0.5.0-alpha.0
 with detail pages and typed and lazy stats (XIT-094, D54–D57), and from VUE-5: translatable and
 dependent fields (XIT-090), the notifications inbox and modal commands with the repin onto
-0.5.0-alpha.2 (XIT-093, D58–D59). See `CHANGELOG.md`.
+0.5.0-alpha.2 (XIT-093, D58–D59), and VUE-3's `tags` / `text_list` fields with the repin onto
+0.5.0-alpha.3 (XIT-110, D60). See `CHANGELOG.md`.
 
-Next: `tags` / `text_list` fields (XIT-110): spec D60 merged (0.5.0-alpha.3, `2d2743e`), so it can
-start with a repin from 0.5.0-alpha.2 to 0.5.0-alpha.3. The rest of
+Next: XIT-113, the repin onto 0.5.0-alpha.5 (D61 nullable filters, D62 default widget span). The rest of
 VUE-5 and the README "Not built in yet" list stay open. Re-read `origin/main` and the pinned
 `vendor/xitekit-spec` before starting.
 
@@ -66,7 +66,7 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | --- | --- | --- | --- | --- |
 | VUE-1 | Repin to D35+ and implement the renderer side | P0 | XIT-077 merged on xitekit-spec `main` | Done (XIT-087; later repins XIT-094, XIT-093) |
 | VUE-2 | Selection, bulk actions, reorder UI, reveal | P2 | — | Done (XIT-081) |
-| VUE-3 | Remaining form field types | P2 | `tags` / `text_list` need the repin to spec 0.5.0-alpha.3 (D60) | Partly done: `datetime`, `time`, `money`, `async_select` (XIT-082), `phone` (XIT-085). Open: `tags` / `text_list` (XIT-110), editor, file and `component` fields |
+| VUE-3 | Remaining form field types | P2 | — | Partly done: `datetime`, `time`, `money`, `async_select` (XIT-082), `phone` (XIT-085), `tags` / `text_list` (XIT-110, D60). Open: editor, file and `component` fields |
 | VUE-4 | Browser E2E of the table and dashboard screens | P2 | — | Done (XIT-083) |
 | VUE-5 | Notifications inbox, translatable fields, dependent fields, `kind: "modal"` commands, decorations | P2 | Widget polling is still open (spec still-open item 5) | Partly done: translatable and dependent fields (XIT-090), inbox and modal commands (XIT-093). Decorations and the rest: later |
 
@@ -177,7 +177,7 @@ Follow the process and checklist at the top of this file. Item 3 of the checklis
 
 ## VUE-3 — Remaining form field types
 
-> **Status:** Partly done (XIT-082 vue#10, XIT-085 vue#12); open: `tags` / `text_list` (XIT-110), editor, file and `component` fields. The brief below is kept as written.
+> **Status:** Partly done (XIT-082 vue#10, XIT-085 vue#12, XIT-110 vue#19); open: editor, file and `component` fields. The brief below is kept as written.
 
 - **Priority:** P2
 - **Dependencies:** `tags` and `text_list` wait on spec Q18 (or the merged D35+ / later note). The others can start now.

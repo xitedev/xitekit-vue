@@ -1,4 +1,4 @@
-/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.5.0-alpha.2. Do not edit. */
+/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.5.0-alpha.3. Do not edit. */
 
 /**
  * Auth and profile pages (§8.6): an ordinary `kind: "form"` page form with a `preset` (`auth.*` or `profile.*`). This schema is the form schema plus a required `preset`; the preset rules (page mode, no model, `/_xk/auth|profile/*` endpoint, `autocomplete` on password and email inputs) live in form.schema.json and apply to every form that carries a preset.
@@ -420,16 +420,22 @@ export type MediaGalleryField = FieldBase & {
   existing?: Media[];
 };
 /**
- * Provisional (marked ⚠ in §4.1). Value is an array of strings.
+ * Free-form labels (D60). The value is a JSON array of strings (`#/$defs/stringListValue`), never a joined string; `[]` when empty, never `null`. The server trims each item (Unicode White_Space, as D37), drops empty items and exact duplicates (the first occurrence wins) and keeps the order sent. With `allowCreate: false` every item MUST be one of `suggestions` (compared after the trim, exactly); without it, or with `true`, any item is accepted and `suggestions` are only offered. More than `maxItems` items after cleaning is 422 under `<name>`; an invalid item is 422 under `<name>.<index>`, the index as sent.
  */
 export type TagsField = FieldBase & {
   type?: "tags";
+  /**
+   * Labels offered while typing, in display order. A server SHOULD send them unique, not empty and at most 255 characters each (not machine-checked: it would reject fields that validated before).
+   */
   suggestions?: string[];
+  /**
+   * `false`: only labels in `suggestions` are accepted. Absent or `true`: any label is accepted.
+   */
   allowCreate?: boolean;
   maxItems?: number;
 };
 /**
- * Provisional (marked ⚠ in §4.1). Value is an ordered array of strings.
+ * An ordered list of short texts (D60), e.g. aliases. The value is a JSON array of strings (`#/$defs/stringListValue`); `[]` when empty, never `null`. The server trims each item (as D37) and drops empty items; duplicates are kept and the order is significant. More than `maxItems` items after cleaning is 422 under `<name>`; an invalid item is 422 under `<name>.<index>`, the index as sent.
  */
 export type TextListField = FieldBase & {
   type?: "text_list";
