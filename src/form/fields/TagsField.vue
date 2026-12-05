@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UInput from '@nuxt/ui/components/Input.vue'
 import UInputMenu from '@nuxt/ui/components/InputMenu.vue'
 import { computed } from 'vue'
 import { useXitekitI18n } from '../../context'
@@ -30,7 +31,12 @@ const items = computed(() => {
   return [...new Set([...suggestions, ...current.value])]
 })
 const full = computed(() => current.value.length >= itemLimit(props.field))
-const createItem = computed(() => props.field.allowCreate !== false && !full.value)
+// `always`: a typed label that only contains a suggestion ("vi" for "vip") is still offered as new (D60 compares exactly).
+const createItem = computed(() => (props.field.allowCreate !== false && !full.value ? 'always' : false))
+const maskText = computed(() => {
+  const value = props.values[props.field.name]
+  return typeof value === 'string' ? value : current.value.join(', ')
+})
 const errorKeys = computed(() => itemErrorKeys(props.field.name, props.errors))
 // `tags.<index>` is the index as sent: name the label when the value still has it there.
 const errorLabels = computed(() =>
@@ -55,7 +61,17 @@ function onCreate(item: string): void {
     :error-keys="errorKeys"
     :error-labels="errorLabels"
   >
+    <UInput
+      v-if="masked"
+      :id="`xk-${form.id}-${field.name}`"
+      :model-value="maskText"
+      :name="field.name"
+      readonly
+      class="w-full"
+      data-xk-masked=""
+    />
     <UInputMenu
+      v-else
       :id="`xk-${form.id}-${field.name}`"
       :model-value="current"
       :items="items"
@@ -63,7 +79,7 @@ function onCreate(item: string): void {
       :create-item="createItem"
       open-on-click
       :placeholder="field.placeholder ?? undefined"
-      :disabled="field.disabled || field.readonly || masked"
+      :disabled="field.disabled || field.readonly"
       :required="field.required"
       :name="field.name"
       :aria-invalid="invalid || undefined"

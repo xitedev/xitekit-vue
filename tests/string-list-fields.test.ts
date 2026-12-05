@@ -54,6 +54,8 @@ describe('string list values (D60)', () => {
     expect(acceptableItem('a'.repeat(256))).toBe(false)
     expect(acceptableItem('😀'.repeat(255))).toBe(true)
     expect(acceptableItem('a\u0007b')).toBe(false)
+    // D37: U+FEFF is not White_Space; the server keeps it, so the renderer does too.
+    expect(trimItem('\ufeffa\ufeff')).toBe('\ufeffa\ufeff')
   })
 
   it('tags: trims, drops duplicates and empty labels, keeps the order', () => {
@@ -139,6 +141,33 @@ describe('tags field', () => {
     expect(await saved(visit)).toEqual({ labels: ['fresh'] })
   })
 
+  it('creates a label that a suggestion only contains (exact, case-sensitive)', async () => {
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
+    await render(form([{ type: 'tags', name: 'labels', label: 'Labels', suggestions: ['vip'] }], { labels: [] }))
+    const input = mounted!.root.querySelector<HTMLInputElement>('[data-xk-field="labels"] input')!
+    input.focus()
+    input.value = 'VI'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await flush(10)
+    const options = [...document.body.querySelectorAll<HTMLElement>('[role="option"]')]
+    const create = options.find((element) => element.textContent?.includes('VI') && !element.textContent?.includes('vip'))
+    expect(create).toBeDefined()
+    create!.click()
+    await flush(10)
+    expect(await saved(visit)).toEqual({ labels: ['VI'] })
+  })
+
+  it('shows the mask of a masked field, readonly, and sends nothing', async () => {
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
+    await render(form([{ ...closed, masked: true }, { ...aliases, masked: true }], { status_labels: '••••', aliases: '••••' }))
+    const masks = mounted!.root.querySelectorAll<HTMLInputElement>('input[data-xk-masked]')
+    expect([...masks].map((input) => [input.value, input.readOnly])).toEqual([
+      ['••••', true],
+      ['••••', true],
+    ])
+    expect(await saved(visit)).toEqual({})
+  })
+
   it('offers no create item with allowCreate: false', async () => {
     await render(form([closed], { status_labels: [] }))
     const input = mounted!.root.querySelector<HTMLInputElement>('[data-xk-field="status_labels"] input')!
@@ -179,13 +208,18 @@ describe('text_list field', () => {
     expect(await saved(visit)).toEqual({ aliases: ['one', ' three '] })
   })
 
-  it('stops adding at maxItems and shows item errors under their item', async () => {
-    await render(form([{ ...aliases, maxItems: 2 }], { aliases: ['a', 'b'] }), { 'aliases.1': 'Too long.' })
+  it('stops adding at maxItems and shows item errors under their item, announced', async () => {
+    await render(form([{ ...aliases, maxItems: 2 }], { aliases: ['a', 'b'] }), { 'aliases.1': 'Too long.', 'aliases.7': 'Gone item.' })
     expect(mounted!.root.querySelector('[data-xk="text-list-add"]')).toBeNull()
     const errors = mounted!.root.querySelectorAll('[data-xk="text-list-item"]')
     expect(errors[0]!.textContent).not.toContain('Too long.')
     expect(errors[1]!.textContent).toContain('Too long.')
+    expect(items()[1]!.getAttribute('aria-invalid')).toBe('true')
+    expect(items()[0]!.getAttribute('aria-invalid')).not.toBe('true')
+    // An error for an index the list no longer has stays on the field.
+    expect(mounted!.root.querySelector('[data-xk-field="aliases"]')!.textContent).toContain('7: Gone item.')
     expect(mounted!.root.querySelector('[data-xk="form-alert"]')).toBeNull()
+    expect(new Set(items().map((input) => input.id)).size).toBe(2)
   })
 
   it('is readonly when masked, readonly or disabled: no add or remove', async () => {

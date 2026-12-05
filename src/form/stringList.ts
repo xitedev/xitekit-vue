@@ -31,9 +31,13 @@ function codePoints(value: string): number {
   return Array.from(value).length
 }
 
-/** D60 §Cleaning: Unicode White_Space at both ends (JS `trim` plus U+0085). */
+/** Unicode White_Space (as D37: not U+FEFF, which JS `\s` would also strip). */
+const WHITE_SPACE = '[\\u0009-\\u000D\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000]'
+const EDGES = new RegExp(`^${WHITE_SPACE}+|${WHITE_SPACE}+$`, 'gu')
+
+/** D60 §Cleaning: Unicode White_Space trimmed at both ends. */
 export function trimItem(value: string): string {
-  return value.replace(/^[\s\u0085]+|[\s\u0085]+$/gu, '')
+  return value.replace(EDGES, '')
 }
 
 /** A trimmed label the user may add: not empty, no control character, at most 255 code points. */
