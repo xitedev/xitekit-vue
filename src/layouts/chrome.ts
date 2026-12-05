@@ -151,7 +151,7 @@ export function navigationItems(menu: Menu | undefined): NavigationMenuItem[][] 
 }
 
 /**
- * `{url}` navigates (only when it is a spec `localHref`, 0.3.0-alpha.0;
+ * `{url}` navigates (only when it is a spec `localHref`, since 0.3.0-alpha.0;
  * otherwise there is no target), `{event}` is handed to
  * `createXitekit({ onClientEvent })`.
  */
