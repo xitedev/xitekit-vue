@@ -38,7 +38,7 @@ export default defineConfig({
       // Peer dependencies stay external, including deep imports such as
       // `@nuxt/ui/components/Button.vue`: the host compiles Nuxt UI with its
       // own `ui()` Vite plugin and theme.
-      external: (id) => /^(vue|@inertiajs\/vue3|@nuxt\/ui|tailwindcss)(\/|$)/.test(id),
+      external: (id) => /^(vue|@inertiajs\/(core|vue3)|@nuxt\/ui|tailwindcss)(\/|$)/.test(id),
     },
   },
   test: {

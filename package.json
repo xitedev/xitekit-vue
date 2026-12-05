@@ -42,6 +42,7 @@
     "sync:spec": "node scripts/sync-spec.mjs"
   },
   "peerDependencies": {
+    "@inertiajs/core": "3.11.0",
     "@inertiajs/vue3": "3.11.0",
     "@nuxt/ui": "4.13.1",
     "tailwindcss": "4.3.5",
@@ -49,6 +50,7 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@inertiajs/core": "3.11.0",
     "@inertiajs/vue3": "3.11.0",
     "@microsoft/api-extractor": "7.60.2",
     "@nuxt/ui": "4.13.1",

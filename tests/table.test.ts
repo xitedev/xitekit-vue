@@ -973,13 +973,14 @@ describe('table page failures', () => {
     await flush(5)
   }
 
-  it('hides props.errors once newer rows arrive in an answer without errors (Inertia keeps the old prop)', async () => {
+  it('hides props.errors once newer rows arrive in an answer without errors (D33: absent counts as {})', async () => {
     await renderWithPropsErrors(() => ({ data: data(['Zeta']) }))
     expect(root().querySelector('[data-xk="table-messages"]')?.textContent).toContain('Status: invalid value.')
     await submitSearch('ze')
     expect(requestUrls()).toEqual(['/items?search=ze'])
     expect(root().textContent).toContain('Zeta')
-    // Inertia merged the old bag into the new page: still a prop, not shown.
+    // The answer had no bag: Inertia did not keep the old one, nothing is shown.
+    expect(JSON.parse(JSON.stringify(usePage().props.errors ?? null))).toEqual({})
     expect(root().querySelector('[data-xk="table-messages"]')).toBeNull()
     expect(state()).toBe('ready')
     // Later answers without errors keep it hidden.
@@ -1038,12 +1039,70 @@ describe('table page failures', () => {
       expect(pageErrors()).toEqual(errors)
     })
 
-    it('still hides a merged bag after a partial reload the renderer did not make (a host router.reload)', async () => {
-      await renderWithPropsErrors(() => ({ data: data(['Zeta']) }))
+    it('shows a bag the server sends again unchanged, and keeps it in props and history (equal to the one on the page)', async () => {
+      // The same message for every invalid value of a filter: the second
+      // answer's bag deep-equals the first, and Inertia swaps it for the old
+      // object (preserveEqualProps). It is still the answer's own bag.
+      const errors = { 'filter.status': 'Status: invalid value.' }
+      const events: unknown[] = []
+      const stop = router.on('error', (event) => {
+        events.push(event.detail.errors)
+      })
+      try {
+        await renderWithPropsErrors(() => ({ data: data(['Zeta']), errors: { ...errors } }))
+        expect(root().querySelector('[data-xk="table-messages"]')?.textContent).toContain('Status: invalid value.')
+        await submitSearch('ze')
+        expect(requestUrls()).toEqual(['/items?search=ze'])
+        expect(root().textContent).toContain('Zeta')
+        expect(root().querySelector('[data-xk="table-messages"]')?.textContent).toContain('Status: invalid value.')
+        expect(pageErrors()).toEqual(errors)
+        expect((window.history.state as { page?: { props?: { errors?: unknown } } } | null)?.page?.props?.errors).toEqual(errors)
+        expect(events).toEqual([errors])
+        // And again: an answer of the same rows and the same bag.
+        await submitSearch('zet')
+        expect(root().querySelector('[data-xk="table-messages"]')?.textContent).toContain('Status: invalid value.')
+        expect(pageErrors()).toEqual(errors)
+      } finally {
+        stop()
+      }
+    })
+
+    it('treats an absent errors as {} on a partial reload the renderer did not make (a host router.reload)', async () => {
+      const events: string[] = []
+      const stop = router.on('error', () => {
+        events.push('error')
+      })
+      try {
+        await renderWithPropsErrors(() => ({ data: data(['Zeta']) }))
+        router.reload({ only: ['data'] })
+        await flush(15)
+        expect(root().textContent).toContain('Zeta')
+        expect(root().querySelector('[data-xk="table-messages"]')).toBeNull()
+        expect(pageErrors()).toEqual({})
+        expect((window.history.state as { page?: { props?: { errors?: unknown } } } | null)?.page?.props?.errors).toEqual({})
+        expect(events).toEqual([])
+      } finally {
+        stop()
+      }
+    })
+
+    it('shows a bag a host router.reload brings again unchanged', async () => {
+      await renderWithPropsErrors(() => ({ data: data(['Zeta']), errors: { 'filter.status': 'Status: invalid value.' } }))
       router.reload({ only: ['data'] })
       await flush(15)
       expect(root().textContent).toContain('Zeta')
-      expect(root().querySelector('[data-xk="table-messages"]')).toBeNull()
+      expect(root().querySelector('[data-xk="table-messages"]')?.textContent).toContain('Status: invalid value.')
+      expect(pageErrors()).toEqual({ 'filter.status': 'Status: invalid value.' })
+    })
+
+    it('stops rewriting answers once the table is gone', async () => {
+      await renderWithPropsErrors(() => ({ data: data(['Zeta']) }))
+      mounted?.unmount()
+      mounted = undefined
+      // With the table unmounted Inertia's own merge applies again: the old bag stays.
+      router.reload({ only: ['data'] })
+      await flush(15)
+      expect(pageErrors()).toEqual({ 'filter.status': 'Status: invalid value.' })
     })
   })
 
