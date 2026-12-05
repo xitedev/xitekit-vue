@@ -13,7 +13,7 @@ Status: pre-alpha. The package is `@xitedev/xitekit` at `0.0.0` and is not publi
 - TypeScript
 - Vite library build
 
-The JSON contract lives in [xitekit-spec](https://github.com/xitedev/xitekit-spec). This repo pins it in `spec.lock` (currently `0.5.0-alpha.10`, `1345302`) and vendors the parts it uses in `vendor/xitekit-spec` (see [Spec sync](#spec-sync)).
+The JSON contract lives in [xitekit-spec](https://github.com/xitedev/xitekit-spec). This repo pins it in `spec.lock` (currently `0.6.0-alpha.0`, `3114223`) and vendors the parts it uses in `vendor/xitekit-spec` (see [Spec sync](#spec-sync)).
 
 Related repositories:
 
@@ -165,6 +165,7 @@ Built in today:
 - spec 0.5.0-alpha.4 and 0.5.0-alpha.5 (D61, D62): a `nullable` filter gets no "not set" choice from the renderer, only the options the server declares (D61); a widget without `span` covers `ceil(cols / 4)` columns when it is a stat and the full row otherwise, on dashboards and detail pages (D62);
 - spec 0.5.0-alpha.6 and 0.5.0-alpha.7 (D63, D64): `select` and `async_select` bind plain `aria-*`, `data-*` and `title` from `attrs` on the menu trigger, nothing else and nothing on a masked field (D63); a stat delta shows its comparison period (`delta.label`) as visible text after the change (D64);
 - spec 0.5.0-alpha.8 to 0.5.0-alpha.10 (D65–D67): `guest` without a layout, never `app` inferred (D65); locked state tokens sent back unchanged, never stored, and a refused bulk run or modal save shown with a reload where it applies (D66); the form `model.version` lock sent with every save and taken from the save answer (D67);
+- spec 0.6.0-alpha.0 (D68, breaking): figures as safe integers or decimal strings (number inputs send fractions as strings, never through a float), breadcrumbs, back links, the brand and stat card links only as `localHref`, menu items outside the app only with `external: true`, at most 500 keys per reorder;
 - URL checks for every server URL (`safeHref`, `safeLocalHref`, `safeNavHref`, `safeEndpoint`, `safeWidgetUrl`, `computedTarget` for D25, `notificationHref`, and `tableVisitTarget`, `widgetQueryTarget`, `optionsTarget`, `buttonTarget` for the URLs the table builds, each checked as a whole), see [`docs/inertia-compat.md`](docs/inertia-compat.md).
 
 Field types: `text`, `textarea`, `boolean`, `checkbox`, `radio`, `select`, `async_select`, `datetime`, `time`, `money`, `phone`, `tags` and `text_list` are registered. `tags` and `text_list` (D60) edit a string array (`[]` when empty): `tags` offers `suggestions` and accepts new labels unless `allowCreate` is `false`, trims them and drops duplicates; `text_list` is one input per item with add and remove; both stop at `maxItems` (at most 1000) and show `<name>.<index>` errors on their item. The other spec field types (`rich_text`, `markdown`, `key_value`, `file`, `media_gallery`, `component`) render a visible "not registered" notice until they land, or until the host registers a component for them (`defineRegistry({ fields })`).

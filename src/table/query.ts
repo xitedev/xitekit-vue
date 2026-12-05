@@ -364,7 +364,8 @@ function scalarString(value: unknown): string | undefined {
   if (typeof value === 'string') {
     return value
   }
-  if (typeof value === 'number' && Number.isFinite(value)) {
+  // D68: filter numbers are safe integers; a fraction travels as a string.
+  if (typeof value === 'number' && Number.isSafeInteger(value)) {
     return String(value)
   }
   if (typeof value === 'boolean') {

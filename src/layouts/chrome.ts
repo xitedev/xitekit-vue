@@ -66,9 +66,9 @@ function readChrome(value: unknown): Partial<PageChrome> | undefined {
   return value as Partial<PageChrome>
 }
 
-/** A crumb keeps its `href` only when it passes `safeHref`. */
+/** A crumb keeps its `href` only when it is a `localHref` (D68). */
 function safeCrumb(crumb: Breadcrumb): Breadcrumb {
-  const href = safeHref(crumb.href)
+  const href = safeLocalHref(crumb.href)
   return href ? { title: crumb.title, href } : { title: crumb.title }
 }
 
@@ -76,8 +76,8 @@ function safeCrumb(crumb: Breadcrumb): Breadcrumb {
  * Breadcrumbs and back link for a page. A schema's own `page` block (forms)
  * or top-level `breadcrumbs` and `back` (tables, detail pages) wins over
  * `shared.xk.page`.
- * Links that fail `safeHref` are dropped: such a crumb is plain text, such a
- * back link is absent.
+ * Links that are not a `localHref` (D68: same-origin paths only) are
+ * dropped: such a crumb is plain text, such a back link is absent.
  */
 export function pageChrome(schema: PageSchema | undefined, shared: SharedProps | undefined): PageChrome {
   const own = readChrome(schemaValue(schema, 'page'))
@@ -87,7 +87,7 @@ export function pageChrome(schema: PageSchema | undefined, shared: SharedProps |
   // A detail page carries `back` at the top level, like `breadcrumbs` on a table (D54).
   const topBack = schemaValue(schema, 'back') as { href?: unknown } | undefined
   const back = own && 'back' in own ? (own.back ?? null) : (topBack ?? fromShared?.back ?? null)
-  const backHref = safeHref(back?.href)
+  const backHref = safeLocalHref(back?.href)
   return {
     breadcrumbs: (own?.breadcrumbs ?? ownCrumbs ?? fromShared?.breadcrumbs ?? []).map(safeCrumb),
     back: backHref ? { href: backHref } : null,
@@ -96,7 +96,7 @@ export function pageChrome(schema: PageSchema | undefined, shared: SharedProps |
 
 export function breadcrumbItems(crumbs: readonly Breadcrumb[]): BreadcrumbItem[] {
   return crumbs.map((crumb) => {
-    const href = safeHref(crumb.href)
+    const href = safeLocalHref(crumb.href)
     return href ? { label: crumb.title, to: href } : { label: crumb.title }
   })
 }
@@ -116,11 +116,14 @@ function menuEntryItem(entry: Exclude<MenuEntry, { type: 'divider' }>): Navigati
     item.active = entry.active
   }
   if (entry.type === 'item') {
-    // An item whose href fails safeHref is shown without a link.
-    const href = safeHref(entry.href)
+    // D68: an item leaves the app only with `external: true` (any safe
+    // display link, as a plain `get` anchor); otherwise its href must be a
+    // `localHref`. An item whose href fails that is shown without a link.
+    const external = entry.external === true
+    const href = external ? (entry.method === undefined || entry.method === 'get' ? safeHref(entry.href) : undefined) : safeLocalHref(entry.href)
     if (href) {
       item.to = href
-      if (entry.external || isExternalHref(href)) {
+      if (external || isExternalHref(href)) {
         item.external = true
       }
       if (entry.target) {
@@ -169,7 +172,7 @@ export function clientActionTarget(action: ClientAction): { to: string } | { eve
   return { event: action.event }
 }
 
-/** Brand link: `brand.href` when safe, `/` when absent, no link when unsafe. */
+/** Brand link: `brand.href` when a `localHref` (D68), `/` when absent, no link otherwise. */
 export function brandHref(href: string | undefined): string | undefined {
-  return href === undefined ? '/' : safeHref(href)
+  return href === undefined ? '/' : safeLocalHref(href)
 }

@@ -153,6 +153,10 @@ describe('reorder requests (D34)', () => {
     expect(reorderRequest('order', [1])).toBeUndefined()
     expect(reorderRequest('order', [1, 2, 1])).toBeUndefined()
     expect(reorderRequest('up', [1, 2])).toBeUndefined()
+    // D68: at most 500 keys.
+    const keys = Array.from({ length: 501 }, (_, index) => index + 1)
+    expect(reorderRequest('order', keys.slice(0, 500))).toEqual({ op: 'order', keys: keys.slice(0, 500) })
+    expect(reorderRequest('order', keys)).toBeUndefined()
   })
 
   it('moves a copy', () => {

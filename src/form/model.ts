@@ -171,6 +171,24 @@ export function unshownErrorMessages(
   return messages
 }
 
+/**
+ * The value of a number input (D68): `null` when empty, a safe integer as a
+ * JSON number (`"042"` is 42, `"-0"` is 0), any other text as typed, so a
+ * fraction or a huge integer reaches the server as a decimal string.
+ */
+export function numberInputValue(text: string): number | string | null {
+  if (text === '') {
+    return null
+  }
+  if (/^-?[0-9]+$/.test(text)) {
+    const value = Number(text)
+    if (Number.isSafeInteger(value)) {
+      return value === 0 ? 0 : value
+    }
+  }
+  return text
+}
+
 /** A field whose value the client sends: rendered, not readonly, not masked. */
 export function isSubmitted(field: Field): boolean {
   return isRendered(field) && field.readonly !== true && !isMasked(field.masked)

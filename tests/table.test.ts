@@ -1118,13 +1118,13 @@ describe('table page failures', () => {
 
   describe('errors on partial reloads (D33)', () => {
     const partialWithErrors = fixture<{ props: { data: TableData; errors: Record<string, string> } }>('page/valid/partial-data-with-errors.json')
-    const partialWithout = fixture<{ props: { data: TableData } }>('page/valid/partial-data.json')
+    const partialWithout = fixture<{ props: { data: TableData } }>('page/invalid/partial-data-without-errors.json')
 
     function pageErrors(): unknown {
       return JSON.parse(JSON.stringify(usePage().props.errors ?? null))
     }
 
-    it('treats an absent errors as {} on its own visit: props, history and Inertia events (page/valid/partial-data)', async () => {
+    it('treats an absent errors as {} on its own visit: props, history and Inertia events (page/invalid/partial-data-without-errors, tolerated since D68 made it invalid)', async () => {
       expect(partialWithout.props).not.toHaveProperty('errors')
       const events: string[] = []
       const stop = router.on('error', () => {

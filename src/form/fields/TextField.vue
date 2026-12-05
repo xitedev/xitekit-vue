@@ -5,6 +5,7 @@ import { computed, ref } from 'vue'
 import { useXitekitI18n } from '../../context'
 import type { Field } from '../../spec'
 import { fieldAttrs } from '../../security/attrs'
+import { numberInputValue } from '../model'
 import { isMasked } from '../../security/masked'
 import FieldShell from '../FieldShell.vue'
 import { confirmationName, hasConfirmation, inputAutocomplete, isPasswordField } from '../model'
@@ -32,10 +33,13 @@ function stringValue(value: unknown): string {
   return typeof value === 'number' ? String(value) : typeof value === 'string' ? value : ''
 }
 
-// Number inputs travel as JSON numbers; everything else as typed (never trimmed).
+// D68: a number input sends a safe integer as a JSON number and anything
+// else (a fraction, a huge integer, text the browser let through) as the
+// typed string, never through a binary float. Other inputs go as typed
+// (never trimmed).
 function onInput(name: string, value: unknown): void {
   if (inputType.value === 'number' && typeof value === 'string') {
-    emit('update', name, value === '' || Number.isNaN(Number(value)) ? (value === '' ? null : value) : Number(value))
+    emit('update', name, numberInputValue(value))
     return
   }
   emit('update', name, value)

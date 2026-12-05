@@ -6,14 +6,14 @@ import UPageCard from '@nuxt/ui/components/PageCard.vue'
 import USkeleton from '@nuxt/ui/components/Skeleton.vue'
 import { computed, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
 import { useXitekit, useXitekitI18n } from '../context'
-import { safeHref } from '../security/href'
+import { safeLocalHref } from '../security/href'
 import type { StatWidget } from '../spec'
 import { TONE_COLORS } from './format'
 import { loadStatWidget, type LazyStatResult } from './lazy'
 import { statDisplay, type StatDisplay } from './stat'
 
 /**
- * A `stat` widget: label, icon, an optional card link (`safeHref`), and its
+ * A `stat` widget: label, icon, an optional card link (a `localHref`, D68), and its
  * value (`statDisplay`): a number or money figure formatted with the
  * display locale (D19) with an optional delta (arrow plus accessible
  * direction label, tone as color), or a text, date, instant, badge or link
@@ -125,7 +125,7 @@ function retry(): void {
   void load()
 }
 
-const href = computed(() => (display.value?.kind === 'link' ? undefined : safeHref(props.widget.href)))
+const href = computed(() => (display.value?.kind === 'link' ? undefined : safeLocalHref(props.widget.href)))
 const icon = computed(() =>
   typeof props.widget.icon === 'string' && /^[a-z0-9]+([:-][a-z0-9]+)*$/.test(props.widget.icon) ? props.widget.icon : undefined,
 )

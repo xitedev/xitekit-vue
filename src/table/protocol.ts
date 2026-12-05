@@ -287,7 +287,10 @@ export function readRunStarted(value: unknown): { runId: string; progress?: RunP
 
 export type ReorderRequest = { op: 'up' | 'down'; key: string | number } | { op: 'order'; keys: (string | number)[] }
 
-/** A reorder request with spec keys only (`order`: at least two unique keys), or `undefined`. */
+/** At most 500 keys in an `order` request (D68). */
+export const MAX_REORDER_KEYS = 500
+
+/** A reorder request with spec keys only (`order`: 2 to 500 unique keys), or `undefined`. */
 export function reorderRequest(op: 'up' | 'down' | 'order', keys: readonly unknown[]): ReorderRequest | undefined {
   if (!keys.every(isSafeKey)) {
     return undefined
@@ -295,7 +298,7 @@ export function reorderRequest(op: 'up' | 'down' | 'order', keys: readonly unkno
   const safe = keys as (string | number)[]
   if (op === 'order') {
     const unique = new Set(safe.map((key) => `${typeof key}:${String(key)}`))
-    return safe.length >= 2 && unique.size === safe.length ? { op, keys: [...safe] } : undefined
+    return safe.length >= 2 && safe.length <= MAX_REORDER_KEYS && unique.size === safe.length ? { op, keys: [...safe] } : undefined
   }
   return safe.length === 1 ? { op, key: safe[0]! } : undefined
 }

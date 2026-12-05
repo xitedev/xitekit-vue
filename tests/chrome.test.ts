@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import {
   SHOWN_TOAST_LIMIT,
+  brandHref,
   breadcrumbItems,
   claimToast,
   clientActionTarget,
@@ -171,9 +172,24 @@ describe('unsafe server links', () => {
 
   it('keeps safe links, external ones marked external', () => {
     expect(clientActionTarget({ url: '/admin/help?x=1' })).toEqual({ to: '/admin/help?x=1' })
-    expect(navigationItems([{ type: 'item', id: 'm', title: 'M', href: 'mailto:help@example.com' }] as Menu)).toEqual([
+    expect(navigationItems([{ type: 'item', id: 'm', title: 'M', href: 'mailto:help@example.com', external: true }] as Menu)).toEqual([
       [{ label: 'M', value: 'm', to: 'mailto:help@example.com', external: true }],
     ])
+  })
+
+  it('narrows chrome links to localHref (D68)', () => {
+    const external = fixture<Menu>('menu/valid/external-href-with-flag.json')
+    expect(navigationItems(external).flat().some((item) => item.external === true)).toBe(true)
+    // Without `external: true` an outside URL, mailto: or a placeholder # is not a link.
+    for (const href of ['https://example.com/', 'mailto:help@example.com', '#', '?tab=1']) {
+      expect(navigationItems([{ type: 'item', id: 'm', title: 'M', href }] as Menu), href).toEqual([[{ label: 'M', value: 'm' }]])
+    }
+    // An external item is a plain get anchor.
+    expect(navigationItems([{ type: 'item', id: 'm', title: 'M', href: 'https://example.com/', external: true, method: 'post' }] as unknown as Menu)).toEqual([[{ label: 'M', value: 'm' }]])
+    expect(breadcrumbItems([{ title: 'Ext', href: 'https://example.com/' }, { title: 'Home', href: '/admin' }])).toEqual([{ label: 'Ext' }, { label: 'Home', to: '/admin' }])
+    expect(pageChrome({ ...fixture<PageSchema>('form/valid/create.json'), page: { back: { href: 'https://example.com/' } } } as PageSchema, undefined).back).toBeNull()
+    expect(brandHref('https://example.com/')).toBeUndefined()
+    expect(brandHref('/admin')).toBe('/admin')
   })
 })
 

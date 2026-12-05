@@ -18,7 +18,7 @@ import {
   type Form,
 } from '../src/index.ts'
 import { dictionary, fixture, fixtureDir } from './helpers/fixtures.ts'
-import { inputAutocomplete, isHiddenInput, shownErrorKey, translatableLocales, unshownErrorMessages } from '../src/form/model.ts'
+import { inputAutocomplete, isHiddenInput, numberInputValue, shownErrorKey, translatableLocales, unshownErrorMessages } from '../src/form/model.ts'
 import type { Field } from '../src/spec.ts'
 
 const en = createPageTranslator('en')
@@ -69,6 +69,17 @@ describe('save requests', () => {
       version: 'r44',
     })
     expect(saveRequest(fixture<Form>('form/valid/with-model.json'), {})).not.toHaveProperty('version')
+  })
+
+  it('sends a number input as a safe integer or as the typed text, never a float (D68)', () => {
+    expect(numberInputValue('')).toBeNull()
+    expect(numberInputValue('42')).toBe(42)
+    expect(numberInputValue('-0')).toBe(0)
+    expect(numberInputValue('007')).toBe(7)
+    expect(numberInputValue('3.75')).toBe('3.75')
+    expect(numberInputValue('0.1')).toBe('0.1')
+    expect(numberInputValue('9007199254740993')).toBe('9007199254740993')
+    expect(numberInputValue('1e5')).toBe('1e5')
   })
 
   it('leaves out hidden, readonly and masked fields', () => {

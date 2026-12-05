@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+### Spec 0.6.0-alpha.0 (D68, XIT-119) — breaking
+
+#### Changed
+
+- Spec pinned to `xitekit-spec` 0.6.0-alpha.0 (`3114223`).
+- A number input sends a safe integer as a JSON number and a fraction or an unsafe integer as the typed string (was `Number(value)`, which rounded through a float).
+- Breadcrumbs, back links, the brand `href` and the stat card `href` are links only when they are a `localHref`; a menu item links outside the app only with `external: true` and `method` `get` (was any safe display link).
+- Numeric cells, `attrs` and `meta.filters` take JSON numbers only as safe integers; a fractional JSON number is no longer formatted as a figure.
+- Reorder `order` requests carry at most 500 keys.
+- Tests: `page/valid/partial-data.json` moved to `page/invalid/partial-data-without-errors.json`; the renderer still tolerates such an answer.
+
 ### Spec 0.5.0-alpha.8 to 0.5.0-alpha.10 (D65–D67, XIT-118)
 
 #### Changed
