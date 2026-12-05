@@ -2,6 +2,7 @@
 import UButton from '@nuxt/ui/components/Button.vue'
 import { computed } from 'vue'
 import { useXitekitI18n } from '../context'
+import { useLastDefined } from './lastDefined'
 import XitekitDialog from '../overlays/XitekitDialog.vue'
 import type { CommandConfirm } from './commands'
 
@@ -12,6 +13,11 @@ import type { CommandConfirm } from './commands'
  * `ui.action.cancel`. A `danger` confirmation has an error-colored confirm
  * button. Closing the dialog any way other than the confirm button
  * (cancel, Escape, a click outside) emits `cancel`: nothing is sent.
+ *
+ * `open` follows the `confirm` prop, but the texts and the danger color come
+ * from the last confirmation shown: the modal keeps its content mounted
+ * during the close animation, and the server's texts must not switch to
+ * the defaults while it fades out.
  */
 const props = defineProps<{
   confirm?: CommandConfirm
@@ -25,6 +31,7 @@ const emit = defineEmits<{
 const { t } = useXitekitI18n()
 
 const open = computed(() => props.confirm !== undefined)
+const shown = useLastDefined(() => props.confirm)
 
 function onOpen(value: boolean): void {
   if (!value) {
@@ -36,8 +43,8 @@ function onOpen(value: boolean): void {
 <template>
   <XitekitDialog
     :open="open"
-    :title="confirm?.title ?? t('ui.confirm.title')"
-    :description="confirm?.message || undefined"
+    :title="shown?.title ?? t('ui.confirm.title')"
+    :description="shown?.message || undefined"
     :options="{ maxWidth: 'md' }"
     @update:open="onOpen"
   >
@@ -47,15 +54,15 @@ function onOpen(value: boolean): void {
         data-xk="command-confirm"
       >
         <UButton
-          :label="confirm?.cancelLabel ?? t('ui.action.cancel')"
+          :label="shown?.cancelLabel ?? t('ui.action.cancel')"
           color="neutral"
           variant="outline"
           data-xk="command-confirm-cancel"
           @click="emit('cancel')"
         />
         <UButton
-          :label="confirm?.confirmLabel ?? t('ui.action.confirm')"
-          :color="confirm?.danger ? 'error' : 'primary'"
+          :label="shown?.confirmLabel ?? t('ui.action.confirm')"
+          :color="shown?.danger ? 'error' : 'primary'"
           data-xk="command-confirm-ok"
           @click="emit('confirm')"
         />

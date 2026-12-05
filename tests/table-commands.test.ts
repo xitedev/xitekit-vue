@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { useToast } from '@nuxt/ui/composables/useToast'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent, effectScope, h, nextTick, shallowRef } from 'vue'
 import { ReadonlyTable, XitekitPage, createXitekit, type SharedProps, type Table, type TableData, type Xitekit } from '../src/index.ts'
 import {
   buttonTarget,
@@ -12,6 +13,8 @@ import {
   tableCommands,
   type TableCommand,
 } from '../src/table/commands.ts'
+import CommandConfirmDialog from '../src/table/CommandConfirm.vue'
+import { useLastDefined } from '../src/table/lastDefined.ts'
 import { fixture, fixtureDir } from './helpers/fixtures.ts'
 import { installInertiaServer, type StubAnswer, type StubRequest, type StubServer } from './helpers/inertia-server.ts'
 import { flush, mount, type Mounted } from './helpers/mount.ts'
@@ -1194,5 +1197,57 @@ describe('one action at a time across tables', () => {
     }
     expect(locks[0]).toBeDefined()
     expect(locks[0]).not.toBe(locks[1])
+  })
+})
+
+describe('confirm dialog while it closes', () => {
+  it('useLastDefined keeps the last value that was not undefined', async () => {
+    const source = shallowRef<string | undefined>(undefined)
+    const scope = effectScope()
+    const last = scope.run(() => useLastDefined(() => source.value))!
+    expect(last.value).toBeUndefined()
+    source.value = 'a'
+    expect(last.value).toBe('a')
+    source.value = undefined
+    await nextTick()
+    expect(last.value).toBe('a')
+    source.value = 'b'
+    expect(last.value).toBe('b')
+    scope.stop()
+  })
+
+  it("keeps the server's texts and danger color while the modal animates out, and shows the next command's texts", async () => {
+    // A close animation the test environment never finishes: the content stays mounted as `closed`,
+    // as in a browser during the fade-out.
+    const style = document.createElement('style')
+    style.textContent = '[data-xk="dialog"] { animation-name: xk-test-fade; animation-duration: 1s; }'
+    document.head.appendChild(style)
+    try {
+      const current = shallowRef<ReturnType<typeof readConfirm>>(
+        readConfirm({ title: 'Archive item?', message: 'It will be hidden.', confirmLabel: 'Archive', cancelLabel: 'Keep', danger: true }),
+      )
+      const Host = defineComponent(() => () => h(CommandConfirmDialog, { confirm: current.value ?? undefined }))
+      mounted = await mount(Host)
+      await flush(5)
+      const dialog = (): HTMLElement | null => document.body.querySelector<HTMLElement>('[data-xk="dialog"]')
+      const texts = (): string[] => [dialog()?.textContent ?? '', cancelButton()?.textContent?.trim() ?? '', okButton()?.textContent?.trim() ?? '']
+      expect(texts()).toEqual(['Archive item?It will be hidden.KeepArchive', 'Keep', 'Archive'])
+      const dangerClass = okButton()!.className
+      expect(dangerClass).toContain('error')
+
+      current.value = undefined
+      await flush(5)
+      expect(dialog()?.getAttribute('data-state')).toBe('closed')
+      expect(texts()).toEqual(['Archive item?It will be hidden.KeepArchive', 'Keep', 'Archive'])
+      expect(okButton()!.className).toBe(dangerClass)
+
+      current.value = readConfirm('Leave the page?')
+      await flush(5)
+      expect(dialog()?.getAttribute('data-state')).toBe('open')
+      expect(texts()).toEqual(['Are you sure?Leave the page?CancelConfirm', 'Cancel', 'Confirm'])
+      expect(okButton()!.className).not.toContain('error')
+    } finally {
+      style.remove()
+    }
   })
 })
