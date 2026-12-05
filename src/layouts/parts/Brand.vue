@@ -21,8 +21,8 @@ const logo = computed(() => safeHref(props.brand?.logo))
 
 <template>
   <component
-    :is="href ? ULink : 'div'"
-    v-if="brand"
+    :is="href && brand.title ? ULink : 'div'"
+    v-if="brand && (brand.title || logo)"
     :to="href"
     :class="['flex min-w-0 items-center font-semibold text-highlighted', large ? 'gap-2.5 text-lg' : 'gap-2']"
     data-xk="brand"

@@ -11,7 +11,7 @@
 
 #### Changed
 
-- **Changed meaning:** `auth.logo` is now the logo beside the brand title above the form, shown at every width (the brand used to be hidden there from `lg` up). The panel takes `panelLogo`.
+- **Breaking (unreleased option from #37):** move a light logo passed as `auth.logo` to `auth.panelLogo`. `auth.logo` is now the logo beside the brand title above the form, shown at every width (the brand used to be hidden there from `lg` up). The panel takes `panelLogo`.
 
 #### Fixed
 

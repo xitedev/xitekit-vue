@@ -340,7 +340,7 @@ describe('auth brand panel and theme toggle', () => {
     expect(page.root.querySelector('[data-xk="brand"]')?.textContent).toContain('Example Admin')
     expect(page.root.querySelector('[data-xk="auth-panel"] img')).toBeNull()
     page.unmount()
-    // A separate logo takes the header below lg instead of the badge.
+    // A separate logo takes the header below lg instead of the mark.
     const both = await renderWith({ auth: { seamMark: '/facet.svg', logo: '/mark.svg' } })
     expect(both.root.querySelector('[data-xk="brand"] img')?.className).toContain('lg:hidden')
     expect(both.root.querySelector('[data-xk="auth-mark"]')).toBeNull()

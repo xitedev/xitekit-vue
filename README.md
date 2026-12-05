@@ -155,7 +155,7 @@ Sign-in, sign-up, password reset and two-factor pages use a split layout: the fo
 createXitekit({
   auth: {
     seamMark: '/mark.svg',        // the logo mark, bare on the seam: gradient over the form, white over the panel; above the form on phones
-    // logo: '/logo.svg',         // beside the brand title above the form (with seamMark: only below lg, instead of the badge)
+    // logo: '/logo.svg',         // beside the brand title above the form (with seamMark: only below lg, instead of the mark)
     // panelLogo: '/logo-white.svg', // light variant on the panel (ignored with seamMark: the mark is the one logo)
     tagline: 'Every price, one place.',
     description: 'One line under the tagline.',
@@ -166,7 +166,7 @@ createXitekit({
 })
 ```
 
-`seamMark` is a single-colour SVG drawn as a mask (only its shape and opacity count; the layout paints it). Pick a `logo` that reads on both light and dark backgrounds. `logo`, `panelLogo`, `seamMark` and `image` go through the same URL check as links (a `javascript:` or `data:` URL is dropped). `tagline` and `description` are plain strings, not translated. The form rises in once on load; the theme toggle in the app header and on auth pages is a switch (`role="switch"`, checked = dark) with a sliding knob. Both use CSS transitions only and stay still under `prefers-reduced-motion`. The toggle stores the choice like Nuxt UI's colour mode (`localStorage['vueuse-color-scheme']` and the `dark` class on `<html>`), and follows changes made by the host's own Nuxt UI controls or another tab.
+`seamMark` is a single-colour SVG drawn as a mask (only its shape and opacity count; the layout paints it): a path or an `http(s)` URL that is same-origin or sends CORS headers. A custom `aside` gets extra start padding so the mark does not cover it. Pick a `logo` that reads on both light and dark backgrounds. `logo`, `panelLogo`, `seamMark` and `image` go through the same URL check as links (a `javascript:` or `data:` URL is dropped). `tagline` and `description` are plain strings, not translated. The form rises in once on load; the theme toggle in the app header and on auth pages is a switch (`role="switch"`, checked = dark) with a sliding knob. Both use CSS transitions only and stay still under `prefers-reduced-motion`. The toggle stores the choice like Nuxt UI's colour mode (`localStorage['vueuse-color-scheme']` and the `dark` class on `<html>`), and follows changes made by the host's own Nuxt UI controls or another tab.
 
 What the server sends:
 

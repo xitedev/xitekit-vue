@@ -40,7 +40,8 @@ export interface XitekitAuthOptions {
   /** A light logo variant for the gradient panel (a safe link); without it the panel shows the brand title only. */
   panelLogo?: string
   /**
-   * A brand mark (a safe link) in a badge on the seam between form and
+   * The logo mark (a path or http(s) URL to a single-colour SVG, used as a
+   * mask), bare on the seam between form and
    * panel, centred vertically (from `lg` up), and above the form on small
    * screens. Without the panel it sits above the form at every width.
    */
