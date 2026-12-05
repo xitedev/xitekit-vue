@@ -147,6 +147,7 @@ export { default as FieldShell } from './form/FieldShell.vue'
 export {
   confirmationName,
   duplicateInputNames,
+  hasWellFormedFields,
   fieldLabel,
   fieldLabelWithSource,
   formTitle,

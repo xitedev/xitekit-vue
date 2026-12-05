@@ -26,6 +26,26 @@ export function isPasswordField(field: Field): boolean {
 }
 
 /**
+ * Every entry of `fields` is an object with a string `type` and a non-empty
+ * string `name`. A form without that is not rendered (the form logic keys
+ * everything by name and would throw on `null`).
+ */
+export function hasWellFormedFields(form: { fields?: unknown }): boolean {
+  return (
+    Array.isArray(form.fields) &&
+    form.fields.every(
+      (field: unknown) =>
+        typeof field === 'object' &&
+        field !== null &&
+        !Array.isArray(field) &&
+        typeof (field as { type?: unknown }).type === 'string' &&
+        typeof (field as { name?: unknown }).name === 'string' &&
+        (field as { name: string }).name !== '',
+    )
+  )
+}
+
+/**
  * Input names of a form that are not unique (D28), in field order, each
  * once. The input names are every field `name` (rendered or not) plus
  * `<name>_confirmation` for a `text` field with `confirmation: true`. Values,

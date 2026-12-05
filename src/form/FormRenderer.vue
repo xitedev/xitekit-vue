@@ -9,14 +9,15 @@ import XitekitDialog from '../overlays/XitekitDialog.vue'
 import { isFormSchema, type Form } from '../spec'
 import AuthLinks from './AuthLinks.vue'
 import FormBody from './FormBody.vue'
-import { duplicateInputNames, formTitle, submitLabel } from './model'
+import { duplicateInputNames, formTitle, hasWellFormedFields, submitLabel } from './model'
 import { useSchemaForm } from './useSchemaForm'
 
 /**
  * Page component for `kind: "form"`. `mode: "page"` renders the form in a
  * card; `mode: "modal"` renders it in a XitekitDialog (modal or drawer),
  * opened on load, with a button to reopen it. A payload that is not a form
- * (no `fields` list) shows `ui.state.error` and nothing that could submit.
+ * (no `fields` list, or an entry that is not a field object with a `type`
+ * and a `name`) shows `ui.state.error` and nothing that could submit.
  * So does a form whose input names repeat (D28, fail closed): the renderer
  * cannot tell which input a value or an error belongs to. Development builds
  * warn with the repeated names.
@@ -27,8 +28,9 @@ const props = defineProps<{
 }>()
 
 const { t, translator } = useXitekitI18n()
-const duplicates = computed(() => (isFormSchema(props.schema) ? duplicateInputNames(props.schema) : []))
-const valid = computed(() => isFormSchema(props.schema) && duplicates.value.length === 0)
+const wellFormed = computed(() => isFormSchema(props.schema) && hasWellFormedFields(props.schema))
+const duplicates = computed(() => (wellFormed.value ? duplicateInputNames(props.schema) : []))
+const valid = computed(() => wellFormed.value && duplicates.value.length === 0)
 
 watch(
   duplicates,

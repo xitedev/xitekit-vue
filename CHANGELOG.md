@@ -19,6 +19,7 @@
 
 #### Fixed
 
+- Forms: a `fields` entry that is not an object with a string `type` and a non-empty `name` (`null`, a string) made the form throw while rendering; such a form now shows the invalid-payload error and nothing that could submit (`hasWellFormedFields`).
 - D33: on the table's own partial reloads, an answer without `errors` no longer leaves the previous error bag in the page: Inertia merged the old bag into the new props (and the history entry) and called `onError` and fired an `error` event for a request that had no errors. The merged copy, recognised by identity in `onBeforeUpdate`, is replaced with `{}` before the page is stored. Partial reloads the renderer does not make are still covered by the stale-bag check of the error area.
 
 ### R1.4a: row commands, global buttons, select field, ignored parameters

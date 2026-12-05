@@ -135,3 +135,19 @@ describe('a form whose input names collide (D28)', () => {
     expect(warnings(warn)).toEqual([])
   })
 })
+
+describe('a form with malformed field entries', () => {
+  it.each([
+    ['null', [null]],
+    ['a string', ['email']],
+    ['no name', [{ type: 'text' }]],
+    ['an empty name', [{ type: 'text', name: '' }]],
+    ['no type', [{ name: 'email' }]],
+  ])('fails closed on %s: an error, no input, no exception', async (_name, fields) => {
+    mounted = await mount(XitekitPage, { schema: form([{ type: 'text', name: 'ok' }, ...fields]), xk: guest })
+    expect(mounted.errors).toEqual([])
+    expect(document.querySelector('[data-xk="form-invalid"]')).not.toBeNull()
+    expect(document.querySelector('input, form')).toBeNull()
+  })
+})
+
