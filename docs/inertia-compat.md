@@ -10,13 +10,14 @@ This page lists what the check will cover, so a backend built on
 
 ## What the renderer expects today
 
-Spec: `xitekit-spec` 0.5.0-alpha.3 (`2d2743e`), decisions D16–D60 in its
+Spec: `xitekit-spec` 0.5.0-alpha.5 (`a60d884`), decisions D16–D62 in its
 `docs/decisions.md`. What changed with 0.3.0-alpha.2 is listed in
 "Spec 0.3.0-alpha.2 (D35–D53)" below, with 0.4.0-alpha.0 and
 0.5.0-alpha.0 in "Spec 0.4.0-alpha.0 and 0.5.0-alpha.0 (D54–D57)", and
 with 0.5.0-alpha.1 and 0.5.0-alpha.2 in "Spec 0.5.0-alpha.1 and
-0.5.0-alpha.2 (D58, D59)", and with 0.5.0-alpha.3 in "Spec 0.5.0-alpha.3
-(D60)".
+0.5.0-alpha.2 (D58, D59)", with 0.5.0-alpha.3 in "Spec 0.5.0-alpha.3
+(D60)", and with 0.5.0-alpha.4 and 0.5.0-alpha.5 in "Spec 0.5.0-alpha.4
+and 0.5.0-alpha.5 (D61, D62)".
 
 | Topic | Expectation | Where |
 | --- | --- | --- |
@@ -283,8 +284,8 @@ validation (`src/security/href.ts`, `src/security/attrs.ts`):
 `kind: "dashboard"` renders in the layout `xk.layout` names (servers send
 `app`). The title is `schema.title`, else `ui.dashboard.title`; widgets go on
 a grid of `grid.cols` columns (12 without `grid`), one column on narrow
-screens, each widget `span` columns (without `span`: a quarter row for a
-stat, the full row for a table; open question 12). An empty `widgets` list
+screens, each widget `span` columns (without `span`, D62: `ceil(cols / 4)`
+for a stat, the full row for any other widget). An empty `widgets` list
 shows `ui.state.empty`. Visibility is the server's: a widget on the wire is
 shown, nothing on the client hides one.
 
@@ -863,3 +864,16 @@ What the renderer does for the decisions of 0.3.0-alpha.2 that constrain it.
 - Errors: `<name>` on the field; `<name>.<index>` (index as sent) under the
   item for `text_list`, and on the field prefixed with the label for
   `tags`. Neither goes to the form alert.
+
+## Spec 0.5.0-alpha.4 and 0.5.0-alpha.5 (D61, D62)
+
+- **D61, `nullable` filters.** The renderer reads no meaning from a
+  filter's `nullable` and never adds a "not set" choice: a select shows
+  only the valid `options` the server declares (a "not set" option is one of
+  them, handled by the server's custom scope), and a blank parameter stays
+  "not applied" (D37). Boolean filters keep their any / yes / no choices
+  (D35).
+- **D62, default widget span.** A widget without `span`, on a dashboard or
+  a detail page, covers `ceil(cols / 4)` columns when it is a stat and the
+  full row otherwise (`cols` is `grid.cols`, 12 by default). Widgets flow
+  in order and wrap; narrow screens use one column.

@@ -267,6 +267,7 @@ describe('inertia mock host', () => {
     expect(lazyWidgetUrls()).toEqual([
       '/_xk/dashboard/admin.dashboard/widgets/last-sign-in',
       '/_xk/dashboard/admin.dashboard/widgets/recent-orders',
+      '/_xk/dashboard/admin.dashboard/widgets/revenue',
       '/_xk/dashboard/admin.dashboard/widgets/revenue-year',
       '/_xk/dashboard/admin.sales/widgets/top-products',
       '/_xk/items/12/widgets/orders',

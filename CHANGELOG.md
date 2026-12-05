@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Spec 0.5.0-alpha.5 (D61, D62, XIT-113)
+
+#### Changed
+
+- Spec pinned to `xitekit-spec` 0.5.0-alpha.5 (`a60d884`), through 0.5.0-alpha.4.
+- D62: a stat widget without `span` covers `ceil(cols / 4)` columns (was rounded: 5 columns now give 2, 9 give 3); any other widget still covers the row.
+- D61: no change in behaviour. A nullable filter gets no "not set" choice of its own; the new fixtures are covered by tests.
+
 ### `tags` and `text_list` fields, spec 0.5.0-alpha.3 (XIT-110)
 
 #### Added

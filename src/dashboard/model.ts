@@ -41,15 +41,15 @@ export function gridCols(dashboard: Pick<Dashboard, 'grid'>): number {
 
 /**
  * Columns a widget covers, measured in `cols`: its `span`, clamped to
- * `1..cols`. Without `span` the renderer picks (open question 12): a stat
- * covers a quarter of the row (at least one column), a table the full row.
+ * `1..cols`. Without `span` (D62): a stat covers `ceil(cols / 4)` (3 of 12,
+ * 2 of 5 to 8, 1 of 1 to 4), any other widget the full row.
  */
 export function widgetSpan(widget: { type?: unknown; span?: unknown }, cols: number): number {
   const span = widget.span
   if (typeof span === 'number' && Number.isInteger(span) && span >= 1) {
     return Math.min(span, cols)
   }
-  return widget.type === 'stat' ? Math.max(1, Math.round(cols / 4)) : cols
+  return Math.max(1, widget.type === 'stat' ? Math.ceil(cols / 4) : cols)
 }
 
 // Tailwind needs literal class names. Narrow screens get one column; from

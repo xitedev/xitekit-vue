@@ -8,8 +8,8 @@ Related repositories: [xitekit-spec](https://github.com/xitedev/xitekit-spec), [
 
 | Pin | Value |
 | --- | --- |
-| Last code merge | `4733d98` — `[XIT-093]` (#17) |
-| Pinned spec | `0.5.0-alpha.3` at `2d2743e8103ca8798517c119cd9e9ffb8d6b6ffc` (`spec.lock`, D35–D60) |
+| Last code merge | `326ef70` — `[XIT-110]` (#19) |
+| Pinned spec | `0.5.0-alpha.5` at `a60d88494c35fc10aa590810de815a8cfc505360` (`spec.lock`, D35–D62) |
 | xitekit-rs `main` | `53882b2` — `[XIT-098]` (#13) |
 
 Done: flaky table test (XIT-080), VUE-2 (XIT-081), VUE-3 (XIT-082), VUE-4 E2E (XIT-083), the
@@ -17,10 +17,10 @@ phone field (XIT-085), VUE-1, the repin onto D35–D53 (XIT-087), the repin onto
 with detail pages and typed and lazy stats (XIT-094, D54–D57), and from VUE-5: translatable and
 dependent fields (XIT-090), the notifications inbox and modal commands with the repin onto
 0.5.0-alpha.2 (XIT-093, D58–D59), and VUE-3's `tags` / `text_list` fields with the repin onto
-0.5.0-alpha.3 (XIT-110, D60). See `CHANGELOG.md`.
+0.5.0-alpha.3 (XIT-110, D60), and the repin onto 0.5.0-alpha.5 with nullable filters and the
+default widget span (XIT-113, D61–D62). See `CHANGELOG.md`.
 
-Next: XIT-113, the repin onto 0.5.0-alpha.5 (D61 nullable filters, D62 default widget span). The rest of
-VUE-5 and the README "Not built in yet" list stay open. Re-read `origin/main` and the pinned
+Next: the rest of VUE-3 and VUE-5; the README "Not built in yet" list stays open. Re-read `origin/main` and the pinned
 `vendor/xitekit-spec` before starting.
 
 ## How to run a task
@@ -64,7 +64,7 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 
 | Id | Title | Priority | Dependencies | Can start |
 | --- | --- | --- | --- | --- |
-| VUE-1 | Repin to D35+ and implement the renderer side | P0 | XIT-077 merged on xitekit-spec `main` | Done (XIT-087; later repins XIT-094, XIT-093) |
+| VUE-1 | Repin to D35+ and implement the renderer side | P0 | XIT-077 merged on xitekit-spec `main` | Done (XIT-087; later repins XIT-094, XIT-093, XIT-110, XIT-113) |
 | VUE-2 | Selection, bulk actions, reorder UI, reveal | P2 | — | Done (XIT-081) |
 | VUE-3 | Remaining form field types | P2 | — | Partly done: `datetime`, `time`, `money`, `async_select` (XIT-082), `phone` (XIT-085), `tags` / `text_list` (XIT-110, D60). Open: editor, file and `component` fields |
 | VUE-4 | Browser E2E of the table and dashboard screens | P2 | — | Done (XIT-083) |
