@@ -103,3 +103,27 @@ describe('gradient primary theme', () => {
     expect(document.head.querySelector('style[data-xk-theme]')).toBeNull()
   })
 })
+
+describe('offline icons', () => {
+  it('registers the renderer icons on install, so they need no Iconify API', async () => {
+    const { iconLoaded } = await import('@iconify/vue')
+    const { createApp } = await import('vue')
+    const { createXitekit } = await import('../src/index.ts')
+    createApp({ render: () => null }).use(createXitekit())
+    for (const name of ['log-in', 'trash-2', 'inbox', 'search-x', 'circle-check', 'chevron-down', 'loader-circle']) {
+      expect(iconLoaded(`lucide:${name}`)).toBe(true)
+    }
+  })
+
+  it('picks default icons only where the server sends none', async () => {
+    const { commandIcon, submitIcon } = await import('../src/index.ts')
+    expect(commandIcon('delete')).toBe('i-lucide-trash-2')
+    expect(commandIcon('users.export')).toBe('i-lucide-download')
+    expect(commandIcon('bulk_archive')).toBe('i-lucide-archive')
+    expect(commandIcon('archive-selected')).toBe('i-lucide-archive')
+    expect(commandIcon('recalculate')).toBeUndefined()
+    expect(submitIcon('auth.login', false)).toBe('i-lucide-log-in')
+    expect(submitIcon(undefined, true)).toBe('i-lucide-save')
+    expect(submitIcon(undefined, false)).toBe('i-lucide-plus')
+  })
+})

@@ -1,4 +1,6 @@
+import { addCollection } from '@iconify/vue'
 import { router } from '@inertiajs/vue3'
+import { lucideIcons } from './icons/lucide'
 import { applyTheme, type XitekitTheme } from './theme'
 import type { App, DefineComponent } from 'vue'
 import XitekitErrorPage from './components/XitekitErrorPage.vue'
@@ -95,6 +97,9 @@ export function createXitekit(options: XitekitOptions = {}): Xitekit {
       app.provide(XITEKIT_KEY, context)
       app.provide(COMMAND_LOCK_KEY, createCommandLock())
       applyTheme(options.theme)
+      // The icons the renderer and Nuxt UI use, so they draw without the
+      // Iconify API: offline, under SSR, behind a strict CSP.
+      addCollection(lucideIcons)
     },
     resolve(name) {
       if (name === resolved.pageComponent) {

@@ -16,6 +16,7 @@ import TranslatableField from './fields/TranslatableField.vue'
 import UnsupportedField from './fields/UnsupportedField.vue'
 import { fieldLabel, isRendered, submitLabel, supportsTranslatable, translatableLocales, unlabelledPresetFields, unshownErrorMessages } from './model'
 import { waitsForDependencies } from './resolve'
+import { submitIcon } from '../icons/defaults'
 import type { FormAlert } from './useSchemaForm'
 
 const props = withDefaults(defineProps<{
@@ -254,7 +255,7 @@ const alerts = computed<(FormAlert & { messages?: string[] })[]>(() => {
       <UButton
         type="submit"
         :label="wait > 0 ? t('ui.form.retry_in', { seconds: wait }) : submitText"
-        :icon="schema.submit?.icon"
+        :icon="schema.submit?.icon ?? submitIcon(schema.preset, schema.model?.key !== undefined)"
         :loading="processing"
         :aria-disabled="wait > 0 || undefined"
         :block="schema.preset !== undefined"

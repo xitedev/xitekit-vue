@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Icons by default, offline (XIT-143)
+
+#### Added
+
+- Bundled Lucide subset (`lucideIcons`, `npm run icons` regenerates it), registered with Iconify on install: the renderer's and Nuxt UI's own icons render without the Iconify API.
+- Default icons where the server sends none: submit buttons (by auth/profile preset, save or create), table, row and bulk commands (by a well-known verb in the key, `commandIcon`), toasts (by type), and the empty / no-results state of tables. A server `icon` always wins.
+- `@iconify/vue` (already installed with Nuxt UI) is now a peer dependency.
+
 ### Auth logo, panel logo, theme switch icons and custom auth layouts (XIT-142 follow-up)
 
 #### Added

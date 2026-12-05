@@ -147,6 +147,25 @@ The gradient (`--xk-primary-gradient`) paints the solid primary surfaces Nuxt UI
 
 Only CSS gradients (`linear-`, `radial-`, `conic-`, `repeating-`) and plain colours are taken, with no `url()`, quotes or anything that could end the style sheet; a refused value is skipped (a development build warns). The rules sit in `@layer components`, so a utility on the element (`bg-none`) still wins, and expect Tailwind without a class `prefix`. The style element (`<style data-xk-theme>`) is added to `<head>` on install in the browser; a server-rendered app puts `themeCss(theme)` in such an element itself, which install then reuses.
 
+### Icons
+
+Every icon the renderer and Nuxt UI draw by themselves comes from a bundled Lucide subset (`lucideIcons`, about 90 icons). It is registered with Iconify on install, so these icons render offline, under SSR and without calls to the Iconify API.
+
+Where the server sends no `icon`, the renderer adds a default:
+- **Submit buttons:** by preset (sign in, register, password reset, two-factor and profile), otherwise save for an existing record and plus for a new one.
+- **Commands:** by a well-known verb in the key (`create`, `edit`, `delete`, `export`, `import`, `view`, `duplicate`, `restore`, `archive`, `refresh`, `send`, `approve`, `reject`, `print`; the last such word wins, so `users.export` and `archive-selected` match).
+- **Toasts:** by type.
+- **Empty table:** an icon over the "empty" or "no results" text.
+
+A server `icon` always wins. Icons the server names itself (menu, commands, cells) are loaded by Iconify as usual. To render those offline too, register their set in the host:
+
+```ts
+import { addCollection } from '@iconify/vue'
+import lucide from '@iconify-json/lucide/icons.json' // the whole set; or build a subset of the names you use
+
+addCollection(lucide)
+```
+
 ### Auth pages and colour mode
 
 Sign-in, sign-up, password reset and two-factor pages use a split layout: the form on an open page on one side and, from the `lg` breakpoint up, a brand panel painted with the theme gradient (solid primary without one) on the other. Below `lg` the brand sits above the form. `auth` configures the panel:

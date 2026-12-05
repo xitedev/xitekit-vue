@@ -199,6 +199,7 @@ describe('toasts', () => {
       id: 'xk-t-1',
       title: 'Saved.',
       color: 'success',
+      icon: 'i-lucide-circle-check',
       duration: 4000,
     })
     expect(toNuxtToast(fixture<Toast>('notifications/defs/toast/valid/sticky.json'))).toEqual({
@@ -206,6 +207,7 @@ describe('toasts', () => {
       title: 'Failed.',
       description: 'Try again later.',
       color: 'error',
+      icon: 'i-lucide-circle-x',
       duration: Number.POSITIVE_INFINITY,
     })
   })

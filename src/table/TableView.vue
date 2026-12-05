@@ -3,6 +3,7 @@ import type { TableColumn } from '@nuxt/ui'
 import UAlert from '@nuxt/ui/components/Alert.vue'
 import UButton from '@nuxt/ui/components/Button.vue'
 import UCheckbox from '@nuxt/ui/components/Checkbox.vue'
+import UIcon from '@nuxt/ui/components/Icon.vue'
 import UInput from '@nuxt/ui/components/Input.vue'
 import UPagination from '@nuxt/ui/components/Pagination.vue'
 import USelect from '@nuxt/ui/components/Select.vue'
@@ -908,7 +909,21 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
       :data-xk-table="table.id"
       @dragover="onDragOver"
       @drop="onDrop"
-    />
+    >
+      <template #empty>
+        <div
+          class="flex flex-col items-center gap-2 py-6 text-muted"
+          data-xk="table-empty"
+        >
+          <UIcon
+            :name="isNarrowed(query) ? 'i-lucide-search-x' : 'i-lucide-inbox'"
+            class="size-8 text-dimmed"
+            aria-hidden="true"
+          />
+          <span class="text-sm">{{ empty }}</span>
+        </div>
+      </template>
+    </UTable>
     <CommandConfirm
       :confirm="runner.confirming.value?.command.confirm"
       @confirm="runner.confirm"

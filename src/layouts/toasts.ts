@@ -1,3 +1,4 @@
+import { TOAST_ICONS } from '../icons/defaults'
 import type { Toast } from '../spec'
 
 const COLORS = {
@@ -13,6 +14,7 @@ export interface NuxtToastInput {
   title: string
   description?: string
   color: (typeof COLORS)[keyof typeof COLORS]
+  icon: string
   duration: number
 }
 
@@ -28,6 +30,7 @@ export function toNuxtToast(toast: Toast): NuxtToastInput {
     id: `xk-${toast.id}`,
     title: toast.message,
     color: COLORS[toast.type],
+    icon: TOAST_ICONS[toast.type],
     duration: toast.timeout === null ? Number.POSITIVE_INFINITY : (toast.timeout ?? 5000),
   }
   if (toast.description) {

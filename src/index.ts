@@ -3,6 +3,8 @@ export { version } from './version'
 export { createXitekit } from './plugin'
 export type { Xitekit, XitekitOptions } from './plugin'
 export { themeCss } from './theme'
+export { lucideIcons } from './icons/lucide'
+export { commandIcon, submitIcon } from './icons/defaults'
 export type { XitekitTheme } from './theme'
 
 export { defineRegistry, mergeRegistries, resolveField, resolveColumnComponent, resolveFieldComponent, resolveKind, LAYOUT_NAMES } from './registry'
