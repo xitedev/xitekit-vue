@@ -2,12 +2,13 @@
 import UButton from '@nuxt/ui/components/Button.vue'
 import UInput from '@nuxt/ui/components/Input.vue'
 import USelectMenu from '@nuxt/ui/components/SelectMenu.vue'
-import { computed, onBeforeUnmount, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useXitekit, useXitekitI18n } from '../../context'
 import { isMasked } from '../../security/masked'
 import type { Field, Option } from '../../spec'
 import { currentValues, keyValue, loadFieldOptions, minInput, optionKey, pageLimit, readFieldOptions } from '../asyncSelect'
 import FieldShell from '../FieldShell.vue'
+import { dependencies } from '../resolve'
 import type { FieldComponentEmits, FieldComponentProps } from '../types'
 
 /**
@@ -51,6 +52,19 @@ let controller: AbortController | undefined
 let timer: ReturnType<typeof setTimeout> | undefined
 
 const values = computed(() => currentValues(props.values[props.field.name], multiple.value))
+/** The values of the fields this one depends on (`dependsOn`): sent with every options request. */
+const dependencyValues = computed(() => Object.fromEntries(dependencies(props.field).map((name) => [name, props.values[name]])))
+// Options loaded for other dependency values are stale: the next open loads afresh.
+watch(
+  () => JSON.stringify(dependencyValues.value),
+  () => {
+    controller?.abort()
+    loading.value = false
+    loaded.value = undefined
+    hasMore.value = false
+    cursor.value = undefined
+  },
+)
 const current = computed(() => {
   const keys = values.value.map(optionKey)
   return multiple.value ? keys : keys[0]
@@ -100,7 +114,7 @@ async function load(more = false): Promise<void> {
     const result = await loadFieldOptions(
       props.form.endpoint,
       props.field.source?.options,
-      { search: term.value.trim(), limit: pageLimit(props.field.limit), cursor: more ? cursor.value : undefined },
+      { search: term.value.trim(), limit: pageLimit(props.field.limit), cursor: more ? cursor.value : undefined, values: dependencyValues.value },
       { signal: request.signal },
     )
     if (request.signal.aborted) {

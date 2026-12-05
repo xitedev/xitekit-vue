@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+### Translatable and dependent fields (VUE-5, XIT-090)
+
+#### Added
+
+- Translatable `text` and `textarea` fields (§4.1): one input per locale (`name.<locale>`, labelled `Label (UK)`), errors per locale, the value sent as `{locale: text}`. Other built-in types keep the "not supported yet" notice.
+- Dependent fields (§5): `POST {endpoint}/resolve` `{values, changed}` after a 250 ms pause, one call at a time, with the answer's field specs and value patches applied (`useSchemaForm` now returns the patched `schema` and `resolving`). `disableUntilDependenciesSet` disables a field until its dependencies have values. `async_select` options requests carry the dependency values (`OptionsRequest.values`, `values[name]=…`).
+- `src/form/resolve.ts`: `dependencies`, `hasDependents`, `waitsForDependencies`, `resolveTarget`, `resolveRequest`, `readResolveResponse`, `patchedFields`; `supportsTranslatable` in `src/form/model.ts`.
+- Mock host: `/mock/form-dependent`, a synthetic form with a translatable title, a status that shows a discount note, and a brand that drives the model options. E2E spec `e2e/form.spec.ts`.
+
+#### Changed
+
+- A value change clears the errors of that field's nested keys too (`title.uk` with `title`).
+
 ### Spec 0.5.0-alpha.0 (D54–D57, XIT-094)
 
 #### Changed

@@ -11,6 +11,7 @@ import {
   interactiveWidgetTable,
   orderItems,
   pageItems,
+  parseQuery,
   positionItems,
   tagItems,
   type MockTable,
@@ -309,7 +310,74 @@ export function statAnswer(valueType: unknown): JsonObject {
   return { value: 0 }
 }
 
-const routes = fixtureRoutes()
+/** The synthetic form with translatable and dependent fields (playground only, not a spec fixture). */
+export const DEPENDENT_FORM_PATH = '/mock/form-dependent'
+const DEPENDENT_ENDPOINT = '/_xk/form/mock.orders.edit'
+
+/** Models by brand for the dependent `model_id` select. */
+export const MODELS: Readonly<Record<number, readonly { value: number; label: string }[]>> = {
+  1: [{ value: 11, label: 'Acme A1' }, { value: 12, label: 'Acme A2' }],
+  3: [{ value: 31, label: 'Bolt B1' }],
+}
+
+export function dependentForm(): JsonObject {
+  return {
+    $v: 1,
+    kind: 'form',
+    id: 'mock.orders.edit',
+    mode: 'page',
+    title: 'Dependent and translatable fields',
+    endpoint: DEPENDENT_ENDPOINT,
+    page: { redirectAfterSave: DEPENDENT_FORM_PATH },
+    fields: [
+      { type: 'text', name: 'title', label: 'Title', translatable: ['uk', 'en'], required: true },
+      {
+        type: 'select',
+        name: 'status',
+        label: 'Status',
+        options: [
+          { value: 'draft', label: 'Draft' },
+          { value: 'paid', label: 'Paid' },
+        ],
+      },
+      { type: 'text', name: 'discount_note', label: 'Discount note', dependsOn: ['status'], visible: false },
+      { type: 'async_select', name: 'brand_id', label: 'Brand', nullable: true, source: { options: 'brand_id' } },
+      { type: 'async_select', name: 'model_id', label: 'Model', nullable: true, dependsOn: ['brand_id'], disableUntilDependenciesSet: true, source: { options: 'model_id' } },
+    ],
+    values: { title: { uk: 'Замовлення', en: 'Order' }, status: 'draft', discount_note: null, brand_id: null, model_id: null },
+  }
+}
+
+/**
+ * `POST {endpoint}/resolve` of the dependent form: `status: "paid"` shows
+ * `discount_note`, anything else hides and clears it; a new `brand_id`
+ * clears `model_id`. `GET {endpoint}/options/model_id` lists the models of
+ * `values[brand_id]`.
+ */
+export function handleDependent(method: string, url: string, body: unknown): MockResponse | undefined {
+  const path = pathOf(url)
+  if (method === 'POST' && path === `${DEPENDENT_ENDPOINT}/resolve`) {
+    const record = body !== null && typeof body === 'object' ? (body as { values?: JsonObject; changed?: unknown }) : {}
+    const values = record.values ?? {}
+    if (record.changed === 'status') {
+      const paid = values.status === 'paid'
+      const field = { type: 'text', name: 'discount_note', label: 'Discount note', dependsOn: ['status'], visible: paid }
+      return json(200, { fields: [field], values: paid ? {} : { discount_note: null } })
+    }
+    if (record.changed === 'brand_id') {
+      return json(200, { fields: [], values: { model_id: null } })
+    }
+    return json(422, { message: 'The given data was invalid.', errors: { changed: ['Nothing depends on this field.'] } })
+  }
+  if (method === 'GET' && path === `${DEPENDENT_ENDPOINT}/options/model_id`) {
+    const brand = Number(new Map(parseQuery(url)).get('values[brand_id]'))
+    const answer = answerOptions([...(MODELS[brand] ?? [])], url)
+    return json(answer.status, answer.body)
+  }
+  return undefined
+}
+
+const routes = [...fixtureRoutes(), { path: DEPENDENT_FORM_PATH, fixture: '(synthetic)', schema: dependentForm() }]
 const pageRoutes = xitekitPageRoutes()
 
 /**
@@ -1242,6 +1310,7 @@ export function mockHostMiddleware(html: HtmlSource) {
                 ? handleLogout(method)
                 : (handleWidget(method, url) ??
                   handleTableOptions(method, url) ??
+                  handleDependent(method, url, body) ??
                   handleFormOptions(method, url) ??
                   handleTableButton(method, url, body, req.headers) ??
                   handleDetail(method, url, body, req.headers) ??

@@ -1,10 +1,13 @@
 import { router } from '@inertiajs/vue3'
 import { useToast } from '@nuxt/ui/composables/useToast'
-import { reactive, ref, watch, type Ref } from 'vue'
+import { computed, onScopeDispose, reactive, ref, shallowRef, watch, type Ref } from 'vue'
 import { useXitekitI18n } from '../context'
 import { safeRedirect } from '../security/href'
-import { normalizeErrors, schemaIdentity, type Form, type NormalizedErrors } from '../spec'
+import { postJson } from '../http'
+import { normalizeErrors, schemaIdentity, type Field, type Form, type NormalizedErrors } from '../spec'
+import { useCallFeedback } from '../table/callFeedback'
 import { initialValues, interpretSaveResponse, saveRequest, saveTarget, sensitiveNames, type SaveOutcome } from './model'
+import { hasDependents, patchedFields, readResolveResponse, resolveRequest, resolveTarget } from './resolve'
 
 export interface FormAlert {
   color: 'error' | 'warning'
@@ -25,11 +28,33 @@ export interface FormAlert {
  *   typed values are kept), 409, 419, any other 4xx/5xx, a 2xx that is not a
  *   save answer, a network error, a save cancelled by another visit, and a
  *   save URL the renderer refuses.
+ * - dependent fields (§5): a change of a field that another field names in
+ *   `dependsOn` is resolved, after 250 ms without another change of it, by
+ *   `POST {endpoint}/resolve` `{values, changed}` (plain JSON). Calls run one
+ *   at a time, in the order of the changes; each answer replaces the specs
+ *   of the fields it names (`schema` below is the form with them) and
+ *   patches the values. A failed call shows an error toast and changes
+ *   nothing; an answer that would repeat an input name (D28) is dropped.
+ *   Everything pending is dropped when the schema identity changes.
  */
 export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<string, string | string[]> | undefined>) {
   const { t } = useXitekitI18n()
   const toast = useToast()
+  const feedback = useCallFeedback()
   const values = reactive<Record<string, unknown>>(initialValues(schema.value))
+  /** Field specs from resolve answers, by name. */
+  const patches = shallowRef<Record<string, Field>>({})
+  /** The form as shown and saved: the schema with the resolved field specs. */
+  const view = computed<Form>(() => {
+    const fields = patchedFields(schema.value, patches.value)
+    return fields === undefined ? schema.value : { ...schema.value, fields }
+  })
+  const resolving = ref(false)
+  const queue: string[] = []
+  const timers = new Map<string, ReturnType<typeof setTimeout>>()
+  /** Bumped when the schema identity changes: answers to older calls are dropped. */
+  let generation = 0
+  let controller: AbortController | undefined
   const errors = ref<NormalizedErrors>(normalizeErrors(inertiaErrors.value))
   const processing = ref(false)
   const alert = ref<FormAlert>()
@@ -54,6 +79,8 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
   watch(
     () => schemaIdentity(schema.value),
     () => {
+      dropResolves()
+      patches.value = {}
       replaceValues(initialValues(schema.value))
       errors.value = normalizeErrors(inertiaErrors.value)
       alert.value = undefined
@@ -68,20 +95,116 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
     Object.assign(values, next)
   }
 
+  function dropResolves(): void {
+    generation += 1
+    controller?.abort()
+    controller = undefined
+    for (const timer of timers.values()) {
+      clearTimeout(timer)
+    }
+    timers.clear()
+    queue.length = 0
+    resolving.value = false
+  }
+  onScopeDispose(dropResolves)
+
+  function scheduleResolve(name: string): void {
+    clearTimeout(timers.get(name))
+    timers.set(
+      name,
+      setTimeout(() => {
+        timers.delete(name)
+        if (!queue.includes(name)) {
+          queue.push(name)
+        }
+        if (!resolving.value) {
+          void drain()
+        }
+      }, 250),
+    )
+  }
+
+  async function drain(): Promise<void> {
+    const sentIn = generation
+    resolving.value = true
+    while (queue.length > 0 && sentIn === generation) {
+      await resolve(queue.shift()!, sentIn)
+    }
+    if (sentIn === generation) {
+      resolving.value = false
+    }
+  }
+
+  async function resolve(changed: string, sentIn: number): Promise<void> {
+    const form = view.value
+    const target = resolveTarget(form.endpoint)
+    if (target === undefined) {
+      feedback.failGeneric()
+      return
+    }
+    const current = new AbortController()
+    controller = current
+    try {
+      const answer = await postJson(target, resolveRequest(form, values, changed), { signal: current.signal })
+      if (sentIn !== generation) {
+        return
+      }
+      if (answer === 'network' || answer.status < 200 || answer.status >= 300) {
+        feedback.failAnswer(answer)
+        return
+      }
+      const patch = answer.json ? readResolveResponse(answer.body) : undefined
+      if (patch === undefined) {
+        feedback.failGeneric()
+        return
+      }
+      const known = new Set(schema.value.fields.map((field) => field.name))
+      const next = { ...patches.value }
+      for (const field of patch.fields) {
+        if (known.has(field.name)) {
+          next[field.name] = field
+        }
+      }
+      if (patchedFields(schema.value, next) === undefined) {
+        feedback.failGeneric()
+        return
+      }
+      patches.value = next
+      const names = new Set(view.value.fields.map((field) => field.name))
+      for (const [name, value] of Object.entries(patch.values)) {
+        if (names.has(name)) {
+          setValue(name, value)
+        }
+      }
+    } catch {
+      // Aborted: the schema changed or the form unmounted.
+    }
+  }
+
   function clearSensitive(): void {
-    for (const name of sensitiveNames(schema.value)) {
+    for (const name of sensitiveNames(view.value)) {
       if (name in values) {
         values[name] = ''
       }
     }
   }
 
-  function update(name: string, value: unknown): void {
+  function setValue(name: string, value: unknown): void {
     values[name] = value
-    if (errors.value[name]) {
+    const stale = Object.keys(errors.value).filter((key) => key === name || key.startsWith(`${name}.`))
+    if (stale.length > 0) {
       const rest = { ...errors.value }
-      delete rest[name]
+      for (const key of stale) {
+        delete rest[key]
+      }
       errors.value = rest
+    }
+  }
+
+  function update(name: string, value: unknown): void {
+    setValue(name, value)
+    if (hasDependents(view.value.fields, name)) {
+      scheduleResolve(name)
     }
   }
 
@@ -154,7 +277,7 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
     if (processing.value || schema.value.can?.save === false) {
       return
     }
-    const form = schema.value
+    const form = view.value
     // The values (passwords included) go only to a same-origin app path,
     // never to `//host` or `/\host`. `saveTarget` checks the endpoint and the
     // URL actually sent, after the model key is appended (D25): `endpoint: "/"`
@@ -220,13 +343,13 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
           router.reload()
           return false
         }
-        apply(interpretSaveResponse(response.status, parseBody(response.data), schema.value))
+        apply(interpretSaveResponse(response.status, parseBody(response.data), view.value))
         return false
       },
     })
   }
 
-  return { values, errors, processing, alert, update, submit, apply }
+  return { schema: view, values, errors, processing, resolving, alert, update, submit, apply }
 }
 
 function parseBody(data: unknown): unknown {

@@ -133,12 +133,33 @@ endpoints speak Inertia first) and D23 (one string per key in
   renders. Labels are escaped text.
 - **Remember-me is optional (D31).** An `auth.login` without `remember`
   renders no checkbox and sends no `remember` value.
-- **`translatable` fields are not editable yet.** A `text` or `textarea`
-  field (or any other built-in field type) with a non-empty `translatable`
-  list renders a visible "not supported yet" notice instead of an input.
-  Its `{locale: text}` value is sent back exactly as it came, and errors on
-  `name` and `name.<locale>` are shown under the notice. A host component
-  registered for the type gets the field as it is.
+- **`translatable` fields.** A built-in `text` (a plain input: not a
+  password, number or hidden input, no confirmation) or `textarea` field
+  with a non-empty `translatable` list renders one input per locale, in
+  the list's order, named `name.<locale>` and labelled `Label (UK)`. Its
+  value is `{locale: text}`; a change replaces that locale and keeps the
+  others, including locales the field does not list. `name.<locale>`
+  errors show on that input, an error on `name` below the inputs. Any
+  other built-in type, or a value that is not an object (or `null`),
+  renders a visible "not supported yet" notice and the value is sent back
+  exactly as it came. A host component registered for the type gets the
+  field as it is.
+- **Dependent fields (§5).** After a change of a field that another field
+  names in `dependsOn`, and 250 ms without another change of it, the form
+  posts `{values, changed}` to exactly `endpoint + "/resolve"` (D25, plain
+  JSON with `X-Xitekit: 1`). `values` are the values the form would save,
+  without passwords and confirmations. Calls run one at a time in the
+  order of the changes. The answer must be `{fields, values}` (closed):
+  each field replaces the spec of the form field with its `name` (a field
+  the form does not have is dropped, and an answer that would repeat an
+  input name is refused, D28); each value of a field the form has is set.
+  Any failure shows an error toast and changes nothing. Pending calls are
+  dropped when the schema identity changes or the form unmounts.
+  `disableUntilDependenciesSet` disables the field while a dependency is
+  absent, `null`, `""` or `[]`. An `async_select` sends its dependencies
+  with every options request as `values[name]=value` (lists as
+  `values[name][]=`, booleans as `1`/`0`, `null` as empty; the spec does
+  not fix this encoding yet) and drops options loaded for other values.
 - **Tolerated fallback: plain JSON.** A save endpoint may still answer the
   Inertia visit with plain JSON, without `X-Inertia`; the renderer handles it
   in `onHttpException`: 422 `validation-error` goes to the fields (and

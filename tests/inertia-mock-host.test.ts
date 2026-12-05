@@ -25,6 +25,8 @@ import {
   handleSave,
   handleWidget,
   handleDetail,
+  handleDependent,
+  DEPENDENT_FORM_PATH,
   DETAIL_REVEALED,
   injectPage,
   lazyWidgetUrls,
@@ -307,6 +309,18 @@ describe('inertia mock host', () => {
     expect(handleDetail('POST', '/_xk/items/12/reveal', { key: 12, column: 'name' }, {})!.status).toBe(404)
     expect(handleDetail('POST', '/_xk/items/12/reveal', { key: 13, column: 'phone' }, {})!.status).toBe(404)
     expect(handleDetail('GET', '/_xk/items/12/reveal', {}, {})).toBeUndefined()
+  })
+
+  it('serves the dependent form: resolve patches and options by brand', () => {
+    expect(lookupPage(DEPENDENT_FORM_PATH)?.props.schema).toMatchObject({ kind: 'form', id: 'mock.orders.edit' })
+    const resolve = (body: unknown) => JSON.parse(handleDependent('POST', '/_xk/form/mock.orders.edit/resolve', body)!.body!)
+    expect(resolve({ values: { status: 'paid' }, changed: 'status' })).toMatchObject({ fields: [{ name: 'discount_note', visible: true }], values: {} })
+    expect(resolve({ values: { status: 'draft' }, changed: 'status' })).toMatchObject({ fields: [{ visible: false }], values: { discount_note: null } })
+    expect(resolve({ values: { brand_id: 3 }, changed: 'brand_id' })).toEqual({ fields: [], values: { model_id: null } })
+    expect(handleDependent('POST', '/_xk/form/mock.orders.edit/resolve', { values: {}, changed: 'title' })!.status).toBe(422)
+    const options = JSON.parse(handleDependent('GET', '/_xk/form/mock.orders.edit/options/model_id?limit=25&values[brand_id]=3', undefined)!.body!)
+    expect(options.items).toEqual([{ value: 31, label: 'Bolt B1' }])
+    expect(JSON.parse(handleDependent('GET', '/_xk/form/mock.orders.edit/options/model_id', undefined)!.body!).items).toEqual([])
   })
 
   it('requires X-Xitekit: 1 on plain requests under /_xk/, not on Inertia visits (D24)', () => {

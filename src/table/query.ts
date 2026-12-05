@@ -646,6 +646,33 @@ export interface OptionsRequest {
   search?: string
   limit?: number
   cursor?: string
+  /** Form values the options depend on (`dependsOn`), sent as `values[name]=…` (strings, safe integers, booleans as `1`/`0`, lists as `values[name][]=…`, `null` as empty). */
+  values?: Readonly<Record<string, unknown>>
+}
+
+function optionValuePairs(values: Readonly<Record<string, unknown>> | undefined): [string, string][] {
+  const out: [string, string][] = []
+  const scalar = (value: unknown): string | undefined =>
+    typeof value === 'string' ? value : typeof value === 'number' && Number.isSafeInteger(value) ? String(value) : typeof value === 'boolean' ? (value ? '1' : '0') : value === null || value === undefined ? '' : undefined
+  for (const [name, value] of Object.entries(values ?? {})) {
+    if (!isName(name)) {
+      continue
+    }
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        const text = scalar(item)
+        if (text !== undefined) {
+          out.push([`values[${name}][]`, text])
+        }
+      }
+      continue
+    }
+    const text = scalar(value)
+    if (text !== undefined) {
+      out.push([`values[${name}]`, text])
+    }
+  }
+  return out
 }
 
 /**
@@ -672,6 +699,7 @@ export function optionsTarget(endpoint: unknown, name: unknown, request: Options
   if (typeof request.cursor === 'string' && request.cursor !== '' && request.cursor.length <= 512) {
     pairs.push(['cursor', request.cursor])
   }
+  pairs.push(...optionValuePairs(request.values))
   return withQuery(base, pairs)
 }
 

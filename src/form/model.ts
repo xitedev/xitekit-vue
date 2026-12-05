@@ -87,6 +87,23 @@ export function translatableLocales(field: Field): string[] {
 }
 
 /**
+ * A field the built-in components can edit per locale when it is
+ * `translatable`: a plain text input (not a password, number or hidden
+ * input, no confirmation) or a textarea.
+ */
+export function supportsTranslatable(field: Field): boolean {
+  if (field.type === 'textarea') {
+    return true
+  }
+  return (
+    field.type === 'text' &&
+    !isPasswordField(field) &&
+    !hasConfirmation(field) &&
+    !['number', 'hidden', 'password'].includes(String(field.inputType ?? 'text'))
+  )
+}
+
+/**
  * A text field the built-in TextField renders as nothing at all
  * (`inputType: hidden`, unless it is a password input).
  */
@@ -98,8 +115,8 @@ export function isHiddenInput(field: Field): boolean {
  * Error keys a rendered field shows next to itself (spec error keys are
  * relative to `values`):
  * - shown as unsupported (no component, or a built-in component that does
- *   not support `translatable`): `name` and `name.<locale>` per translatable
- *   locale;
+ *   not support `translatable`) or as a built-in translatable field: `name`
+ *   and `name.<locale>` per translatable locale;
  * - a built-in hidden input: none, it renders nothing;
  * - a built-in field: `name`, plus `<name>_confirmation` for `confirmation: true`;
  * - a host component: `name`, every `name.*` key (it gets the whole bag and
@@ -113,7 +130,7 @@ export function shownErrorKey(
   if (key === field.name) {
     return rendering !== 'builtin' || !isHiddenInput(field)
   }
-  if (rendering === 'unsupported') {
+  if (rendering === 'unsupported' || (rendering === 'builtin' && translatableLocales(field).length > 0)) {
     return translatableLocales(field).some((locale) => key === `${field.name}.${locale}`)
   }
   if (rendering === 'builtin' && isHiddenInput(field)) {
