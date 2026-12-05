@@ -126,6 +126,7 @@ export { loadFilterOptions, readOptionsResponse } from './table/options'
 export type { OptionsResult } from './table/options'
 export {
   buttonTarget,
+  globalLink,
   isCommandKey,
   readButtonResponse,
   readCommand,
@@ -133,7 +134,7 @@ export {
   rowCommands,
   tableCommands,
 } from './table/commands'
-export type { CommandConfirm, RowCommand, TableCommand, TableCommands } from './table/commands'
+export type { CommandConfirm, LinkCommand, RowCommand, TableCommand, TableCommands } from './table/commands'
 export { useTableCommands } from './table/useTableCommands'
 export { IGNORED_REASONS, readIgnored } from './table/ignored'
 export type { IgnoredNotice, IgnoredReason } from './table/ignored'

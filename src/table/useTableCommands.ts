@@ -6,7 +6,7 @@ import { claimToast, toNuxtToast } from '../layouts/toasts'
 import { isSafeKey, safeLocalHref } from '../security/href'
 import { normalizeErrors, type Toast } from '../spec'
 import { useCommandLock } from './commandLock'
-import { readButtonResponse, type RowCommand } from './commands'
+import { readButtonResponse, type LinkCommand, type RowCommand } from './commands'
 
 type ActionCommand = Extract<RowCommand, { kind: 'action' }>
 
@@ -59,6 +59,11 @@ export function commandId(item: RowCommand): string {
  * disabled, so a second click, in this table or another widget, can neither
  * send it twice nor cancel it.
  *
+ * Links with `confirm` (row or toolbar) also come here: the confirmation
+ * first, then `router.visit(href)`, or `window.open(href, '_blank',
+ * 'noopener,noreferrer')` for `target: "_blank"`; cancelling goes nowhere.
+ * Links without `confirm` are plain links and never reach the runner.
+ *
  * Failures never pretend success and keep the table usable: 403, 404, 409,
  * 422 (`props.errors` of a 303 back, or a plain 422 body), 5xx, a network
  * error, an Inertia error page (not rendered: the table stays) show an error
@@ -80,8 +85,8 @@ export function useTableCommands(onDone?: () => void) {
   const running = computed(() => (lock.current.value?.owner === owner ? lock.current.value.id : undefined))
   /** An action of any table is on its way: every command is disabled. */
   const locked = computed(() => lock.current.value !== undefined)
-  /** The action waiting for its confirmation, if any. */
-  const confirming = shallowRef<ActionCommand>()
+  /** The command waiting for its confirmation, if any. */
+  const confirming = shallowRef<RowCommand>()
 
   function fail(title: string, messages: string[] = []): void {
     const description = messages.filter((message) => message !== '').slice(0, 3).join(' ')
@@ -187,24 +192,50 @@ export function useTableCommands(onDone?: () => void) {
     )
   }
 
-  /** A click on a row action: confirm first when the command asks for it. */
+  /** A confirmed link: its checked destination, an Inertia visit or a new tab. */
+  function navigate(item: LinkCommand): void {
+    if (locked.value) {
+      return
+    }
+    // Checked again right before leaving: only a localHref is followed.
+    const href = safeLocalHref(item.href)
+    if (href === undefined) {
+      fail(t('ui.state.error'))
+      return
+    }
+    if (item.command.newTab) {
+      window.open(href, '_blank', 'noopener,noreferrer')
+      return
+    }
+    router.visit(href)
+  }
+
+  /**
+   * A click on a row action or on a link with `confirm`: the confirmation
+   * first when the command asks for it. A link without `confirm` is a plain
+   * link and is ignored here.
+   */
   function activate(item: RowCommand): void {
-    if (item.kind !== 'action' || locked.value || confirming.value !== undefined) {
+    if (locked.value || confirming.value !== undefined) {
       return
     }
     if (item.command.confirm !== undefined) {
       confirming.value = item
       return
     }
-    send(item)
+    if (item.kind === 'action') {
+      send(item)
+    }
   }
 
-  /** The dialog's confirm button: sends the action that was waiting. */
+  /** The dialog's confirm button: sends the action, or follows the link, that was waiting. */
   function confirm(): void {
     const item = confirming.value
     confirming.value = undefined
-    if (item) {
+    if (item?.kind === 'action') {
       send(item)
+    } else if (item) {
+      navigate(item)
     }
   }
 

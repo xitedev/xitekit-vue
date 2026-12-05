@@ -14,7 +14,8 @@ import type { Row, Table } from '../spec'
  * that lists it and has a spec key. Every URL is checked after it is built:
  *
  * - a `link` navigates to the row's `links[key]` or the command `href`, a
- *   `localHref` only (`safeLocalHref`);
+ *   `localHref` only (`safeLocalHref`); a link with `confirm` asks first
+ *   and navigates only after the confirm button;
  * - a row `action` posts `{rowKey}` to exactly
  *   `endpoint + "/buttons/" + encodeURIComponent(key)` (D25,
  *   `buttonTarget`), itself a `localHref`.
@@ -58,8 +59,8 @@ export interface CommandConfirm {
 
 /**
  * Reads `confirm`. `undefined` when absent; `null` when present but broken
- * (the command is then not rendered: an action the server wants confirmed
- * never runs unconfirmed).
+ * (the command is then not rendered: an action or link the server wants
+ * confirmed never runs or navigates unconfirmed).
  */
 export function readConfirm(value: unknown): CommandConfirm | undefined | null {
   if (value === undefined) {
@@ -110,7 +111,7 @@ export interface TableCommand {
   href?: string
   /** `kind: "link"`: `target: "_blank"` (opened with `noopener noreferrer`, outside Inertia). */
   newTab: boolean
-  /** `kind: "action"`: the confirmation to show before the request. */
+  /** The confirmation to show before the request (`action`) or the navigation (`link`). */
   confirm?: CommandConfirm
 }
 
@@ -119,7 +120,8 @@ export interface TableCommand {
  * is not rendered: not an object, a key outside the pattern, another scope,
  * `kind: "modal"` or an unknown kind, an empty or over-long title, a link
  * with a `target` other than `_self`/`_blank` or an `href` that is not a
- * `localHref`, or a broken `confirm`.
+ * `localHref`, or a broken `confirm` (on any kind: a command the server
+ * wants confirmed never runs or navigates unconfirmed).
  */
 export function readCommand(value: unknown, scope: 'global' | 'row'): TableCommand | undefined {
   if (!isRecord(value) || !isCommandKey(value.key) || value.scope !== scope) {
@@ -151,7 +153,6 @@ export function readCommand(value: unknown, scope: 'global' | 'row'): TableComma
       }
       command.href = href
     }
-    return command
   }
   const confirm = readConfirm(value.confirm)
   if (confirm === null) {
@@ -220,10 +221,20 @@ export function buttonTarget(endpoint: unknown, key: unknown): string | undefine
   return computedTarget(endpoint, 'buttons', key)
 }
 
+/** A link ready to render: the command, plus its checked destination. */
+export interface LinkCommand {
+  command: TableCommand
+  kind: 'link'
+  href: string
+}
+
 /** A row command ready to render: the command, plus where it goes for this row. */
-export type RowCommand =
-  | { command: TableCommand; kind: 'link'; href: string }
-  | { command: TableCommand; kind: 'action'; target: string; rowKey: string | number }
+export type RowCommand = LinkCommand | { command: TableCommand; kind: 'action'; target: string; rowKey: string | number }
+
+/** A toolbar (global) link ready to render; `tableCommands` keeps only links with a checked `href`. */
+export function globalLink(command: TableCommand): LinkCommand | undefined {
+  return command.kind === 'link' && command.href !== undefined ? { command, kind: 'link', href: command.href } : undefined
+}
 
 /**
  * The commands one row shows, in schema order: those listed in the row's

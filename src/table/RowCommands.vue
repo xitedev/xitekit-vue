@@ -4,14 +4,16 @@ import UButton from '@nuxt/ui/components/Button.vue'
 import UDropdownMenu from '@nuxt/ui/components/DropdownMenu.vue'
 import { computed } from 'vue'
 import { useXitekitI18n } from '../context'
-import type { RowCommand } from './commands'
+import type { LinkCommand, RowCommand } from './commands'
 import { commandId } from './useTableCommands'
 
 /**
  * The commands of one row (an `actions` cell): up to `INLINE_MAX` as a
  * compact button group, more behind a dropdown. Links navigate (an Inertia
  * visit, or a new tab with `noopener noreferrer` for `target: "_blank"`);
- * actions are emitted for the table's runner, which confirms and sends them.
+ * actions, and links with `confirm`, are emitted for the table's runner,
+ * which confirms first. A link with `confirm` is a button, not an anchor,
+ * so no middle click or "open in new tab" can skip the confirmation.
  * Titles are escaped text. While an action of any table is on its way, or
  * a command of this table waits for its confirmation (`busy`), every
  * command is disabled; the running one shows a spinner.
@@ -32,9 +34,19 @@ const { t } = useXitekitI18n()
 
 const INLINE_MAX = 3
 
+/** Row links look the same with or without `confirm` (neutral); actions keep their color. */
+function buttonColor(item: RowCommand) {
+  return item.kind === 'link' ? 'neutral' : (item.command.color ?? 'neutral')
+}
+
+/** A plain link (no confirmation): an anchor that navigates by itself. */
+function isPlainLink(item: RowCommand): item is LinkCommand {
+  return item.kind === 'link' && item.command.confirm === undefined
+}
+
 const menu = computed<DropdownMenuItem[]>(() =>
   props.items.map((item) =>
-    item.kind === 'link'
+    isPlainLink(item)
       ? {
           label: item.command.title,
           icon: item.command.icon,
@@ -45,7 +57,7 @@ const menu = computed<DropdownMenuItem[]>(() =>
       : {
           label: item.command.title,
           icon: item.command.icon,
-          color: item.command.color ?? 'neutral',
+          color: buttonColor(item),
           disabled: props.busy === true,
           onSelect: () => emit('activate', item),
         },
@@ -65,7 +77,7 @@ const menu = computed<DropdownMenuItem[]>(() =>
         :key="item.command.key"
       >
         <UButton
-          v-if="item.kind === 'link'"
+          v-if="isPlainLink(item)"
           :to="item.href"
           :target="item.command.newTab ? '_blank' : undefined"
           :rel="item.command.newTab ? 'noopener noreferrer' : undefined"
@@ -83,13 +95,13 @@ const menu = computed<DropdownMenuItem[]>(() =>
           type="button"
           :label="item.command.title"
           :icon="item.command.icon"
-          :color="item.command.color ?? 'neutral'"
+          :color="buttonColor(item)"
           :loading="running === commandId(item)"
           :disabled="busy"
           variant="ghost"
           size="xs"
           :data-xk-command="item.command.key"
-          data-xk-command-kind="action"
+          :data-xk-command-kind="item.kind"
           @click="emit('activate', item)"
         />
       </template>

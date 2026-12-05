@@ -14,7 +14,7 @@ import TableCell from '../dashboard/TableCell.vue'
 import { readonlyColumns } from '../dashboard/model'
 import type { Column, Row, Table, TableData } from '../spec'
 import CommandConfirm from './CommandConfirm.vue'
-import { rowCommands, tableCommands } from './commands'
+import { globalLink, rowCommands, tableCommands, type LinkCommand } from './commands'
 import { readIgnored } from './ignored'
 import { isNarrowed, type FilterInput, type TableControls, type TableQuery } from './query'
 import RowCommands from './RowCommands.vue'
@@ -42,7 +42,8 @@ import { useTableCommands } from './useTableCommands'
  *
  * Commands (`commands.ts`): global link commands sit in the toolbar, and an
  * `actions` column shows each row's commands (the ones its `buttons` list,
- * with checked links and `buttons/{key}` targets). Row actions are the one
+ * with checked links and `buttons/{key}` targets). Links with `confirm` ask
+ * first (`useTableCommands`). Row actions are the one
  * request the view makes itself: `useTableCommands` confirms and sends them
  * as Inertia visits, the same way for a page and a widget, and emits
  * `commanded` after a success (a lazy widget then reloads its rows).
@@ -211,6 +212,7 @@ const commands = computed(() => (props.noCommands ? { global: [], row: [] } : ta
 const runner = useTableCommands(() => emit('commanded'))
 /** An action of any table is on its way, or one of this table waits for its confirmation. */
 const busy = computed(() => runner.locked.value || runner.confirming.value !== undefined)
+const toolbarLinks = computed(() => commands.value.global.map(globalLink).filter((link): link is LinkCommand => link !== undefined))
 
 // ---- columns --------------------------------------------------------------
 const STACK_DEPTH = 3
@@ -343,7 +345,7 @@ function changePerPage(value: unknown): void {
 }
 
 // ---- states ---------------------------------------------------------------
-const hasToolbar = computed(() => props.controls.search || props.controls.filters.length > 0 || commands.value.global.length > 0)
+const hasToolbar = computed(() => props.controls.search || props.controls.filters.length > 0 || toolbarLinks.value.length > 0)
 const empty = computed(() => (isNarrowed(props.query) ? t('ui.state.no_results') : t('ui.state.empty')))
 
 // ---- meta.ignored -----------------------------------------------------------
@@ -368,24 +370,41 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
       class="space-y-3 px-4 pt-4"
     >
       <div
-        v-if="commands.global.length > 0"
+        v-if="toolbarLinks.length > 0"
         class="flex flex-wrap items-center justify-end gap-2"
         data-xk="table-toolbar"
       >
-        <UButton
-          v-for="command in commands.global"
-          :key="command.key"
-          :to="command.href"
-          :target="command.newTab ? '_blank' : undefined"
-          :rel="command.newTab ? 'noopener noreferrer' : undefined"
-          :label="command.title"
-          :icon="command.icon"
-          :color="command.color ?? 'primary'"
-          :disabled="busy"
-          size="sm"
-          :data-xk-command="command.key"
-          data-xk-command-kind="link"
-        />
+        <template
+          v-for="link in toolbarLinks"
+          :key="link.command.key"
+        >
+          <!-- A link with confirm is a button: nothing can open it without the confirmation. -->
+          <UButton
+            v-if="link.command.confirm"
+            type="button"
+            :label="link.command.title"
+            :icon="link.command.icon"
+            :color="link.command.color ?? 'primary'"
+            :disabled="busy"
+            size="sm"
+            :data-xk-command="link.command.key"
+            data-xk-command-kind="link"
+            @click="runner.activate(link)"
+          />
+          <UButton
+            v-else
+            :to="link.href"
+            :target="link.command.newTab ? '_blank' : undefined"
+            :rel="link.command.newTab ? 'noopener noreferrer' : undefined"
+            :label="link.command.title"
+            :icon="link.command.icon"
+            :color="link.command.color ?? 'primary'"
+            :disabled="busy"
+            size="sm"
+            :data-xk-command="link.command.key"
+            data-xk-command-kind="link"
+          />
+        </template>
       </div>
       <form
         v-if="controls.search"

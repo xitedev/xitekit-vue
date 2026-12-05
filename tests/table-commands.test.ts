@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ReadonlyTable, XitekitPage, createXitekit, type SharedProps, type Table, type TableData, type Xitekit } from '../src/index.ts'
 import {
   buttonTarget,
+  globalLink,
   readButtonResponse,
   readCommand,
   readConfirm,
@@ -801,6 +802,206 @@ describe('lazy table widget: row commands and global buttons', () => {
     expect(root().querySelector('[data-xk="table-widget"]')).toBeNull()
     expect(root().textContent).toContain('Elsewhere')
     expect(calls).toEqual(['/_xk/dashboard/admin.home/widgets/items'])
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Links with `confirm` (review S1): confirmed first, cancel goes nowhere
+
+describe('links with confirm', () => {
+  const BROKEN_CONFIRMS: [string, unknown][] = [
+    ['an object without message', { title: 'no message' }],
+    ['an extra key', { message: 'm', extra: 1 }],
+    ['a non-boolean danger', { message: 'm', danger: 'yes' }],
+    ['a non-string message', { message: 7 }],
+    ['a text over 4000 characters', 'x'.repeat(4001)],
+    ['a number', 42],
+    ['null', null],
+    ['an array', ['m']],
+  ]
+
+  it('reads confirm on row and global links, string and object', () => {
+    expect(readCommand({ key: 'open', scope: 'row', kind: 'link', title: 'Open', confirm: 'Leave?' }, 'row')?.confirm).toEqual({ message: 'Leave?', danger: false })
+    expect(
+      readCommand({ key: 'export', scope: 'global', kind: 'link', title: 'Export', href: '/x', confirm: { message: 'Export all?', title: 'Export', danger: true } }, 'global')?.confirm,
+    ).toEqual({ message: 'Export all?', title: 'Export', danger: true })
+  })
+
+  it.each(BROKEN_CONFIRMS)('drops a row or global link whose confirm is %s: it never navigates unconfirmed', (_name, confirm) => {
+    expect(readCommand({ key: 'open', scope: 'row', kind: 'link', title: 'Open', confirm }, 'row')).toBeUndefined()
+    expect(readCommand({ key: 'export', scope: 'global', kind: 'link', title: 'Export', href: '/x', confirm }, 'global')).toBeUndefined()
+  })
+
+  it('globalLink keeps links with a checked href only', () => {
+    const link = readCommand({ key: 'export', scope: 'global', kind: 'link', title: 'Export', href: '/x', confirm: 'Sure?' }, 'global')!
+    expect(globalLink(link)).toEqual({ command: link, kind: 'link', href: '/x' })
+    expect(globalLink(readCommand({ key: 'nohref', scope: 'global', kind: 'link', title: 'No' }, 'global')!)).toBeUndefined()
+    expect(globalLink(readCommand({ key: 'run', scope: 'row', kind: 'action', title: 'Run' }, 'row')!)).toBeUndefined()
+  })
+
+  function confirmLinkTable(confirm: unknown, target?: string): Table {
+    const table = itemsTable()
+    Object.assign(table.buttons!.row![1] as object, { confirm, target })
+    Object.assign(table.buttons!.global![0] as object, { confirm, target })
+    return table
+  }
+
+  function toolbarCommand(key = 'create'): HTMLElement | null {
+    return root().querySelector<HTMLElement>(`[data-xk="table-toolbar"] [data-xk-command="${key}"]`)
+  }
+
+  function visits(path: string): StubRequest[] {
+    return (server?.sent ?? []).filter((request) => request.url.replace(window.location.origin, '') === path)
+  }
+
+  it.each([['Open this item?'], [{ message: 'Open this item?', title: 'Leave the list', confirmLabel: 'Go' }]])(
+    'renders a row link with confirm %j as a button (no href) and navigates only after the confirm button',
+    async (confirm) => {
+      await renderItems(confirmLinkTable(confirm))
+      const open = command('open')!
+      expect(open.tagName).toBe('BUTTON')
+      expect(open.getAttribute('href')).toBeNull()
+      expect(open.getAttribute('data-xk-command-kind')).toBe('link')
+      expect(root().querySelector('[data-xk="row-commands"] a[href="/admin/items/1"]')).toBeNull()
+      open.click()
+      await flush(5)
+      expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain('Open this item?')
+      expect(server!.sent).toEqual([])
+      okButton()!.click()
+      await flush(15)
+      expect(visits('/admin/items/1').map((request) => [request.method.toUpperCase(), request.headers['x-inertia']])).toEqual([['GET', 'true']])
+      expect(posts()).toEqual([])
+    },
+  )
+
+  it('cancel, Escape and a second row link go nowhere', async () => {
+    await renderItems(confirmLinkTable('Open this item?'))
+    command('open')!.click()
+    await flush(5)
+    cancelButton()!.click()
+    await flush(5)
+    expect(okButton()).toBeNull()
+    command('open', 1)!.click()
+    await flush(5)
+    document.body.querySelector('[role="dialog"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flush(10)
+    expect(okButton()).toBeNull()
+    expect(server!.sent).toEqual([])
+  })
+
+  it('follows the row link of the row that was clicked, not the command href', async () => {
+    const table = confirmLinkTable('Sure?')
+    ;(table.buttons!.row![1] as { href?: string }).href = '/admin/items/generic'
+    await renderItems(table)
+    server!.route('GET', '/admin/items/2', () => ({ page: { component: 'Test', url: '/admin/items/2', props: { schema: table, xk: app, data: itemsData() } } }))
+    command('open', 1)!.click()
+    await flush(5)
+    okButton()!.click()
+    await flush(15)
+    expect(visits('/admin/items/2')).toHaveLength(1)
+    expect(visits('/admin/items/generic')).toEqual([])
+  })
+
+  it.each([['Create one?'], [{ message: 'Create one?', danger: true }]])('a toolbar link with confirm %j asks first; cancel goes nowhere; confirm visits', async (confirm) => {
+    await renderItems(confirmLinkTable(confirm))
+    server!.route('GET', '/admin/items/create', () => ({ page: { component: 'Test', url: '/admin/items/create', props: { schema: itemsTable(), xk: app, data: itemsData() } } }))
+    const create = toolbarCommand()!
+    expect(create.tagName).toBe('BUTTON')
+    expect(create.getAttribute('href')).toBeNull()
+    expect(create.textContent?.trim()).toBe('Create')
+    create.click()
+    await flush(5)
+    expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain('Create one?')
+    cancelButton()!.click()
+    await flush(5)
+    expect(server!.sent).toEqual([])
+    toolbarCommand()!.click()
+    await flush(5)
+    okButton()!.click()
+    await flush(15)
+    expect(visits('/admin/items/create').map((request) => request.method.toUpperCase())).toEqual(['GET'])
+  })
+
+  it('opens a confirmed _blank link with window.open and noopener,noreferrer (row and toolbar); cancel opens nothing', async () => {
+    const open = vi.fn(() => null)
+    vi.stubGlobal('open', open)
+    await renderItems(confirmLinkTable('New tab?', '_blank'))
+    command('open')!.click()
+    await flush(5)
+    cancelButton()!.click()
+    await flush(5)
+    expect(open).not.toHaveBeenCalled()
+    command('open')!.click()
+    await flush(5)
+    okButton()!.click()
+    await flush(5)
+    toolbarCommand()!.click()
+    await flush(5)
+    okButton()!.click()
+    await flush(5)
+    expect(open.mock.calls).toEqual([
+      ['/admin/items/1', '_blank', 'noopener,noreferrer'],
+      ['/admin/items/create', '_blank', 'noopener,noreferrer'],
+    ])
+    expect(server!.sent).toEqual([])
+  })
+
+  it('renders no row or toolbar link whose confirm is broken', async () => {
+    await renderItems(confirmLinkTable({ title: 'no message' }))
+    expect(command('open')).toBeNull()
+    expect(toolbarCommand()).toBeNull()
+    expect(root().querySelector('[data-xk="table-toolbar"]')).toBeNull()
+    // The action next to it is unaffected.
+    expect(command('archive')).not.toBeNull()
+  })
+
+  it('renders a confirm text of a link as escaped text', async () => {
+    await renderItems(confirmLinkTable({ message: '<img src=x onerror=alert(1)>', title: '<b>t</b>' }))
+    command('open')!.click()
+    await flush(5)
+    const dialog = document.body.querySelector('[role="dialog"]')!
+    expect(dialog.textContent).toContain('<img src=x onerror=alert(1)>')
+    expect(dialog.textContent).toContain('<b>t</b>')
+    expect(dialog.querySelector('img, b')).toBeNull()
+  })
+
+  it('a link with confirm in the dropdown asks first and is not an anchor there either', async () => {
+    const table = confirmLinkTable('Open this item?')
+    table.buttons!.row!.push(
+      { key: 'copy', scope: 'row', kind: 'link', title: 'Copy', href: '/admin/items/copy' } as never,
+      { key: 'print', scope: 'row', kind: 'link', title: 'Print', href: '/admin/items/print' } as never,
+    )
+    await renderItems(table, itemsData(['Alpha'], ['open', 'archive', 'copy', 'print']))
+    const trigger = root().querySelector<HTMLButtonElement>('[data-xk="row-commands-menu"]')!
+    trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    await flush(10)
+    expect(document.body.querySelector('[role="menu"] a[href="/admin/items/1"]')).toBeNull()
+    expect(document.body.querySelector('[role="menu"] a[href="/admin/items/copy"]')).not.toBeNull()
+    const items = [...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+    items[0]!.click()
+    await flush(10)
+    expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain('Open this item?')
+    expect(server!.sent).toEqual([])
+    okButton()!.click()
+    await flush(15)
+    expect(visits('/admin/items/1')).toHaveLength(1)
+  })
+
+  it('every link with confirm is disabled while an action is on its way', async () => {
+    const table = confirmLinkTable('Sure?')
+    delete (table.buttons!.row![2] as { confirm?: unknown }).confirm
+    await renderItems(table, itemsData(), { delay: 60 })
+    ;(command('archive') as HTMLButtonElement).click()
+    await flush(1)
+    expect((command('open') as HTMLButtonElement).disabled).toBe(true)
+    expect((toolbarCommand() as HTMLButtonElement).disabled).toBe(true)
+    ;(command('open') as HTMLButtonElement).click()
+    await flush(1)
+    expect(okButton()).toBeNull()
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    await flush(10)
+    expect(posts()).toHaveLength(1)
+    expect(visits('/admin/items/1')).toEqual([])
   })
 })
 
