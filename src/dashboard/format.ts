@@ -78,7 +78,7 @@ function formatNumber(value: number | string, locale: string, options: Intl.Numb
 }
 
 /** Money as currency with the CLDR display scale and HALF_UP rounding. */
-function formatMoney(amount: string, currency: string, locale: string): string {
+export function formatMoney(amount: string, currency: string, locale: string): string {
   // `roundingMode` (Intl.NumberFormat v3) is missing from TypeScript's lib types.
   const options = { style: 'currency', currency, roundingMode: 'halfExpand' } as Intl.NumberFormatOptions
   return formatString(numberFormat(locale, options), amount)

@@ -11,7 +11,7 @@ import type {
   SharedProps,
 } from '../spec'
 import { isDevBuild } from '../dev'
-import { isExternalHref, safeHref, safeLocalHref } from '../security/href'
+import { safeHref, safeLocalHref } from '../security/href'
 import { isAuthPreset, isFormSchema, schemaValue } from '../spec'
 
 /**
@@ -123,7 +123,7 @@ function menuEntryItem(entry: Exclude<MenuEntry, { type: 'divider' }>): Navigati
     const href = external ? (entry.method === undefined || entry.method === 'get' ? safeHref(entry.href) : undefined) : safeLocalHref(entry.href)
     if (href) {
       item.to = href
-      if (external || isExternalHref(href)) {
+      if (external) {
         item.external = true
       }
       if (entry.target) {

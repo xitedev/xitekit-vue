@@ -845,12 +845,14 @@ describe('table page requests (Inertia partial visits of the page URL)', () => {
     expect(requestUrls()[1]).toBe('/items?filter[createdAt][from]=2026-01-01')
   })
 
-  it('filters with a number input and a number range (UInput emits numbers)', async () => {
+  it('filters with a number input and a number range, sent in canonical form (D68)', async () => {
     await renderTable(richTable(), data(['A']))
     await setInput('[data-xk-filter="qty"] input', '3')
     expect(requestUrls()).toEqual(['/items?filter[qty]=3'])
     await setInput('[data-xk-filter="price"] input[data-xk-range="from"], [data-xk-filter="price"] [data-xk-range="from"] input', '10.5')
     expect(requestUrls()[1]).toBe('/items?filter[price][from]=10.5')
+    await setInput('[data-xk-filter="qty"] input', '12345678901234567890.50')
+    expect(requestUrls()[2]).toContain('filter[qty]=12345678901234567890.5')
     expect(mounted!.errors).toEqual([])
   })
 

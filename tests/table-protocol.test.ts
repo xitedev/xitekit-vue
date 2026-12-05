@@ -171,6 +171,7 @@ describe('reveal answers', () => {
   it.each([
     [{ value: 'x' }, 'x'],
     [{ value: 12 }, 12],
+    [{ value: '12.5' }, '12.5'],
     [{ value: null }, null],
     [{ value: false }, false],
     [{ value: { amount: '-12.50', currency: 'UAH' } }, { amount: '-12.50', currency: 'UAH' }],
@@ -184,6 +185,8 @@ describe('reveal answers', () => {
     { value: 'x', extra: 1 },
     { value: [1] },
     { value: Number.NaN },
+    { value: 12.5 },
+    { value: 2 ** 53 },
     { value: { amount: '1e5', currency: 'UAH' } },
     { value: { amount: '1', currency: 'uah' } },
     { value: { number: '+800123456789', country: 'UA' } },

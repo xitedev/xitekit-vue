@@ -939,9 +939,16 @@ What the renderer does for the decisions of 0.3.0-alpha.2 that constrain it.
 ## Spec 0.6.0-alpha.0 (D68, breaking)
 
 - **Numbers.** Figures are safe integers or canonical decimal strings, and
-  the renderer never turns a decimal string into a binary float. A number
-  input sends a safe integer as a JSON number and anything else (a
-  fraction, a huge integer) as the typed string (`numberInputValue`).
+  the renderer does not turn a decimal string into a binary float. Number
+  inputs (fields with `inputType: "number"`, `number` and `number_range`
+  filters) are text inputs with `inputmode="decimal"`, because Nuxt UI
+  parses `type="number"` with `parseFloat`; the typed text is brought to
+  canonical form by string operations (`"1.50"` is `"1.5"`, `"1e5"` is
+  `100000`). A field sends a safe integer as a JSON number and a fraction or
+  a larger integer as a string (`numberInputValue`); a filter sends the
+  canonical text, or what was typed when it is not a number. Revealed money
+  is formatted from its amount string; a revealed number must be a safe
+  integer.
   Numeric cells format safe integers and decimal strings; a fractional or
   unsafe JSON number is shown as sent, unformatted. Numbers in `attrs` and
   in `meta.filters` values are taken only as safe integers. Text field
@@ -950,7 +957,8 @@ What the renderer does for the decisions of 0.3.0-alpha.2 that constrain it.
   card `href` must be `localHref`: anything else is dropped (plain text, no
   link). A menu item links outside only with `external: true`, then as a
   plain `get` anchor (another `method` drops the link); without it the
-  `href` must be a `localHref` (`#`, `?query`, `mailto:` are not links).
+  `href` must be a `localHref` (`#`, `?query`, `mailto:` are not links), and
+  its `method` is not used: menu items always navigate with a `GET`.
   Cell links, media and the brand logo keep the display-link rule.
 - **`errors` on partial reloads.** Servers now always send it. The D33
   handling of an absent `errors` stays, as tolerance for older servers.
