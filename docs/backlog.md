@@ -8,7 +8,7 @@ Related repositories: [xitekit-spec](https://github.com/xitedev/xitekit-spec), [
 
 | Pin | Value |
 | --- | --- |
-| Last code merge | `8783f7e` — `[XIT-114]` (#21) |
+| Last code merge | `5318e36` — `[XIT-118]` (#22) |
 | Pinned spec | `0.6.0-alpha.0` at `3114223110f043348ca4a882e736623709784a7f` (`spec.lock`, D35–D68) |
 | xitekit-rs `main` | `53882b2` — `[XIT-098]` (#13) |
 
