@@ -4,6 +4,8 @@
 
 ### Added
 
+- Form fields `datetime`, `time`, `money` and `async_select` are built in (VUE-3). `datetime` edits a `YYYY-MM-DD` date, or with `time: true` a canonical UTC instant typed in the browser's time zone; `mode: range` edits `{from, to}`. `time` edits `HH:MM` (`HH:MM:SS` with `seconds`). `money` sends `{amount, currency}` with the amount at the ISO 4217 scale (or `precision`), refuses keystrokes that cannot become an amount, and offers a currency picker for `currencies`. `async_select` loads options from `GET {endpoint}/options/{name}` (D25 target, `X-Xitekit: 1`) on open and on search, honours `minInputLength`, `limit` and `cursor`, labels the current value from `selected`, and keeps values' JSON type. Values that do not match the wire shape are shown empty and never rewritten; masked fields show their mask, readonly. `readOptionsPage` reads an options answer with any item reader.
+- Mock host: the `async_select` fields of the form pages get their options (`handleFormOptions`).
 - `docs/backlog.md`: planned work after the 0.3.0-alpha.1 pin, as self-sufficient briefs (D35+ repin, deferred table features, remaining fields, browser E2E).
 
 ### Fixed
