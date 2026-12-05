@@ -57,10 +57,11 @@ describe('mock table pages', () => {
       expect(page.component).toBe(PAGE_COMPONENT)
       const expected = route.fixture === 'page/valid/table.json' ? readFixture<{ props: { schema: unknown } }>('page/valid/table.json').props.schema : readFixture(route.fixture)
       if (route.path === '/table/full') {
-        // The fixture plus the synthetic row link command `open` and two synthetic bulk commands.
-        const { buttons, actions, ...rest } = page.props.schema as { buttons: { global: unknown[]; row: unknown[] }; actions: { key: string }[] }
+        // The fixture plus the synthetic row link command `open`, two synthetic bulk commands and the boolean filter fixture.
+        const { buttons, actions, filters, ...rest } = page.props.schema as { buttons: { global: unknown[]; row: unknown[] }; actions: { key: string }[]; filters: unknown[] }
         const fixtureButtons = (expected as { buttons: { global: unknown[]; row: unknown[] } }).buttons
-        expect(rest).toEqual(Object.fromEntries(Object.entries(expected as object).filter(([key]) => key !== 'buttons' && key !== 'actions')))
+        expect(rest).toEqual(Object.fromEntries(Object.entries(expected as object).filter(([key]) => key !== 'buttons' && key !== 'actions' && key !== 'filters')))
+        expect(filters).toEqual([...(expected as { filters: unknown[] }).filters, readFixture('filter/valid/boolean.json')])
         expect(buttons).toEqual({ global: fixtureButtons.global, row: [{ key: 'open', scope: 'row', kind: 'link', title: 'Open', icon: 'i-lucide-search' }, ...fixtureButtons.row] })
         expect(actions.slice(0, -2)).toEqual((expected as { actions: unknown[] }).actions)
         expect(actions.slice(-2).map((action) => action.key)).toEqual(['tag', 'archive-selected'])

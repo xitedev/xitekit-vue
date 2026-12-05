@@ -108,7 +108,7 @@ export function fullItems(count = 57): MockItem[] {
     const models = n % 9
     return {
       key: n,
-      values: { id: n, name: itemName(n), brand_id: brand.value, models_count: models, price_amount: cents, createdAt: created.iso },
+      values: { id: n, name: itemName(n), brand_id: brand.value, models_count: models, price_amount: cents, createdAt: created.iso, active: n % 3 !== 0 },
       row: {
         key: n,
         cells: {
