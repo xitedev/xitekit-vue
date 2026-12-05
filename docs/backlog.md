@@ -23,7 +23,7 @@ default widget span (XIT-113, D61–D62), and the catch-up repin onto 0.5.0-alph
 layout fallback, locked state tokens and the lock version (XIT-118, D65–D67), and the breaking repin
 onto 0.6.0-alpha.0 (XIT-119, D68). See `CHANGELOG.md`.
 
-Next: the rest of VUE-3 and VUE-5; the README "Not built in yet" list stays open. Re-read `origin/main` and the pinned
+Next: XIT-140, smooth motion for base interactions (table row updates, modals and slideovers, command palette, toasts, skeletons, stat numbers, validation feedback) with native Vue transitions and Tailwind only, no animation library, honouring `prefers-reduced-motion`. Design references for later full blocks: UI Stacks (uistacks.dev) and more the owner will send. Copy the style, never the code; check a source's licence before borrowing any asset. The README "Not built in yet" list stays open. Re-read `origin/main` and the pinned
 `vendor/xitekit-spec` before starting.
 
 ## How to run a task
@@ -71,7 +71,7 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-2 | Selection, bulk actions, reorder UI, reveal | P2 | — | Done (XIT-081) |
 | VUE-3 | Remaining form field types | P2 | — | Partly done: `datetime`, `time`, `money`, `async_select` (XIT-082), `phone` (XIT-085), `tags` / `text_list` (XIT-110, D60), `rich_text`, `markdown`, `key_value`, `component` (XIT-120), `file`, `media_gallery` (XIT-122, spec D69); translatable editors, `text_list` order, money bounds (XIT-125), `async_select` `create` / `edit` (XIT-126). Done |
 | VUE-4 | Browser E2E of the table and dashboard screens | P2 | — | Done (XIT-083) |
-| VUE-5 | Notifications inbox, translatable fields, dependent fields, `kind: "modal"` commands, decorations | P2 | Widget polling is still open (spec still-open item 5) | Done: translatable and dependent fields (XIT-090), inbox and modal commands (XIT-093), `component` columns, decorations, row/column/cell `class` and CLDR patterns (XIT-123). command `class`, `description` and `size`, inline help text (XIT-128); async filter `cursor` (XIT-129); opt-in live `/validate` (XIT-132, record key XIT-138); translatable for every D71 type (XIT-137); datetime display patterns (XIT-136); gradient primary theme (XIT-139) |
+| VUE-5 | Notifications inbox, translatable fields, dependent fields, `kind: "modal"` commands, decorations | P2 | Widget polling is still open (spec still-open item 5) | Done: translatable and dependent fields (XIT-090), inbox and modal commands (XIT-093), `component` columns, decorations, row/column/cell `class` and CLDR patterns (XIT-123). command `class`, `description` and `size`, inline help text (XIT-128); async filter `cursor` (XIT-129); opt-in live `/validate` (XIT-132, record key XIT-138); translatable for every D71 type (XIT-137); datetime display patterns (XIT-136); gradient primary theme (XIT-139); polished auth pages and theme switch (XIT-142) |
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 

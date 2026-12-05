@@ -1,4 +1,4 @@
-import { computed, inject, provide, type ComputedRef, type InjectionKey } from 'vue'
+import { computed, inject, provide, type ComputedRef, type InjectionKey, type Component } from 'vue'
 import { createPageTranslator, type Translator } from './i18n/translator'
 import type { Registry } from './registry'
 import type { I18NDictionary, SharedProps } from './spec'
@@ -29,6 +29,24 @@ export interface ResolvedXitekitOptions {
   onSessionExpired: (status: 401 | 419) => void
   /** Live validation of form fields through `POST {endpoint}/validate`. */
   liveValidation: boolean
+  /** The auth pages' brand panel. */
+  auth: XitekitAuthOptions
+}
+
+/** The brand panel of the auth layout (sign-in, sign-up, password reset, 2FA). */
+export interface XitekitAuthOptions {
+  /** Logo URL for the panel (a safe link); default: the layout brand's logo. */
+  logo?: string
+  /** A short line under the brand. */
+  tagline?: string
+  /** Smaller text under the tagline. */
+  description?: string
+  /** An image (a safe link) shown in the panel, e.g. a product screenshot. */
+  image?: string
+  /** A component that replaces the panel's content (the gradient stays). */
+  aside?: Component
+  /** `false` hides the panel: the form alone, centred. Default `true`. */
+  panel?: boolean
 }
 
 export interface XitekitContext {

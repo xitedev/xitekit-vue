@@ -1,13 +1,69 @@
 <script setup lang="ts">
-import UColorModeButton from '@nuxt/ui/components/color-mode/ColorModeButton.vue'
+import UIcon from '@nuxt/ui/components/Icon.vue'
+import { computed } from 'vue'
 import { useXitekitI18n } from '../../context'
+import { useDarkMode } from '../colorMode'
+
+/**
+ * Light/dark switch: a pill track with a sun and a moon, and a raised knob
+ * that slides to the active side with a soft spring (CSS transitions only,
+ * none under `prefers-reduced-motion`). `role="switch"`, checked = dark.
+ */
+const props = withDefaults(defineProps<{ size?: 'sm' | 'md' }>(), { size: 'sm' })
 
 const { t } = useXitekitI18n()
+const { dark, set } = useDarkMode()
+const sizes = computed(() =>
+  props.size === 'md'
+    ? { track: 'h-9 w-[4.5rem]', knob: 'size-7', shift: 'translate-x-9', icon: 'size-4' }
+    : { track: 'h-7 w-14', knob: 'size-5', shift: 'translate-x-7', icon: 'size-3.5' },
+)
 </script>
 
 <template>
-  <UColorModeButton
+  <button
+    type="button"
+    role="switch"
+    :aria-checked="dark === true"
     :aria-label="t('ui.a11y.toggle_theme')"
+    :class="[
+      'relative inline-flex shrink-0 cursor-pointer items-center rounded-full bg-elevated p-1 ring-1 ring-default ring-inset',
+      'shadow-[inset_0_1px_2px_rgb(0_0_0/0.12)] transition-colors duration-300 hover:bg-accented/60 motion-reduce:transition-none',
+      'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+      sizes.track,
+    ]"
     data-xk="theme-toggle"
-  />
+    :data-state="dark === undefined ? undefined : dark ? 'dark' : 'light'"
+    @click="set(!dark)"
+  >
+    <span
+      class="pointer-events-none absolute inset-0 flex items-center justify-between px-[0.45rem] text-dimmed"
+      aria-hidden="true"
+    >
+      <UIcon
+        name="i-lucide-sun"
+        :class="sizes.icon"
+      />
+      <UIcon
+        name="i-lucide-moon"
+        :class="sizes.icon"
+      />
+    </span>
+    <span
+      :class="[
+        'pointer-events-none relative z-10 flex items-center justify-center rounded-full bg-default text-highlighted ring-1 ring-default',
+        'shadow-[0_1px_2px_rgb(0_0_0/0.15),0_4px_10px_-2px_rgb(0_0_0/0.25)]',
+        'transition-transform duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)] motion-reduce:transition-none',
+        sizes.knob,
+        dark ? sizes.shift : 'translate-x-0',
+        dark === undefined ? 'opacity-0' : 'opacity-100',
+      ]"
+      aria-hidden="true"
+    >
+      <UIcon
+        :name="dark ? 'i-lucide-moon' : 'i-lucide-sun'"
+        :class="sizes.icon"
+      />
+    </span>
+  </button>
 </template>

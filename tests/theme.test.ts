@@ -23,6 +23,8 @@ describe('gradient primary theme', () => {
     expect(css).toContain(`:root, :host, .light, .dark { --xk-primary-gradient: ${GRADIENT}; --ui-primary: #7c3aed; --xk-primary-foreground: #fff; }`)
     expect(css).toContain('background-image: var(--xk-primary-gradient); background-origin: border-box; background-repeat: no-repeat;')
     expect(css).toContain('@layer components')
+    // Solid buttons keep the foreground in dark mode too, over Nuxt UI's `text-inverted` utility.
+    expect(css).toContain('@layer utilities { [class~="bg-primary"][class~="text-inverted"] { color: var(--xk-primary-foreground); } }')
     expect(themeCss({ primary: 'oklch(0.6 0.25 300)' })).toBe(':root, :host, .light, .dark { --ui-primary: oklch(0.6 0.25 300); }')
     expect(themeCss({ primaryGradient: GRADIENT, primaryGradientDark: 'linear-gradient(#a78bfa, #f0abfc)', primaryDark: '#a78bfa', primaryForeground: '#111' })).toContain(
       '.dark { --xk-primary-gradient: linear-gradient(#a78bfa, #f0abfc); --ui-primary: #a78bfa; }',

@@ -10,7 +10,7 @@ export type { KindComponentProps, LayoutName, Registry, RegistryInput } from './
 export { defaultRegistry } from './defaults'
 
 export { LAYOUT_HEADING_KEY, XITEKIT_KEY, usePageHeadingTag, useXitekit, useXitekitI18n, usePageContext, providePageContext } from './context'
-export type { PageContext, ResolvedXitekitOptions, XitekitContext, XitekitEndpoints } from './context'
+export type { PageContext, ResolvedXitekitOptions, XitekitAuthOptions, XitekitContext, XitekitEndpoints } from './context'
 
 export {
   builtinDictionaries,

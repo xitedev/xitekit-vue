@@ -9,6 +9,15 @@ const pages = import.meta.glob<DefineComponent>('./pages/**/*.vue')
 
 const xitekit = createXitekit({
   onClientEvent: (name) => console.info(`[playground] client event: ${name}`),
+  theme: {
+    primaryGradient: 'linear-gradient(135deg, #7c3aed 0%, #a21caf 55%, #db2777 100%)',
+    primary: '#7c3aed',
+    primaryDark: '#a78bfa',
+  },
+  auth: {
+    tagline: 'Every price, one place.',
+    description: 'Synthetic data only: this playground runs against a mock Inertia host.',
+  },
 })
 
 createInertiaApp({

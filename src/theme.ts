@@ -100,7 +100,9 @@ export function themeCss(theme: XitekitTheme | undefined): string {
     rules.push(
       `@layer components { ${SURFACES.join(', ')} { ${paint} color: var(--xk-primary-foreground); } ${PSEUDO_SURFACES.join(', ')} { ${paint} } ` +
         '@media (hover: hover) { [class~="bg-primary"][class~="hover:bg-primary/75"]:not(:disabled):not([aria-disabled="true"]):hover { filter: brightness(1.1); } } ' +
-        '[class~="bg-primary"][class~="active:bg-primary/75"]:not(:disabled):not([aria-disabled="true"]):active { filter: brightness(0.95); } }',
+        '[class~="bg-primary"][class~="active:bg-primary/75"]:not(:disabled):not([aria-disabled="true"]):active { filter: brightness(0.95); } }\n' +
+        // Solid buttons carry `text-inverted`, a utility that beats the components layer and turns dark in dark mode.
+        '@layer utilities { [class~="bg-primary"][class~="text-inverted"] { color: var(--xk-primary-foreground); } }',
     )
   }
   return rules.filter((rule): rule is string => rule !== undefined).join('\n')
