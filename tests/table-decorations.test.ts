@@ -32,6 +32,24 @@ describe('CLDR patterns', () => {
     expect(formatPattern(instant, 'yyyy-MM-dd', 'ar-EG', 'UTC')).toBe('2026-12-05')
   })
 
+  it('keeps numbers Gregorian, Latin and unpadded for one letter, in every locale and zone', () => {
+    const morning = new Date('2026-03-05T09:05:03Z')
+    expect(formatPattern(morning, 'H:mm', 'en', 'UTC')).toBe('9:05')
+    expect(formatPattern(morning, 'd.M.yyyy', 'uk', 'UTC')).toBe('5.3.2026')
+    expect(formatPattern(morning, 'dd/MM/yyyy', 'th', 'UTC')).toBe('05/03/2026')
+    expect(formatPattern(morning, 'dd/MM/yyyy', 'fa', 'UTC')).toBe('05/03/2026')
+    expect(formatPattern(morning, 'h:mm:ss', 'lt', 'UTC')).toBe('9:05:03')
+    expect(formatPattern(morning, 'HH:mm', 'en', 'Asia/Kolkata')).toBe('14:35')
+    expect(formatPattern(morning, 'd MMM', 'fi', 'UTC')).not.toMatch(/^5 \d+$/)
+  })
+
+  it('refuses letters the value kind does not have', () => {
+    expect(view({ format: 'time', formatOptions: { pattern: 'dd.MM.yyyy HH:mm' } } as Partial<Column>, { v: '09:05' }).text).toBe('09:05')
+    expect(view({ format: 'date', formatOptions: { pattern: 'HH:mm' } } as Partial<Column>, { v: '2026-11-02' }).text).toBe(
+      new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date('2026-11-02T00:00:00Z')),
+    )
+  })
+
   it('refuses unsupported letters, broken quotes and odd values', () => {
     expect(formatPattern(instant, 'Q yyyy', 'en')).toBeUndefined()
     expect(formatPattern(instant, 'yyy', 'en')).toBeUndefined()
@@ -178,12 +196,14 @@ describe('decorated cells on a table page', () => {
         return () => h('span', { 'data-test': 'stars' }, `${String(props.cellProps.value)}/${String(props.props.max)}`)
       },
     })
-    const columns = [{ type: 'component', name: 'rating', title: 'Rating', component: 'Stars', props: { max: 5 } }]
+    const columns = [{ type: 'component', name: 'rating', title: 'Rating', component: 'Stars', props: { max: 5 }, decorations: [{ kind: 'copy' }] }]
     const schema = table(columns)
     const rows = data({ rating: { v: 4, text: '4 of 5', props: { value: 4 } } })
     const page = await render(schema, rows, createXitekit({ registry: defineRegistry({ columnComponents: { Stars } }) }))
     expect(page.root.querySelector('[data-test="stars"]')?.textContent).toBe('4/99')
+    expect(page.root.querySelector('[data-xk="cell-component"]')).not.toBeNull()
     expect((schema.columns[0] as unknown as { props: { max: number } }).props.max).toBe(5)
+    expect(page.root.querySelector('[data-xk="cell-component"] [data-xk="cell-copy"]')).not.toBeNull()
     mounted!.unmount()
     mounted = undefined
     const plain = await render(table(columns), rows)

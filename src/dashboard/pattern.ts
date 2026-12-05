@@ -43,6 +43,9 @@ function parse(pattern: string): Part[] | undefined {
   }
   // An unterminated quote leaves characters the expression did not match.
   const result = ok && parts.length > 0 && consumed(pattern) ? parts : undefined
+  if (cache.size >= 256) {
+    cache.clear()
+  }
   cache.set(pattern, result ?? null)
   return result
 }
@@ -52,62 +55,97 @@ function consumed(pattern: string): boolean {
 }
 
 function piece(date: Date, locale: string, timeZone: string | undefined, options: Intl.DateTimeFormatOptions, type: Intl.DateTimeFormatPartTypes): string {
+  // Names follow the display locale, always in the Gregorian calendar.
+  const settings: Intl.DateTimeFormatOptions = { ...options, calendar: 'gregory', timeZone }
   let format: Intl.DateTimeFormat
   try {
-    format = new Intl.DateTimeFormat(locale, { ...options, timeZone })
+    format = new Intl.DateTimeFormat(locale, settings)
   } catch {
-    format = new Intl.DateTimeFormat('en', { ...options, timeZone })
+    format = new Intl.DateTimeFormat('en', settings)
   }
   return format.formatToParts(date).find((part) => part.type === type)?.value ?? ''
 }
 
-function pad(value: string, size: number): string {
-  return size >= 2 ? value.padStart(size, '0') : value
+interface Numbers {
+  year: number
+  month: number
+  day: number
+  hour: number
+  minute: number
+  second: number
 }
 
-function field(date: Date, locale: string, timeZone: string | undefined, name: string, size: number): string {
+// Numbers come from one fixed Gregorian, Latin-digit formatter; padding is ours.
+function numbers(date: Date, timeZone: string | undefined): Numbers {
+  const parts = new Intl.DateTimeFormat('en-u-ca-gregory-nu-latn', {
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: 'numeric',
+    second: 'numeric',
+    hourCycle: 'h23',
+    timeZone,
+  }).formatToParts(date)
+  const read = (type: Intl.DateTimeFormatPartTypes): number => Number(parts.find((part) => part.type === type)?.value ?? 0)
+  return { year: read('year'), month: read('month'), day: read('day'), hour: read('hour') % 24, minute: read('minute'), second: read('second') }
+}
+
+function pad(value: number, size: number): string {
+  return String(value).padStart(size, '0')
+}
+
+function monthName(date: Date, locale: string, timeZone: string | undefined, size: number, standAlone: boolean): string {
+  const month = size === 3 ? 'short' : size === 4 ? 'long' : 'narrow'
+  // `M` is the format form (with a day: "5 грудня"), `L` the stand-alone one;
+  // some locales switch to a number with a day, so fall back to stand-alone.
+  const name = standAlone ? '' : piece(date, locale, timeZone, { month, day: 'numeric' }, 'month')
+  return name !== '' && !/^\d+$/.test(name) ? name : piece(date, locale, timeZone, { month }, 'month')
+}
+
+function field(date: Date, locale: string, timeZone: string | undefined, values: Numbers, name: string, size: number): string {
   switch (name) {
-    case 'y': {
-      const year = piece(date, locale, timeZone, { year: 'numeric', numberingSystem: 'latn' } as Intl.DateTimeFormatOptions, 'year')
-      return size === 2 ? year.slice(-2).padStart(2, '0') : pad(year, size)
-    }
+    case 'y':
+      return size === 2 ? pad(values.year % 100, 2) : pad(values.year, size)
     case 'M':
-    case 'L': {
-      if (size <= 2) {
-        return pad(piece(date, locale, timeZone, { month: 'numeric', numberingSystem: 'latn' } as Intl.DateTimeFormatOptions, 'month'), size)
-      }
-      const month = size === 3 ? 'short' : size === 4 ? 'long' : 'narrow'
-      // `M` is the format form (with a day: "5 грудня"), `L` the stand-alone one.
-      return piece(date, locale, timeZone, name === 'M' ? { month, day: 'numeric' } : { month }, 'month')
-    }
+    case 'L':
+      return size <= 2 ? pad(values.month, size) : monthName(date, locale, timeZone, size, name === 'L')
     case 'd':
-      return pad(piece(date, locale, timeZone, { day: 'numeric', numberingSystem: 'latn' } as Intl.DateTimeFormatOptions, 'day'), size)
+      return pad(values.day, size)
     case 'E':
       return piece(date, locale, timeZone, { weekday: size === 4 ? 'long' : size === 5 ? 'narrow' : 'short' }, 'weekday')
     case 'H':
-      return pad(piece(date, locale, timeZone, { hour: 'numeric', hourCycle: 'h23', numberingSystem: 'latn' } as Intl.DateTimeFormatOptions, 'hour'), size)
+      return pad(values.hour, size)
     case 'h':
-      return pad(piece(date, locale, timeZone, { hour: 'numeric', hourCycle: 'h12', numberingSystem: 'latn' } as Intl.DateTimeFormatOptions, 'hour'), size)
+      return pad(values.hour % 12 || 12, size)
     case 'm':
-      return pad(String(timeZone === 'UTC' ? date.getUTCMinutes() : date.getMinutes()), size)
+      return pad(values.minute, size)
     case 's':
-      return pad(String(timeZone === 'UTC' ? date.getUTCSeconds() : date.getSeconds()), size)
+      return pad(values.second, size)
     default:
       return piece(date, locale, timeZone, { hour: 'numeric', hourCycle: 'h12' }, 'dayPeriod')
   }
 }
 
-/** `date` formatted by a CLDR `pattern`, else `undefined` (unsupported pattern). */
-export function formatPattern(date: Date, pattern: unknown, locale: string, timeZone?: string): string | undefined {
+/** Letters a value of each kind has: a date has no time of day, a time no date. */
+export const DATE_LETTERS = 'yMLdE'
+export const TIME_LETTERS = 'Hhmsa'
+
+/**
+ * `date` formatted by a CLDR `pattern`, else `undefined` (an unsupported
+ * pattern, or one with a letter outside `letters`).
+ */
+export function formatPattern(date: Date, pattern: unknown, locale: string, timeZone?: string, letters = DATE_LETTERS + TIME_LETTERS): string | undefined {
   if (typeof pattern !== 'string' || pattern === '' || pattern.length > 64 || Number.isNaN(date.getTime())) {
     return undefined
   }
   const parts = parse(pattern)
-  if (!parts) {
+  if (!parts || parts.some((part) => 'field' in part && !letters.includes(part.field))) {
     return undefined
   }
   try {
-    return parts.map((part) => ('literal' in part ? part.literal : field(date, locale, timeZone, part.field, part.size))).join('')
+    const values = numbers(date, timeZone)
+    return parts.map((part) => ('literal' in part ? part.literal : field(date, locale, timeZone, values, part.field, part.size))).join('')
   } catch {
     return undefined
   }

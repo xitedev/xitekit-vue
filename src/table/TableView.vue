@@ -230,7 +230,10 @@ function quickFilter(filter: CellFilter): void {
   if (control?.shape === 'scalar') {
     changeFilter(filter.name, filter.value)
   } else if (control?.shape === 'list') {
-    changeFilter(filter.name, [filter.value])
+    // Adds to the values already picked.
+    const current = props.query.filters[filter.name]
+    const picked = Array.isArray(current) ? current : []
+    changeFilter(filter.name, picked.includes(filter.value) ? picked : [...picked, filter.value])
   }
 }
 
@@ -577,7 +580,10 @@ function renderCell(column: Column, row: Row, depth = 0): ReturnType<typeof h> {
     return h(
       'div',
       { class: (column as { asRow?: unknown }).asRow === true ? 'flex flex-wrap items-center gap-2' : 'flex flex-col gap-0.5', 'data-xk': 'cell-stack' },
-      children.map((child) => renderCell(child, row, depth + 1)),
+      children.map((child) => {
+        const className = cssClass(child.class)
+        return className === undefined ? renderCell(child, row, depth + 1) : h('div', { class: className }, [renderCell(child, row, depth + 1)])
+      }),
     )
   }
   const cell = row.cells[column.name]
@@ -585,10 +591,11 @@ function renderCell(column: Column, row: Row, depth = 0): ReturnType<typeof h> {
   if (!props.noCommands && isRevealable(column) && isMasked((cell as { masked?: unknown } | undefined)?.masked) && isSafeKey(row.key)) {
     return renderRevealable(column, row, view)
   }
+  const filter = canQuickFilter(view.filter?.name) ? quickFilter : undefined
   if (column.type === 'component') {
-    return h(ComponentCell, { column, cell, view })
+    return h(ComponentCell, { column, cell, view, quickFilter: filter })
   }
-  return h(TableCell, { view, quickFilter: canQuickFilter(view.filter?.name) ? quickFilter : undefined })
+  return h(TableCell, { view, quickFilter: filter })
 }
 
 function header(column: Column): string | (() => ReturnType<typeof h>) {

@@ -4,7 +4,8 @@ import { useXitekit } from '../context'
 import { resolveColumnComponent } from '../registry'
 import { isMasked } from '../security/masked'
 import type { Cell, Column } from '../spec'
-import type { CellView } from './cells'
+import type { CellFilter, CellView } from './cells'
+import CellDecorations from './CellDecorations.vue'
 import TableCell from './TableCell.vue'
 
 /**
@@ -12,12 +13,13 @@ import TableCell from './TableCell.vue'
  * under the column's `component` name (`defineRegistry({ columnComponents })`)
  * with copies of the column `props` and the cell `props`. A masked cell, or
  * a name nobody registered, shows the cell as text (`text` / `formatted`)
- * like any other cell.
+ * like any other cell. Decorations are drawn next to the component.
  */
 const props = defineProps<{
   column: Partial<Column> & Pick<Column, 'type'>
   cell: Cell | undefined
   view: CellView
+  quickFilter?: (filter: CellFilter) => void
 }>()
 
 const { registry } = useXitekit()
@@ -33,18 +35,28 @@ const copies = computed(() => ({ column: record(props.column) as unknown as Colu
 </script>
 
 <template>
-  <component
-    :is="component"
+  <span
     v-if="component"
-    :props="columnProps"
-    :cell-props="cellProps"
-    :column="copies.column"
-    :cell="copies.cell"
-    :class="view.className"
+    :class="['inline-flex flex-wrap items-center gap-1', view.className]"
+    :title="view.tooltip"
     data-xk="cell-component"
-  />
+  >
+    <component
+      :is="component"
+      :props="columnProps"
+      :cell-props="cellProps"
+      :column="copies.column"
+      :cell="copies.cell"
+    />
+    <CellDecorations
+      v-if="view.copy !== undefined || view.popover || view.filter"
+      :view="view"
+      :quick-filter="quickFilter"
+    />
+  </span>
   <TableCell
     v-else
     :view="view"
+    :quick-filter="quickFilter"
   />
 </template>

@@ -2,7 +2,7 @@ import { safeHref } from '../security/href'
 import { isMasked } from '../security/masked'
 import type { Cell, Column } from '../spec'
 import { formatCellNumber, formatStatValue, isMoneyValue } from './format'
-import { formatPattern } from './pattern'
+import { DATE_LETTERS, TIME_LETTERS, formatPattern } from './pattern'
 
 /**
  * What a table cell shows (dashboard widgets and table pages). Every value
@@ -170,14 +170,14 @@ export function formatDateValue(value: unknown, format: 'date' | 'datetime', loc
       if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
         return undefined
       }
-      return formatPattern(date, pattern, locale, 'UTC') ?? dateFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(date)
+      return formatPattern(date, pattern, locale, 'UTC', DATE_LETTERS) ?? dateFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(date)
     }
     if (INSTANT.test(value)) {
       const date = new Date(value)
       if (Number.isNaN(date.getTime())) {
         return undefined
       }
-      return formatPattern(date, pattern, locale) ?? dateFormat(locale, format === 'date' ? { dateStyle: 'medium' } : { dateStyle: 'medium', timeStyle: 'short' }).format(date)
+      return formatPattern(date, pattern, locale, undefined, format === 'date' ? DATE_LETTERS : DATE_LETTERS + TIME_LETTERS) ?? dateFormat(locale, format === 'date' ? { dateStyle: 'medium' } : { dateStyle: 'medium', timeStyle: 'short' }).format(date)
     }
   } catch {
     return undefined
@@ -197,7 +197,7 @@ function formattedValue(column: Partial<Column>, cell: Record<string, unknown>, 
   }
   // A wall-clock `time` is shown as sent unless a pattern says otherwise.
   if (format === 'time' && typeof v === 'string' && TIME.test(v)) {
-    return formatPattern(new Date(`1970-01-01T${v.length === 5 ? `${v}:00` : v}Z`), pattern, locale, 'UTC') ?? v
+    return formatPattern(new Date(`1970-01-01T${v.length === 5 ? `${v}:00` : v}Z`), pattern, locale, 'UTC', TIME_LETTERS) ?? v
   }
   return scalarText(v, locale, labels)
 }
