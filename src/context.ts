@@ -8,6 +8,8 @@ export interface XitekitEndpoints {
   locale: string
   /** Sign-out target for the user menu. Not defined by the spec yet. */
   logout: string
+  /** Notifications inbox (§8.9): `GET {notifications}?page=`, `POST {notifications}/{id}/read`, `POST {notifications}/read-all`. */
+  notifications: string
 }
 
 export interface ResolvedXitekitOptions {

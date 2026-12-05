@@ -1,0 +1,198 @@
+// @vitest-environment happy-dom
+import { router } from '@inertiajs/vue3'
+import { useToast } from '@nuxt/ui/composables/useToast'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { XitekitPage, createXitekit, inboxTarget, readInboxPage, readNotification, type Dashboard, type SharedProps } from '../src/index.ts'
+import { fixture, fixtureDir } from './helpers/fixtures.ts'
+import { flush, mount, type Mounted } from './helpers/mount.ts'
+
+const full = fixture<SharedProps>('shared-props/valid/full.json')
+const inbox = fixture<Record<string, unknown>>('notifications/valid/page.json')
+const dashboard = { $v: 1, kind: 'dashboard', id: 'admin.home', title: 'Home', widgets: [] } as unknown as Dashboard
+
+let mounted: Mounted | undefined
+
+afterEach(() => {
+  mounted?.unmount()
+  mounted = undefined
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+  useToast().clear()
+})
+
+interface Call {
+  url: string
+  init: RequestInit
+}
+
+function json(status: number, body: unknown, headers: Record<string, string> = {}): Response {
+  return new Response(body === undefined ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...headers } })
+}
+
+function stubFetch(handler: (call: Call) => Response): Call[] {
+  const calls: Call[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init: RequestInit = {}) => {
+      const call = { url: String(url), init }
+      if (!call.url.startsWith('/_xk/')) {
+        return new Response('{}', { status: 404 })
+      }
+      calls.push(call)
+      return handler(call)
+    }),
+  )
+  return calls
+}
+
+async function render(shared: SharedProps = full): Promise<Mounted> {
+  mounted = await mount(XitekitPage, { schema: dashboard, xk: shared, errors: {} }, createXitekit(), '/admin')
+  await flush(10)
+  return mounted
+}
+
+function bell(): HTMLButtonElement {
+  return mounted!.root.querySelector<HTMLButtonElement>('[data-xk="notifications-bell"]')!
+}
+
+async function openPanel(): Promise<HTMLElement> {
+  bell().click()
+  await flush(10)
+  return document.body.querySelector<HTMLElement>('[data-xk="notifications-panel"]')!
+}
+
+describe('inbox protocol (§8.9)', () => {
+  it('reads the spec page and leaves out notifications that break the schema', () => {
+    expect(readInboxPage(inbox)).toEqual({
+      items: [{ id: '9f1c', title: 'Export ready', message: 'Your export finished.', href: '/admin/exports/3', read: false, createdAt: '2026-12-04T11:58:00Z' }],
+      unreadCount: 1,
+      hasMore: false,
+    })
+    for (const [path, page] of fixtureDir<{ items: unknown[] }>('notifications/invalid')) {
+      const read = readInboxPage(page)
+      if (path.includes('/url-')) {
+        // A link the renderer refuses is dropped; the notification stays, without a link (D21).
+        expect(read?.items.every((item) => item.href === undefined), path).toBe(true)
+      } else {
+        expect(read === undefined || read.items.length < page.items.length, path).toBe(true)
+      }
+    }
+    expect(readInboxPage({ items: [], unreadCount: -1 })).toBeUndefined()
+    expect(readInboxPage({ items: [], unreadCount: 0, extra: true })).toBeUndefined()
+  })
+
+  it('drops a link that is not a localHref but keeps the notification', () => {
+    expect(readNotification({ id: 'a', title: 'T', read: true, createdAt: '2026-12-04T11:58:00Z', url: 'https://evil.example/' })).toEqual({
+      id: 'a',
+      title: 'T',
+      read: true,
+      createdAt: '2026-12-04T11:58:00Z',
+    })
+  })
+
+  it('builds exactly base?page=N, base/{id}/read and base/read-all', () => {
+    expect(inboxTarget('/_xk/notifications', { page: 2 })).toBe('/_xk/notifications?page=2')
+    expect(inboxTarget('/_xk/notifications', { read: 'a b' })).toBeUndefined()
+    expect(inboxTarget('/_xk/notifications', { read: '9f1c' })).toBe('/_xk/notifications/9f1c/read')
+    expect(inboxTarget('/_xk/notifications', { read: '../x' })).toBeUndefined()
+    expect(inboxTarget('/_xk/notifications', 'read-all')).toBe('/_xk/notifications/read-all')
+    expect(inboxTarget('//evil', 'read-all')).toBeUndefined()
+  })
+})
+
+describe('notifications bell', () => {
+  it('is shown only with layout.showNotifications: true', async () => {
+    stubFetch(() => json(200, inbox))
+    await render({ ...full, layout: { ...full.layout!, showNotifications: false } })
+    expect(mounted!.root.querySelector('[data-xk="notifications-bell"]')).toBeNull()
+  })
+
+  it('loads page 1 on mount and shows the unread count', async () => {
+    const calls = stubFetch(() => json(200, inbox))
+    await render()
+    expect(calls.map((call) => call.url)).toEqual(['/_xk/notifications?page=1'])
+    expect((calls[0]!.init.headers as Record<string, string>)['X-Xitekit']).toBe('1')
+    expect(bell().getAttribute('data-xk-unread')).toBe('1')
+    expect(bell().getAttribute('aria-label')).toContain('1')
+  })
+
+  it('lists the notifications; a click marks it read and visits its link', async () => {
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
+    const calls = stubFetch((call) => (call.init.method === 'POST' ? new Response(null, { status: 204 }) : json(200, inbox)))
+    await render()
+    const panel = await openPanel()
+    const item = panel.querySelector<HTMLButtonElement>('[data-xk-notification="9f1c"]')!
+    expect(item.textContent).toContain('Export ready')
+    expect(item.getAttribute('data-xk-read')).toBe('false')
+    item.click()
+    await flush(10)
+    expect(calls.filter((call) => call.init.method === 'POST').map((call) => call.url)).toEqual(['/_xk/notifications/9f1c/read'])
+    expect(visit).toHaveBeenCalledWith('/admin/exports/3')
+    expect(bell().getAttribute('data-xk-unread')).toBe('0')
+  })
+
+  it('marks all as read', async () => {
+    const calls = stubFetch((call) => (call.init.method === 'POST' ? new Response(null, { status: 204 }) : json(200, inbox)))
+    await render()
+    const panel = await openPanel()
+    panel.querySelector<HTMLButtonElement>('[data-xk="notifications-read-all"]')!.click()
+    await flush(10)
+    expect(calls.filter((call) => call.init.method === 'POST').map((call) => call.url)).toEqual(['/_xk/notifications/read-all'])
+    expect(bell().getAttribute('data-xk-unread')).toBe('0')
+    expect(document.body.querySelector('[data-xk-notification="9f1c"]')?.getAttribute('data-xk-read')).toBe('true')
+  })
+
+  it('keeps the count after a failed read mark and says so', async () => {
+    stubFetch((call) => (call.init.method === 'POST' ? json(500, { message: 'No' }) : json(200, { ...inbox, items: [{ ...(inbox.items as object[])[0], url: null }] })))
+    await render()
+    const panel = await openPanel()
+    panel.querySelector<HTMLButtonElement>('[data-xk-notification="9f1c"]')!.click()
+    await flush(10)
+    expect(bell().getAttribute('data-xk-unread')).toBe('1')
+    expect(useToast().toasts.value.length).toBeGreaterThan(0)
+  })
+
+  it('shows the empty state', async () => {
+    stubFetch(() => json(200, { items: [], unreadCount: 0 }))
+    await render()
+    const panel = await openPanel()
+    expect(panel.querySelector('[data-xk="notifications-empty"]')?.textContent).toContain('No notifications')
+  })
+
+  it('loads more pages with hasMore', async () => {
+    const calls = stubFetch((call) =>
+      call.url.endsWith('page=2')
+        ? json(200, { items: [{ id: 'old', title: 'Older', read: true, createdAt: '2026-12-01T10:00:00Z' }], unreadCount: 1, hasMore: false })
+        : json(200, { ...inbox, hasMore: true }),
+    )
+    await render()
+    const panel = await openPanel()
+    panel.querySelector<HTMLButtonElement>('[data-xk="notifications-more"]')!.click()
+    await flush(10)
+    expect(calls.map((call) => call.url)).toContain('/_xk/notifications?page=2')
+    expect(document.body.querySelectorAll('[data-xk-notification]')).toHaveLength(2)
+  })
+
+  it('polls every pollMs and waits for Retry-After after a 429', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+    try {
+      let answer = (): Response => json(200, inbox)
+      const calls = stubFetch(() => answer())
+      await render({ ...full, notifications: { pollMs: 1000 } })
+      expect(calls).toHaveLength(1)
+      answer = () => json(429, { message: 'Slow down.' }, { 'Retry-After': '5' })
+      vi.advanceTimersByTime(1000)
+      await flush(10)
+      expect(calls).toHaveLength(2)
+      vi.advanceTimersByTime(1000)
+      await flush(10)
+      expect(calls).toHaveLength(2)
+      answer = () => json(200, inbox)
+      vi.advanceTimersByTime(5000)
+      await flush(10)
+      expect(calls.length).toBeGreaterThanOrEqual(3)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})

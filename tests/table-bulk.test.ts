@@ -2,11 +2,11 @@
 import { useToast } from '@nuxt/ui/composables/useToast'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { XitekitPage, createXitekit, type SharedProps, type Table, type TableData } from '../src/index.ts'
-import { fixture } from './helpers/fixtures.ts'
+import { appShared } from './helpers/fixtures.ts'
 import { installInertiaServer, type StubServer } from './helpers/inertia-server.ts'
 import { flush, mount, type Mounted } from './helpers/mount.ts'
 
-const app: SharedProps = { ...fixture<SharedProps>('shared-props/valid/full.json'), notify: [] }
+const app: SharedProps = { ...appShared<SharedProps>(), notify: [] }
 const ENDPOINT = '/_xk/table/admin.items'
 const RAW_PHONE = '+380501234567'
 const TOKEN = 'selection-token-0123456789'

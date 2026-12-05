@@ -1227,6 +1227,53 @@ export function handleWidget(method: string, url: string): MockResponse | undefi
   return undefined
 }
 
+/** Synthetic notifications of the inbox (playground only). Read marks live in memory until `resetNotifications`. */
+const NOTIFICATIONS: readonly JsonObject[] = [
+  { id: 'n-export', title: 'Export ready', message: 'Your export finished.', url: '/table/full', createdAt: '2026-12-04T11:58:00Z' },
+  { id: 'n-import', title: 'Import failed', message: 'Row 12 has no name.', url: null, createdAt: '2026-12-04T10:15:00Z' },
+  { id: 'n-welcome', title: 'Welcome', createdAt: '2026-12-01T09:00:00Z' },
+]
+const readNotifications = new Set<string>(['n-welcome'])
+
+export function resetNotifications(): void {
+  readNotifications.clear()
+  readNotifications.add('n-welcome')
+}
+
+/**
+ * The notifications inbox (§8.9): `GET /_xk/notifications?page=N` (two per
+ * page), `POST /_xk/notifications/{id}/read` and `POST
+ * /_xk/notifications/read-all` (204; an unknown id is 404).
+ */
+export function handleNotifications(method: string, url: string): MockResponse | undefined {
+  const path = pathOf(url)
+  if (method === 'GET' && path === '/_xk/notifications') {
+    const page = Math.max(1, Number(new Map(parseQuery(url)).get('page')) || 1)
+    const items = NOTIFICATIONS.slice((page - 1) * 2, page * 2).map((item) => ({ ...item, read: readNotifications.has(String(item.id)) }))
+    const unreadCount = NOTIFICATIONS.filter((item) => !readNotifications.has(String(item.id))).length
+    return json(200, { items, unreadCount, hasMore: page * 2 < NOTIFICATIONS.length })
+  }
+  if (method !== 'POST') {
+    return undefined
+  }
+  if (path === '/_xk/notifications/read-all') {
+    for (const item of NOTIFICATIONS) {
+      readNotifications.add(String(item.id))
+    }
+    return { status: 204 }
+  }
+  const match = /^\/_xk\/notifications\/([^/]+)\/read$/.exec(path)
+  if (match) {
+    const id = decodeURIComponent(match[1]!)
+    if (!NOTIFICATIONS.some((item) => item.id === id)) {
+      return json(404, { message: 'Not Found' })
+    }
+    readNotifications.add(id)
+    return { status: 204 }
+  }
+  return undefined
+}
+
 /** `POST /_xk/auth/logout` (the renderer's default logout endpoint): 303 to the login page. */
 export function handleLogout(method: string): MockResponse | undefined {
   return method === 'POST' ? seeOther('/auth/login') : undefined
@@ -1310,6 +1357,7 @@ export function mockHostMiddleware(html: HtmlSource) {
                 ? handleLogout(method)
                 : (handleWidget(method, url) ??
                   handleTableOptions(method, url) ??
+                  handleNotifications(method, url) ??
                   handleDependent(method, url, body) ??
                   handleFormOptions(method, url) ??
                   handleTableButton(method, url, body, req.headers) ??

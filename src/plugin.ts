@@ -61,6 +61,7 @@ export function createXitekit(options: XitekitOptions = {}): Xitekit {
     endpoints: Object.freeze({
       locale: options.endpoints?.locale ?? '/_xk/locale',
       logout: options.endpoints?.logout ?? '/_xk/auth/logout',
+      notifications: options.endpoints?.notifications ?? '/_xk/notifications',
     }),
     messages: Object.freeze({ ...options.messages }),
     onClientEvent: options.onClientEvent ?? dispatchClientEvent,

@@ -15,12 +15,12 @@ import {
 } from '../src/table/commands.ts'
 import CommandConfirmDialog from '../src/table/CommandConfirm.vue'
 import { useLastDefined } from '../src/table/lastDefined.ts'
-import { fixture, fixtureDir } from './helpers/fixtures.ts'
+import { appShared, fixture, fixtureDir } from './helpers/fixtures.ts'
 import { installInertiaServer, type StubAnswer, type StubRequest, type StubServer } from './helpers/inertia-server.ts'
 import { flush, mount, type Mounted } from './helpers/mount.ts'
 
 // Without the fixture's flash toast, so the toasts a test sees are the ones it caused.
-const app: SharedProps = { ...fixture<SharedProps>('shared-props/valid/full.json'), notify: [] }
+const app: SharedProps = { ...appShared<SharedProps>(), notify: [] }
 const fullTable = fixture<Table>('table/valid/full.json')
 
 let mounted: Mounted | undefined

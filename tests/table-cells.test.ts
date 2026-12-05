@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { XitekitPage, cellView, createXitekit, safeHref, type Column, type SharedProps, type Table } from '../src/index.ts'
 import { formatDateValue } from '../src/dashboard/cells.ts'
-import { fixtureDir, fixture } from './helpers/fixtures.ts'
+import { appShared, fixtureDir, fixture } from './helpers/fixtures.ts'
 import { mount, type Mounted } from './helpers/mount.ts'
 
 const labels = { yes: 'Yes', no: 'No' }
@@ -172,7 +172,7 @@ describe('masked cells and masked columns', () => {
 })
 
 describe('every valid column fixture renders in a table page', () => {
-  const app = fixture<SharedProps>('shared-props/valid/full.json')
+  const app = appShared<SharedProps>()
   let mounted: Mounted | undefined
 
   afterEach(() => {

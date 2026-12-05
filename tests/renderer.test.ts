@@ -12,12 +12,12 @@ import {
   type InertiaPageEnvelope,
   type SharedProps,
 } from '../src/index.ts'
-import { dictionary, fixture, fixtureDir } from './helpers/fixtures.ts'
+import { appShared, dictionary, fixture, fixtureDir } from './helpers/fixtures.ts'
 import { hostField } from './helpers/host-field.ts'
 import { flush, mount, type Mounted } from './helpers/mount.ts'
 
 const guest: SharedProps = { i18n: {}, locale: 'en', user: null }
-const app = fixture<SharedProps>('shared-props/valid/full.json')
+const app = appShared<SharedProps>()
 
 let mounted: Mounted | undefined
 

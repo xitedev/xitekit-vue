@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Notifications inbox (VUE-5, XIT-093)
+
+#### Added
+
+- Notifications inbox (§8.9): `NotificationsBell` in the `app` layout's top bar, shown when `layout.showNotifications` is `true` and `shared.user` is set. Unread badge, a panel with the newest page and "load more", mark one read then visit its `url` (`localHref` only, D21), mark all read, empty and error states. Page 1 reloads on open and every `shared.xk.notifications.pollMs` (at least 1000 ms) while the document is visible; a `429` waits until `Retry-After`.
+- `src/notifications/inbox.ts`: `isNotificationId`, `readNotification`, `readInboxPage`, `inboxTarget`, `loadInbox`, `markInbox`. An item with an unsafe `url` is kept without a link; an item without a valid `id` is dropped.
+- `endpoints.notifications` in `createXitekit` (default `/_xk/notifications`).
+- Mock host: `/_xk/notifications` with three synthetic items, two per page. E2E spec `e2e/notifications.spec.ts`.
+
 ### Translatable and dependent fields (VUE-5, XIT-090)
 
 #### Added

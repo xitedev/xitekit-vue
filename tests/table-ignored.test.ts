@@ -3,11 +3,11 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { XitekitPage, createPageTranslator, createXitekit, type SharedProps, type Table, type TableData } from '../src/index.ts'
 import { rendererDictionaries } from '../src/i18n/renderer.ts'
 import { readIgnored } from '../src/table/ignored.ts'
-import { dictionary, fixture } from './helpers/fixtures.ts'
+import { appShared, dictionary } from './helpers/fixtures.ts'
 import { installInertiaServer, type StubServer } from './helpers/inertia-server.ts'
 import { flush, mount, type Mounted } from './helpers/mount.ts'
 
-const app: SharedProps = { ...fixture<SharedProps>('shared-props/valid/full.json'), notify: [] }
+const app: SharedProps = { ...appShared<SharedProps>(), notify: [] }
 
 let mounted: Mounted | undefined
 let server: StubServer | undefined

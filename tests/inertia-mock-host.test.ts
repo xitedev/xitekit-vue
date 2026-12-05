@@ -26,6 +26,8 @@ import {
   handleWidget,
   handleDetail,
   handleDependent,
+  handleNotifications,
+  resetNotifications,
   DEPENDENT_FORM_PATH,
   DETAIL_REVEALED,
   injectPage,
@@ -321,6 +323,20 @@ describe('inertia mock host', () => {
     const options = JSON.parse(handleDependent('GET', '/_xk/form/mock.orders.edit/options/model_id?limit=25&values[brand_id]=3', undefined)!.body!)
     expect(options.items).toEqual([{ value: 31, label: 'Bolt B1' }])
     expect(JSON.parse(handleDependent('GET', '/_xk/form/mock.orders.edit/options/model_id', undefined)!.body!).items).toEqual([])
+  })
+
+  it('serves the notifications inbox with read marks (§8.9)', () => {
+    resetNotifications()
+    const page = (n: number) => JSON.parse(handleNotifications('GET', `/_xk/notifications?page=${n}`)!.body!)
+    expect(page(1)).toMatchObject({ unreadCount: 2, hasMore: true })
+    expect(page(1).items.map((item: { id: string }) => item.id)).toEqual(['n-export', 'n-import'])
+    expect(page(2)).toMatchObject({ hasMore: false, items: [{ id: 'n-welcome', read: true }] })
+    expect(handleNotifications('POST', '/_xk/notifications/n-export/read')?.status).toBe(204)
+    expect(page(1).unreadCount).toBe(1)
+    expect(handleNotifications('POST', '/_xk/notifications/nope/read')?.status).toBe(404)
+    expect(handleNotifications('POST', '/_xk/notifications/read-all')?.status).toBe(204)
+    expect(page(1).unreadCount).toBe(0)
+    resetNotifications()
   })
 
   it('requires X-Xitekit: 1 on plain requests under /_xk/, not on Inertia visits (D24)', () => {
