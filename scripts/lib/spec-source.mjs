@@ -47,6 +47,7 @@ export const VENDOR_PATHS = [
   'fixtures/notifications',
   'fixtures/options',
   'fixtures/page',
+  'fixtures/phone',
   'fixtures/shared-props',
   'fixtures/table',
   'fixtures/table-data',
