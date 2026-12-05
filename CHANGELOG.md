@@ -6,7 +6,7 @@
 
 #### Added
 
-- `async_select` `create`: a "+" button opens the referenced form (D59 `formRef`, `fill` `$q` = the current search text) in a nested dialog; the saved record (`saveResponse.model` `{key, label}`) becomes the value, or is added to a `multiple` one. `edit` (a single value): a pencil button opens the form of the selected record (`key`) and takes the new label. The nested save shows its message but follows no redirect and reloads nothing, so the outer form keeps what was typed. Readonly, disabled and masked fields offer neither.
+- `async_select` `create`: a "+" button opens the referenced form (D59 `formRef`, `fill` `$q` = the last search text, kept after the menu closes) in a nested dialog; the saved record (`saveResponse.model` `{key, label}`) becomes the value, or is added to a `multiple` one. `edit` (a single value): a pencil button opens the form of the selected record (`key`) and takes the new label. The nested save shows its message but follows no redirect and reloads nothing, so the outer form keeps what was typed. Readonly, disabled and masked fields offer neither.
 - `ModalCommandDialog` takes `nested` and emits `saved`; `SaveOutcome` of a save carries `model` `{key, label}`.
 
 ### Translatable editors, text_list order and money bounds (VUE-3/VUE-5, XIT-125)

@@ -262,9 +262,21 @@ describe('async select create and edit (D59 forms)', () => {
       return answer({ items: [], hasMore: false })
     })
     await render(form([BRAND], { brand_id: 3, title: 'typed' }))
-    mounted!.root.querySelector<HTMLButtonElement>('[data-xk="async-select-create"]')!.click()
+    await open('brand_id')
+    const search = document.body.querySelector<HTMLInputElement>('[role="listbox"]')!.closest('[data-slot="content"]')!.querySelector('input')!
+    search.value = ' Zeta '
+    search.dispatchEvent(new Event('input', { bubbles: true }))
+    await flush(3)
+    // Closing the menu clears its search box; `$q` keeps the last search.
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    search.value = ''
+    search.dispatchEvent(new Event('input', { bubbles: true }))
+    await flush(3)
+    const create = mounted!.root.querySelector<HTMLButtonElement>('[data-xk="async-select-create"]')!
+    expect(create.getAttribute('aria-label')).toBe('Create: Brand')
+    create.click()
     await flush(10)
-    expect(fetch.mock.calls.map(([url]) => url)).toContain('/_xk/form/admin.brands.modal-form?fill[name]=')
+    expect(fetch.mock.calls.map(([url]) => url)).toContain('/_xk/form/admin.brands.modal-form?fill[name]=Zeta')
     expect(dialog()).not.toBeNull()
     await submitDialog()
     expect(dialog()).toBeNull()
@@ -282,6 +294,26 @@ describe('async select create and edit (D59 forms)', () => {
     await flush(10)
     await submitDialog()
     expect(await saved(visit)).toEqual({ brand_id: ['a', 'z'] })
+  })
+
+  it('closes on a save without a model and keeps the value', async () => {
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
+    stubFetch((url) => (url.startsWith('/_xk/form/admin.brands.modal-form') ? answer(brandForm()) : new Response(null, { status: 204 })))
+    await render(form([BRAND], { brand_id: 3 }))
+    mounted!.root.querySelector<HTMLButtonElement>('[data-xk="async-select-create"]')!.click()
+    await flush(10)
+    await submitDialog()
+    expect(dialog()).toBeNull()
+    expect(await saved(visit)).toEqual({ brand_id: 3 })
+  })
+
+  it('labels the shown value when the answer key differs in JSON type only', async () => {
+    stubFetch((url) => (url.startsWith('/_xk/form/admin.brands.modal-form') ? answer(brandForm(3)) : answer({ status: 'updated', model: { key: 3, label: 'Renamed' } })))
+    await render(form([{ ...BRAND, create: null, selected: [{ value: '3', label: 'Old' }], edit: { form: 'admin.brands.modal-form' } } as Form['fields'][number]], { brand_id: '3' }))
+    mounted!.root.querySelector<HTMLButtonElement>('[data-xk="async-select-edit"]')!.click()
+    await flush(10)
+    await submitDialog()
+    expect(trigger('brand_id').textContent).toContain('Renamed')
   })
 
   it('edits the selected record and takes its new label; no buttons when locked', async () => {
