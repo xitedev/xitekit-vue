@@ -67,6 +67,7 @@
   "ui.dashboard.delta_down": "Снижение",
   "ui.dashboard.delta_flat": "Без изменений",
   "ui.dashboard.delta_up": "Рост",
+  "ui.dashboard.no_value": "Пока нет значения",
   "ui.dashboard.title": "Панель управления",
   "ui.filter.add": "Добавить фильтр",
   "ui.filter.any": "Любое",

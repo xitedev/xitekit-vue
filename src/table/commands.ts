@@ -310,6 +310,15 @@ export function tableCommands(table: Pick<Table, 'buttons' | 'can'>): TableComma
 }
 
 /**
+ * The commands of a detail page (D54): `scope: "global"` links and actions
+ * of its flat `buttons` list (`modal` is left out, as on a table). `can` is
+ * not used on a detail page: a command the actor may not run is absent.
+ */
+export function detailCommands(buttons: unknown): TableCommand[] {
+  return readList(buttons, 'global', {}).filter((command) => command.kind === 'action' || command.href !== undefined)
+}
+
+/**
  * Target of a row or global `action` (D25, D39): exactly
  * `endpoint + "/buttons/" + encodeURIComponent(key)`, the whole URL a
  * `localHref`. `undefined` for a bad endpoint or key, or a result that is

@@ -3,6 +3,7 @@
 // that the renderer needs on top of them.
 import type {
   Dashboard,
+  Detail,
   ErrorBag,
   Field,
   Form,
@@ -21,6 +22,10 @@ export type {
   Dashboard,
   DashboardGrid,
   DashboardWidget,
+  Detail,
+  DetailItem,
+  DetailModel,
+  DetailSection,
   EmbeddedTableWidget,
   ErrorBag,
   ErrorBody,
@@ -103,6 +108,7 @@ export interface SpecPageSchemas {
   form: Form
   table: Table
   dashboard: Dashboard
+  detail: Detail
 }
 
 export function isPageSchema(value: unknown): value is PageSchema {

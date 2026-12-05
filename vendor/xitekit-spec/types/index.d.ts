@@ -1,4 +1,4 @@
-/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.3.0-alpha.2. Do not edit. */
+/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.5.0-alpha.0. Do not edit. */
 
 /**
  * Auth and profile pages (§8.6): an ordinary `kind: "form"` page form with a `preset` (`auth.*` or `profile.*`). This schema is the form schema plus a required `preset`; the preset rules (page mode, no model, `/_xk/auth|profile/*` endpoint, `autocomplete` on password and email inputs) live in form.schema.json and apply to every form that carries a preset.
@@ -50,12 +50,19 @@ export type InlineText = string;
  */
 export type Endpoint = string;
 /**
- * Primary key of a row or model as the server exposes it. A string key is never `.` or `..` and never contains `/` or `\`: the client appends keys to endpoints as one percent-encoded path segment and puts them into row links and page URLs, `encodeURIComponent` leaves dot segments unchanged, and `localHref` rejects the `%2F` and `%5C` a slash or backslash would become. Path-like identifiers (file paths, nested slugs) need another key. The update target of a model form is exactly `endpoint + "/" + encodeURIComponent(String(key))` (D25): `endpoint` never ends with `/` and is never `/`, the client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `#/$defs/localHref`. An integer key travels as a JSON number, so one above 2^53-1 can reach a JavaScript client as a different id; large ids are string keys (open question 10).
+ * Primary key of a row or model as the server exposes it. A string key is never `.` or `..` and never contains `/` or `\`: the client appends keys to endpoints as one percent-encoded path segment and puts them into row links and page URLs, `encodeURIComponent` leaves dot segments unchanged, and `localHref` rejects the `%2F` and `%5C` a slash or backslash would become. Path-like identifiers (file paths, nested slugs) need another key. The update target of a model form is exactly `endpoint + "/" + encodeURIComponent(String(key))` (D25): `endpoint` never ends with `/` and is never `/`, the client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `#/$defs/localHref`. An integer key is a JSON number within the IEEE 754 safe range, |n| <= 2^53-1 (`#/$defs/safeInteger`, D57): a larger number reaches a JavaScript client as a different id, so `PUT {endpoint}/{key}` could target another record. An id that can exceed 2^53-1 is sent as a string key of its decimal digits (`"9007199254740993"`), never as a number. A client sends a key back with the JSON type it received.
  *
  * This interface was referenced by `Common`'s JSON-Schema
  * via the `definition` "key".
  */
-export type Key = number | string;
+export type Key = SafeInteger | string;
+/**
+ * A JSON number on the wire is an integer within the IEEE 754 double safe range, |n| <= 2^53-1 = 9007199254740991 (docs/decisions.md, D19). Any value with a fractional part travels as a decimal string (`#/$defs/decimal`), money as `money.schema.json`. Used by dashboard stats; older number-typed keys are listed in open question 10.
+ *
+ * This interface was referenced by `Common`'s JSON-Schema
+ * via the `definition` "safeInteger".
+ */
+export type SafeInteger = number;
 /**
  * Optimistic-lock token returned on save; a mismatch is 409.
  */
@@ -603,7 +610,7 @@ export type CaseAggregate =
       where?: CaseCondition[];
     };
 /**
- * Same-origin absolute path under `/_xk/` for a lazily loaded widget, without query or fragment. Segment-wise (`common.schema.json#/$defs/endpoint`): no `.` or `..` segment, no empty segment (`//`), no `%` at all (so no `%2e`, `%2f` or `%5c`), no `\`, no whitespace or control characters; the first segment is exactly `_xk` and the next one starts with `a-z` or `0-9`. A URL parser therefore cannot resolve it outside `/_xk/`. Transport: docs/dashboard.md, lazy widget transport. `GET` answers 200 with `#/$defs/tableWidgetResponse`, or 403/404 with an empty body or `common.schema.json#/$defs/errorBody`.
+ * Same-origin absolute path under `/_xk/` for a lazily loaded widget, without query or fragment. Segment-wise (`common.schema.json#/$defs/endpoint`): no `.` or `..` segment, no empty segment (`//`), no `%` at all (so no `%2e`, `%2f` or `%5c`), no `\`, no whitespace or control characters; the first segment is exactly `_xk` and the next one starts with `a-z` or `0-9`. A URL parser therefore cannot resolve it outside `/_xk/`. Transport: docs/dashboard.md, lazy widget transport. `GET` answers 200 with `#/$defs/tableWidgetResponse` (table widget) or `#/$defs/statWidgetResponse` (lazy stat, D56), or 403/404 with an empty body or `common.schema.json#/$defs/errorBody`.
  *
  * This interface was referenced by `Dashboard`'s JSON-Schema
  * via the `definition` "widgetUrl".
@@ -1071,13 +1078,6 @@ export type Date1 = string;
  */
 export type Scalar = string | number | boolean;
 /**
- * A JSON number on the wire is an integer within the IEEE 754 double safe range, |n| <= 2^53-1 = 9007199254740991 (docs/decisions.md, D19). Any value with a fractional part travels as a decimal string (`#/$defs/decimal`), money as `money.schema.json`. Used by dashboard stats; older number-typed keys are listed in open question 10.
- *
- * This interface was referenced by `Common`'s JSON-Schema
- * via the `definition` "safeInteger".
- */
-export type SafeInteger = number;
-/**
  * Non-integral decimal string in canonical form: optional minus, digits, `.`, at least one fractional digit, last fractional digit non-zero (`"3.75"`, `"-0.5"`). No exponent, no grouping, no leading `+`, no leading zeros, no trailing zeros. An integer is never a decimal string (`"128"` and `"128.0"` are invalid; send `128`), so every figure has exactly one encoding. Money keeps its own rule (`money.schema.json#/$defs/amount`, canonical currency scale).
  *
  * This interface was referenced by `Common`'s JSON-Schema
@@ -1109,26 +1109,41 @@ export type Identifier1 = string;
  */
 export type DashboardWidget = StatWidget | TableWidget;
 /**
- * A single figure with an optional change indicator. The client formats `value` (and `delta.value`) with the display locale; there is no `formatted` key. A stat the actor may not see, or whose figure derives from a value the actor would only see masked, is absent: stats are hidden, never masked.
+ * A single figure or value with an optional change indicator. Without `valueType` the value is a number or money (D14, D19); with `valueType` it is a text, a date, an instant, a badge or a link (D55). The client formats `value` (and `delta.value`) with the display locale; there is no `formatted` key. A stat carries either `value` (embedded) or `url` (lazy, D56), never both and never neither. A stat the actor may not see, or whose value derives from a value the actor would only see masked, is absent: stats are hidden, never masked.
  *
  * This interface was referenced by `Dashboard`'s JSON-Schema
  * via the `definition` "stat".
  */
-export type StatWidget = {
+export type StatWidget = {} & {
   [k: string]: unknown | undefined;
-} & {
-  type: "stat";
-  id: Identifier;
-  /**
-   * Server-localized label, not empty.
-   */
-  label: PlainText;
-  value: StatValue;
-  delta?: StatDelta;
-  icon?: Icon;
-  href?: Href1;
-  span?: GridSize1;
+} & StatValueRules & {
+    type: "stat";
+    id: Identifier;
+    /**
+     * Server-localized label, not empty.
+     */
+    label: PlainText;
+    value?: AnyStatValue;
+    valueType?: StatValueType;
+    url?: WidgetUrl1;
+    delta?: StatDelta;
+    icon?: Icon;
+    href?: Href1;
+    span?: GridSize1;
+  };
+/**
+ * Rules shared by an embedded stat and the answer of a lazy stat (`#/$defs/statWidgetResponse`) over `valueType`, `value` and `delta`. Without `valueType` the value follows the number rule (D19) and `delta` may be present; with `valueType` there is no `delta`, and the value is the variant's encoding or `null` (no value yet, D55).
+ *
+ * This interface was referenced by `Dashboard`'s JSON-Schema
+ * via the `definition` "statValueRules".
+ */
+export type StatValueRules = {
+  [k: string]: unknown | undefined;
 };
+/**
+ * The value, embedded in the page. Its encoding depends on `valueType` (`#/$defs/statValueRules`). Exactly one of `value` and `url`.
+ */
+export type AnyStatValue = StatValue | StatText | Date1 | Instant1 | Badge | StatLink | null;
 /**
  * The figure, in exactly one encoding (docs/decisions.md, D19): an integer is a JSON number within the safe range (`common.schema.json#/$defs/safeInteger`); a non-integral figure is a canonical decimal string (`common.schema.json#/$defs/decimal`: `"3.75"`; `"128"`, `"128.0"` and `"3.750"` are invalid); money is `{amount, currency}` with the amount at the canonical currency scale (ISO 4217 minor unit, decision S4; a stat has no `precision`). A fractional JSON number, an integer above 2^53-1 and exponent forms are invalid.
  *
@@ -1136,6 +1151,24 @@ export type StatWidget = {
  * via the `definition` "statValue".
  */
 export type StatValue = SafeInteger | Decimal | Money;
+/**
+ * Value of a `text` stat: server-localized plain text, not empty, at most 120 characters. Rendered escaped, never as HTML.
+ *
+ * This interface was referenced by `Dashboard`'s JSON-Schema
+ * via the `definition` "statText".
+ */
+export type StatText = PlainText;
+/**
+ * Kind of a stat value that is not a number (D55). Absent: a number or money (D19), the only kind that may carry a `delta`. `text`: short plain text. `date`: a calendar date. `datetime`: an instant, shown in the display time zone. `badge`: a label with a color token. `link`: a label that links into the app. The client formats dates and instants with the display locale; the server sends no display text for them.
+ *
+ * This interface was referenced by `Dashboard`'s JSON-Schema
+ * via the `definition` "statValueType".
+ */
+export type StatValueType = "text" | "date" | "datetime" | "badge" | "link";
+/**
+ * Same-origin absolute path under `/_xk/` for a lazily loaded widget, without query or fragment. Segment-wise (`common.schema.json#/$defs/endpoint`): no `.` or `..` segment, no empty segment (`//`), no `%` at all (so no `%2e`, `%2f` or `%5c`), no `\`, no whitespace or control characters; the first segment is exactly `_xk` and the next one starts with `a-z` or `0-9`. A URL parser therefore cannot resolve it outside `/_xk/`. Transport: docs/dashboard.md, lazy widget transport. `GET` answers 200 with `#/$defs/tableWidgetResponse` (table widget) or `#/$defs/statWidgetResponse` (lazy stat, D56), or 403/404 with an empty body or `common.schema.json#/$defs/errorBody`.
+ */
+export type WidgetUrl1 = Endpoint;
 /**
  * Change against a comparison period chosen by the server. `value` is the magnitude, never negative; the sign is `direction`. It follows the value rule of the stat (D19): a non-negative safe integer or non-negative canonical decimal string, or, for a money stat without `unit`, a non-negative money amount string at the canonical currency scale (`"430.00"` USD). With `unit: "percent"` the value is a percentage (`"12.5"` is 12.5 %); without `unit` it is in the unit of the stat value. `up` and `down` need a non-zero magnitude; `flat` may carry a small non-zero change the server considers negligible. `tone` says whether the change is good or bad and is independent of `direction` (rising costs are `up` and `danger`); without it the tone is `neutral`. Tone `danger` corresponds to notification `type: "error"`.
  *
@@ -1354,13 +1387,20 @@ export type Cell = {
   props?: {};
 };
 /**
- * Primary key of a row or model as the server exposes it. A string key is never `.` or `..` and never contains `/` or `\`: the client appends keys to endpoints as one percent-encoded path segment and puts them into row links and page URLs, `encodeURIComponent` leaves dot segments unchanged, and `localHref` rejects the `%2F` and `%5C` a slash or backslash would become. Path-like identifiers (file paths, nested slugs) need another key. The update target of a model form is exactly `endpoint + "/" + encodeURIComponent(String(key))` (D25): `endpoint` never ends with `/` and is never `/`, the client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `#/$defs/localHref`. An integer key travels as a JSON number, so one above 2^53-1 can reach a JavaScript client as a different id; large ids are string keys (open question 10).
+ * Primary key of a row or model as the server exposes it. A string key is never `.` or `..` and never contains `/` or `\`: the client appends keys to endpoints as one percent-encoded path segment and puts them into row links and page URLs, `encodeURIComponent` leaves dot segments unchanged, and `localHref` rejects the `%2F` and `%5C` a slash or backslash would become. Path-like identifiers (file paths, nested slugs) need another key. The update target of a model form is exactly `endpoint + "/" + encodeURIComponent(String(key))` (D25): `endpoint` never ends with `/` and is never `/`, the client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `#/$defs/localHref`. An integer key is a JSON number within the IEEE 754 safe range, |n| <= 2^53-1 (`#/$defs/safeInteger`, D57): a larger number reaches a JavaScript client as a different id, so `PUT {endpoint}/{key}` could target another record. An id that can exceed 2^53-1 is sent as a string key of its decimal digits (`"9007199254740993"`), never as a number. A client sends a key back with the JSON type it received.
  */
-export type Key1 = number | string;
+export type Key1 = SafeInteger | string;
 /**
  * Width on a 12-column grid.
  */
 export type GridSize3 = number;
+/**
+ * Every encoding a stat value may have; `#/$defs/statValueRules` narrows it by `valueType`. `null` only with `valueType` (no value yet).
+ *
+ * This interface was referenced by `Dashboard`'s JSON-Schema
+ * via the `definition` "anyStatValue".
+ */
+export type AnyStatValue1 = StatValue | StatText | Date1 | Instant1 | Badge | StatLink | null;
 /**
  * A zero magnitude in any allowed encoding: `0` or a money amount such as `"0"` or `"0.00"`.
  *
@@ -1368,6 +1408,83 @@ export type GridSize3 = number;
  * via the `definition` "zeroMagnitude".
  */
 export type ZeroMagnitude = 0 | string;
+/**
+ * Body of `GET {url}` for a lazy stat (D56): exactly the value part of the stat, `{valueType?, value, delta?}`, under the same rules as an embedded stat (`#/$defs/statValueRules`). `valueType` is the widget's own `valueType`, present exactly when the widget has one; a client that receives another `valueType` (or none when the widget has one) shows the widget's error state. The structure (`id`, `label`, `icon`, `href`, `span`) stays in the page payload.
+ *
+ * This interface was referenced by `Dashboard`'s JSON-Schema
+ * via the `definition` "statWidgetResponse".
+ */
+export type StatWidgetResponse = StatValueRules & {
+  valueType?: StatValueType;
+  value: AnyStatValue1;
+  delta?: StatDelta;
+};
+/**
+ * Stable id of a table, form, menu entry or command, e.g. `admin.items.edit-form`.
+ */
+export type Identifier3 = string;
+/**
+ * Same-origin, app-relative endpoint path for protocol calls (submit, load, resolve, validate, options, upload, selection, actions, reveal, reorder), e.g. `/_xk/table/admin.items`. One or more `/`-separated segments of unreserved characters (`A-Z a-z 0-9 . _ ~ -`); a segment is never empty (`//`), `.` or `..`. Schemes, absolute and protocol-relative URLs, percent-escapes, `\`, whitespace, control characters, query and fragment are rejected, so no encoding or URL-parser normalization can move the path elsewhere. An endpoint never ends with `/` and is never `/`. Computed targets (D25): `{endpoint}/{suffix}` is exactly `endpoint + "/" + suffix`. A fixed suffix (`resolve`, `validate`, `selection`, `reveal`, `reorder`) is appended as is; a path parameter (`{key}`, `{runId}`, `{name}`) is one segment `encodeURIComponent(String(param))` after its fixed prefix (`buttons/`, `actions/`, `actions/runs/`, `options/`, `upload/`). The client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `#/$defs/localHref`.
+ */
+export type Endpoint3 = string;
+/**
+ * One cell. `v` is the raw value (scalar, money, phone, or null), already masked when the column is masked. `text` is server-formatted display text; `formatted` is the server display string for client formats (always present for money). A masked cell (`masked: true`) is `{v: mask}` plus at most `class`, `color` and `icon`; every key that could carry or rebuild the raw value (`formatted`, `text`, `href`, `tooltip`, `popover`, `copy`, `filter`, `highlight`, `items`, `media`, `props`, `id`, ...) is rejected (§6a.3).
+ */
+export type Cell1 = {
+  v?: (string | number | boolean | null) | Money | Phone | (string | number | boolean)[];
+  text?: PlainText;
+  format?: TextFormat;
+  formatted?: PlainText;
+  /**
+   * `v` is a mask string; the raw value is not in the payload.
+   */
+  masked?: boolean;
+  id?: Key1;
+  href?: Href | null;
+  class?: CssClass;
+  color?: Color;
+  icon?: Icon;
+  tooltip?: PlainText;
+  popover?:
+    | PlainText
+    | {
+        title?: PlainText;
+        text: PlainText;
+      };
+  /**
+   * Text placed on the clipboard by the copy decoration.
+   */
+  copy?: string;
+  /**
+   * Quick filter applied from this cell: `filter[name]=value`.
+   */
+  filter?: {
+    name: Name;
+    value: string | number;
+  };
+  /**
+   * Substrings of `text` (or `v`) that matched the search.
+   */
+  highlight?: string[];
+  /**
+   * Many-relation items.
+   */
+  items?: {
+    label: PlainText;
+    id?: Key;
+    href?: Href;
+    color?: Color;
+  }[];
+  /**
+   * Number of many-relation items not listed.
+   */
+  more?: number;
+  media?: Media[];
+  /**
+   * Per-row JSON props for a `component` column.
+   */
+  props?: {};
+};
 /**
  * `shared.xk.layout` (§8.5). `kind` picks the page chrome: `app` (signed-in shell with sidebar and topbar), `guest` (public pages that are not auth pages) and `auth` (sign-in, registration, password reset, email verification and two-factor pages: a centered card without app navigation). `auth` allows only `brand`, `showLocaleSwitcher` and `showThemeToggle`; `topbar`, `showNotifications` and `collapsibleSidebar` are invalid with it. A form with an `auth.*` preset is always rendered with `kind: "auth"`: the server must send it for those pages, overriding any global layout (docs/decisions.md, D18); without `shared.xk.layout` the client falls back to `auth` for them. Page-level chrome (breadcrumbs, back) is `$defs/page`. Named slot zones: `brand`, `sidebar`, `headerLeft`, `topbar`, `breadcrumbs`, `actions`, `footer`.
  */
@@ -1398,7 +1515,7 @@ export type Href2 = string;
  */
 export type Menu = MenuEntry[];
 /**
- * Inertia page object of every xitekit page (docs/decisions.md, D16): the generic envelope (`envelope.schema.json`) with `component: "Xitekit"` for every kind (form, table, dashboard; auth and profile pages are forms with a `preset`). The page payload is always the prop `schema`; `xk` carries the shared props (`shared-props.schema.json`), `errors` the Inertia error bag, and a table page its first page of rows in `data`. Other props are not part of a xitekit page. A partial reload (`only: ["data"]`) answers the same envelope with `props` reduced to `data` and/or `errors` (`$defs/partialProps`). Lazy widget loads and modal form loads are plain JSON requests, never this envelope.
+ * Inertia page object of every xitekit page (docs/decisions.md, D16): the generic envelope (`envelope.schema.json`) with `component: "Xitekit"` for every kind (form, table, dashboard, detail; auth and profile pages are forms with a `preset`). The page payload is always the prop `schema`; `xk` carries the shared props (`shared-props.schema.json`), `errors` the Inertia error bag, and a table page its first page of rows in `data`. Other props are not part of a xitekit page. A partial reload (`only: ["data"]`) answers the same envelope with `props` reduced to `data` and/or `errors` (`$defs/partialProps`). Lazy widget loads and modal form loads are plain JSON requests, never this envelope.
  */
 export type XitekitPage = InertiaPageEnvelope & {
   component: "Xitekit";
@@ -1423,7 +1540,7 @@ export type XitekitPageProps = {
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "payload".
  */
-export type XitekitPagePayload = Form | Table | Dashboard;
+export type XitekitPagePayload = Form | Table | Dashboard | Detail;
 /**
  * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Display links that may point elsewhere (menu, cells, breadcrumbs, stat cards, notifications, media) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
  */
@@ -1443,6 +1560,7 @@ export interface XitekitSpec {
   command?: Command;
   common?: Common;
   dashboard?: Dashboard;
+  detail?: Detail;
   diff?: Diff;
   envelope?: InertiaPageEnvelope;
   field?: Field;
@@ -2476,6 +2594,16 @@ export interface Dashboard {
   widgets: DashboardWidget[];
 }
 /**
+ * Value of a `link` stat: a label and a same-origin target (`localHref`, as notification links, D21).
+ *
+ * This interface was referenced by `Dashboard`'s JSON-Schema
+ * via the `definition` "statLink".
+ */
+export interface StatLink {
+  label: PlainText;
+  href: LocalHref;
+}
+/**
  * Table widget with the table schema and its first page inline.
  *
  * This interface was referenced by `Dashboard`'s JSON-Schema
@@ -2684,6 +2812,94 @@ export interface TableWidgetResponse {
 export interface TableData1 {
   rows: Row[];
   meta: TableMeta;
+}
+/**
+ * Detail page (`kind: "detail"`, docs/detail.md, D54): one record, read-only. Labelled values in sections (each value in the cell shape of `table-data.schema.json`), the record's commands, and optional dashboard widgets for related lists and figures. Carried by the `Xitekit` Inertia page like every other kind (D16), with no `data` prop. Editing is a form (a `link` or `modal` command), never inline. A value the actor may not see is absent; a masked value is a masked cell (B1, Q3) and is revealed through `POST {endpoint}/reveal` with `{key: model.key, column: item name}`. Section ids are unique, item names are unique across the page, and widget ids, embedded table ids and spans follow the dashboard rules; `check:schema` checks these rules, which JSON Schema cannot express.
+ */
+export interface Detail {
+  $v: SchemaVersion;
+  kind: "detail";
+  id: Identifier3;
+  /**
+   * Server-localized title of the record (usually its label), not empty.
+   */
+  title: PlainText;
+  description?: PlainText;
+  endpoint: Endpoint3;
+  model: DetailModel;
+  /**
+   * Back link of the page, a display link (`href`, D46), as on a form page.
+   */
+  back?: {
+    href: Href;
+  };
+  breadcrumbs?: Breadcrumb[];
+  /**
+   * Sections in display order, already filtered for the actor. A section of which the actor may see no value is absent. May be empty.
+   */
+  sections: DetailSection[];
+  /**
+   * Commands of the record in display order, already filtered for the actor. Every command has `scope: "global"`; `kind` is `link`, `modal` or `action` (D54). Keys are unique in this list (D39, not machine-checked).
+   */
+  buttons?: (Command & {
+    scope?: "global";
+    kind?: "link" | "modal" | "action";
+  })[];
+  grid?: DashboardGrid;
+  /**
+   * Related lists and figures below the sections, as dashboard widgets (D14, D17, D55, D56): table widgets for relations, stats. Same rules as on a dashboard: ids unique, each widget table with an id of its own, `span` within `grid.cols`, a widget the actor may not see absent.
+   */
+  widgets?: DashboardWidget[];
+}
+/**
+ * The record shown. `key` is the record key used for reveal (`{key, column}`) and by any form opened from the page. `updatedAt` is the record's version when the page was built (`common.schema.json#/$defs/instant`); a form opened from the page carries its own `model.updatedAt` as the lock token (Q22).
+ *
+ * This interface was referenced by `Detail`'s JSON-Schema
+ * via the `definition` "model".
+ */
+export interface DetailModel {
+  key: Key;
+  updatedAt?: Instant1;
+}
+/**
+ * A titled group of values. Sections do not nest.
+ *
+ * This interface was referenced by `Detail`'s JSON-Schema
+ * via the `definition` "section".
+ */
+export interface DetailSection {
+  id: Identifier;
+  /**
+   * Server-localized section title, not empty. Without it the section has no heading.
+   */
+  title?: PlainText;
+  description?: PlainText;
+  /**
+   * Number of label/value columns on wide screens, 1–4; the renderer picks without it.
+   */
+  columns?: number;
+  /**
+   * @minItems 1
+   */
+  items: [DetailItem, ...DetailItem[]];
+}
+/**
+ * One labelled value. `name` is unique across the page and is the `column` of a reveal request for a masked value.
+ *
+ * This interface was referenced by `Detail`'s JSON-Schema
+ * via the `definition` "item".
+ */
+export interface DetailItem {
+  name: Name;
+  /**
+   * Server-localized label, not empty.
+   */
+  label: PlainText;
+  value: Cell1;
+  /**
+   * How many of the section's `columns` the item covers; at most `columns` (`check:schema`).
+   */
+  span?: number;
 }
 /**
  * Audit or print diff (§8.8). The server resolves relations and applies masks; the client shows old → new as text without HTML. Values are JSON scalars, money, phone, or lists of scalars.

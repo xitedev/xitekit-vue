@@ -67,6 +67,7 @@
   "ui.dashboard.delta_down": "კლება",
   "ui.dashboard.delta_flat": "ცვლილების გარეშე",
   "ui.dashboard.delta_up": "ზრდა",
+  "ui.dashboard.no_value": "მნიშვნელობა ჯერ არ არის",
   "ui.dashboard.title": "მართვის პანელი",
   "ui.filter.add": "ფილტრის დამატება",
   "ui.filter.any": "ნებისმიერი",

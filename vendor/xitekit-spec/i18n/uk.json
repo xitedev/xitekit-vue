@@ -67,6 +67,7 @@
   "ui.dashboard.delta_down": "Зменшення",
   "ui.dashboard.delta_flat": "Без змін",
   "ui.dashboard.delta_up": "Зростання",
+  "ui.dashboard.no_value": "Ще немає значення",
   "ui.dashboard.title": "Панель керування",
   "ui.filter.add": "Додати фільтр",
   "ui.filter.any": "Будь-яке",

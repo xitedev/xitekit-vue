@@ -10,7 +10,9 @@ import {
   getJson,
   formatStatValue,
   isTableWidgetResponse,
+  loadStatWidget,
   loadTableWidget,
+  statDisplay,
   widgetSpan,
   widgetView,
   type Dashboard,
@@ -53,6 +55,30 @@ function json(status: number, body: unknown): Response {
 
 let mounted: Mounted | undefined
 
+const statResponses = fixtureDir<{ valueType?: string; value: unknown }>('dashboard/defs/statWidgetResponse/valid').map(([, answer]) => answer)
+
+/** A valid lazy-stat answer for a stat of this `valueType`. */
+function statResponse(valueType: unknown): Record<string, unknown> {
+  const answer = statResponses.find((candidate) => candidate.valueType === valueType)
+  if (!answer) {
+    throw new Error(`no statWidgetResponse fixture for ${String(valueType)}`)
+  }
+  return answer
+}
+
+/** The text a stat shows for its value part: the figure, text, badge or link label, `ui.dashboard.no_value`, or a dash. */
+function statText(part: { valueType?: unknown; value?: unknown; delta?: unknown; href?: unknown }): string {
+  const display = statDisplay(part, 'en', part.href !== undefined)
+  switch (display.kind) {
+    case 'empty':
+      return en['ui.dashboard.no_value']
+    case 'invalid':
+      return '—'
+    default:
+      return display.text
+  }
+}
+
 async function render(schema: unknown, xk: SharedProps = app, xitekit: Xitekit = createXitekit()): Promise<Mounted> {
   mounted = await mount(XitekitPage, { schema, xk, errors: {} }, xitekit, '/admin')
   await flush(10)
@@ -90,13 +116,13 @@ describe('stat values (D19)', () => {
     expect(formatStatValue(2048, 'ka')).toMatch(/^2\s?048$/)
   })
 
-  it.each(fixtureDir<StatWidget>('dashboard/defs/stat/valid'))('formats the value of %s', (_path, stat) => {
-    expect(formatStatValue(stat.value, 'en')).toEqual(expect.any(String))
+  it.each(fixtureDir<StatWidget>('dashboard/defs/stat/valid').filter(([, stat]) => !('url' in stat)))('formats the value of %s', (_path, stat) => {
+    expect(statDisplay(stat, 'en', stat.href !== undefined).kind).not.toBe('invalid')
   })
 
   it.each(
     fixtureDir<Dashboard>('dashboard/invalid')
-      .filter(([path]) => /stat-value-|comma-decimal|number-money-amount|lowercase-currency/.test(path))
+      .filter(([path]) => /stat-value-(?!and-url)|comma-decimal|number-money-amount|lowercase-currency/.test(path))
       .map(([path, dashboard]) => [path, (dashboard.widgets.find((widget) => widget.type === 'stat') as StatWidget).value]),
   )('shows no figure for the invalid value of %s', (_path, value) => {
     expect(formatStatValue(value, 'en')).toBeUndefined()
@@ -333,7 +359,10 @@ describe('lazy widget transport', () => {
 
 describe('DashboardRenderer with spec fixtures', () => {
   it.each(fixtureDir<Dashboard>('dashboard/valid'))('renders %s without errors or warnings', async (_path, schema) => {
-    const calls = stubFetch(() => json(200, response))
+    const calls = stubFetch((url) => {
+      const widget = schema.widgets.find((candidate) => 'url' in candidate && candidate.url === url)
+      return json(200, widget?.type === 'stat' ? statResponse(widget.valueType) : response)
+    })
     const page = await render(schema)
     expect(page.errors).toEqual([])
     expect(page.warnings).toEqual([])
@@ -345,7 +374,11 @@ describe('DashboardRenderer with spec fixtures', () => {
       expect(element, widget.id).not.toBeNull()
       if (widget.type === 'stat') {
         expect(element?.textContent).toContain(widget.label)
-        expect(element?.querySelector('[data-xk="stat-value"]')?.textContent).toBe(formatStatValue(widget.value, 'en'))
+        if ('url' in widget) {
+          expect(element?.querySelector('[data-xk="stat-value"]')?.textContent).toBe(statText(statResponse(widget.valueType)))
+        } else {
+          expect(element?.querySelector('[data-xk="stat-value"]')?.textContent?.trim()).toBe(statText(widget))
+        }
       } else {
         const table = element?.querySelector('[data-xk="table-widget"]')
         expect(table?.getAttribute('data-xk-state')).toBe('ready')
@@ -761,5 +794,133 @@ describe('table widgets follow new props on a preserve-state visit', () => {
     await flush(10)
     expect(calls).toHaveLength(2)
     expect(widget()?.getAttribute('data-xk-state')).toBe('ready')
+  })
+})
+
+describe('stat value types (D55)', () => {
+  it('shows text, date, datetime, badge and link values', async () => {
+    const page = await render(fixture<Dashboard>('dashboard/valid/stat-values.json'))
+    const value = (id: string) => page.root.querySelector(`[data-xk-widget="${id}"] [data-xk="stat-value"]`)
+    expect(value('plan')?.textContent?.trim()).toBe('Business annual')
+    expect(value('last-order')?.textContent?.trim()).toBe('Dec 1, 2026')
+    expect(value('last-refund')?.textContent?.trim()).toBe(en['ui.dashboard.no_value'])
+    expect(value('last-refund')?.hasAttribute('data-xk-empty')).toBe(true)
+    expect(value('sync-status')?.getAttribute('data-xk-value-type')).toBe('badge')
+    expect(value('sync-status')?.textContent?.trim()).toBe('Healthy')
+    expect(value('latest-invoice')?.getAttribute('href')).toBe('/admin/invoices/42')
+    expect(value('latest-invoice')?.textContent?.trim()).toBe('INV-0042')
+    expect(page.root.querySelector('[data-xk-widget="latest-invoice"] [data-xk="stat-delta"]')).toBeNull()
+  })
+
+  it.each(fixtureDir<StatWidget>('dashboard/defs/stat/invalid').filter(([, stat]) => !('url' in stat) && 'value' in stat && 'valueType' in stat))(
+    'shows a dash and nothing of the value for %s',
+    (_path, stat) => {
+      expect(statDisplay(stat, 'en', stat.href !== undefined).kind).toBe('invalid')
+    },
+  )
+
+  it.each([
+    ['a delta next to a valueType', { valueType: 'text', value: 'x', delta: { value: 1, direction: 'up' } }],
+    ['an unknown valueType', { valueType: 'percent', value: 'x' }],
+    ['a raw badge color', { valueType: 'badge', value: { text: 'OK', color: '#00ff00' } }],
+    ['an absolute link', { valueType: 'link', value: { label: 'x', href: 'https://example.com/' } }],
+    ['a javascript link', { valueType: 'link', value: { label: 'x', href: 'javascript:alert(1)' } }],
+    ['a text over 120 code points', { valueType: 'text', value: 'x'.repeat(121) }],
+    ['a datetime with an offset', { valueType: 'datetime', value: '2026-12-04T08:30:00+02:00' }],
+    ['a date that is not a calendar date', { valueType: 'date', value: '2026-02-30' }],
+  ])('refuses %s', (_name, part) => {
+    expect(statDisplay(part, 'en').kind).toBe('invalid')
+  })
+
+  it('refuses a link stat with a card href', () => {
+    expect(statDisplay({ valueType: 'link', value: { label: 'x', href: '/admin' } }, 'en', true).kind).toBe('invalid')
+  })
+})
+
+describe('lazy stats (D56)', () => {
+  const STAT_URL = '/_xk/dashboard/admin.dashboard/widgets/revenue-year'
+  const lazyStat = (widget: Record<string, unknown> = {}): Dashboard =>
+    ({ $v: 1, kind: 'dashboard', id: 'admin.dashboard', title: 'Dashboard', grid: { cols: 12 }, widgets: [{ type: 'stat', id: 's', label: 'Revenue', url: STAT_URL, ...widget }] }) as Dashboard
+  const stat = () => mounted!.root.querySelector('[data-xk-widget="s"]')
+
+  it.each(fixtureDir<{ valueType?: string }>('dashboard/defs/statWidgetResponse/valid'))('loads %s', async (_path, answer) => {
+    stubFetch(() => json(200, answer))
+    const result = await loadStatWidget(STAT_URL, answer.valueType)
+    expect(result.state).toBe('ready')
+    expect(result.state === 'ready' && statDisplay(result.part, 'en').kind).not.toBe('invalid')
+  })
+
+  // The money scale (S4) is a server-side check:schema rule; the client formats money with the CLDR scale and does not refuse it.
+  it.each(fixtureDir<{ valueType?: string }>('dashboard/defs/statWidgetResponse/invalid').filter(([path]) => !path.includes('money')))('shows the error state for %s', async (_path, answer) => {
+    stubFetch(() => json(200, answer))
+    const valueType = typeof answer.valueType === 'string' ? answer.valueType : undefined
+    const result = await loadStatWidget(STAT_URL, valueType)
+    expect(result.state === 'ready' ? statDisplay(result.part, 'en').kind : result.state).toMatch(/^(invalid|error)$/)
+  })
+
+  it('refuses an answer whose valueType is not the widget’s', async () => {
+    stubFetch(() => json(200, { valueType: 'date', value: '2026-12-01' }))
+    expect(await loadStatWidget(STAT_URL, undefined)).toEqual({ state: 'error', reason: 'invalid' })
+    expect(await loadStatWidget(STAT_URL, 'datetime')).toEqual({ state: 'error', reason: 'invalid' })
+  })
+
+  it('requests nothing for a url outside the widget namespace', async () => {
+    const calls = stubFetch(() => json(200, { value: 1 }))
+    expect(await loadStatWidget('/admin/../_xk/x', undefined)).toEqual({ state: 'error', reason: 'refused' })
+    expect(calls).toEqual([])
+  })
+
+  it('shows a skeleton, then the value; one GET per mount', async () => {
+    let release: (response: Response) => void = () => undefined
+    const calls = stubFetch(() => new Promise<Response>((resolve) => (release = resolve)))
+    mounted = await mount(XitekitPage, { schema: lazyStat(), xk: app, errors: {} }, createXitekit(), '/admin')
+    await flush(2)
+    expect(stat()?.querySelector('[data-xk="stat-loading"]')).not.toBeNull()
+    expect(stat()?.querySelector('[aria-busy="true"]')).not.toBeNull()
+    release(json(200, { value: 42, delta: { value: '12.5', direction: 'up', tone: 'success', unit: 'percent' } }))
+    await flush(10)
+    expect(stat()?.querySelector('[data-xk="stat-value"]')?.textContent?.trim()).toBe('42')
+    expect(stat()?.querySelector('[data-xk="stat-delta"]')?.getAttribute('data-xk-direction')).toBe('up')
+    expect(calls).toHaveLength(1)
+  })
+
+  it.each([
+    [403, 'forbidden', false],
+    [404, 'not_found', false],
+    [500, 'error', true],
+  ])('shows HTTP %i as %s', async (status, state, retry) => {
+    stubFetch(() => json(status, { message: 'Server says no' }))
+    await render(lazyStat())
+    const shown = stat()?.querySelector('[data-xk="stat-state"]')
+    expect(shown?.getAttribute('data-xk-state')).toBe(state)
+    expect(stat()?.textContent).not.toContain('Server says no')
+    expect(stat()?.querySelector('[data-xk="stat-retry"]') !== null).toBe(retry)
+  })
+
+  it('retries an invalid answer on request', async () => {
+    let answer: unknown = { value: 1.5 }
+    const calls = stubFetch(() => json(200, answer))
+    await render(lazyStat())
+    expect(stat()?.querySelector('[data-xk="stat-state"]')?.getAttribute('data-xk-state')).toBe('error')
+    answer = { value: 7 }
+    ;(stat()?.querySelector('[data-xk="stat-retry"]') as HTMLElement).click()
+    await flush(10)
+    expect(stat()?.querySelector('[data-xk="stat-value"]')?.textContent?.trim()).toBe('7')
+    expect(calls).toHaveLength(2)
+  })
+
+  it('shows the 429 message and does not retry before Retry-After (D50)', async () => {
+    const calls = stubFetch(() => new Response(JSON.stringify({ message: 'Slow down.' }), { status: 429, headers: { 'Content-Type': 'application/json', 'Retry-After': '60' } }))
+    await render(lazyStat())
+    expect(stat()?.querySelector('[data-xk="stat-message"]')?.textContent).toBe('Slow down.')
+    ;(stat()?.querySelector('[data-xk="stat-retry"]') as HTMLElement).click()
+    await flush(10)
+    expect(calls).toHaveLength(1)
+  })
+
+  it('shows no_value for a lazy null with a valueType', async () => {
+    stubFetch(() => json(200, { valueType: 'date', value: null }))
+    await render(lazyStat({ valueType: 'date' }))
+    expect(stat()?.querySelector('[data-xk="stat-value"]')?.textContent?.trim()).toBe(en['ui.dashboard.no_value'])
   })
 })

@@ -67,6 +67,7 @@
   "ui.dashboard.delta_down": "Decrease",
   "ui.dashboard.delta_flat": "No change",
   "ui.dashboard.delta_up": "Increase",
+  "ui.dashboard.no_value": "No value yet",
   "ui.dashboard.title": "Dashboard",
   "ui.filter.add": "Add filter",
   "ui.filter.any": "Any",
