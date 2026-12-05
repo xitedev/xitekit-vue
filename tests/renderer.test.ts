@@ -890,7 +890,7 @@ describe('modal forms', () => {
     const dialog = document.querySelector('[role="dialog"]')
     expect(dialog?.getAttribute('data-xk')).toBe('dialog')
     expect(dialog?.hasAttribute('data-vaul-drawer')).toBe(false)
-    expect(document.querySelectorAll('[data-xk="unsupported-field"]').length).toBe(1)
+    expect(document.querySelectorAll('[data-xk="unsupported-field"]').length).toBe(0)
   })
 
   it('opens a slideover form in a drawer', async () => {

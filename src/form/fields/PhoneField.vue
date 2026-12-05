@@ -1,0 +1,179 @@
+<script setup lang="ts">
+import UInput from '@nuxt/ui/components/Input.vue'
+import USelectMenu from '@nuxt/ui/components/SelectMenu.vue'
+import { computed, ref, watch } from 'vue'
+import { useXitekitI18n } from '../../context'
+import { fieldAttrs } from '../../security/attrs'
+import { isMasked } from '../../security/masked'
+import type { Field } from '../../spec'
+import FieldShell from '../FieldShell.vue'
+import { callingCode, isRegion, parsePhone, readPhone } from '../phone'
+import type { FieldComponentEmits, FieldComponentProps } from '../types'
+
+/**
+ * `type: "phone"` (`field.schema.json#/$defs/phone`, §8.13, Q11): one input
+ * for the number and, with `countries`, a picker of the default region for
+ * national input (else the field's `country` is the default). What is typed
+ * is parsed with libphonenumber metadata (`phone.ts`): a valid number sends
+ * `{number, country}` with the region of the number itself; empty input
+ * sends `null`; text that is not a valid phone number (or a non-geographic
+ * one) sends `null` too and the field says so (`ui.phone.invalid`), so an
+ * old number is never kept behind new text. The shown text is the number
+ * in international form. A masked field shows its mask, readonly.
+ */
+type PhoneFieldSpec = Extract<Field, { type: 'phone' }>
+
+const props = defineProps<FieldComponentProps<PhoneFieldSpec>>()
+const emit = defineEmits<FieldComponentEmits>()
+const { t, locale } = useXitekitI18n()
+
+const masked = computed(() => isMasked(props.field.masked))
+const extraAttrs = computed(() => fieldAttrs(props.field))
+const value = computed(() => readPhone(props.values[props.field.name]))
+
+const regions = computed<string[]>(() => (Array.isArray(props.field.countries) ? [...new Set(props.field.countries.filter(isRegion))] : []))
+const picked = ref<string>()
+const region = computed(() => {
+  if (picked.value !== undefined) {
+    return picked.value
+  }
+  if (isRegion(props.field.country)) {
+    return props.field.country
+  }
+  return regions.value[0]
+})
+
+const text = ref('')
+const invalid = ref(false)
+/** The invalid hint waits until the input is left, so typing is not interrupted. */
+const left = ref(false)
+watch(
+  value,
+  (next) => {
+    if (next === undefined) {
+      if (props.values[props.field.name] === null || props.values[props.field.name] === undefined) {
+        if (!invalid.value) {
+          text.value = ''
+        }
+      }
+      return
+    }
+    const parsed = parsePhone(text.value, region.value)
+    if (!parsed.ok || parsed.value.number !== next.number) {
+      const shown = parsePhone(next.number)
+      text.value = shown.ok ? shown.international : next.number
+    }
+    invalid.value = false
+  },
+  { immediate: true },
+)
+
+const maskText = computed(() => {
+  const raw = props.values[props.field.name]
+  return typeof raw === 'string' ? raw : ''
+})
+
+const regionItems = computed(() => {
+  let names: Intl.DisplayNames | undefined
+  try {
+    names = new Intl.DisplayNames([locale.value], { type: 'region' })
+  } catch {
+    names = undefined
+  }
+  return regions.value.map((code) => ({ value: code, label: `${names?.of(code) ?? code} (${callingCode(code) ?? ''})` }))
+})
+
+function commit(): void {
+  if (text.value.trim() === '') {
+    invalid.value = false
+    emit('update', props.field.name, null)
+    return
+  }
+  const parsed = parsePhone(text.value, region.value)
+  invalid.value = !parsed.ok
+  emit('update', props.field.name, parsed.ok ? parsed.value : null)
+}
+
+function onInput(next: unknown): void {
+  left.value = false
+  text.value = typeof next === 'string' ? next : String(next ?? '')
+  commit()
+}
+
+function onRegion(next: unknown): void {
+  if (typeof next === 'string' && regions.value.includes(next)) {
+    picked.value = next
+    if (text.value.trim() !== '') {
+      commit()
+    }
+  }
+}
+</script>
+
+<template>
+  <FieldShell
+    v-slot="{ invalid: serverInvalid }"
+    :field="field"
+    :label="label"
+    :errors="errors"
+    :error-keys="[field.name, `${field.name}.number`, `${field.name}.country`]"
+  >
+    <UInput
+      v-if="masked"
+      :id="`xk-${form.id}-${field.name}`"
+      :model-value="maskText"
+      :name="field.name"
+      readonly
+      class="w-full"
+      data-xk-masked=""
+    />
+    <div
+      v-else
+      class="w-full"
+    >
+      <div
+        class="flex w-full items-center gap-2"
+        :data-xk-phone="field.name"
+        :data-xk-region="region"
+      >
+        <USelectMenu
+          v-if="regions.length > 1"
+          :model-value="region"
+          :items="regionItems"
+          value-key="value"
+          label-key="label"
+          :search-input="{ placeholder: t('ui.phone.search_country') }"
+          :disabled="field.disabled || field.readonly"
+          :aria-label="`${label}: ${t('ui.phone.country')}`"
+          class="w-56"
+          data-xk="phone-country"
+          @update:model-value="onRegion"
+        />
+        <UInput
+          v-bind="extraAttrs"
+          :id="`xk-${form.id}-${field.name}`"
+          :model-value="text"
+          :name="`${field.name}[number]`"
+          type="tel"
+          inputmode="tel"
+          autocomplete="tel"
+          :placeholder="field.placeholder ?? undefined"
+          :disabled="field.disabled"
+          :readonly="field.readonly || undefined"
+          :required="field.required"
+          :aria-invalid="serverInvalid || invalid || undefined"
+          class="min-w-0 flex-1"
+          @update:model-value="onInput"
+          @blur="left = true"
+        />
+      </div>
+      <p
+        v-if="invalid && left"
+        class="mt-1 text-sm text-error"
+        data-xk="phone-invalid"
+      >
+        {{ t('ui.phone.invalid') }}
+      </p>
+    </div>
+  </FieldShell>
+</template>

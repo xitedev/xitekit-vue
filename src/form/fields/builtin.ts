@@ -4,6 +4,7 @@ import BooleanField from './BooleanField.vue'
 import CheckboxField from './CheckboxField.vue'
 import DateTimeField from './DateTimeField.vue'
 import MoneyField from './MoneyField.vue'
+import PhoneField from './PhoneField.vue'
 import RadioField from './RadioField.vue'
 import SelectField from './SelectField.vue'
 import TextareaField from './TextareaField.vue'
@@ -22,6 +23,7 @@ export const builtInFields = Object.freeze({
   datetime: DateTimeField,
   time: TimeField,
   money: MoneyField,
+  phone: PhoneField,
 })
 
 const BUILT_IN = new Set<Component>(Object.values(builtInFields))
