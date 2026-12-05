@@ -130,7 +130,7 @@ export function useBulkRun(options: { endpoint: () => unknown; onEnd: () => void
           if (command.fields.length === 0) {
             // No dialog to show it in: a refusal under the command key (a
             // stale `state` token, D66) is an error toast with its message.
-            notify(t('ui.state.error'), 'error', [...new Set(Object.values(errors).flat())].join(' '))
+            failAnswer(answer)
             // The rows and `meta.selection` come again, with a new `state`.
             options.onEnd()
             return undefined

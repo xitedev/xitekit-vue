@@ -87,6 +87,8 @@ describe('modal commands: reading and URLs (D59)', () => {
   })
 })
 
+const LOCKED_STATE = 'locked-form-state-0123456789'
+
 function editForm(key: number | undefined, patch: Partial<Form> = {}): Form {
   return {
     $v: 1,
@@ -275,7 +277,7 @@ describe('modal commands on a page table (D59)', () => {
   it('keeps the dialog open with a reload button when a 422 names no field, as a stale locked token (D66)', async () => {
     const calls = stubFetch((call) =>
       call.method === 'GET'
-        ? json(200, editForm(1, { locked: { token: 'tok_0123456789abcdef' } } as never))
+        ? json(200, editForm(1, { locked: { token: LOCKED_STATE } } as never))
         : json(422, { message: 'The form is out of date.', errors: { locked: ['Reload the page.'] } }),
     )
     await renderTable()
@@ -283,7 +285,7 @@ describe('modal commands on a page table (D59)', () => {
     await flush(10)
     dialog()!.querySelector<HTMLButtonElement>('[data-xk="submit"]')!.click()
     await flush(10)
-    expect(calls.find((call) => call.method === 'PUT')!.body).toMatchObject({ locked: { token: 'tok_0123456789abcdef' } })
+    expect(calls.find((call) => call.method === 'PUT')!.body).toMatchObject({ locked: { token: LOCKED_STATE } })
     expect(dialog()?.textContent).toContain('Reload the page.')
     expect(dialog()?.querySelector('[data-xk="form-alert"]')?.textContent).toContain('Reload the page.')
     dialog()!.querySelector<HTMLButtonElement>('[data-xk="modal-reload"]')!.click()
