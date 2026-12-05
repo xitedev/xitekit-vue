@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
   PAGE_COMPONENT,
+  TABLE_WITHOUT_ERRORS_PATH,
   buildPageObject,
   findTable,
   handleTableButton,
@@ -48,11 +49,11 @@ function names(result: Data): string[] {
 
 describe('mock table pages', () => {
   it('serves the table fixtures and the page table with synthetic rows that the renderer accepts', () => {
-    expect(tableRoutes().map((route) => route.path)).toEqual(['/page/table', '/table/full', '/table/minimal'])
+    expect(tableRoutes().map((route) => route.path)).toEqual(['/page/table', '/table/full', '/table/minimal', TABLE_WITHOUT_ERRORS_PATH])
     for (const route of tableRoutes()) {
       const page = buildPageObject(route.path)!
       expect(page.component).toBe(PAGE_COMPONENT)
-      const expected = route.path === '/page/table' ? readFixture<{ props: { schema: unknown } }>('page/valid/table.json').props.schema : readFixture(route.fixture)
+      const expected = route.fixture === 'page/valid/table.json' ? readFixture<{ props: { schema: unknown } }>('page/valid/table.json').props.schema : readFixture(route.fixture)
       if (route.path === '/table/full') {
         // The fixture plus the synthetic row link command `open`.
         const { buttons, ...rest } = page.props.schema as { buttons: { global: unknown[]; row: unknown[] } }
@@ -137,18 +138,36 @@ describe('mock table pages', () => {
     expect(answerTable(table('/table/full'), '/table/full?filter[brand_id]=999')).toMatchObject({ status: 422 })
   })
 
-  it('answers a partial reload with props.data only and a 422 as plain JSON', () => {
+  it('answers a partial reload with props.data and errors: {} (D33) and a 422 as plain JSON', () => {
     const partial = handleTableVisit('/table/full?search=beta', { 'x-inertia-partial-data': 'data', 'x-inertia-partial-component': PAGE_COMPONENT }, 'en')!
     const page = JSON.parse(partial.body!) as { component: string; url: string; props: Record<string, unknown> }
     expect(partial.headers).toMatchObject({ 'X-Inertia': 'true' })
     expect(page).toMatchObject({ component: PAGE_COMPONENT, url: '/table/full?search=beta' })
-    expect(Object.keys(page.props)).toEqual(['data'])
+    expect(Object.keys(page.props)).toEqual(['data', 'errors'])
+    expect(page.props.errors).toEqual({})
     const full = JSON.parse(handleTableVisit('/table/full', {}, 'en')!.body!) as { props: Record<string, unknown> }
     expect(Object.keys(full.props).sort()).toEqual(['data', 'errors', 'schema', 'xk'])
     const invalid = handleTableVisit('/page/table?filter[status]=bogus', { 'x-inertia-partial-data': 'data', 'x-inertia-partial-component': PAGE_COMPONENT }, 'en')!
     expect(invalid.status).toBe(422)
     expect(invalid.headers).not.toHaveProperty('X-Inertia')
     expect(handleTableVisit('/dashboard/overview', {}, 'en')).toBeUndefined()
+  })
+
+  it('carries the errors a save left for the page in a partial reload (D33)', () => {
+    const headers = { 'x-inertia-partial-data': 'data', 'x-inertia-partial-component': PAGE_COMPONENT }
+    const errors = { 'filter.status': 'Status: invalid value.' }
+    const page = JSON.parse(handleTableVisit('/page/table', headers, 'en', { errors })!.body!) as { props: Record<string, unknown> }
+    expect(page.props.errors).toEqual(errors)
+    const onlyErrors = JSON.parse(handleTableVisit('/page/table', { ...headers, 'x-inertia-partial-data': 'errors' }, 'en')!.body!) as { props: Record<string, unknown> }
+    expect(onlyErrors.props).toEqual({ errors: {} })
+  })
+
+  it('leaves errors out of the partial reloads of the old-style table (D33, the absent case)', () => {
+    const headers = { 'x-inertia-partial-data': 'data', 'x-inertia-partial-component': PAGE_COMPONENT }
+    const page = JSON.parse(handleTableVisit(`${TABLE_WITHOUT_ERRORS_PATH}?sort=name`, headers, 'en')!.body!) as { props: Record<string, unknown> }
+    expect(Object.keys(page.props)).toEqual(['data'])
+    // A full visit still has its errors.
+    expect(buildPageObject(TABLE_WITHOUT_ERRORS_PATH)!.props.errors).toEqual({})
   })
 
   it('shows a first load with a bad filter as the unfiltered page with props.errors (D23)', () => {
@@ -262,9 +281,23 @@ describe('mock table pages', () => {
       const answer = await send('/table/full?filter[brand_id]=2&sort=name', partial)
       expect(answer.status).toBe(200)
       expect(answer.headers['x-inertia']).toBe('true')
-      const page = JSON.parse(answer.body) as { props: { data: Data } }
-      expect(Object.keys(page.props)).toEqual(['data'])
+      const page = JSON.parse(answer.body) as { props: { data: Data; errors: unknown } }
+      expect(Object.keys(page.props)).toEqual(['data', 'errors'])
+      expect(page.props.errors).toEqual({})
       expect(page.props.data.meta).toMatchObject({ sort: 'name', filters: { brand_id: 2 } })
+    })
+
+    it('answers an Inertia GET without the current asset version with 409 and X-Inertia-Location (D30)', async () => {
+      for (const headers of [{ ...partial, 'X-Inertia-Version': 'stale' }, Object.fromEntries(Object.entries(partial).filter(([name]) => name !== 'X-Inertia-Version'))]) {
+        const answer = await send('/table/full?sort=name', headers)
+        expect(answer.status).toBe(409)
+        expect(answer.headers['x-inertia-location']).toBe('/table/full?sort=name')
+        expect(answer.body).toBe('')
+      }
+      // A first load (no X-Inertia) and plain-JSON calls are not checked.
+      expect((await send('/table/full', {})).status).toBe(200)
+      const options = await send('/_xk/table/admin.items/options/brand_id', { Accept: 'application/json', 'X-Xitekit': '1', 'X-Inertia-Version': 'stale' })
+      expect(options.status).toBe(200)
     })
 
     it('answers options only with X-Xitekit: 1 (D24)', async () => {
