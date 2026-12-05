@@ -6,7 +6,7 @@ import { translatableLocales } from '../model'
 import type { FieldComponentEmits, FieldComponentProps } from '../types'
 
 /**
- * A `translatable` text or textarea field (§4.1): its value is
+ * A `translatable` text, textarea, rich_text or markdown field (§4.1): its value is
  * `{locale: text}`, one input per locale of `translatable`, in that order,
  * each rendered by the field type's own component under the name
  * `name.<locale>`, so the server's `name.<locale>` errors show on that
@@ -15,7 +15,7 @@ import type { FieldComponentEmits, FieldComponentProps } from '../types'
  * are kept as they came. A locale without a text starts empty.
  */
 const props = defineProps<FieldComponentProps & {
-  /** The component of the field's type (TextField, TextareaField). */
+  /** The component of the field's type (TextField, TextareaField, RichTextField, MarkdownField). */
   inner: Component
 }>()
 const emit = defineEmits<FieldComponentEmits>()
@@ -26,9 +26,10 @@ const texts = computed<Record<string, unknown>>(() => {
   return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {}
 })
 
-function localeField(locale: string): Field {
-  return { ...props.field, name: `${props.field.name}.${locale}`, translatable: null, help: undefined } as Field
-}
+// One stable field object per locale: an editor reconfigures when its field changes.
+const localeFields = computed<Record<string, Field>>(() =>
+  Object.fromEntries(locales.value.map((locale) => [locale, { ...props.field, name: `${props.field.name}.${locale}`, translatable: null, help: undefined } as Field])),
+)
 
 function localeValues(locale: string): Record<string, unknown> {
   const text = texts.value[locale]
@@ -49,7 +50,7 @@ function onUpdate(locale: string, value: unknown): void {
       :is="inner"
       v-for="locale in locales"
       :key="locale"
-      :field="localeField(locale)"
+      :field="localeFields[locale]"
       :values="localeValues(locale)"
       :label="`${label} (${locale.toUpperCase()})`"
       :errors="errors"

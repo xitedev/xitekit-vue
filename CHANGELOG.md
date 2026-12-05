@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Translatable editors, text_list order and money bounds (VUE-3/VUE-5, XIT-125)
+
+#### Added
+
+- `translatable` `rich_text` and `markdown` fields are edited per locale like `text` and `textarea` (one editor per locale, `name.<locale>` errors, `{locale: text}` sent back).
+- `text_list` items move up and down (the order is significant, D60); focus follows the moved item.
+- `money` `min`, `max` and `step`: an amount outside the bounds, or off the step (checked only when `min` is absent or on the step grid, since the spec does not fix where `step` counts from), gets an announced hint (`ui.money.min`, `ui.money.max`, `ui.money.step`; en, uk, ru). Decimal strings are compared exactly; the amount is still sent and the server decides.
+
 ### Component columns, decorations, classes and CLDR patterns (VUE-5, XIT-123)
 
 #### Added
