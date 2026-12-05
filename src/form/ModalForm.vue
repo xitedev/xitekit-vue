@@ -44,6 +44,7 @@ defineExpose({ dirty, processing: state.processing })
       :values="state.values"
       :errors="state.errors.value"
       :processing="state.processing.value"
+      :wait="state.wait.value"
       :alert="state.alert.value"
       :actions="false"
       @update="state.update"
@@ -70,8 +71,9 @@ defineExpose({ dirty, processing: state.processing })
       <UButton
         v-if="canSave"
         type="button"
-        :label="submitLabel(form, translator)"
+        :label="state.wait.value > 0 ? t('ui.form.retry_in', { seconds: state.wait.value }) : submitLabel(form, translator)"
         :loading="state.processing.value"
+        :aria-disabled="state.wait.value > 0 || undefined"
         data-xk="submit"
         @click="state.submit"
       />

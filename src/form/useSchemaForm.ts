@@ -3,7 +3,7 @@ import { useToast } from '@nuxt/ui/composables/useToast'
 import { computed, nextTick, onScopeDispose, provide, reactive, ref, shallowRef, watch, type Ref } from 'vue'
 import { useXitekitI18n } from '../context'
 import { safeRedirect } from '../security/href'
-import { postJson, throttleMessage } from '../http'
+import { postJson, readRetryAfter, throttleMessage } from '../http'
 import { normalizeErrors, schemaIdentity, type Field, type Form, type NormalizedErrors } from '../spec'
 import { useCallFeedback } from '../table/callFeedback'
 import { FORM_UPLOADS, fileItems, fileValue, isFileField } from './upload'
@@ -84,6 +84,26 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
   // D69 item 9: a save may have consumed the upload tokens; until the
   // reload brings the new file values, a save would send them again.
   const staleFiles = ref(false)
+  // D50: after a 429 the save waits for `Retry-After` (1 s without one); `wait` counts down the seconds.
+  const retryAt = ref(0)
+  const now = ref(Date.now())
+  let ticker: ReturnType<typeof setInterval> | undefined
+  const wait = computed(() => Math.max(0, Math.ceil((retryAt.value - now.value) / 1000)))
+
+  function throttle(seconds: number | undefined): void {
+    // A wrong header must not lock the form for good: at most an hour.
+    retryAt.value = Date.now() + Math.min(seconds ?? 1, 3600) * 1000
+    now.value = Date.now()
+    clearInterval(ticker)
+    ticker = setInterval(() => {
+      now.value = Date.now()
+      if (now.value >= retryAt.value) {
+        clearInterval(ticker)
+        ticker = undefined
+      }
+    }, 1000)
+  }
+  onScopeDispose(() => clearInterval(ticker))
 
   // New page props bring their own lock tokens.
   watch(
@@ -92,6 +112,9 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
       lock.value = {}
       staleLock.value = false
       staleFiles.value = false
+      retryAt.value = 0
+      clearInterval(ticker)
+      ticker = undefined
     },
   )
 
@@ -379,6 +402,7 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
       }
       if (answer.status === 429) {
         clearSensitive()
+        throttle(answer.retryAfter)
         alert.value = { color: 'error', title: throttleMessage(answer) ?? t('ui.state.error') }
         return
       }
@@ -390,7 +414,7 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
 
   function submit(): void {
     // `can.save: false`: inputs are readonly, but Enter still submits a form.
-    if (processing.value || schema.value.can?.save === false) {
+    if (processing.value || schema.value.can?.save === false || wait.value > 0) {
       return
     }
     const form = view.value
@@ -470,6 +494,10 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
         if (response.headers['x-inertia'] !== undefined) {
           return true
         }
+        if (response.status === 429) {
+          const header = response.headers['retry-after']
+          throttle(readRetryAfter(typeof header === 'string' ? header : null))
+        }
         // 419: the CSRF token expired. Reload the page props (keeping the typed
         // values, passwords excepted) so the next submit carries a fresh token.
         if (response.status === 419) {
@@ -483,7 +511,7 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
     })
   }
 
-  return { schema: view, values, errors, processing, resolving, uploading, alert, update, submit, apply }
+  return { schema: view, values, errors, processing, resolving, uploading, wait, alert, update, submit, apply }
 }
 
 function parseBody(data: unknown): unknown {
