@@ -13,7 +13,6 @@
 #### Changed
 
 - Spec pinned to `xitekit-spec` 0.5.0-alpha.3 (`2d2743e`).
-- `docs/backlog.md` shows the state of every VUE item.
 
 ### Modal commands and spec 0.5.0-alpha.2 (VUE-5, XIT-093)
 
