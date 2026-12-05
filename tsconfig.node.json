@@ -15,6 +15,7 @@
   "include": [
     "vite.config.ts",
     "playground/vue-mock/vite.config.ts",
-    "playground/vue-mock/inertia-mock-host.ts"
+    "playground/vue-mock/inertia-mock-host.ts",
+    "e2e/**/*.ts"
   ]
 }
