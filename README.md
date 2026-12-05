@@ -172,6 +172,8 @@ Field types: `text`, `textarea`, `boolean`, `checkbox`, `radio`, `select`, `asyn
 
 Commands (row, global and bulk) take the server `class` and show `description` as a tooltip; a bulk command's fields dialog also shows the description as inline text (§8.2: only `<b>`, `<i>` and `<a href>` with a safe link, opened in a new tab; any other `<` shows as typed) and is as wide as `size` (1–12, default `lg`). Field `help` and form `description` are inline text the same way. Row commands in the overflow menu show the description under their label.
 
+Live validation is off by default, so a backend without `/validate` sees no extra calls. `createXitekit({ liveValidation: true })` turns it on: 500 ms after the last change of a field the form sends (not a password, a field with a confirmation input, or a masked, readonly or hidden field; never on preset auth/profile forms), after any pending `/resolve`,, the form posts `{values, field}` (secrets left out) to `POST {endpoint}/validate` and shows the answer's errors for that field only (`{errors}` with 200, or a 422 validation error); `{errors: {}}` clears them. An answer is dropped when the value changed meanwhile, a save is running or the schema changed; 404, 5xx and network errors change nothing, a 429 pauses live validation until `Retry-After` (its message is not shown: the user did not ask for the call), and a 401/419 stops it for that form. Only the changed field's errors are refreshed, so a cross-field error on another field stays until that field changes or the form is saved; `validateRequest` carries no `model.key`, so a `unique` rule on an edit form may need the server to know the record from its own route.
+
 Not built in yet (deferred to later releases):
 
 - Tables: nested "create related" modals (`parent`, not in the spec yet), realtime run progress over `private-xk.run.{runId}` (polling only) and background-batch UI beyond polling, and reorder in dashboard widgets. Embedded dashboard widgets enable only `selection` (row commands, links and reveal still work, as the spec says).
@@ -180,7 +182,7 @@ Not built in yet (deferred to later releases):
 - Widget refresh (polling) and widget types beyond `stat` and `table` are not in the spec yet (open questions 5 and 6).
 
 - `translatable` fields of other types: only `text` (a plain input), `textarea`, `rich_text` and `markdown` are edited per locale. Any other built-in type with a non-empty `translatable` list (and a translatable value that is not an object) shows a visible "not supported yet" notice, its value is sent back unchanged, and its `name.<locale>` errors are shown under the notice. A host component registered for the field type can support it.
-- Dependent fields: `displayIf` / `isRequiredWhen` are the server's (it answers `/resolve` with the patched fields); `POST {endpoint}/validate` (live validation) is not called.
+- Dependent fields: `displayIf` / `isRequiredWhen` are the server's (it answers `/resolve` with the patched fields); live validation (`POST {endpoint}/validate`) is opt-in, see below.
 
 Validation errors that no rendered field shows (a hidden input such as a reset `token`, a hidden field, an unknown key) are listed in the form's error alert.
 

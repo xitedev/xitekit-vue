@@ -27,6 +27,8 @@ export interface ResolvedXitekitOptions {
    * session expired or the CSRF token is stale.
    */
   onSessionExpired: (status: 401 | 419) => void
+  /** Live validation of form fields through `POST {endpoint}/validate`. */
+  liveValidation: boolean
 }
 
 export interface XitekitContext {
