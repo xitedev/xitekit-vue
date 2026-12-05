@@ -1,0 +1,257 @@
+# Backlog
+
+Self-sufficient briefs for work that has not started yet. Paste one task into Claude Code (or follow it yourself). Do not treat this file as permission to merge, tag, or publish.
+
+Related repositories: [xitekit-spec](https://github.com/xitedev/xitekit-spec), [xitekit-rs](https://github.com/xitedev/xitekit-rs). How this renderer talks to an Inertia backend: [`inertia-compat.md`](inertia-compat.md).
+
+## Current state (as of 2026-12-05)
+
+| Pin | Value |
+| --- | --- |
+| This repo `main` | `603ebf198078f83edad08ca32aa5628ba402cd74` — `[XIT-075]` |
+| Pinned spec | `0.3.0-alpha.1` at `2e3f09eeb1d0d494ef2ff3e7d6f77cbb9a05afd4` (`spec.lock`) |
+| xitekit-rs `main` | `5a54c0b9020c01c6d2342875bc6452b1b084abfd` — `[XIT-076]` |
+
+Already on `main`: the `form`, `table` and `dashboard` kinds against D16–D34; field types `text`, `textarea`, `boolean`, `checkbox`, `radio`, `select`; table search, sort, filters (including `async_select` options) and pagination; global `link` commands and row `link` / `action` commands; `meta.ignored` notice; auth layouts and rate-limited submits (D26–D27) with no `Retry-After` countdown yet.
+
+**In flight on the spec:** XIT-077 (`xit-077-spec-d35`) is writing D35+. Do not implement those questions as if they were already on the pinned spec. Do not edit the spec repository from this work.
+
+Re-read `origin/main` and the pinned `vendor/xitekit-spec` (or a local spec checkout at the pin, then the merged D35+ commit once it exists) before starting.
+
+## How to run a task
+
+1. Take **one** task from the index. If `Can start` is not "now", wait for the dependency.
+2. Request a new task id from the register in [xitedev/tasks](https://github.com/xitedev/tasks) if you do not already have one. Ids are issued only into that register. **Do not invent an `XIT-NNN`. Do not edit `REGISTER.md` yourself.**
+3. Branch from a fresh `origin/main`: `xit-NNN-short-slug`.
+4. Open a pull request titled `[XIT-NNN] …` (English body: What / Why / How verified / Deferred / Open questions). No private names, no AI trailers.
+5. Review loop: fix, then re-review, until the review is **clean (0 blocker, 0 should)** before asking to merge.
+6. Merge only on the owner's explicit word for that specific merge. Squash unless the owner says otherwise. No tags, no npm publish, no reserved package name, without a separate word.
+7. Git identity **only in this repository** (never `git config --global`): `user.name=xitedev-cyber`, `user.email=364788883+xitedev-cyber@users.noreply.github.com`.
+8. Commits: small conventional commits. No `Co-Authored-By`, `Made-with`, `Generated-with`, or similar trailers.
+9. Never print environment secrets or access tokens.
+
+## Security and contract checklist
+
+Walk the whole `git diff origin/main...HEAD` against this list before every hand-off and before every push.
+
+1. **URLs.** Every computed URL is validated as a whole (D25: `localHref` / `endpoint` / `navHref` / widget URL / options and button targets). Never request or navigate to a refused URL. Row keys stay safe. Do not weaken an existing guard.
+2. **Passwords.** Inputs start empty, never from props or values, cleared on any failure (including a throttled 303 and a 429), never in preserved or history state (D20).
+3. **Hidden and masked.** Hidden = absent from the DOM. `can.*` is respected. Masked data is never rendered unmasked, including in attributes. Reveal (VUE-2) shows a value only after a successful, authorized reveal response, and hides it again on demand.
+4. **XSS.** No `v-html` with server data. Server texts (errors, confirm, labels, throttle messages, `meta.ignored`) render as escaped text only.
+5. **Contract.** Follow the pinned spec exactly (`spec.lock` / `vendor/xitekit-spec`). After a D35+ repin, follow that new pin. No silent divergence: every place the spec is silent, or you chose a behaviour, goes into the PR body's Open questions (and, if you are asked for a questions file, there). Do not decide spec questions yourself and do not edit the spec repository.
+6. **Tests.** Tests for every change, including negative and hostile cases. Fixture sweeps cover every new or changed vendored fixture the renderer can handle.
+7. **Repin hygiene** (VUE-1, and any later pin): `spec.lock` (`version`, `commit`, `schemaSha256`) matches the spec commit; `vendor/xitekit-spec` is byte-identical (`npm run check:spec`); no hand-edited vendored file; every README / CHANGELOG / docs / src constant that names the pin is updated.
+8. **Accessibility** unchanged or better; no new critical axe issues.
+9. **Names and secrets.** No private application, company, host, or person names (say "a downstream app"). Fixtures and the mock host stay synthetic. Gitleaks (history and tree) and `npm run check:scrub` green. MIT-compatible dependencies only, pinned exactly; avoid new dependencies.
+
+## Checks (every task)
+
+CI jobs: `ci` (`npm ci`, `lint`, `check:spec`, `typecheck`, `test`, `build`, playground `build` and `typecheck:playground`, `check:licenses`, `check:scrub`) and `gitleaks` (full history). Locally also run gitleaks on the tree (`gitleaks dir` / `--no-git`).
+
+```sh
+npm ci
+npm run lint && npm run typecheck && npm test && npm run build
+npm run build -w @xitedev/xitekit-playground-vue-mock && npm run typecheck:playground
+npm run check:spec && npm run check:licenses && npm run check:scrub
+```
+
+## Task index
+
+| Id | Title | Priority | Dependencies | Can start |
+| --- | --- | --- | --- | --- |
+| VUE-1 | Repin to D35+ and implement the renderer side | P0 | XIT-077 merged on xitekit-spec `main` | After XIT-077 |
+| VUE-2 | Selection, bulk actions, reorder UI, reveal | P2 | Spec already has the shapes (D34 for reorder). Canonical action-visit errors (U5) are pending D35+; follow the merged rule if it has landed, otherwise keep today's visit / JSON behaviour and list any remainder as a question. | Now (or after VUE-1 if you prefer one pin) |
+| VUE-3 | Remaining form field types | P2 | Q18 (`tags`, `text_list`) is still open on the spec; those two wait or follow the merged note. `async_select` / `datetime` / `money` / `phone` do not. | Now |
+| VUE-4 | Browser E2E of the table and dashboard screens | P2 | Exercises what is already on `main`; extend after VUE-1 / VUE-2 if those have merged | Now |
+| VUE-5 | Notifications inbox, translatable fields, dependent fields, `kind: "modal"` commands, decorations | P2 | Notifications transport is in the spec; widget polling is still open (spec still-open item 5) | Later |
+
+Priority: **P0** is what a downstream app needs for a complete auth flow and dashboard on the next contract (the 422-on-visit and dictionary work lives in VUE-1). Auth, dashboard, filters, row commands, buttons and `select` already work on current `main`. **P2** is deferred table and form surface.
+
+`git+ssh` in a consumer `package-lock.json` is already documented in this README (`Install from git`). Not a code task.
+
+Global `action` commands, 429 handling, `meta.ignored` dictionary keys, and select-edge cases are **not** separate tasks: they are in VUE-1, because they depend on D35+.
+
+---
+
+## VUE-1 — Repin to D35+ and implement the renderer side
+
+- **Priority:** P0
+- **Dependencies:** XIT-077 merged; use the new xitekit-spec `main` SHA and `SPEC_VERSION`.
+- **Can start:** After that merge only.
+
+### Context and motivation
+
+The renderer is pinned to 0.3.0-alpha.1 (D26–D34). XIT-077 will answer the open questions (nullable boolean filters, empty `filter[x]=`, global actions, the action-visit error shape, 422 on a full Inertia visit, `meta.ignored` keys, 429 on non-submit calls, and the rest of the table in the spec's `docs/backlog.md`). A downstream app cannot rely on those rules until this renderer is re-pinned and updated.
+
+Until that PR merges, treat every row in that table as **pending D35+**. Implement the merged decisions, not the proposals you saw on the in-flight branch.
+
+### Scope
+
+1. **Repin.** `npm run check:spec -- --write --commit <sha>` (or `scripts/sync-spec.mjs` as the repo does it today) so `spec.lock` and `vendor/xitekit-spec` match the new spec `main`. Do not hand-edit vendored files. Update every pin mention (README, CHANGELOG, docs, constants, tests).
+2. **Implement every merged D35+ rule that constrains the renderer.** At minimum, expect work in these areas (drop or reshape a bullet if the merged decision says the renderer MUST NOT change):
+   - **Global `action` commands** (U4): today's renderer hides them. If the spec defines `POST {endpoint}/buttons/{key}` with a body and an answer, render and send them; if it disallows them, keep hiding them and document that the schema no longer allows the case.
+   - **Action visits** (U5, VUE2–VUE4): success and failure shapes for Inertia vs JSON; dashboard widgets (likely plain JSON so a widget action does not leave the dashboard). Adjust `useTableCommands.ts`, `TableWidget.vue`, `commandLock.ts`, and `docs/inertia-compat.md`.
+   - **Commands** (VUE5, VUE6, VUE8, VUE9, VUE15): `can` vs command keys, row link precedence and refusal of a non-`localHref`, empty and broken `confirm`, confirmed links as buttons. Today's behaviour is already conservative; change it only where the decision differs, with tests.
+   - **`meta.ignored` keys** (VUE10): once the spec dictionaries have `ui.table.ignored.*`, use those keys (spec text wins) and drop the renderer-only copies if the keys match.
+   - **Select field** (VUE11–VUE13): `nullable` / `multiple` / `[]`, a value outside the options, `field.attrs`.
+   - **Boolean and empty filters** (U1, U3, D32 / question 16): applied state and empty `filter[x]=` must match the merged rule and the Rust parser after its own repin.
+   - **422 on a full visit** (INT-b): if the server starts returning a 200 page with `props.errors` instead of a raw 422 JSON document, show those errors and keep the table usable (including when the user landed with a typed URL, not only a partial reload). Do not invent a client-side workaround that disagrees with the spec.
+   - **429** (VR1, VR2): submit countdown only if the decision requires or allows it and dictionary keys exist; plain-JSON calls (lazy widgets, options, locale switch, row actions) follow the extended D26 rule. Never follow a `Location` on a 429. Password inputs stay cleared; typed non-password values stay.
+   - **D28 / D29 / D27 / D30 / D33** clarifications (VR3–VR7): fail closed on duplicate names; humanize / warn scope; a key below a built-in field name is never dropped; empty asset version; `errors` after Inertia merge. Today's code is a starting point; align it and fix `docs/inertia-compat.md`.
+3. **Mock host** (`playground/vue-mock`): the same rules, so tests and the playground stay honest (throttle, 422 vs page errors, global actions, widget actions).
+4. **Docs:** README "Built in today" / "Not built in yet", CHANGELOG, this backlog (mark VUE-1 done in a later edit only after merge, not in the same PR unless you are only striking the task).
+
+Out of scope: VUE-2 features not required by a D35+ rule; new field types (VUE-3); E2E (VUE-4); editing the spec repo; implementing a detail-page kind before the spec ships it.
+
+### Acceptance criteria
+
+- The checks in [Checks](#checks-every-task) are green, including CI `ci` and `gitleaks`.
+- `npm run check:spec` is green against the new pin. New and changed vendored fixtures that this renderer can handle are in the existing sweeps and pass.
+- Passwords never echo; a throttled login fixture still has an empty password input.
+- Hostile URLs, confirm bypass, and a 429 `Location` are still refused, with tests.
+- Review is 0 blocker, 0 should.
+
+### Files and modules to start from
+
+- `spec.lock`, `scripts/sync-spec.mjs`, `scripts/check-spec-lock.mjs`, `vendor/xitekit-spec/`
+- `src/table/{commands.ts,useTableCommands.ts,commandLock.ts,TableView.vue,TableRenderer.vue,ignored.ts,query.ts,options.ts,absentErrors.ts,RowCommands.vue}`, `src/dashboard/TableWidget.vue`
+- `src/form/{useSchemaForm.ts,model.ts,FormRenderer.vue,FormBody.vue,fields/SelectField.vue,select.ts}`
+- `src/http.ts`, `src/dashboard/lazy.ts`, `src/layouts/locale.ts`, `docs/inertia-compat.md`, `README.md`
+- `playground/vue-mock/`, `tests/` (including `throttle.test.ts`, `table.test.ts`, `form-names.test.ts`, `form-labels.test.ts`, `absent-errors.test.ts`, `asset-version.test.ts`)
+
+### Process and checklist
+
+Follow [How to run a task](#how-to-run-a-task) and [Security and contract checklist](#security-and-contract-checklist).
+
+---
+
+## VUE-2 — Selection, bulk actions, reorder UI, reveal
+
+- **Priority:** P2
+- **Dependencies:** The spec already defines selection, bulk runs, reveal, and (D34) reorder. Action-visit error shapes are pending D35+ (U5); if VUE-1 has not landed, do not invent a second error protocol.
+- **Can start:** Now.
+
+### Context and motivation
+
+These table features are specified and deferred. The README lists them under "Not built in yet": `checkbox` / `drag_handle` columns, `table.actions`, `POST {endpoint}/selection`, `POST {endpoint}/actions/{key}` plus run polling, `POST {endpoint}/reorder`, and `POST {endpoint}/reveal`. A downstream app cannot offer bulk work, row reordering, or unmasking from the renderer until this lands.
+
+### Scope
+
+Implement all of the following completely (or finish a named prefix and list the rest as still deferred in the README — never a half-wired public UI):
+
+1. **Reveal** for masked cells of columns with `revealable: true`: a reveal control per cell, `POST {endpoint}/reveal` with `{key, column}` (plain JSON, D24 headers, D25 target), `{value}` from `reveal.schema.json` shown in place, a hide control, errors (403/404/422/429/5xx) keep the mask and toast. No value in the DOM before a successful response. Audit is a server concern; the client just calls the endpoint.
+2. **Selection and bulk commands** when the table is `selectable`: header and row checkboxes, state from `meta.selection` after every data reload, `POST {endpoint}/selection` (`add|remove|all|clear|toggleShowSelected`, `keys`). Bulk commands (`scope` bulk) enabled only with a non-empty selection: `POST {endpoint}/actions/{key}` → `{runId}`, poll `GET {endpoint}/actions/runs/{runId}` about every 1 s with a cap and stop on unmount or navigation; then reload `data`. If a bulk command has `fields`, render them in a dialog with the existing field renderers and send the values; if that is not small, defer bulk fields explicitly in the README. "Select all matching" only when the spec allows it for that table. Background-batch UI beyond polling, and select-all-by-filter snapshots, stay out of scope.
+3. **Reorder** when `sortableRows` is set: keyboard-accessible move up / move down, plus drag and drop (native HTML5 unless an MIT, exactly pinned, small library is justified). `POST {endpoint}/reorder` with `{op: "up"|"down", key}` or `{op: "order", keys}`, success 204 (D34). Optimistic move rolled back on any failure, then reload `data`. Disable reorder when a non-default sort / search / filter is active if the spec (or the merged D35+) says so; otherwise note it in Open questions. Disabled while a command is in flight if that matches the existing one-at-a-time lock.
+4. **Mock host:** implement the endpoints over synthetic rows; enforce `X-Xitekit`, per-row 403, unknown key 404, so the error paths are tested.
+5. **`kind: "modal"` commands stay deferred** unless you have time after 1–4; do not render a dead button. Server `class`, command `description` and `size` stay deferred.
+
+Share code between page tables and dashboard widgets. Standard Nuxt UI components. No new copy of the form field primitives.
+
+### Acceptance criteria
+
+- The checks in [Checks](#checks-every-task) are green.
+- Tests cover success, 403, 404, 422, 429, a refused URL, rollback of a failed reorder, reveal that does not leak a value on failure, polling that stops on unmount, and selection state taken from the server after reload.
+- Masked values never appear in attributes or in a failed reveal. Bulk and reorder targets are checked as a whole (D25).
+- README and `docs/inertia-compat.md` describe the calls (Inertia vs JSON, headers, CSRF). CHANGELOG updated.
+- Review is 0 blocker, 0 should.
+
+### Files and modules to start from
+
+- `src/table/*` (especially `TableView.vue`, `commands.ts`, `useTableCommands.ts`, `commandLock.ts`), `src/dashboard/TableWidget.vue`, `src/security/*`, `src/http.ts`, `src/overlays/XitekitDialog.vue`, `src/form/fields/*`
+- `playground/vue-mock/`, `docs/inertia-compat.md`, vendored `vendor/xitekit-spec/schema/{selection,reveal,table,command}.schema.json`
+
+### Process and checklist
+
+Follow the process and checklist at the top of this file. Item 3 of the checklist (masked data, reveal) is mandatory.
+
+---
+
+## VUE-3 — Remaining form field types
+
+- **Priority:** P2
+- **Dependencies:** `tags` and `text_list` wait on spec Q18 (or the merged D35+ / later note). The others can start now.
+- **Can start:** Now (for the types that are already in the schema).
+
+### Context and motivation
+
+Registered today: `text`, `textarea`, `boolean`, `checkbox`, `radio`, `select`. Everything else renders a visible "not registered" notice (or a host component): `async_select`, `datetime`, `time`, `money`, `phone`, `rich_text`, `markdown`, `key_value`, `file`, `media_gallery`, `tags`, `text_list`, `component`. Downstream forms that need money, phone, date-time or async relations cannot use the built-in registry.
+
+### Scope
+
+Add built-in renderers, starting with the types a dashboard-style admin app needs first, each with tests, in this order unless you justify another:
+
+1. `datetime` and `time` (display locale; do not invent a time zone rule the spec does not state).
+2. `money` and `phone` (follow the spec encodings and the existing number / D19 rules; no free-text that would fail the backend).
+3. `async_select` (options protocol already used by table filters: `GET {endpoint}/options/{name}`, D24 / D25; reuse `src/table/options.ts` where it is honest to do so).
+4. Then `tags` / `text_list` only if Q18 is answered; otherwise leave the notice.
+5. `rich_text`, `markdown`, `key_value`, `file`, `media_gallery`, `component` only if they stay MIT-only, with no new unsafe HTML pipeline (`v-html` remains forbidden for server HTML unless the spec and a documented sanitiser exist — default is: do not render raw HTML).
+
+A host can already register its own component (`defineRegistry({ fields })`); built-ins must not break that. Masked fields stay readonly and unsent. `field.attrs` stay on an allowlist. `translatable`, `dependsOn` and `/resolve` are VUE-5, not this task.
+
+### Acceptance criteria
+
+- Checks in [Checks](#checks-every-task) green. Each new field: valid fixture renders, invalid / hostile values do not submit unsafely, errors show on the field, passwords and masked values still empty / masked.
+- README field list and "Not built in yet" updated. CHANGELOG updated.
+- Review is 0 blocker, 0 should.
+
+### Files and modules to start from
+
+- `src/form/fields/`, `src/form/model.ts`, `src/registry.ts`, `src/form/select.ts`, `src/table/options.ts`, `src/security/attrs.ts`, `tests/`, vendored field fixtures
+
+### Process and checklist
+
+Follow the process and checklist at the top of this file.
+
+---
+
+## VUE-4 — Browser E2E of the table and dashboard screens
+
+- **Priority:** P2
+- **Dependencies:** None to start. Re-run and extend after VUE-1 / VUE-2 if those have merged.
+- **Can start:** Now.
+
+### Context and motivation
+
+Unit tests (Vitest) and the mock host cover a lot, but there is no browser-level pass over the table screens: search, sort, filters, pagination, row commands, a lazy dashboard widget, auth, and error paths (422 / 403 / throttle). A downstream app has no automated check that the renderer and a real browser agree.
+
+The package lock already sees `@vitest/browser-playwright` as a transitive tool; do not add a stack unless MIT, exactly pinned, and needed. Prefer Playwright or Vitest browser, whichever the repo can keep small.
+
+### Scope
+
+1. Add a CI-runnable E2E job (or a clearly named `npm` script that CI runs) against `playground/vue-mock` (synthetic data only).
+2. Cover at least: sign-in; dashboard stats and an embedded table; a lazy table widget with a feature query; table search, sort, a boolean and a select filter, pagination; a row `link` and a row `action` (confirm, success toast, a 403 row); `meta.ignored` when the address has a bad param; a 422 invalid filter (or the D35+ page-with-errors equivalent if VUE-1 has landed); a throttled login (empty password, message visible).
+3. Do not require a live Rust demo (its root view has no frontend build). If you optionally add a documented manual path against the Rust demo, keep it out of default CI.
+4. Keep secrets out of traces. No production URLs. Screenshots, if any, stay in CI artefacts, not in the repo, unless a tiny fixture is needed and is synthetic.
+
+### Acceptance criteria
+
+- Default CI is green, including the new job or script. The checks in [Checks](#checks-every-task) still pass.
+- A failure names the screen and the assertion; the suite is deterministic (no arbitrary `sleep` as the only wait).
+- README Scripts and CHANGELOG mention how to run it.
+- Review is 0 blocker, 0 should.
+
+### Files and modules to start from
+
+- `playground/vue-mock/`, `tests/`, `.github/workflows/ci.yml`, `package.json`, `docs/inertia-compat.md` (the protocol the tests must follow)
+
+### Process and checklist
+
+Follow the process and checklist at the top of this file.
+
+---
+
+## VUE-5 — Notifications, translatable fields, dependent fields, modal commands, decorations
+
+- **Priority:** P2
+- **Dependencies:** Widget *refresh* / polling is still an open spec question (still-open item 5); do not invent a poll contract. The notifications inbox (`GET /_xk/notifications`) is already specified. `kind: "modal"` is B03 in the older backlog.
+- **Can start:** Later, as a named slice (do not bundle everything unless the owner wants one PR).
+
+### Context
+
+Listed in README "Not built in yet": notifications inbox and polling; `translatable` fields (today a notice, values passed through); `dependsOn` / `disableUntilDependenciesSet` / `POST {endpoint}/resolve`; `kind: "modal"` commands; `component` columns; `copy`, `popover`, `quick_filter` decorations; server `class` on columns and commands; command `description` and `size`; CLDR `formatOptions.pattern`; loading more async filter options by `cursor`.
+
+### How to take one
+
+Pick one slice, request an id, implement it completely with tests and `docs/inertia-compat.md` notes, follow the process and checklist. Prefer: (1) modal commands that open an existing form kind, (2) `/resolve` and `dependsOn`, (3) notifications inbox without inventing a new poll rule, (4) the rest.
+
+`notificationHref` already applies the D21 `localHref` rule — keep it.

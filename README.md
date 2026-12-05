@@ -93,6 +93,11 @@ Your main CSS file. The `@source` path is relative to that file and lets Tailwin
 
 Then wire it into `createInertiaApp` as shown in [Usage](#usage).
 
+## Docs
+
+- [`docs/inertia-compat.md`](docs/inertia-compat.md) — how the renderer talks to an Inertia backend
+- [`docs/backlog.md`](docs/backlog.md) — planned work, as self-sufficient briefs for the next tasks
+
 ## Usage
 
 ```ts
