@@ -167,7 +167,14 @@ createXitekit({
 
 Pick a `logo` that reads on both light and dark backgrounds. `logo`, `panelLogo` and `image` go through the same URL check as links (a `javascript:` or `data:` URL is dropped). `tagline` and `description` are plain strings, not translated. The form rises in once on load; the theme toggle in the app header and on auth pages is a switch (`role="switch"`, checked = dark) with a sliding knob. Both use CSS transitions only and stay still under `prefers-reduced-motion`. The toggle stores the choice like Nuxt UI's colour mode (`localStorage['vueuse-color-scheme']` and the `dark` class on `<html>`), and follows changes made by the host's own Nuxt UI controls or another tab.
 
-For an auth page of your own, register your component as the `auth` layout. It gets the page's `chrome` and `title` props, and the form in its default slot. The built-in pieces are exported for it: `XitekitBrand` (`brand`, `large`), `XitekitControls` (locale switcher and theme switch, `:topbar="false"` on auth pages), `XitekitThemeToggle` (`size`: `sm` or `md`), `XitekitLocaleSwitcher` and `useDarkMode()`. Read the brand from `usePageContext().shared.value.layout.brand` and your options from `useXitekit().options.auth`.
+For an auth page of your own, register your component as the `auth` layout. It gets the page's `chrome` and `title` props, and the form in its default slot. Wrap the slot in a `<main>` landmark (the built-in layout uses Nuxt UI's `UMain`), and do not provide `LAYOUT_HEADING_KEY`, so the form keeps its `h1`.
+
+The built-in pieces are exported for it:
+- `XitekitBrand` (`brand`, `large`, `compact`). The logo is decorative (`alt=""`), so keep a title next to it.
+- `XitekitControls`: the locale switcher and theme switch, honouring the server's `showLocaleSwitcher` / `showThemeToggle` and the locale count. Pass `:topbar="false"` on auth pages. Prefer it over the single pieces `XitekitThemeToggle` (`size`: `sm` or `md`) and `XitekitLocaleSwitcher`, which do not check those flags (gate them with `layoutFlags(...)` yourself).
+- `useDarkMode()`: returns `{ dark, set }`. `dark` is a `Ref<boolean | undefined>`, `undefined` until mounted, and `set(dark)` stores the choice. Call it in `setup`.
+
+Read the brand from `usePageContext().shared.value.layout.brand`. `useXitekit().options.auth` holds the built-in options only; keep app-specific values (such as your own logo files) in your layout.
 
 ```ts
 import { createXitekit, defineRegistry } from '@xitedev/xitekit'

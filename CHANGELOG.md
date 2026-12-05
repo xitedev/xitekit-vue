@@ -12,7 +12,7 @@
 #### Changed
 
 - **Breaking (unreleased option from #37):** move a light logo passed as `auth.logo` to `auth.panelLogo`. `auth.logo` is now the logo beside the brand title above the form, shown at every width (the brand used to be hidden there from `lg` up).
-- The seam mark of #38 (`auth.seamMark`) is removed from the base layout: an app that wants it builds its own auth layout with the exported pieces.
+- The seam mark of #38 (`auth.seamMark`, unreleased) is removed from the base layout: an app that wants it builds its own auth layout with the exported pieces.
 
 #### Fixed
 
