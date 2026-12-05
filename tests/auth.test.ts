@@ -309,14 +309,54 @@ describe('auth brand panel and theme toggle', () => {
     document.documentElement.classList.remove('dark', 'light')
   })
 
-  it('shows the tagline, description and a safe logo from createXitekit({ auth })', async () => {
-    const page = await renderWith({ auth: { tagline: 'Every price, one place.', description: 'Sign in to go on.', logo: '/logo.svg', image: 'javascript:alert(1)' } })
+  it('shows the tagline, description and a safe panel logo from createXitekit({ auth })', async () => {
+    const page = await renderWith({ auth: { tagline: 'Every price, one place.', description: 'Sign in to go on.', panelLogo: '/logo.svg', image: 'javascript:alert(1)' } })
     const panel = page.root.querySelector('[data-xk="auth-panel"]')!
     expect(panel).not.toBeNull()
     expect(panel.querySelector('[data-xk="auth-tagline"]')?.textContent?.trim()).toBe('Every price, one place.')
     expect(panel.textContent).toContain('Sign in to go on.')
     const images = [...panel.querySelectorAll('img')].map((img) => img.getAttribute('src'))
     expect(images).toEqual(['/logo.svg'])
+  })
+
+  it('shows auth.logo with the brand above the form, without a seam mark', async () => {
+    const page = await renderWith({ auth: { logo: '/mark.svg', panelLogo: '/white.svg' } })
+    const brand = page.root.querySelector('[data-xk-layout="auth"] [data-xk="brand"]')!
+    expect(brand.querySelector('img')?.getAttribute('src')).toBe('/mark.svg')
+    expect(brand.querySelector('img')?.className).not.toContain('lg:hidden')
+    expect(page.root.querySelector('[data-xk="auth-panel"] img')?.getAttribute('src')).toBe('/white.svg')
+  })
+
+  it('uses the seam mark as the one logo: on the seam, and above the form below lg', async () => {
+    const page = await renderWith({ auth: { seamMark: '/facet.svg', panelLogo: '/white.svg' } })
+    const seam = page.root.querySelector('[data-xk="auth-seam"]')!
+    expect(seam.getAttribute('data-xk-mark')).toBe('/facet.svg')
+    // Gradient over the form half, white over the panel half.
+    expect(seam.querySelector('[data-xk="auth-seam-form"]')?.className).toContain('bg-primary')
+    expect(seam.querySelector('[data-xk="auth-seam-panel"]')?.className).toContain('bg-white')
+    expect(page.root.querySelector('[data-xk="auth-content"] [data-xk="auth-mark"]')?.getAttribute('data-xk-mark')).toBe('/facet.svg')
+    // No second logo: not beside the title (the server brand logo is dropped), not on the panel.
+    expect(page.root.querySelector('[data-xk="brand"] img')).toBeNull()
+    expect(page.root.querySelector('[data-xk="brand"]')?.textContent).toContain('Example Admin')
+    expect(page.root.querySelector('[data-xk="auth-panel"] img')).toBeNull()
+    page.unmount()
+    // A separate logo takes the header below lg instead of the mark.
+    const both = await renderWith({ auth: { seamMark: '/facet.svg', logo: '/mark.svg' } })
+    expect(both.root.querySelector('[data-xk="brand"] img')?.className).toContain('lg:hidden')
+    expect(both.root.querySelector('[data-xk="auth-mark"]')).toBeNull()
+    both.unmount()
+    const alone = await renderWith({ auth: { seamMark: '/facet.svg', panel: false } })
+    expect(alone.root.querySelector('[data-xk="auth-seam"]')).toBeNull()
+    expect(alone.root.querySelector('[data-xk="auth-mark"]')).not.toBeNull()
+    alone.unmount()
+    const unsafe = await renderWith({ auth: { seamMark: 'javascript:alert(1)' } })
+    expect(unsafe.root.querySelector('[data-xk="auth-seam"]')).toBeNull()
+    expect(unsafe.root.querySelector('[data-xk="auth-mark"]')).toBeNull()
+  })
+
+  it('shows auth.logo when the server sends no brand', async () => {
+    mounted = await mount(XitekitPage, { schema: login, xk: { ...authXk, layout: { ...authLayout, brand: undefined } }, errors: {} }, createXitekit({ auth: { logo: '/mark.svg' } }), '/login')
+    expect(mounted.root.querySelector('[data-xk="brand"] img')?.getAttribute('src')).toBe('/mark.svg')
   })
 
   it('renders a component of your own in the panel, and no panel with panel: false', async () => {
@@ -342,6 +382,8 @@ describe('auth brand panel and theme toggle', () => {
     const page = await renderWith({})
     const toggle = page.root.querySelector<HTMLButtonElement>('[data-xk="theme-toggle"]')!
     expect(toggle.getAttribute('role')).toBe('switch')
+    // Inline icons: no icon collection needed.
+    expect([...toggle.querySelectorAll('svg[data-xk-icon]')].map((svg) => svg.getAttribute('data-xk-icon'))).toEqual(['sun', 'moon', 'sun'])
     expect(toggle.getAttribute('aria-checked')).toBe('false')
     const events: unknown[] = []
     const listener = (event: Event) => events.push((event as CustomEvent).detail)
@@ -350,6 +392,7 @@ describe('auth brand panel and theme toggle', () => {
     await flush()
     expect(toggle.getAttribute('aria-checked')).toBe('true')
     expect(toggle.getAttribute('data-state')).toBe('dark')
+    expect([...toggle.querySelectorAll('svg[data-xk-icon]')].at(-1)?.getAttribute('data-xk-icon')).toBe('moon')
     expect(window.localStorage.getItem('vueuse-color-scheme')).toBe('dark')
     expect(document.documentElement.classList.contains('dark')).toBe(true)
     toggle.click()

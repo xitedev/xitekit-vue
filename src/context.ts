@@ -35,8 +35,17 @@ export interface ResolvedXitekitOptions {
 
 /** The brand panel of the auth layout (sign-in, sign-up, password reset, 2FA). */
 export interface XitekitAuthOptions {
-  /** Logo URL for the panel (a safe link); default: the layout brand's logo. */
+  /** Logo URL beside the brand title above the form, at every width (a safe link); default: the layout brand's logo. */
   logo?: string
+  /** A light logo variant for the gradient panel (a safe link); without it the panel shows the brand title only. */
+  panelLogo?: string
+  /**
+   * The logo mark (a path or http(s) URL to a single-colour SVG, used as a
+   * mask), bare on the seam between form and
+   * panel, centred vertically (from `lg` up), and above the form on small
+   * screens. Without the panel it sits above the form at every width.
+   */
+  seamMark?: string
   /** A short line under the brand. */
   tagline?: string
   /** Smaller text under the tagline. */

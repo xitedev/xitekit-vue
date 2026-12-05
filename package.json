@@ -10,7 +10,8 @@
     "url": "https://github.com/xitedev/xitekit-vue.git"
   },
   "files": [
-    "dist"
+    "dist",
+    "THIRD-PARTY-NOTICES.md"
   ],
   "sideEffects": false,
   "main": "./dist/index.js",

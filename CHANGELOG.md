@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+### Auth logo, seam mark and theme switch icons (XIT-142 follow-up)
+
+#### Added
+
+- `auth.seamMark`: the logo mark (a single-colour SVG, used as a mask) sits bare on the seam between the form and the panel, centred vertically (from `lg` up). The half over the form is painted with the theme gradient and the half over the panel in white, split exactly at the seam, with a short entrance. On small screens, or without the panel, it sits above the form in the gradient. It is the one logo: the header shows the title only, and the panel shows neither a logo nor the title. A separate `logo` replaces the mark below `lg`.
+- `auth.panelLogo`: a light logo variant for the gradient panel.
+
+#### Changed
+
+- **Breaking (unreleased option from #37):** move a light logo passed as `auth.logo` to `auth.panelLogo`. `auth.logo` is now the logo beside the brand title above the form, shown at every width (the brand used to be hidden there from `lg` up). The panel takes `panelLogo`.
+
+#### Fixed
+
+- The theme switch draws its sun and moon as inline SVG, so they show without an icon collection: offline, under SSR and before Iconify loads.
+
 ### Polished auth pages and theme switch (XIT-142)
 
 #### Added

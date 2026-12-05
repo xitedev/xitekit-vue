@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import UIcon from '@nuxt/ui/components/Icon.vue'
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { useXitekitI18n } from '../../context'
 import { useDarkMode } from '../colorMode'
+import ThemeIcon from './ThemeIcon.vue'
 
 /**
  * Light/dark switch: a pill track with a sun and a moon, and a raised knob
@@ -40,15 +40,15 @@ const sizes = computed(() =>
     @click="set(!dark)"
   >
     <span
-      class="pointer-events-none absolute inset-0 flex items-center justify-between px-[0.45rem] text-dimmed"
+      class="pointer-events-none absolute inset-0 flex items-center justify-between px-[0.45rem] text-muted"
       aria-hidden="true"
     >
-      <UIcon
-        name="i-lucide-sun"
+      <ThemeIcon
+        name="sun"
         :class="sizes.icon"
       />
-      <UIcon
-        name="i-lucide-moon"
+      <ThemeIcon
+        name="moon"
         :class="sizes.icon"
       />
     </span>
@@ -63,8 +63,8 @@ const sizes = computed(() =>
       ]"
       aria-hidden="true"
     >
-      <UIcon
-        :name="dark ? 'i-lucide-moon' : 'i-lucide-sun'"
+      <ThemeIcon
+        :name="dark ? 'moon' : 'sun'"
         :class="sizes.icon"
       />
     </span>
