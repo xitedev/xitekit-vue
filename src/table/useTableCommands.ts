@@ -338,10 +338,19 @@ export function useTableCommands(settings: TableCommandsOptions = {}) {
     opened.value = undefined
   }
 
+  /** A link opened from outside its button (the command palette): the confirmation first when asked. */
+  function follow(item: RowCommand): void {
+    if (item.kind === 'link' && item.command.confirm === undefined) {
+      navigate(item)
+    } else {
+      activate(item)
+    }
+  }
+
   /** The dialog was closed without confirming: nothing is sent. */
   function cancel(): void {
     confirming.value = undefined
   }
 
-  return { running, locked, confirming, opened, activate, confirm, cancel, closeModal }
+  return { running, locked, confirming, opened, activate, follow, confirm, cancel, closeModal }
 }

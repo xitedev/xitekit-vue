@@ -23,7 +23,7 @@ default widget span (XIT-113, D61–D62), and the catch-up repin onto 0.5.0-alph
 layout fallback, locked state tokens and the lock version (XIT-118, D65–D67), and the breaking repin
 onto 0.6.0-alpha.0 (XIT-119, D68). See `CHANGELOG.md`.
 
-Motion for base interactions is done (XIT-140: CSS only, `createXitekit({ motion })`). Open: a command palette / spotlight (the renderer has none yet), animated number counters. Design references for later full blocks: UI Stacks (uistacks.dev) and more the owner will send. Copy the style, never the code; check a source's licence before borrowing any asset. The README "Not built in yet" list stays open. Re-read `origin/main` and the pinned
+Motion for base interactions is done (XIT-140: CSS only, `createXitekit({ motion })`). The command palette is done (XIT-144: menu pages, page commands, recent pages; the server search `GET /_xk/palette` waits for the spec to define its response). Open: animated number counters. Design references for later full blocks: UI Stacks (uistacks.dev) and more the owner will send. Copy the style, never the code; check a source's licence before borrowing any asset. The README "Not built in yet" list stays open. Re-read `origin/main` and the pinned
 `vendor/xitekit-spec` before starting.
 
 ## How to run a task

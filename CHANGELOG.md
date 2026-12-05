@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Command palette (XIT-144)
+
+#### Added
+
+- A command palette in the app layout: a search button in the header and <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>K</kbd>. It lists recent pages (menu ids kept in `localStorage`, shown only while still in the menu), the toolbar commands of the page's tables (run like their buttons, confirmation included) and every menu link with its group path.
+- `usePaletteCommands()` for host pages to offer their own commands; `XitekitCommandPalette`, `PALETTE_KEY` and `createPaletteRegistry` for custom layouts.
+- CSS motion only: Nuxt UI's modal scale-in and a slight slide of the highlighted item, both off under `prefers-reduced-motion` and `createXitekit({ motion: false })`.
+
 ### Motion for base interactions (XIT-140)
 
 #### Added

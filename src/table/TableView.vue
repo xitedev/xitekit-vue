@@ -25,6 +25,7 @@ import CommandConfirm from './CommandConfirm.vue'
 import ModalCommandDialog from '../form/ModalCommandDialog.vue'
 import type { ModalRequest } from '../form/modal'
 import { globalCommands, rowCommands, tableCommands } from './commands'
+import { usePaletteCommands } from '../layouts/palette'
 import { readIgnored } from './ignored'
 import { isNarrowed, type FilterInput, type TableControls, type TableQuery } from './query'
 import { bulkCommands, isRevealable, isSelectableRow, keyId, revealedText, type BulkCommand } from './protocol'
@@ -313,6 +314,17 @@ function modalSaved(): void {
   }
 }
 const toolbarCommands = computed(() => globalCommands(props.table.endpoint, commands.value.global))
+usePaletteCommands(() =>
+  toolbarCommands.value.map((item) => ({
+    id: `${String(props.table.endpoint)}:${item.kind}:${item.command.key}`,
+    label: item.command.title,
+    icon: item.command.icon,
+    // The table title tells apart the same command of several tables on a dashboard.
+    description: item.command.description ?? props.table.title,
+    disabled: busy.value,
+    run: () => runner.follow(item),
+  })),
+)
 
 // ---- selection and bulk commands ------------------------------------------
 const selectionOn = computed(() => !props.noCommands && props.selection === true && props.table.selectable === true)

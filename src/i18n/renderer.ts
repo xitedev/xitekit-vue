@@ -12,6 +12,11 @@ import type { I18NDictionary } from '../../vendor/xitekit-spec/types/index'
  */
 export const rendererDictionaries: Readonly<Record<string, I18NDictionary>> = Object.freeze({
   en: {
+    'ui.palette.open': 'Search and commands',
+    'ui.palette.placeholder': 'Search pages and commands…',
+    'ui.palette.pages': 'Pages',
+    'ui.palette.commands': 'Commands',
+    'ui.palette.recent': 'Recent',
     'ui.table.move_up': 'Move up',
     'ui.form.retry_in': 'Try again in {seconds} s',
     'ui.money.min': 'At least {min}',
@@ -53,6 +58,11 @@ export const rendererDictionaries: Readonly<Record<string, I18NDictionary>> = Ob
     'ui.form.markdown_partial': 'Tables, task lists, images and HTML are kept in the source but not shown here, and the visual editor is off for this text.',
   },
   uk: {
+    'ui.palette.open': 'Пошук і команди',
+    'ui.palette.placeholder': 'Шукати сторінки й команди…',
+    'ui.palette.pages': 'Сторінки',
+    'ui.palette.commands': 'Команди',
+    'ui.palette.recent': 'Нещодавні',
     'ui.table.move_up': 'Перемістити вище',
     'ui.form.retry_in': 'Спробуйте через {seconds} с',
     'ui.money.min': 'Не менше {min}',
@@ -94,6 +104,11 @@ export const rendererDictionaries: Readonly<Record<string, I18NDictionary>> = Ob
     'ui.form.markdown_partial': 'Таблиці, списки завдань, зображення й HTML зберігаються в джерелі, але тут не показані, а візуальний редактор для цього тексту вимкнено.',
   },
   ru: {
+    'ui.palette.open': 'Поиск и команды',
+    'ui.palette.placeholder': 'Искать страницы и команды…',
+    'ui.palette.pages': 'Страницы',
+    'ui.palette.commands': 'Команды',
+    'ui.palette.recent': 'Недавние',
     'ui.table.move_up': 'Переместить выше',
     'ui.form.retry_in': 'Повторите через {seconds} с',
     'ui.money.min': 'Не меньше {min}',
