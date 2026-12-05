@@ -149,6 +149,26 @@ export interface FormattedDelta {
   text: string
   /** Dictionary key of the accessible direction label. */
   labelKey: 'ui.dashboard.delta_up' | 'ui.dashboard.delta_down' | 'ui.dashboard.delta_flat'
+  /** The comparison period (D64), plain text shown after the change. */
+  period?: string
+}
+
+const DELTA_LABEL_MAX = 60
+const NOT_BLANK = /\S/
+
+// One line: no C0/C1 control characters, no line or paragraph separators.
+function isLineChar(char: string): boolean {
+  const code = char.codePointAt(0)!
+  return code > 0x1f && (code < 0x7f || code > 0x9f) && code !== 0x2028 && code !== 0x2029
+}
+
+/** A valid `delta.label` (D64): 1 to 60 code points, one line, not blank. */
+export function isDeltaLabel(value: unknown): value is string {
+  if (typeof value !== 'string' || !NOT_BLANK.test(value)) {
+    return false
+  }
+  const chars = [...value]
+  return chars.length <= DELTA_LABEL_MAX && chars.every(isLineChar)
 }
 
 function isNumberMagnitude(value: unknown): value is number | string {
@@ -170,7 +190,8 @@ function isMoneyMagnitude(value: unknown): value is string {
  * - a money stat without `unit`: an amount string in the stat's currency;
  * - otherwise a number in the unit of the stat value.
  * An unknown `tone` is `neutral`. A zero `up`/`down` (invalid per spec) is
- * shown as `flat` with a neutral tone.
+ * shown as `flat` with a neutral tone. A `label` that breaks D64 makes the
+ * delta invalid.
  */
 export function formatDelta(delta: unknown, stat: StatValue | unknown, locale: string): FormattedDelta | undefined {
   if (!isRecord(delta)) {
@@ -180,6 +201,10 @@ export function formatDelta(delta: unknown, stat: StatValue | unknown, locale: s
   if (direction !== 'up' && direction !== 'down' && direction !== 'flat') {
     return undefined
   }
+  if (delta.label !== undefined && !isDeltaLabel(delta.label)) {
+    return undefined
+  }
+  const period = delta.label === undefined ? {} : { period: delta.label }
   const tone: Tone = TONES.includes(delta.tone as Tone) ? (delta.tone as Tone) : 'neutral'
   const value = delta.value
   let text: string | undefined
@@ -202,8 +227,8 @@ export function formatDelta(delta: unknown, stat: StatValue | unknown, locale: s
   // `up`/`down` need a non-zero magnitude (invalid otherwise). A zero change
   // is shown without an arrow, as flat and neutral, never as a rise or fall.
   if (direction !== 'flat' && Number(value) === 0) {
-    return { direction: 'flat', tone: 'neutral', text, labelKey: 'ui.dashboard.delta_flat' }
+    return { direction: 'flat', tone: 'neutral', text, labelKey: 'ui.dashboard.delta_flat', ...period }
   }
-  return { direction, tone, text, labelKey: `ui.dashboard.delta_${direction}` }
+  return { direction, tone, text, labelKey: `ui.dashboard.delta_${direction}`, ...period }
 }
 

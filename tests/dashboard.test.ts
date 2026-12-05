@@ -175,6 +175,39 @@ describe('stat deltas', () => {
     expect(formatDelta(delta, stat, 'en')).toEqual({ direction: 'flat', tone: 'neutral', text, labelKey: 'ui.dashboard.delta_flat' })
   })
 
+  it('carries a valid comparison period and refuses a delta with a malformed one (D64)', () => {
+    const delta = { value: '0.5', direction: 'up', unit: 'percent' }
+    expect(formatDelta({ ...delta, label: 'vs last month' }, '3.75', 'en')?.period).toBe('vs last month')
+    expect(formatDelta({ ...delta, label: 'x'.repeat(60) }, '3.75', 'en')?.period).toBe('x'.repeat(60))
+    expect(formatDelta({ ...delta, label: '👍'.repeat(60) }, '3.75', 'en')?.period).toBe('👍'.repeat(60))
+    expect(formatDelta({ value: 0, direction: 'up', label: 'vs yesterday' }, 7, 'en')).toMatchObject({ direction: 'flat', period: 'vs yesterday' })
+    expect(formatDelta(delta, '3.75', 'en')).not.toHaveProperty('period')
+    for (const label of ['', '   ', 'x'.repeat(61), 'vs last\nmonth', 'a\u0085b', 'a\u2028b', 1, null]) {
+      expect(formatDelta({ ...delta, label }, '3.75', 'en'), JSON.stringify(label)).toBeUndefined()
+    }
+  })
+
+  it.each([
+    ['dashboard/defs/stat/valid/delta-label.json', (label: string) => `<b>${label}</b>`],
+    ['dashboard/defs/stat/valid/delta-label-max.json', (label: string) => label],
+  ])('%s: shows the period as escaped text after the change, read once', async (path, wrap) => {
+    const stat = fixture<StatWidget & { delta: { label: string } }>(path)
+    const label = wrap(stat.delta.label)
+    const page = await render({ $v: 1, kind: 'dashboard', id: 'admin.dashboard', title: 'Dashboard', widgets: [{ ...stat, delta: { ...stat.delta, label } }] })
+    const delta = page.root.querySelector(`[data-xk-widget="${stat.id}"] [data-xk="stat-delta"]`)!
+    const period = delta.querySelector('[data-xk="stat-delta-period"]')!
+    expect(period.textContent).toBe(label)
+    expect(period.querySelector('b')).toBeNull()
+    expect(delta.querySelector('[title]')).toBeNull()
+    expect(delta.textContent).toBe(`${en['ui.dashboard.delta_up']} 0.5% ${label}`)
+  })
+
+  it.each(['delta-label-empty', 'delta-label-blank', 'delta-label-newline', 'delta-label-too-long'])('dashboard/defs/stat/invalid/%s.json: no delta is shown', async (name) => {
+    const stat = fixture<StatWidget>(`dashboard/defs/stat/invalid/${name}.json`)
+    const page = await render({ $v: 1, kind: 'dashboard', id: 'admin.dashboard', title: 'Dashboard', widgets: [stat] })
+    expect(page.root.querySelector(`[data-xk-widget="${stat.id}"] [data-xk="stat-delta"]`)).toBeNull()
+  })
+
   it.each(['dashboard/invalid/delta-up-zero.json', 'dashboard/invalid/delta-down-zero.json'])('%s: no arrow in the page', async (path) => {
     stubFetch(() => json(500, {}))
     const page = await render(fixture(path))

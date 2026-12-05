@@ -271,7 +271,7 @@ validation (`src/security/href.ts`, `src/security/attrs.ts`):
   typed value, passwords included. A `masked` field gets no server attrs at
   all: `title`, `aria-*` or `data-*` must not carry its unmasked value into
   the DOM. A `select` or `async_select` uses the narrower D63 list instead
-  (see "Spec 0.5.0-alpha.6"). `masked` fails closed everywhere (fields, table cells): any value
+  (see "Spec 0.5.0-alpha.6 (D63)"). `masked` fails closed everywhere (fields, table cells): any value
   other than `false` or absent (`1`, `"true"`, `null`, invalid per spec)
   counts as masked (`isMasked`), so the field is readonly, never sent and
   gets no attrs, and the cell shows its mask only. A cell of a masked
@@ -892,3 +892,14 @@ What the renderer does for the decisions of 0.3.0-alpha.2 that constrain it.
   `title`. Names are bound lowercase, numbers and booleans as their JSON
   text. Everything else (`role`, `tabindex`, `inputmode`, ...) is ignored,
   and attributes the renderer sets itself win. A masked field binds none.
+
+## Spec 0.5.0-alpha.7 (D64)
+
+- **D64, `delta.label`.** The comparison period of a stat delta (embedded
+  or in a lazy answer) is shown as escaped text inside the delta badge,
+  after the change, so the delta reads once as direction, change, period
+  ("Increase 12.5% vs last month"). It is never a tooltip or `title`, and
+  it wraps instead of being cut. A label that breaks D64 (empty, blank,
+  over 60 code points, a control character or line break) is invalid: an
+  embedded stat shows no delta, as for any invalid delta, and a lazy answer
+  with one shows the widget's error state, as for any invalid answer.

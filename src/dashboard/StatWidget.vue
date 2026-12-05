@@ -214,12 +214,16 @@ const STATE_KEYS = { forbidden: 'ui.state.forbidden', not_found: 'ui.state.not_f
           :icon="ARROWS[display.delta.direction]"
           variant="subtle"
           size="sm"
+          class="max-w-full flex-wrap"
           data-xk="stat-delta"
           :data-xk-direction="display.delta.direction"
           :data-xk-tone="display.delta.tone"
         >
-          <span class="sr-only">{{ t(display.delta.labelKey) }}</span>
-          <span class="tabular-nums">{{ display.delta.text }}</span>
+          <span class="sr-only">{{ t(display.delta.labelKey) }}</span>{{ ' ' }}<span class="tabular-nums">{{ display.delta.text }}</span>{{ display.delta.period ? ' ' : '' }}<span
+            v-if="display.delta.period"
+            class="whitespace-normal break-words"
+            data-xk="stat-delta-period"
+          >{{ display.delta.period }}</span>
         </UBadge>
       </div>
     </template>
