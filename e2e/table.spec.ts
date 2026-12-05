@@ -1,0 +1,121 @@
+import { expect, reloadingData, rows, test, toasts } from './fixtures'
+
+test.describe('table page /table/full', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/table/full')
+    await expect(page.locator('[data-xk="table-range"]')).toContainText('of 57')
+  })
+
+  test('search: an Inertia partial reload with ?search=, the rows and the address follow', async ({ page }) => {
+    const url = await reloadingData(page, async () => {
+      await page.locator('[data-xk="table-search"] input, input[data-xk="table-search"]').first().fill('Gamma Gadget 57')
+      await page.locator('[data-xk="table-search-submit"]').click()
+    })
+    expect(url.searchParams.get('search')).toBe('Gamma Gadget 57')
+    await expect(rows(page)).toHaveCount(1)
+    await expect(rows(page).first()).toContainText('Gamma Gadget 57')
+    await expect(page).toHaveURL(/search=Gamma/)
+  })
+
+  test('sort: a header click sorts by that column and shows the direction', async ({ page }) => {
+    const header = page.locator('[data-xk-sort="price"]')
+    const url = await reloadingData(page, () => header.click())
+    expect(url.searchParams.get('sort')).toBe('price_amount')
+    await expect(page.locator('[data-xk-sort="price"]')).toHaveAttribute('data-xk-sort-dir', 'asc')
+    await expect(rows(page).first()).toContainText('$5.11')
+    const prices = (await rows(page).allInnerTexts()).map((text) => Number(/\$([\d,]+\.\d{2})/.exec(text)![1]!.replace(/,/g, '')))
+    expect(prices).toEqual([...prices].sort((a, b) => a - b))
+  })
+
+  test('boolean filter: "No" keeps only inactive rows', async ({ page }) => {
+    const filter = page.locator('[data-xk-filter="active"]')
+    await filter.locator('button').first().click()
+    const url = await reloadingData(page, () => page.getByRole('option', { name: 'No' }).click())
+    expect(url.searchParams.get('filter[active]')).toBe('0')
+    await expect(page.locator('[data-xk="table-range"]')).toContainText('of 19')
+  })
+
+  test('async select filter: options load by plain JSON, picking one filters the rows', async ({ page }) => {
+    const filter = page.locator('[data-xk-filter="brand_id"]')
+    const options = page.waitForRequest((request) => request.url().includes('/_xk/table/admin.items/options/brand_id'))
+    await filter.locator('button').first().click()
+    expect((await options).headers()['x-xitekit']).toBe('1')
+    const url = await reloadingData(page, () => page.getByRole('option', { name: 'Bolt', exact: true }).click())
+    expect(url.searchParams.get('filter[brand_id]')).toBe('3')
+    await expect(rows(page).first()).toContainText('Bolt')
+  })
+
+  test('pagination: page 2 is a partial reload with ?page=2', async ({ page }) => {
+    const url = await reloadingData(page, () => page.getByRole('button', { name: 'Page 2', exact: true }).click())
+    expect(url.searchParams.get('page')).toBe('2')
+    await expect(page.locator('[data-xk="table-range"]')).toContainText('26–50 of 57')
+  })
+
+  test('row link: "Open" navigates to the row link', async ({ page }) => {
+    const row = rows(page).filter({ hasText: 'Gamma Gadget 57' })
+    await row.locator('[data-xk-command="open"]').click()
+    await expect(page).toHaveURL(/search=Gamma(%20|\+)Gadget(%20|\+)57/)
+    await expect(rows(page)).toHaveCount(1)
+  })
+
+  test('row action: archive asks to confirm, then shows the success toast', async ({ page }) => {
+    const row = rows(page).filter({ hasText: 'Gamma Gadget 57' })
+    await row.locator('[data-xk-command="archive"]').click()
+    const dialog = page.getByRole('alertdialog').or(page.getByRole('dialog'))
+    await expect(dialog).toContainText('Archive item?')
+    const post = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith('/_xk/table/admin.items/buttons/archive'))
+    await dialog.getByRole('button', { name: 'Confirm' }).click()
+    const request = await post
+    expect(request.postDataJSON()).toMatchObject({ rowKey: 57 })
+    await expect(toasts(page).filter({ hasText: /archiv/i })).toBeVisible()
+  })
+
+  test('row action: cancelling the confirmation sends nothing', async ({ page }) => {
+    let posts = 0
+    page.on('request', (request) => {
+      if (request.method() === 'POST') {
+        posts += 1
+      }
+    })
+    await rows(page).filter({ hasText: 'Gamma Gadget 57' }).locator('[data-xk-command="archive"]').click()
+    await page.getByRole('button', { name: 'Cancel' }).click()
+    await expect(page.getByRole('alertdialog')).toHaveCount(0)
+    expect(posts).toBe(0)
+  })
+
+  test('row action: a 403 row shows the error toast', async ({ page }) => {
+    await page.goto('/table/full?search=52')
+    const row = rows(page).filter({ hasText: /\b52\b/ }).first()
+    await row.locator('[data-xk-command="archive"]').click()
+    const response = page.waitForResponse((answer) => answer.url().endsWith('/_xk/table/admin.items/buttons/archive'))
+    await page.getByRole('button', { name: 'Confirm' }).click()
+    expect((await response).status()).toBe(403)
+    await expect(toasts(page).last()).toBeVisible()
+  })
+
+  test('meta.ignored: unknown and masked parameters are listed above the table', async ({ page }) => {
+    await page.goto('/table/full?filter[nope]=1&sort=phone')
+    const ignored = page.locator('[data-xk="table-ignored"]')
+    await expect(ignored).toContainText('Some parameters in the address were not applied')
+    await expect(ignored).toContainText('filter[nope]: not a column, filter or search field of this table')
+    await expect(ignored).toContainText('sort=phone: a masked column cannot be searched, sorted or filtered')
+  })
+})
+
+test.describe('table page /page/table', () => {
+  test('select filter: picking a status filters the rows', async ({ page }) => {
+    await page.goto('/page/table')
+    await page.locator('[data-xk-filter="status"] button').first().click()
+    const url = await reloadingData(page, () => page.getByRole('option', { name: 'Draft' }).click())
+    expect(url.searchParams.get('filter[status]')).toBe('draft')
+    for (const text of await rows(page).allInnerTexts()) {
+      expect(text).toContain('Draft')
+    }
+  })
+
+  test('a filter value the server rejects (422) shows its message, and the rows stay', async ({ page }) => {
+    await page.goto('/page/table?filter[status]=bogus')
+    await expect(page.locator('[data-xk="table-page"]')).toContainText('Status: invalid value.')
+    await expect(rows(page).first()).toBeVisible()
+  })
+})
