@@ -506,7 +506,7 @@ function renderHandle(index: number): ReturnType<typeof h> {
         onDragstart: (event: DragEvent) => onDragStart(event, index),
         onDragend: onDragEnd,
       },
-      [h('span', { class: 'i-lucide-grip-vertical size-4 inline-block align-middle' })],
+      [h(UIcon, { name: 'i-lucide-grip-vertical', class: 'size-4 align-middle' })],
     ),
     h(UButton, {
       icon: 'i-lucide-chevron-up',
@@ -835,6 +835,7 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
         <UButton
           type="submit"
           :label="t('ui.action.search')"
+          icon="i-lucide-search"
           color="neutral"
           variant="outline"
           data-xk="table-search-submit"
@@ -926,6 +927,7 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
     </UTable>
     <CommandConfirm
       :confirm="runner.confirming.value?.command.confirm"
+      :icon="runner.confirming.value?.command.icon"
       @confirm="runner.confirm"
       @cancel="runner.cancel"
     />
@@ -946,6 +948,7 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
     <CommandConfirm
       v-if="selectionOn"
       :confirm="confirmingRun?.command.confirm"
+      :icon="confirmingRun?.command.icon"
       @confirm="confirmRun"
       @cancel="confirmingRun = undefined"
     />

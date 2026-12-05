@@ -39,6 +39,7 @@ function target(item: TopbarItem): { to?: string; onClick?: () => void; disabled
     >
       <UButton
         :icon="item.icon"
+        :label="item.icon ? undefined : item.title ?? item.id"
         :aria-label="item.title ?? item.id"
         color="neutral"
         variant="ghost"
@@ -49,6 +50,7 @@ function target(item: TopbarItem): { to?: string; onClick?: () => void; disabled
     <UButton
       v-else
       :icon="item.icon"
+      :label="item.icon ? undefined : item.title ?? item.id"
       :aria-label="item.title ?? item.id"
       color="neutral"
       variant="ghost"

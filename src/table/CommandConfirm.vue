@@ -21,6 +21,8 @@ import type { CommandConfirm } from './commands'
  */
 const props = defineProps<{
   confirm?: CommandConfirm
+  /** The command's icon, on the confirm button. */
+  icon?: string
 }>()
 
 const emit = defineEmits<{
@@ -63,6 +65,7 @@ function onOpen(value: boolean): void {
         <UButton
           :label="shown?.confirmLabel ?? t('ui.action.confirm')"
           :color="shown?.danger ? 'error' : 'primary'"
+          :icon="icon"
           data-xk="command-confirm-ok"
           @click="emit('confirm')"
         />

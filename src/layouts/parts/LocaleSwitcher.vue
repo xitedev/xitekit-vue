@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { TOAST_ICONS } from '../../icons/defaults'
 import USelect from '@nuxt/ui/components/Select.vue'
 import { useToast } from '@nuxt/ui/composables/useToast'
 import { computed, ref } from 'vue'
@@ -23,7 +24,7 @@ async function onChange(code: unknown): Promise<void> {
   } catch (error) {
     // A 429's message (D50) is shown as escaped toast text.
     const description = error instanceof LocaleSwitchError ? error.serverMessage : undefined
-    toast.add({ title: t('ui.state.error'), description, color: 'error' })
+    toast.add({ title: t('ui.state.error'), description, color: 'error', icon: TOAST_ICONS.error })
   } finally {
     pending.value = false
   }

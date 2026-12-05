@@ -149,15 +149,18 @@ Only CSS gradients (`linear-`, `radial-`, `conic-`, `repeating-`) and plain colo
 
 ### Icons
 
-Every icon the renderer and Nuxt UI draw by themselves comes from a bundled Lucide subset (`lucideIcons`, about 90 icons). It is registered with Iconify on install, so these icons render offline, under SSR and without calls to the Iconify API.
+Every icon the renderer and Nuxt UI draw by themselves comes from a bundled Lucide subset (`lucideIcons`, under 100 icons, about 22 KB). It is registered with Iconify on install, so these icons render offline, under SSR and without calls to the Iconify API. This needs the host to have one copy of `@iconify/vue`, the one Nuxt UI uses.
 
 Where the server sends no `icon`, the renderer adds a default:
-- **Submit buttons:** by preset (sign in, register, password reset, two-factor and profile), otherwise save for an existing record and plus for a new one.
-- **Commands:** by a well-known verb in the key (`create`, `edit`, `delete`, `export`, `import`, `view`, `duplicate`, `restore`, `archive`, `refresh`, `send`, `approve`, `reject`, `print`; the last such word wins, so `users.export` and `archive-selected` match).
-- **Toasts:** by type.
-- **Empty table:** an icon over the "empty" or "no results" text.
+- **Submit buttons:** by preset (sign in, register, password reset, two-factor, verification, profile), otherwise save. This covers page, modal and bulk-field forms.
+- **Commands** (toolbar, row and bulk): the first unambiguous verb among the key's words (`create`, `add`, `edit`, `delete`, `export`, `import`, `view`, `duplicate`, `restore`, `archive`, `refresh`, `send`, `approve`, `publish`, `reject`, `print`). Words are split on `_`, `-` and camelCase, so `bulk_delete`, `archive-selected` and `exportCsv` match. The confirm button of a command shows the command's icon.
+- **Toasts and alerts:** by type.
+- **Empty states:** tables (empty or no results) and the notifications inbox.
+- **Other controls:** search, select all, clear selection, mark all read, and the drag handle.
 
-A server `icon` always wins. Icons the server names itself (menu, commands, cells) are loaded by Iconify as usual. To render those offline too, register their set in the host:
+A server `icon` always wins. The spec has no "no icon" value, so a command whose key matches a verb always shows one. Menu items get no default icon. A topbar item without an icon shows its title.
+
+Icons the server names itself (menu, commands, cells) are loaded by Iconify as usual. To render those offline too, register their set in the host:
 
 ```ts
 import { addCollection } from '@iconify/vue'
@@ -165,6 +168,8 @@ import lucide from '@iconify-json/lucide/icons.json' // the whole set; or build 
 
 addCollection(lucide)
 ```
+
+Adding an `i-lucide-*` name to the renderer needs `npm run icons`; a test fails until the set includes it.
 
 ### Auth pages and colour mode
 

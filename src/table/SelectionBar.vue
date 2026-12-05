@@ -49,6 +49,7 @@ const canSelectAll = computed(() => props.total !== undefined && props.total > p
     <UButton
       v-if="canSelectAll"
       :label="t('ui.table.select_all', { total: total ?? 0 })"
+      icon="i-lucide-check-check"
       color="neutral"
       variant="ghost"
       size="sm"
@@ -59,6 +60,7 @@ const canSelectAll = computed(() => props.total !== undefined && props.total > p
     <UButton
       v-if="selection.count > 0"
       :label="t('ui.table.clear_selection')"
+      icon="i-lucide-x"
       color="neutral"
       variant="ghost"
       size="sm"

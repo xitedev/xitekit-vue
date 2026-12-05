@@ -1,3 +1,4 @@
+import { TOAST_ICONS } from '../icons/defaults'
 import { useToast } from '@nuxt/ui/composables/useToast'
 import { useXitekit, useXitekitI18n } from '../context'
 import { throttleMessage, type JsonAnswer } from '../http'
@@ -24,7 +25,7 @@ export function useCallFeedback() {
 
   function fail(title: string, messages: readonly string[] = []): void {
     const description = messages.filter((message) => message !== '').slice(0, 3).join(' ')
-    toast.add({ title, description: description === '' ? undefined : description, color: 'error', icon: 'i-lucide-triangle-alert' })
+    toast.add({ title, description: description === '' ? undefined : description, color: 'error', icon: TOAST_ICONS.error })
   }
 
   function failGeneric(): void {
@@ -65,7 +66,7 @@ export function useCallFeedback() {
   }
 
   function notify(title: string, color: 'success' | 'warning' | 'info', description?: string): void {
-    toast.add({ title, description, color, icon: color === 'success' ? 'i-lucide-circle-check' : 'i-lucide-info' })
+    toast.add({ title, description, color, icon: TOAST_ICONS[color] })
   }
 
   return { fail, failGeneric, failAnswer, notify }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { submitIcon } from '../icons/defaults'
 import UButton from '@nuxt/ui/components/Button.vue'
 import { computed, ref, toRef } from 'vue'
 import { useXitekitI18n } from '../context'
@@ -71,6 +72,7 @@ defineExpose({ dirty, processing: state.processing })
       <UButton
         v-if="canSave"
         type="button"
+        :icon="submitIcon(form)"
         :label="state.wait.value > 0 ? t('ui.form.retry_in', { seconds: state.wait.value }) : submitLabel(form, translator)"
         :loading="state.processing.value"
         :aria-disabled="state.wait.value > 0 || undefined"
