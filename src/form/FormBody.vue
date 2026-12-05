@@ -69,7 +69,8 @@ const fields = computed(() =>
     // plain values only: their translatable fields are shown as unsupported
     // and sent back untouched, as is a translatable value that is not an
     // object, instead of an input whose first keystroke replaces it.
-    const translatable = builtIn && translatableLocales(field).length > 0
+    // D71: a masked translatable field carries its mask string and shows masked as a whole.
+    const translatable = builtIn && !isMasked(field.masked) && translatableLocales(field).length > 0
     const value = props.values[field.name]
     const editable = translatable && supportsTranslatable(field) && (value === undefined || value === null || (typeof value === 'object' && !Array.isArray(value)))
     const reason = registered === undefined

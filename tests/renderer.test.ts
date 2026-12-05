@@ -1044,14 +1044,19 @@ describe('translatable fields', () => {
     ['a number input', { type: 'text', name: 'title', inputType: 'number', translatable: ['uk'] }, { uk: 'x' }],
     ['a boolean', { type: 'boolean', name: 'title', translatable: ['uk'] }, { uk: true }],
     ['an async_select', { type: 'async_select', name: 'title', source: { options: 'titles' }, translatable: ['uk'] }, { uk: 3 }],
-  ])('shows %s as unsupported and sends the value back untouched', async (_name, field, value) => {
+  ])('shows %s as unsupported and sends an object value back untouched, never a non-object (D71)', async (_name, field, value) => {
     const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
     const form = { ...schema, fields: [field], values: { title: value } } as unknown as Form
     const page = await render({ schema: form, xk: guest })
     expect(page.root.querySelector('[data-xk-field="title"] [data-xk="unsupported-field"]')?.getAttribute('data-xk-reason')).toBe('translatable')
     submitForm(page)
     await flush()
-    expect((visit.mock.calls[0]![1]?.data as { values: Record<string, unknown> }).values.title).toEqual(value)
+    const sent = (visit.mock.calls[0]![1]?.data as { values: Record<string, unknown> }).values
+    if (typeof value === 'object') {
+      expect(sent.title).toEqual(value)
+    } else {
+      expect('title' in sent).toBe(false)
+    }
   })
 
   it('edits translatable tags, select and key_value per locale (D71) and keeps the other locales', async () => {
@@ -1076,9 +1081,36 @@ describe('translatable fields', () => {
     submitForm(page)
     await flush()
     const values = (visit.mock.calls[0]![1]?.data as { values: Record<string, unknown> }).values
-    expect(values.keywords).toEqual({ uk: ['a', ' a ', ''], en: [], fr: ['x'] })
+    // A listed locale the value lacks stays absent; a null translatable value is not sent (D71).
+    expect(values.keywords).toEqual({ uk: ['a', ' a ', ''], fr: ['x'] })
     expect(values.tone).toEqual({ uk: 'warm', en: null })
-    expect(values.meta).toEqual({ uk: {}, en: {} })
+    expect('meta' in values).toBe(false)
+  })
+
+  it('edits one locale of a translatable text_list and keeps the others; a masked one shows its mask', async () => {
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
+    const form = {
+      ...schema,
+      fields: [
+        { type: 'text_list', name: 'steps', label: 'Steps', translatable: ['uk', 'en'] },
+        { type: 'text', name: 'code', label: 'Code', translatable: ['uk', 'en'], masked: true },
+      ],
+      values: { steps: { uk: ['Один'], en: ['One'], fr: ['Un'] }, code: '•••' },
+    } as unknown as Form
+    const page = await render({ schema: form, xk: guest, errors: { 'steps.en.0': 'Too short.' } })
+    expect(page.root.querySelector('[data-xk-field="code"] [data-xk="unsupported-field"]')).toBeNull()
+    expect(page.root.querySelector<HTMLInputElement>('[data-xk-field="code"] input')?.value).toBe('•••')
+    expect(page.root.querySelector('[data-xk-translatable="steps"]')?.textContent).toContain('Too short.')
+    expect(page.root.querySelector('[data-xk="form-alert"]')).toBeNull()
+    const input = page.root.querySelector<HTMLInputElement>('[data-xk-translatable="steps"] input[name="steps.uk[0]"], [data-xk-translatable="steps"] input')!
+    input.value = 'Два'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await flush()
+    submitForm(page)
+    await flush()
+    const values = (visit.mock.calls[0]![1]?.data as { values: Record<string, unknown> }).values
+    expect(values.steps).toEqual({ uk: ['Два'], en: ['One'], fr: ['Un'] })
+    expect('code' in values).toBe(false)
   })
 
   it('shows the name.<locale> errors on the field, not in the form alert', async () => {

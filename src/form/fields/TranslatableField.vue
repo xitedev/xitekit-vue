@@ -24,7 +24,7 @@ const props = defineProps<FieldComponentProps & {
 const emit = defineEmits<FieldComponentEmits>()
 
 const locales = computed(() => translatableLocales(props.field))
-const texts = computed<Record<string, unknown>>(() => {
+const localeMap = computed<Record<string, unknown>>(() => {
   const value = props.values[props.field.name]
   return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {}
 })
@@ -37,12 +37,12 @@ const localeFields = computed<Record<string, Field>>(() =>
 const empty = computed(() => emptyLocaleValue(props.field))
 
 function localeValues(locale: string): Record<string, unknown> {
-  const value = texts.value[locale]
+  const value = localeMap.value[locale]
   return { [`${props.field.name}.${locale}`]: value === undefined ? empty.value : value }
 }
 
 function onUpdate(locale: string, value: unknown): void {
-  emit('update', props.field.name, { ...texts.value, [locale]: value === undefined ? empty.value : value })
+  emit('update', props.field.name, { ...localeMap.value, [locale]: value === undefined ? empty.value : value })
 }
 </script>
 
