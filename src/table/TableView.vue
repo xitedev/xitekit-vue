@@ -209,7 +209,8 @@ const SORT_ICONS = { asc: 'i-lucide-arrow-up-narrow-wide', desc: 'i-lucide-arrow
 // ---- commands -------------------------------------------------------------
 const commands = computed(() => (props.noCommands ? { global: [], row: [] } : tableCommands(props.table)))
 const runner = useTableCommands(() => emit('commanded'))
-const busy = computed(() => runner.running.value !== undefined || runner.confirming.value !== undefined)
+/** An action of any table is on its way, or one of this table waits for its confirmation. */
+const busy = computed(() => runner.locked.value || runner.confirming.value !== undefined)
 
 // ---- columns --------------------------------------------------------------
 const STACK_DEPTH = 3

@@ -12,14 +12,15 @@ import { commandId } from './useTableCommands'
  * compact button group, more behind a dropdown. Links navigate (an Inertia
  * visit, or a new tab with `noopener noreferrer` for `target: "_blank"`);
  * actions are emitted for the table's runner, which confirms and sends them.
- * Titles are escaped text. While any action of the table is on its way
- * (`busy`) every command is disabled; the running one shows a spinner.
+ * Titles are escaped text. While an action of any table is on its way, or
+ * a command of this table waits for its confirmation (`busy`), every
+ * command is disabled; the running one shows a spinner.
  */
 const props = defineProps<{
   items: readonly RowCommand[]
   /** `commandId` of the action on its way, if any. */
   running?: string
-  /** An action of this table is running or waiting for its confirmation. */
+  /** An action of any table is running, or a command of this table waits for its confirmation. */
   busy?: boolean
 }>()
 

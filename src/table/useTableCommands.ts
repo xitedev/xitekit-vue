@@ -1,10 +1,11 @@
 import { router } from '@inertiajs/vue3'
 import { useToast } from '@nuxt/ui/composables/useToast'
-import { shallowRef } from 'vue'
+import { computed, shallowRef } from 'vue'
 import { useXitekit, useXitekitI18n } from '../context'
 import { claimToast, toNuxtToast } from '../layouts/toasts'
 import { isSafeKey, safeLocalHref } from '../security/href'
 import { normalizeErrors, type Toast } from '../spec'
+import { useCommandLock } from './commandLock'
 import { readButtonResponse, type RowCommand } from './commands'
 
 type ActionCommand = Extract<RowCommand, { kind: 'action' }>
@@ -53,9 +54,10 @@ export function commandId(item: RowCommand): string {
  * `router.post(target, {rowKey}, {preserveScroll: true})` to the checked
  * `buttons/{key}` target. The canonical answer is a 303 back to the table
  * with a flash toast in `xk.notify`; Inertia follows it and the page props
- * (rows included) reload. One action runs at a time per table: while it is on
- * its way every row command of the table is disabled, so a second click can
- * neither send it twice nor cancel it.
+ * (rows included) reload. One action runs at a time in the whole app
+ * (`commandLock.ts`): while it is on its way every command of every table is
+ * disabled, so a second click, in this table or another widget, can neither
+ * send it twice nor cancel it.
  *
  * Failures never pretend success and keep the table usable: 403, 404, 409,
  * 422 (`props.errors` of a 303 back, or a plain 422 body), 5xx, a network
@@ -72,8 +74,12 @@ export function useTableCommands(onDone?: () => void) {
   const { options } = useXitekit()
   const toast = useToast()
 
-  /** The action on its way, if any. */
-  const running = shallowRef<string>()
+  const owner = Symbol('table-commands')
+  const lock = useCommandLock()
+  /** `commandId` of this table's action on its way, if any. */
+  const running = computed(() => (lock.current.value?.owner === owner ? lock.current.value.id : undefined))
+  /** An action of any table is on its way: every command is disabled. */
+  const locked = computed(() => lock.current.value !== undefined)
   /** The action waiting for its confirmation, if any. */
   const confirming = shallowRef<ActionCommand>()
 
@@ -127,7 +133,7 @@ export function useTableCommands(onDone?: () => void) {
   }
 
   function send(item: ActionCommand): void {
-    if (running.value !== undefined) {
+    if (locked.value) {
       return
     }
     // Checked again right before the request: only a localHref and a spec key go out.
@@ -137,15 +143,17 @@ export function useTableCommands(onDone?: () => void) {
       return
     }
     const id = commandId(item)
-    running.value = id
+    const claim = { owner, id }
+    lock.current.value = claim
     router.post(
       target,
       { rowKey: item.rowKey },
       {
         preserveScroll: true,
         onFinish: () => {
-          if (running.value === id) {
-            running.value = undefined
+          // Also called when the visit is cancelled or interrupted.
+          if (lock.current.value === claim) {
+            lock.current.value = undefined
           }
         },
         onSuccess: () => {
@@ -181,7 +189,7 @@ export function useTableCommands(onDone?: () => void) {
 
   /** A click on a row action: confirm first when the command asks for it. */
   function activate(item: RowCommand): void {
-    if (item.kind !== 'action' || running.value !== undefined || confirming.value !== undefined) {
+    if (item.kind !== 'action' || locked.value || confirming.value !== undefined) {
       return
     }
     if (item.command.confirm !== undefined) {
@@ -205,5 +213,5 @@ export function useTableCommands(onDone?: () => void) {
     confirming.value = undefined
   }
 
-  return { running, confirming, activate, confirm, cancel }
+  return { running, locked, confirming, activate, confirm, cancel }
 }

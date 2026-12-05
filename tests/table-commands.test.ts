@@ -803,3 +803,103 @@ describe('lazy table widget: row commands and global buttons', () => {
     expect(calls).toEqual(['/_xk/dashboard/admin.home/widgets/items'])
   })
 })
+
+// ---------------------------------------------------------------------------
+// One action at a time across every table of the app (review N1)
+
+describe('one action at a time across tables', () => {
+  const dashboard = {
+    $v: 1,
+    kind: 'dashboard',
+    id: 'admin.home',
+    title: 'Home',
+    widgets: [
+      { id: 'a', type: 'table', title: 'A', url: '/_xk/dashboard/admin.home/widgets/a' },
+      { id: 'b', type: 'table', title: 'B', url: '/_xk/dashboard/admin.home/widgets/b' },
+    ],
+  }
+
+  function widget(index: number): HTMLElement {
+    return root().querySelectorAll<HTMLElement>('[data-xk="table-widget"]')[index]!
+  }
+
+  function archiveIn(index: number, row = 0): HTMLButtonElement {
+    return widget(index).querySelectorAll('[data-xk="row-commands"]')[row]!.querySelector<HTMLButtonElement>('[data-xk-command="archive"]')!
+  }
+
+  async function renderDashboard(): Promise<string[]> {
+    // Both widgets use the same endpoint, command keys and row keys: only the owner shows the spinner.
+    const table = itemsTable()
+    delete (table.buttons!.row![2] as { confirm?: unknown }).confirm
+    const calls: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        calls.push(String(input))
+        return new Response(JSON.stringify({ table: { ...table, id: `admin.home.${String(input).slice(-1)}` }, data: itemsData() }), { status: 200 })
+      }),
+    )
+    server = installInertiaServer({ delay: 60 })
+    server.route('POST', ARCHIVE, () => ({ redirect: '/admin' }))
+    server.route('GET', '/admin', () => ({ page: { component: 'Test', url: '/admin', props: { schema: dashboard, xk: app } } }))
+    mounted = await mount(XitekitPage, { schema: dashboard, xk: app, errors: {} }, createXitekit(), '/admin')
+    await flush(15)
+    return calls
+  }
+
+  it('an action in one widget disables the commands of the other; a click there sends nothing and cancels nothing', async () => {
+    const calls = await renderDashboard()
+    expect(widget(0).getAttribute('data-xk-state')).toBe('ready')
+    expect(widget(1).getAttribute('data-xk-state')).toBe('ready')
+    archiveIn(0).click()
+    await flush(1)
+    expect(archiveIn(1).disabled).toBe(true)
+    expect(archiveIn(1, 1).disabled).toBe(true)
+    expect(widget(1).querySelector('[data-xk-command="open"]')?.getAttribute('aria-disabled')).toBe('true')
+    expect(widget(1).querySelector('[data-xk="table-toolbar"] [data-xk-command="create"]')?.getAttribute('aria-disabled')).toBe('true')
+    // Only the widget that runs the action shows the spinner.
+    expect(archiveIn(0).querySelector('.animate-spin')).not.toBeNull()
+    expect(archiveIn(1).querySelector('.animate-spin')).toBeNull()
+    archiveIn(1).click()
+    await flush(1)
+    expect(posts()).toHaveLength(1)
+    expect(server!.sent.filter((request) => request.aborted)).toEqual([])
+    await new Promise((resolve) => setTimeout(resolve, 250))
+    await flush(15)
+    // The first action was not cut off: its widget heard the answer and reloaded.
+    expect(posts()).toHaveLength(1)
+    expect(calls.filter((url) => url.endsWith('/a'))).toHaveLength(2)
+    expect(calls.filter((url) => url.endsWith('/b'))).toHaveLength(1)
+    expect(archiveIn(0).disabled).toBe(false)
+    expect(archiveIn(1).disabled).toBe(false)
+  })
+
+  it('releases the lock when the action visit is interrupted by another visit', async () => {
+    const table = itemsTable()
+    delete (table.buttons!.row![2] as { confirm?: unknown }).confirm
+    await renderItems(table, itemsData(), { delay: 60 })
+    ;(command('archive') as HTMLButtonElement).click()
+    await flush(1)
+    expect((command('archive') as HTMLButtonElement).disabled).toBe(true)
+    const { router } = await import('@inertiajs/vue3')
+    router.visit('/admin/items')
+    await new Promise((resolve) => setTimeout(resolve, 250))
+    await flush(15)
+    expect(server!.sent.filter((request) => request.method.toUpperCase() === 'POST' && request.aborted)).toHaveLength(1)
+    expect((command('archive') as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('two apps do not share a lock', async () => {
+    const { COMMAND_LOCK_KEY } = await import('../src/table/commandLock.ts')
+    const first = createXitekit()
+    const second = createXitekit()
+    const locks: unknown[] = []
+    for (const plugin of [first, second]) {
+      const provided: Record<symbol, unknown> = {}
+      plugin.install({ provide: (key: symbol, value: unknown) => (provided[key] = value) } as never)
+      locks.push(provided[COMMAND_LOCK_KEY as symbol])
+    }
+    expect(locks[0]).toBeDefined()
+    expect(locks[0]).not.toBe(locks[1])
+  })
+})
