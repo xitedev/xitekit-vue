@@ -9,7 +9,9 @@ import { computed, provide } from 'vue'
 import { LAYOUT_HEADING_KEY, usePageContext, useXitekitI18n } from '../context'
 import type { PageChrome } from '../spec'
 import { layoutFlags, navigationItems } from './chrome'
+import { createPaletteRegistry, PALETTE_KEY } from './palette'
 import Brand from './parts/Brand.vue'
+import CommandPalette from './parts/CommandPalette.vue'
 import Controls from './parts/Controls.vue'
 import PageNav from './parts/PageNav.vue'
 import UserMenu from './parts/UserMenu.vue'
@@ -26,6 +28,8 @@ const flags = computed(() => layoutFlags(layout.value, shared.value?.locales?.le
 const navigation = computed(() => navigationItems(shared.value?.menu))
 // The navbar title is the page's <h1>; page content headings start at <h2>.
 provide(LAYOUT_HEADING_KEY, true)
+// Pages in this layout offer their commands to the command palette.
+provide(PALETTE_KEY, createPaletteRegistry())
 </script>
 
 <template>
@@ -79,6 +83,7 @@ provide(LAYOUT_HEADING_KEY, true)
             <UDashboardSidebarCollapse />
           </template>
           <template #right>
+            <CommandPalette :navigation="navigation" />
             <Controls />
           </template>
         </UDashboardNavbar>

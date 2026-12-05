@@ -15,9 +15,14 @@ export const MOTION = {
   enter: 'transition duration-500 ease-out starting:translate-y-3 starting:opacity-0 motion-reduce:transition-none',
 } as const
 
+/** `false` under `createXitekit({ motion: false })`. */
+export function useMotionEnabled(): boolean {
+  return inject(XITEKIT_KEY, undefined)?.options.motion !== false
+}
+
 /** `motion(classes)`: the classes, or `undefined` under `createXitekit({ motion: false })`. */
 export function useMotion(): (classes: string) => string | undefined {
-  const on = inject(XITEKIT_KEY, undefined)?.options.motion !== false
+  const on = useMotionEnabled()
   return (classes) => (on ? classes : undefined)
 }
 
