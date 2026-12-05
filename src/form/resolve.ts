@@ -28,9 +28,12 @@ export function hasDependents(fields: readonly Field[], name: string): boolean {
   return fields.some((field) => dependencies(field).includes(name))
 }
 
-/** A dependency without a value: absent, `null`, `""` or `[]`. */
+/** A dependency without a value: absent, `null`, `""` or `[]`, or (D71) an object whose every value is unset. */
 export function isUnset(value: unknown): boolean {
-  return value === undefined || value === null || value === '' || (Array.isArray(value) && value.length === 0)
+  if (value === undefined || value === null || value === '' || (Array.isArray(value) && value.length === 0)) {
+    return true
+  }
+  return typeof value === 'object' && !Array.isArray(value) && Object.values(value as Record<string, unknown>).every(isUnset)
 }
 
 /** `disableUntilDependenciesSet: true` and some `dependsOn` field has no value yet. */

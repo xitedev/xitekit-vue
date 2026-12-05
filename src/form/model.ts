@@ -89,14 +89,18 @@ export function translatableLocales(field: Field): string[] {
   return Array.isArray(locales) ? locales.filter((locale): locale is string => typeof locale === 'string') : []
 }
 
+/** Types whose value D71 defines per locale, besides plain text inputs. */
+const TRANSLATABLE_TYPES = new Set(['textarea', 'rich_text', 'markdown', 'tags', 'text_list', 'select', 'radio', 'checkbox', 'key_value'])
+
 /**
  * A field the built-in components can edit per locale when it is
- * `translatable` (a `{locale: text}` value): a plain text input (not a
- * password, number or hidden input, no confirmation), a textarea, or a
- * `rich_text` or `markdown` editor.
+ * `translatable` (D71: `{locale: value}`, each locale a value of the type):
+ * a plain text input (not a password, number or hidden input, no
+ * confirmation), or one of the D71 types. Others (boolean, dates, money,
+ * phone, async_select, files, component) have no per-locale meaning.
  */
 export function supportsTranslatable(field: Field): boolean {
-  if (field.type === 'textarea' || field.type === 'rich_text' || field.type === 'markdown') {
+  if (TRANSLATABLE_TYPES.has(field.type)) {
     return true
   }
   return (
@@ -105,6 +109,25 @@ export function supportsTranslatable(field: Field): boolean {
     !hasConfirmation(field) &&
     !['number', 'hidden', 'password'].includes(String(field.inputType ?? 'text'))
   )
+}
+
+/** The empty value of a type in one locale, for a locale the value does not hold yet. */
+export function emptyLocaleValue(field: Field): unknown {
+  switch (field.type) {
+    case 'tags':
+    case 'text_list':
+      return []
+    case 'key_value':
+      return {}
+    case 'checkbox':
+      return Array.isArray((field as { options?: unknown }).options) && ((field as { options?: unknown[] }).options?.length ?? 0) > 0 ? [] : false
+    case 'select':
+      return (field as { multiple?: unknown }).multiple === true ? [] : null
+    case 'radio':
+      return null
+    default:
+      return ''
+  }
 }
 
 /**
@@ -134,8 +157,19 @@ export function shownErrorKey(
   if (key === field.name) {
     return rendering !== 'builtin' || !isHiddenInput(field)
   }
-  if (rendering === 'unsupported' || (rendering === 'builtin' && translatableLocales(field).length > 0)) {
-    return translatableLocales(field).some((locale) => key === `${field.name}.${locale}`)
+  if (rendering === 'unsupported' || (rendering === 'builtin' && translatableLocales(field).length > 0 && !isMasked(field.masked))) {
+    // D71: `<name>.<locale>`; an item of a list type (`<name>.<locale>.<index>`)
+    // and a key of a key_value (`<name>.<locale>.<key>`) show on that locale's control.
+    return translatableLocales(field).some((locale) => {
+      const prefix = `${field.name}.${locale}`
+      if (key === prefix) {
+        return true
+      }
+      if (rendering !== 'builtin' || !key.startsWith(`${prefix}.`)) {
+        return false
+      }
+      return field.type === 'key_value' || (isStringListField(field) && ITEM_KEY.test(key.slice(prefix.length + 1)))
+    })
   }
   if (rendering === 'builtin' && isHiddenInput(field)) {
     return false
@@ -189,6 +223,34 @@ export function isSubmitted(field: Field): boolean {
 }
 
 /**
+ * Applies a per-value normalisation to a field value or, for a translatable
+ * field (D71), to each listed locale the value holds. Unlisted locales are
+ * kept, a listed locale the value lacks stays absent (the server leaves it
+ * unchanged), and a translatable value that is not an object is returned as
+ * it is (the save omits it).
+ */
+function normalized(field: Field, value: unknown, one: (value: unknown) => unknown): unknown {
+  const locales = translatableLocales(field)
+  if (locales.length === 0) {
+    return one(value)
+  }
+  if (!isPlainObject(value)) {
+    return value
+  }
+  const out: Record<string, unknown> = { ...value }
+  for (const locale of locales) {
+    if (locale in out) {
+      out[locale] = one(out[locale])
+    }
+  }
+  return out
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/**
  * Initial client values: a deep copy of `values`, plus empty confirmation
  * values. Values are JSON by contract; copying through JSON also works on
  * reactive page props, which `structuredClone` rejects.
@@ -202,14 +264,14 @@ export function initialValues(form: Form): Record<string, unknown> {
   for (const field of form.fields) {
     // D60: a missing or `null` list reads as `[]`.
     if (isStringListField(field) && !isMasked(field.masked)) {
-      values[field.name] = stringList(values[field.name])
+      values[field.name] = normalized(field, values[field.name], stringList)
     }
     // An object of strings; a missing or `null` value reads as `{}` (as D60 does for lists).
     if (field.type === 'key_value' && !isMasked(field.masked)) {
-      values[field.name] = keyValueValue(values[field.name])
+      values[field.name] = normalized(field, values[field.name], keyValueValue)
     }
     // D69: `{id}` / `{token}` items; without a value, the ids of `existing`.
-    if (isFileField(field) && !isMasked(field.masked)) {
+    if (isFileField(field) && !isMasked(field.masked) && translatableLocales(field).length === 0) {
       values[field.name] = initialFileValue(field, values)
     }
     if (hasConfirmation(field) && !(confirmationName(field.name) in values)) {
@@ -258,15 +320,19 @@ export function saveRequest(
     if (!isSubmitted(field)) {
       continue
     }
-    if (field.type === 'select' && field.multiple === true && !Array.isArray(values[field.name])) {
-      // D45: a `multiple` select is always a list; nothing chosen is `[]`, never `null`.
-      out[field.name] = []
+    // D71 item 5: a translatable value is only ever sent as an object.
+    if (translatableLocales(field).length > 0 && !isPlainObject(values[field.name])) {
+      continue
+    }
+    if (field.type === 'select' && field.multiple === true) {
+      // D45: a `multiple` select is always a list; nothing chosen is `[]`, never `null` (D71: per locale).
+      out[field.name] = normalized(field, values[field.name], (value) => (Array.isArray(value) ? value : []))
     } else if (isStringListField(field)) {
-      // D60: always an array of strings, `[]` when empty.
-      out[field.name] = stringList(values[field.name])
+      // D60: always an array of strings, `[]` when empty (D71: per locale).
+      out[field.name] = normalized(field, values[field.name], stringList)
     } else if (field.type === 'key_value') {
-      out[field.name] = keyValueValue(values[field.name])
-    } else if (isFileField(field)) {
+      out[field.name] = normalized(field, values[field.name], keyValueValue)
+    } else if (isFileField(field) && translatableLocales(field).length === 0) {
       // D69: well-formed items only, a list or `null` / one item.
       out[field.name] = fileValue(field, fileItems(values[field.name]))
     } else if (field.name in values) {

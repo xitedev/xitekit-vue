@@ -398,3 +398,14 @@ describe('error keys a field shows', () => {
     expect(unshownErrorMessages(rendered, { password: ['Too short.'] })).toEqual([])
   })
 })
+
+describe('dependency values (D71)', () => {
+  it('reads a translatable object whose every locale is empty as unset', async () => {
+    const { isUnset } = await import('../src/form/resolve.ts')
+    expect(isUnset({ uk: [], en: '' })).toBe(true)
+    expect(isUnset({ uk: null, en: {} })).toBe(true)
+    expect(isUnset({ uk: ['a'], en: [] })).toBe(false)
+    expect(isUnset({ amount: '1', currency: 'UAH' })).toBe(false)
+    expect(isUnset(0)).toBe(false)
+  })
+})
