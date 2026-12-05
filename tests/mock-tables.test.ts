@@ -7,6 +7,7 @@ import {
   buildPageObject,
   findTable,
   handleTableButton,
+  handleFormOptions,
   handleTableOptions,
   handleTableVisit,
   handleWidget,
@@ -185,6 +186,13 @@ describe('mock table pages', () => {
     expect(answerOptions(BRANDS, '/x?cursor=../../x').status).toBe(422)
     expect(handleTableOptions('GET', '/_xk/table/admin.items/options/nope')).toBeUndefined()
     expect(handleTableOptions('POST', '/_xk/table/admin.items/options/brand_id')).toBeUndefined()
+  })
+
+  it('answers the options of the async select fields of the form pages', () => {
+    const answer = handleFormOptions('GET', '/_xk/form/admin.items.create-form/options/brand_id?search=bolt&limit=20')!
+    expect(JSON.parse(answer.body!)).toEqual({ items: [{ value: 3, label: 'Bolt' }], hasMore: false, cursor: null })
+    expect(handleFormOptions('GET', '/_xk/form/admin.items.create-form/options/other')).toBeUndefined()
+    expect(handleFormOptions('POST', '/_xk/form/admin.items.create-form/options/brand_id')).toBeUndefined()
   })
 
   it('answers a lazy widget only the parameters its features enable (D14)', () => {
