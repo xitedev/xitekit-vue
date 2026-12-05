@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from 'vitest'
-import { XitekitPage, createXitekit, type Form, type Layout, type SharedProps } from '../src/index.ts'
-import { rowIds } from '../src/motion.ts'
+import { defineComponent, h, shallowRef } from 'vue'
+import { XitekitPage, XitekitTableView, createXitekit, type Form, type Layout, type SharedProps, type Table, type TableData } from '../src/index.ts'
+import { queryFromMeta, tableControls } from '../src/table/query.ts'
 import { fixture } from './helpers/fixtures.ts'
-import { mount, type Mounted } from './helpers/mount.ts'
+import { flush, mount, type Mounted } from './helpers/mount.ts'
 
 const login = fixture<Form>('auth/valid/login.json')
 const xk: SharedProps = { ...fixture<SharedProps>('shared-props/valid/auth-page.json'), layout: fixture<Layout>('layout/valid/auth.json') }
@@ -28,9 +29,21 @@ describe('motion', () => {
     expect(mounted.root.innerHTML).not.toContain('motion-safe:animate')
   })
 
-  it('keys rows by record key, and by index when keys are missing or repeat', () => {
-    expect(rowIds([{ key: 1 }, { key: 'a' }])?.({ key: 1 }, 0)).toBe('k:1')
-    expect(rowIds([{ key: 1 }, { key: 1 }])).toBeUndefined()
-    expect(rowIds([{ key: 1 }, {}])).toBeUndefined()
+  it('rises in only rows new to the page on a reload, not on first render or a full page change', async () => {
+    const table = fixture<Table>('table/valid/full.json')
+    const first = fixture<TableData>('table-data/valid/full.json')
+    const controls = tableControls(table)
+    const data = shallowRef<TableData>(first)
+    const Host = defineComponent({ setup: () => () => h(XitekitTableView, { table, data: data.value, controls, query: queryFromMeta(data.value.meta, controls) }) })
+    mounted = await mount(Host)
+    const rising = () => mounted!.root.querySelectorAll('tbody tr[class*="motion-safe:animate"]').length
+    expect(rising()).toBe(0)
+    const [kept] = first.rows
+    data.value = { ...first, rows: [{ ...kept!, key: 'brand-new' }, ...first.rows] }
+    await flush()
+    expect(rising()).toBe(1)
+    data.value = { ...first, rows: first.rows.map((row, index) => ({ ...row, key: `other-${index}` })) }
+    await flush()
+    expect(rising()).toBe(0)
   })
 })

@@ -150,13 +150,13 @@ Only CSS gradients (`linear-`, `radial-`, `conic-`, `repeating-`) and plain colo
 ### Motion
 
 Short CSS enter animations, with no animation library:
-- New table rows rise in. Rows are keyed by record key, so only rows new to the page animate.
-- The rows dim while a table reloads.
+- Rows that a reload adds to the page rise in (by record key). Nothing animates on first render, on a page, sort or filter change that keeps no row, or when rows only move.
+- The rows dim while a table reload takes longer than a moment.
 - A changed stat value rises in.
 - Field errors and form alerts rise in.
 - The auth form rises in, and the theme switch knob springs.
 
-They use Nuxt UI's own keyframes and Tailwind's `motion-safe:` / `motion-reduce:` variants, so `prefers-reduced-motion` turns them off. `createXitekit({ motion: false })` turns them off for everyone. Modals, slideovers, toasts and menus keep Nuxt UI's own transitions.
+They use Nuxt UI's own keyframes and Tailwind's `motion-safe:` / `motion-reduce:` variants, so `prefers-reduced-motion` turns them off. `createXitekit({ motion: false })` turns these off for everyone. Modals, slideovers, toasts and menus keep Nuxt UI's own transitions, which this option does not change.
 
 ### Icons
 

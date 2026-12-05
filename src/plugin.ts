@@ -55,7 +55,8 @@ export interface XitekitOptions {
   /**
    * Short CSS enter animations: new table rows, changed stat values, form
    * errors, the auth form and the theme switch knob. On by default; always
-   * off under `prefers-reduced-motion`. `false` turns them off.
+   * off under `prefers-reduced-motion`. `false` turns them off; Nuxt UI's own
+   * transitions (modals, slideovers, toasts, menus) are not affected.
    */
   motion?: boolean
 }

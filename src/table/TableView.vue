@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { MOTION, rowIds, useMotion } from '../motion'
+import { MOTION, useMotion } from '../motion'
 import type { TableColumn } from '@nuxt/ui'
 import UAlert from '@nuxt/ui/components/Alert.vue'
 import UButton from '@nuxt/ui/components/Button.vue'
@@ -27,7 +27,7 @@ import type { ModalRequest } from '../form/modal'
 import { globalCommands, rowCommands, tableCommands } from './commands'
 import { readIgnored } from './ignored'
 import { isNarrowed, type FilterInput, type TableControls, type TableQuery } from './query'
-import { bulkCommands, isRevealable, isSelectableRow, revealedText, type BulkCommand } from './protocol'
+import { bulkCommands, isRevealable, isSelectableRow, keyId, revealedText, type BulkCommand } from './protocol'
 import RowCommands from './RowCommands.vue'
 import SelectionBar from './SelectionBar.vue'
 import TableFilters from './TableFilters.vue'
@@ -388,7 +388,23 @@ const reorderActive = computed(
 const reorder = useReorder({ endpoint: () => props.table.endpoint, data: () => props.data, onEnd: () => emit('refresh') })
 const rows = computed(() => reorder.rows.value ?? props.data.rows)
 const motion = useMotion()
-const rowId = computed(() => rowIds(rows.value))
+// Rows whose record was not on the page before this reload. Only they rise
+// in: not on first render, not on a page, sort or filter change that keeps
+// no row (everything is new then), and not rows that merely moved.
+const freshRows = shallowRef<ReadonlySet<string>>(new Set())
+watch(
+  () => props.data.rows,
+  (next, previous) => {
+    const ids = (rows: readonly Row[]) => rows.flatMap((row) => (isSafeKey(row.key) ? [keyId(row.key)] : []))
+    const before = new Set(ids(previous ?? []))
+    const after = ids(next)
+    freshRows.value = after.some((id) => before.has(id)) ? new Set(after.filter((id) => !before.has(id))) : new Set()
+  },
+)
+const riseClass = motion(MOTION.rise)
+function rowMotion(row: Row): string {
+  return riseClass !== undefined && isSafeKey(row.key) && freshRows.value.has(keyId(row.key)) ? riseClass : ''
+}
 let dragFrom: number | undefined
 
 function rowIndexAt(target: EventTarget | null): number | undefined {
@@ -664,7 +680,9 @@ const columns = computed<TableColumn<Row>[]>(() =>
 )
 
 // A row's server `class` (`cssClass`) goes on its `<tr>`.
-const tableMeta = { class: { tr: (row: { original: Row }) => cssClass((row.original as { class?: unknown }).class) ?? '' } }
+const tableMeta = {
+  class: { tr: (row: { original: Row }) => [cssClass((row.original as { class?: unknown }).class) ?? '', rowMotion(row.original)].filter(Boolean).join(' ') },
+}
 
 // ---- pagination -----------------------------------------------------------
 function positive(value: unknown): number | undefined {
@@ -909,8 +927,7 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
       :columns="columns"
       :empty="empty"
       :loading="loading"
-      :get-row-id="rowId"
-      :ui="{ tr: motion(MOTION.rise), tbody: [motion(MOTION.dim), loading ? 'opacity-60' : ''].filter(Boolean).join(' ') }"
+      :ui="{ tbody: [motion(MOTION.dim), loading ? 'opacity-60 delay-150' : ''].filter(Boolean).join(' ') }"
       :meta="tableMeta"
       :data-xk-table="table.id"
       @dragover="onDragOver"
