@@ -394,7 +394,7 @@ describe('bulk commands (POST {endpoint}/actions/{key})', () => {
     await selectOne(calls)
     const button = root().querySelector<HTMLButtonElement>('[data-xk-bulk="label"]')!
     expect(button.className).toContain('tracking-wide')
-    expect(button.getAttribute('title')).toBe('Adds a label. x')
+    expect(button.getAttribute('title')).toBe('Adds a label. x<img src=x>')
     button.click()
     await settle()
     const description = document.querySelector('[data-xk="bulk-description"]')!

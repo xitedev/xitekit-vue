@@ -1,5 +1,5 @@
 import { inlinePlainText } from '../security/inline'
-import { badgeColor, isIconToken, type BadgeColor } from '../dashboard/cells'
+import { badgeColor, cssClass, isIconToken, type BadgeColor } from '../dashboard/cells'
 import { computedTarget, isSafeKey, safeLocalHref } from '../security/href'
 import { readFormRef, type FormRef } from '../form/modal'
 import type { Row, Table } from '../spec'
@@ -254,8 +254,9 @@ export function readCommand(value: unknown, scope: 'global' | 'row'): TableComma
   if (typeof value.description === 'string' && value.description !== '') {
     command.description = inlinePlainText(value.description) || undefined
   }
-  if (typeof value.class === 'string' && value.class.trim() !== '') {
-    command.className = value.class.trim()
+  const className = cssClass(value.class)
+  if (className !== undefined) {
+    command.className = className
   }
   return command
 }

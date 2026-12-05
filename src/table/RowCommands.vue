@@ -51,6 +51,8 @@ const menu = computed<DropdownMenuItem[]>(() =>
           label: item.command.title,
           icon: item.command.icon,
           to: item.href,
+          description: item.command.description,
+          class: item.command.className,
           target: item.command.newTab ? '_blank' : undefined,
           disabled: props.busy === true,
         }
@@ -58,6 +60,8 @@ const menu = computed<DropdownMenuItem[]>(() =>
           label: item.command.title,
           icon: item.command.icon,
           color: buttonColor(item),
+          description: item.command.description,
+          class: item.command.className,
           disabled: props.busy === true,
           onSelect: () => emit('activate', item),
         },

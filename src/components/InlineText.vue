@@ -4,7 +4,8 @@ import { inlineNodes, type InlineNode } from '../security/inline'
 
 /**
  * Inline text (§8.2): `<b>`, `<i>` and `<a href>` (display links only,
- * `safeHref`) rendered as elements, everything else as escaped text.
+ * `safeHref`, opened in a new tab so unsaved input beside the text
+ * survives) rendered as elements, everything else as escaped text.
  */
 const props = defineProps<{
   text?: string | null
@@ -18,7 +19,7 @@ function render(nodes: InlineNode[]): (VNode | string)[] {
     if (node.tag === 'a') {
       return node.href === undefined
         ? h('span', render(node.children))
-        : h('a', { href: node.href, rel: 'noopener noreferrer', class: 'text-primary underline' }, render(node.children))
+        : h('a', { href: node.href, target: '_blank', rel: 'noopener noreferrer', class: 'text-primary underline' }, render(node.children))
     }
     return h(node.tag, render(node.children))
   })

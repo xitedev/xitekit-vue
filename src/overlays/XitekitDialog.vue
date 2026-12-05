@@ -2,6 +2,7 @@
 import UDrawer from '@nuxt/ui/components/Drawer.vue'
 import UModal from '@nuxt/ui/components/Modal.vue'
 import { computed } from 'vue'
+import InlineText from '../components/InlineText.vue'
 import type { ModalOptions } from '../spec'
 import { dialogComponent, dialogContentGuards, dialogWidthClass, drawerDirection } from './dialog'
 
@@ -16,6 +17,8 @@ const props = defineProps<{
   options?: ModalOptions
   title?: string
   description?: string
+  /** Read `description` as inline text (§8.2); otherwise it is plain text. */
+  inlineDescription?: boolean
 }>()
 
 const open = defineModel<boolean>('open', { default: false })
@@ -37,6 +40,12 @@ const widthClass = computed(() => dialogWidthClass(props.options))
     :ui="{ content: widthClass }"
   >
     <slot name="trigger" />
+    <template
+      v-if="description && inlineDescription"
+      #description
+    >
+      <InlineText :text="description" />
+    </template>
     <template
       v-if="$slots.default"
       #body
@@ -60,6 +69,12 @@ const widthClass = computed(() => dialogWidthClass(props.options))
     :ui="{ content: widthClass }"
   >
     <slot name="trigger" />
+    <template
+      v-if="description && inlineDescription"
+      #description
+    >
+      <InlineText :text="description" />
+    </template>
     <template
       v-if="$slots.default"
       #body

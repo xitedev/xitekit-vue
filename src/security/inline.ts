@@ -2,50 +2,73 @@ import { safeHref } from './href'
 
 /**
  * `common.schema.json#/$defs/inlineText` (§8.2): plain text or the
- * restricted inline set `<b>`, `<i>` and `<a href>`. The string is parsed
- * by the browser's inert `DOMParser` (no script runs, nothing is fetched)
- * and read back as this small tree; any other element contributes only its
- * text, attributes other than a safe `href` are dropped. Without
- * `DOMParser` the whole string is text.
+ * restricted inline set `<b>`, `<i>` and `<a href>`. Only those tags are
+ * read as markup; every other `<` is literal text, so plain text such as
+ * `a < b` or `<name>@host` shows as sent. Character references are decoded
+ * in text and in `href`. Read the same way with or without a DOM (SSR).
  */
 export type InlineNode = { text: string } | { tag: 'b' | 'i'; children: InlineNode[] } | { tag: 'a'; href?: string; children: InlineNode[] }
 
-const MARKUP = /[<&]/
+type Open = { tag: 'b' | 'i' | 'a'; href?: string; children: InlineNode[] }
 
-function read(node: Node, depth: number): InlineNode[] {
-  if (node.nodeType === 3) {
-    const text = node.textContent ?? ''
-    return text === '' ? [] : [{ text }]
+const TAG = /<(\/?)(b|i|a)(?=[\s/>])([^<>]*)>/gi
+const HREF = /(?:^|\s)href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/i
+const ENTITY = /&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|(amp|lt|gt|quot|apos|nbsp));/gi
+const NAMED: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' }
+const MAX_DEPTH = 8
+
+function decode(text: string): string {
+  return text.replace(ENTITY, (whole, dec?: string, hex?: string, name?: string) => {
+    if (name !== undefined) {
+      return NAMED[name.toLowerCase()]
+    }
+    const code = dec !== undefined ? Number(dec) : parseInt(hex!, 16)
+    return code > 0 && code <= 0x10ffff && (code < 0xd800 || code > 0xdfff) ? String.fromCodePoint(code) : whole
+  })
+}
+
+function hrefOf(attributes: string): string | undefined {
+  const match = HREF.exec(attributes)
+  if (match === null) {
+    return undefined
   }
-  if (node.nodeType !== 1) {
-    return []
-  }
-  const children = depth > 8 ? [{ text: node.textContent ?? '' }] : [...node.childNodes].flatMap((child) => read(child, depth + 1))
-  const tag = (node as Element).tagName.toLowerCase()
-  if (tag === 'b' || tag === 'strong') {
-    return [{ tag: 'b', children }]
-  }
-  if (tag === 'i' || tag === 'em') {
-    return [{ tag: 'i', children }]
-  }
-  if (tag === 'a') {
-    return [{ tag: 'a', href: safeHref((node as Element).getAttribute('href')), children }]
-  }
-  if (tag === 'br') {
-    return [{ text: '\n' }]
-  }
-  return tag === 'script' || tag === 'style' || tag === 'template' ? [] : children
+  // Browsers strip tab and newline from URLs, so `jav&#x09;ascript:` must not slip past the check.
+  return safeHref(decode(match[1] ?? match[2] ?? match[3]).replace(/[\t\n\r]/g, ''))
 }
 
 export function inlineNodes(value: unknown): InlineNode[] {
   if (typeof value !== 'string' || value === '') {
     return []
   }
-  if (!MARKUP.test(value) || typeof DOMParser === 'undefined') {
-    return [{ text: value }]
+  const root: InlineNode[] = []
+  const stack: Open[] = []
+  const target = (): InlineNode[] => (stack.length === 0 ? root : stack[stack.length - 1].children)
+  const text = (raw: string) => {
+    if (raw !== '') {
+      target().push({ text: decode(raw) })
+    }
   }
-  const body = new DOMParser().parseFromString(`<!doctype html><body>${value}`, 'text/html').body
-  return [...body.childNodes].flatMap((child) => read(child, 0))
+  let at = 0
+  for (const match of value.matchAll(TAG)) {
+    text(value.slice(at, match.index))
+    at = match.index + match[0].length
+    const tag = match[2].toLowerCase() as Open['tag']
+    if (match[1] === '/') {
+      const index = stack.map((open) => open.tag).lastIndexOf(tag)
+      if (index !== -1) {
+        stack.length = index
+      }
+      continue
+    }
+    if (stack.length >= MAX_DEPTH || (tag === 'a' && stack.some((open) => open.tag === 'a'))) {
+      continue
+    }
+    const open: Open = tag === 'a' ? { tag, href: hrefOf(match[3]), children: [] } : { tag, children: [] }
+    target().push(open as InlineNode)
+    stack.push(open)
+  }
+  text(value.slice(at))
+  return root
 }
 
 /** The text of inline content, markup dropped (for `title` attributes and labels). */
