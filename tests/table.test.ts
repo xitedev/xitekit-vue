@@ -13,6 +13,7 @@ import {
 import { loadFilterOptions, readOptionsResponse } from '../src/table/options.ts'
 import {
   ALL_FEATURES,
+  blankPairs,
   NO_FEATURES,
   emptyQuery,
   encodePairs,
@@ -213,12 +214,59 @@ describe('table controls (what the client may send)', () => {
   })
 })
 
+describe('filter defaults and blank values (D36, D37)', () => {
+  function withDefaults(): Table {
+    const table = richTable()
+    const filters = table.filters as unknown as Record<string, unknown>[]
+    filters.find((filter) => filter.name === 'status')!.default = 'draft'
+    filters.find((filter) => filter.name === 'tag')!.default = [1]
+    filters.find((filter) => filter.name === 'createdAt')!.default = { from: '2026-01-01' }
+    filters.find((filter) => filter.name === 'active')!.default = true
+    return table
+  }
+
+  it('marks the filters that declare a default', () => {
+    const controls = tableControls(withDefaults())
+    expect(controls.filters.filter((filter) => filter.hasDefault).map((filter) => filter.name)).toEqual(['status', 'tag', 'active', 'createdAt'])
+    expect(tableControls(fixture<Table>('table/valid/full.json')).filters.every((filter) => !filter.hasDefault)).toBe(true)
+  })
+
+  it('a filter with a default that meta.filters does not report is cleared', () => {
+    const controls = tableControls(withDefaults())
+    const state = queryFromMeta(meta({ filters: { status: 'published', active: false } }), controls)
+    expect(state.filters).toEqual({ status: 'published', active: '0' })
+    expect(state.cleared).toEqual(['tag', 'createdAt'])
+    expect(queryFromMeta(meta({ filters: { status: 'draft', tag: [1], createdAt: { from: '2026-01-01' }, active: true } }), controls).cleared).toEqual([])
+  })
+
+  it('sends the blank form of each shape for a cleared filter with a default, and nothing for one without', () => {
+    const controls = tableControls(withDefaults())
+    expect(blankPairs({ name: 'x', shape: 'scalar' })).toEqual([['filter[x]', '']])
+    expect(blankPairs({ name: 'x', shape: 'list' })).toEqual([['filter[x][]', '']])
+    expect(blankPairs({ name: 'x', shape: 'range' })).toEqual([
+      ['filter[x][from]', ''],
+      ['filter[x][to]', ''],
+    ])
+    const pairs = queryPairs(query({ cleared: ['status', 'tag', 'createdAt', 'active', 'code', 'nope'] }), controls)
+    expect(encodePairs(pairs)).toBe('filter[status]=&filter[tag][]=&filter[active]=&filter[createdAt][from]=&filter[createdAt][to]=')
+    // A value wins over the blank form.
+    expect(encodePairs(queryPairs(query({ filters: { status: 'published' }, cleared: ['status'] }), controls))).toBe('filter[status]=published')
+    // Without a default, a cleared filter sends nothing.
+    expect(queryPairs(query({ cleared: ['status'] }), tableControls(richTable()))).toEqual([])
+  })
+
+  it('never sends a blank form a widget does not enable', () => {
+    const controls = tableControls(withDefaults(), { ...ALL_FEATURES, filters: false })
+    expect(queryPairs(query({ cleared: ['status'] }), controls)).toEqual([])
+  })
+})
+
 describe('table state from meta', () => {
   it('reads the effective state of the full data fixture; undeclared filters are dropped', () => {
     const controls = tableControls(fullTable)
     const state = queryFromMeta(fixture<TableData>('table-data/valid/full.json').meta, controls)
     // `createdAt` and `tag` are not filters of this table: never sent back.
-    expect(state).toEqual({ page: 1, sort: '', search: 'al', fields: {}, strict: false, filters: { brand_id: '3' } })
+    expect(state).toEqual({ page: 1, sort: '', search: 'al', fields: {}, strict: false, filters: { brand_id: '3' }, cleared: [] })
   })
 
   it('keeps an explicit sort, page size and page; drops what the controls do not offer', () => {
@@ -241,7 +289,15 @@ describe('table state from meta', () => {
       fields: { name: 'a' },
       strict: true,
       filters: { status: 'draft', tag: ['1', '2'], createdAt: { from: '2026-01-01', to: '' }, active: '1' },
+      cleared: [],
     })
+  })
+
+  it('reads the typed state (D38) and "1"/"0" (D53)', () => {
+    const controls = tableControls(richTable())
+    expect(queryFromMeta(meta({ filters: { active: true } }), controls).filters).toEqual({ active: '1' })
+    expect(queryFromMeta(meta({ filters: { active: false } }), controls).filters).toEqual({ active: '0' })
+    expect(queryFromMeta(meta({ filters: { active: '0' } }), controls).filters).toEqual({ active: '0' })
   })
 
   it('is the empty state for a missing or broken meta', () => {
@@ -908,6 +964,20 @@ describe('table page requests (Inertia partial visits of the page URL)', () => {
     root().querySelector<HTMLButtonElement>('[data-xk="table-filters-clear"]')!.click()
     await flush(15)
     expect(requestUrls()[1]).toBe('/items')
+  })
+
+  it('D36: clearing a filter with a default sends its blank form, and keeps sending it while meta.filters lacks it', async () => {
+    const table = richTable()
+    ;(table.filters![0] as { default?: unknown }).default = 'draft'
+    await renderTable(table, data(['A'], { filters: { status: 'draft' } }), (_request, params) => ({
+      data: data(['B'], { sort: params.get('sort') ?? '-id', filters: params.get('filter[status]') === '' ? {} : { status: 'draft' } }),
+    }))
+    root().querySelector<HTMLButtonElement>('[data-xk="table-filters-clear"]')!.click()
+    await flush(15)
+    expect(requestUrls()).toEqual(['/items?filter[status]='])
+    root().querySelector<HTMLButtonElement>('[data-xk-sort="name"]')!.click()
+    await flush(15)
+    expect(requestUrls()[1]).toBe('/items?sort=name&filter[status]=')
   })
 
   it('never sends back filters or search keys the server echoes but the schema does not offer', async () => {

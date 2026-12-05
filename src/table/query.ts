@@ -71,6 +71,12 @@ export interface FilterControl {
   source?: string
   /** Filters cleared when this one changes (declared filters only). */
   resetOnChange: string[]
+  /**
+   * The filter declares a `default`, which the server applies when the
+   * request has no `filter[x]` parameter (D36): clearing it sends the blank
+   * form (`blankPairs`).
+   */
+  hasDefault: boolean
 }
 
 /** One `search[key]=` input of the SearchSpec allowlist. */
@@ -209,6 +215,7 @@ function filterControl(filter: unknown, table: Table, masked: Set<string>, yesNo
     label: typeof filter.title === 'string' && filter.title !== '' ? filter.title : columnTitle(table, filter.name) ?? filter.name,
     choices,
     resetOnChange: Array.isArray(filter.resetOnChange) ? filter.resetOnChange.filter(isName) : [],
+    hasDefault: filter.default !== undefined,
   }
   if (typeof filter.placeholder === 'string') {
     control.placeholder = filter.placeholder
@@ -322,10 +329,35 @@ export interface TableQuery {
   fields: Record<string, string>
   strict: boolean
   filters: Record<string, FilterInput>
+  /**
+   * Filters with a `default` that have no value (the user cleared them, or
+   * the server dropped them): their blank form is sent on every request, or
+   * the server would apply the default again (D36, D37).
+   */
+  cleared: string[]
 }
 
 export function emptyQuery(): TableQuery {
-  return { page: 1, sort: '', search: '', fields: {}, strict: false, filters: {} }
+  return { page: 1, sort: '', search: '', fields: {}, strict: false, filters: {}, cleared: [] }
+}
+
+/**
+ * The blank form of a filter (D37), by its shape: `filter[x]=` (scalar),
+ * `filter[x][]=` (list), `filter[x][from]=&filter[x][to]=` (range).
+ */
+export function blankPairs(control: Pick<FilterControl, 'name' | 'shape'>): [string, string][] {
+  const name = `filter[${control.name}]`
+  switch (control.shape) {
+    case 'list':
+      return [[`${name}[]`, '']]
+    case 'range':
+      return [
+        [`${name}[from]`, ''],
+        [`${name}[to]`, ''],
+      ]
+    default:
+      return [[name, '']]
+  }
 }
 
 function scalarString(value: unknown): string | undefined {
@@ -362,7 +394,12 @@ function filterInput(value: unknown, control: FilterControl): FilterInput | unde
  * The state the server applied (`data.meta`, the effective state after it
  * cleaned the query), as client state. Only what the controls offer is kept:
  * a filter, search key or page size the schema does not offer is dropped.
- * A sort equal to `sort.default` is the default (`''`).
+ * A sort equal to `sort.default` is the default (`''`). Applied filters are
+ * typed (D38: `true`/`false`, option values with their type); `"1"`/`"0"`
+ * are read too (D53). A filter with a `default` that `meta.filters` does
+ * not report has no value on the server (cleared, or an invalid value
+ * dropped, D48): it goes into `cleared`, so its blank form keeps being sent
+ * (D36).
  */
 export function queryFromMeta(meta: unknown, controls: TableControls): TableQuery {
   const query = emptyQuery()
@@ -394,15 +431,13 @@ export function queryFromMeta(meta: unknown, controls: TableControls): TableQuer
     }
     query.strict = controls.strict && search.strict === true
   }
-  if (isRecord(meta.filters)) {
-    for (const control of controls.filters) {
-      if (!Object.prototype.hasOwnProperty.call(meta.filters, control.name)) {
-        continue
-      }
-      const input = filterInput(meta.filters[control.name], control)
-      if (input !== undefined) {
-        query.filters[control.name] = input
-      }
+  const applied = isRecord(meta.filters) ? meta.filters : {}
+  for (const control of controls.filters) {
+    const input = Object.prototype.hasOwnProperty.call(applied, control.name) ? filterInput(applied[control.name], control) : undefined
+    if (input !== undefined) {
+      query.filters[control.name] = input
+    } else if (control.hasDefault) {
+      query.cleared.push(control.name)
     }
   }
   return query
@@ -433,6 +468,16 @@ export function isNarrowed(query: TableQuery): boolean {
     Object.values(query.fields).some((value) => value.trim() !== '') ||
     Object.keys(query.filters).length > 0
   )
+}
+
+function isBlankInput(value: FilterInput): boolean {
+  if (typeof value === 'string') {
+    return value === ''
+  }
+  if (Array.isArray(value)) {
+    return value.every((item) => item === '')
+  }
+  return value.from === '' && value.to === ''
 }
 
 function choiceAllowed(control: FilterControl, value: string): boolean {
@@ -476,9 +521,14 @@ export function queryPairs(query: TableQuery, controls: TableControls): [string,
       pairs.push(['strict', '1'])
     }
   }
+  const cleared = new Set(query.cleared)
   for (const control of controls.filters) {
     const value = query.filters[control.name]
-    if (value === undefined) {
+    if (value === undefined || isBlankInput(value)) {
+      // D36: without a parameter the server would apply the default again.
+      if (control.hasDefault && cleared.has(control.name)) {
+        pairs.push(...blankPairs(control))
+      }
       continue
     }
     const name = `filter[${control.name}]`

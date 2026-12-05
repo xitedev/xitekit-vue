@@ -114,7 +114,7 @@ const labels = computed<CellLabels>(() => ({ yes: t('ui.common.yes'), no: t('ui.
  * change), then `patch`.
  */
 function next(patch: Partial<TableQuery>): TableQuery {
-  const base: TableQuery = { ...props.query, fields: { ...props.query.fields }, filters: { ...props.query.filters } }
+  const base: TableQuery = { ...props.query, fields: { ...props.query.fields }, filters: { ...props.query.filters }, cleared: [...props.query.cleared] }
   if (searchChanged()) {
     clearTimeout(searchTimer)
     typedWhilePending = false
@@ -200,19 +200,29 @@ function changeFilter(name: string, value: FilterInput | undefined): void {
     return
   }
   const filters = { ...props.query.filters }
+  const cleared = new Set(props.query.cleared)
+  /** A filter without a value: one with a `default` sends its blank form from now on (D36). */
+  const clear = (filter: string): void => {
+    delete filters[filter]
+    if (props.controls.filters.some((item) => item.name === filter && item.hasDefault)) {
+      cleared.add(filter)
+    }
+  }
   if (value === undefined) {
-    delete filters[name]
+    clear(name)
   } else {
     filters[name] = value
+    cleared.delete(name)
   }
   for (const reset of control.resetOnChange) {
-    delete filters[reset]
+    clear(reset)
   }
-  emit('change', next({ page: 1, filters }))
+  emit('change', next({ page: 1, filters, cleared: [...cleared] }))
 }
 
 function clearFilters(): void {
-  emit('change', next({ page: 1, filters: {} }))
+  const cleared = props.controls.filters.filter((filter) => filter.hasDefault).map((filter) => filter.name)
+  emit('change', next({ page: 1, filters: {}, cleared }))
 }
 
 // ---- sort -----------------------------------------------------------------
