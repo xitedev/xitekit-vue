@@ -13,23 +13,41 @@ afterEach(() => {
 })
 
 function surfaces(css: string): string {
-  return css.split('\n').find((rule) => rule.includes('background-image'))!.split(' { ')[0]!
+  const layer = css.split('\n').find((rule) => rule.startsWith('@layer components { '))!
+  return layer.slice('@layer components { '.length).split(' { ')[0]!
 }
 
 describe('gradient primary theme', () => {
   it('sets the gradient and the solid fallback, and paints only solid primary surfaces', () => {
     const css = themeCss({ primaryGradient: GRADIENT, primary: '#7c3aed' })
-    expect(css).toContain(`:root:root, :root:root.dark { --xk-primary-gradient: ${GRADIENT}; --ui-primary: #7c3aed; }`)
-    expect(css).toContain('background-image: var(--xk-primary-gradient)')
-    expect(themeCss({ primary: 'oklch(0.6 0.25 300)' })).toBe(':root:root, :root:root.dark { --ui-primary: oklch(0.6 0.25 300); }')
+    expect(css).toContain(`:root, :host, .light, .dark { --xk-primary-gradient: ${GRADIENT}; --ui-primary: #7c3aed; --xk-primary-foreground: #fff; }`)
+    expect(css).toContain('background-image: var(--xk-primary-gradient); background-origin: border-box; background-repeat: no-repeat;')
+    expect(css).toContain('@layer components')
+    expect(themeCss({ primary: 'oklch(0.6 0.25 300)' })).toBe(':root, :host, .light, .dark { --ui-primary: oklch(0.6 0.25 300); }')
+    expect(themeCss({ primaryGradient: GRADIENT, primaryGradientDark: 'linear-gradient(#a78bfa, #f0abfc)', primaryDark: '#a78bfa', primaryForeground: '#111' })).toContain(
+      '.dark { --xk-primary-gradient: linear-gradient(#a78bfa, #f0abfc); --ui-primary: #a78bfa; }',
+    )
     expect(themeCss(undefined)).toBe('')
   })
 
   it('refuses values that are not a gradient or could break out of the style sheet', () => {
-    for (const bad of ['#7c3aed', 'url(x)', 'linear-gradient(red, blue); } body { display: none', 'linear-gradient(red, blue)</style><script>', 'linear-gradient(red /* x */, blue)', '']) {
+    for (const bad of [
+      '#7c3aed',
+      'url(x)',
+      'linear-gradient(red, blue); } body { display: none',
+      'linear-gradient(red, blue)</style><script>',
+      'linear-gradient(red /* x */, blue)',
+      'linear-gradient(red, blue), url(https://example.com/x.png)',
+      'linear-gradient((red, blue)',
+      'linear-gradient(red, "blue)',
+      'linear-gradient(red, blue !important)',
+      '',
+    ]) {
       expect(themeCss({ primaryGradient: bad }), bad).toBe('')
     }
-    expect(themeCss({ primary: 'red; } * { color: red' })).toBe('')
+    for (const bad of ['red; } * { color: red', 'linear-gradient(red, blue)', 'rgb(1 2 3) url(x)', 'var(x)']) {
+      expect(themeCss({ primary: bad }), bad).toBe('')
+    }
   })
 
   it('matches solid primary buttons and badges, not tints or other colours', () => {
@@ -52,6 +70,22 @@ describe('gradient primary theme', () => {
     expect(matches('neutral')).toBe(false)
     app.unmount()
     host.remove()
+  })
+
+  it('matches the other primary surfaces Nuxt UI paints solid', () => {
+    const selector = surfaces(themeCss({ primaryGradient: GRADIENT }))
+    const element = (html: string) => {
+      const host = document.createElement('div')
+      host.innerHTML = html
+      return host.querySelector('[data-test]')!
+    }
+    expect(element('<button class="border-2 data-[state=checked]:bg-primary" data-state="checked" data-test></button>').matches(selector)).toBe(true)
+    expect(element('<button class="border-2 data-[state=checked]:bg-primary" data-state="unchecked" data-test></button>').matches(selector)).toBe(false)
+    expect(element('<div class="data-selected:bg-primary" data-selected="" data-test></div>').matches(selector)).toBe(true)
+    expect(element('<div class="data-selected:bg-primary" data-test></div>').matches(selector)).toBe(false)
+    expect(element('<div class="group" data-state="completed"><span class="group-data-[state=completed]:bg-primary" data-test></span></div>').matches(selector)).toBe(true)
+    expect(element('<div class="group" data-state="inactive"><span class="group-data-[state=active]:bg-primary" data-test></span></div>').matches(selector)).toBe(false)
+    expect(themeCss({ primaryGradient: GRADIENT })).toContain('[class~="after:bg-primary"]::after')
   })
 
   it('adds the style element on install, once', () => {
