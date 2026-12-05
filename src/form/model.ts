@@ -1,3 +1,4 @@
+import { isStringListField, stringList } from './stringList'
 import type { Translator } from '../i18n/translator'
 import type { Field, Form, FormPreset, FormSaveRequestBody, FormSaveResponse, NormalizedErrors } from './types'
 import { computedTarget, safeEndpoint, SPEC_LOCAL_HREF_PATTERN } from '../security/href'
@@ -139,6 +140,10 @@ export function shownErrorKey(
   if (hasConfirmation(field) && key === confirmationName(field.name)) {
     return true
   }
+  // D60: an item of a `tags` or `text_list` value, by its index as sent.
+  if (rendering === 'builtin' && isStringListField(field)) {
+    return ITEM_KEY.test(key.slice(field.name.length + 1)) && key.startsWith(`${field.name}.`)
+  }
   return rendering === 'host' && key.startsWith(`${field.name}.`)
 }
 
@@ -183,6 +188,10 @@ export function isSubmitted(field: Field): boolean {
 export function initialValues(form: Form): Record<string, unknown> {
   const values = JSON.parse(JSON.stringify(form.values ?? {})) as Record<string, unknown>
   for (const field of form.fields) {
+    // D60: a missing or `null` list reads as `[]`.
+    if (isStringListField(field) && !isMasked(field.masked)) {
+      values[field.name] = stringList(values[field.name])
+    }
     if (hasConfirmation(field) && !(confirmationName(field.name) in values)) {
       values[confirmationName(field.name)] = ''
     }
@@ -232,6 +241,9 @@ export function saveRequest(
     if (field.type === 'select' && field.multiple === true && !Array.isArray(values[field.name])) {
       // D45: a `multiple` select is always a list; nothing chosen is `[]`, never `null`.
       out[field.name] = []
+    } else if (isStringListField(field)) {
+      // D60: always an array of strings, `[]` when empty.
+      out[field.name] = stringList(values[field.name])
     } else if (field.name in values) {
       out[field.name] = values[field.name]
     }
@@ -504,4 +516,15 @@ export function unlabelledPresetFields(form: Form, t: Translator): string[] {
   return form.fields
     .filter((field) => isRendered(field) && !isHiddenInput(field) && fieldLabelWithSource(field, t).source === 'name')
     .map((field) => field.name)
+}
+
+const ITEM_KEY = /^(0|[1-9][0-9]*)$/
+
+/** `<name>` and every `<name>.<index>` key of `errors`, in index order (D60). */
+export function itemErrorKeys(name: string, errors: Readonly<Record<string, unknown>>): string[] {
+  const indexes = Object.keys(errors)
+    .filter((key) => key.startsWith(`${name}.`) && ITEM_KEY.test(key.slice(name.length + 1)))
+    .map((key) => Number(key.slice(name.length + 1)))
+    .sort((a, b) => a - b)
+  return [name, ...indexes.map((index) => `${name}.${index}`)]
 }

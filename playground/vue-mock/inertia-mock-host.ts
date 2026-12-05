@@ -326,7 +326,7 @@ export function dependentForm(): JsonObject {
     kind: 'form',
     id: 'mock.orders.edit',
     mode: 'page',
-    title: 'Dependent and translatable fields',
+    title: 'Dependent, translatable and list fields',
     endpoint: DEPENDENT_ENDPOINT,
     page: { redirectAfterSave: DEPENDENT_FORM_PATH },
     fields: [
@@ -343,8 +343,10 @@ export function dependentForm(): JsonObject {
       { type: 'text', name: 'discount_note', label: 'Discount note', dependsOn: ['status'], visible: false },
       { type: 'async_select', name: 'brand_id', label: 'Brand', nullable: true, source: { options: 'brand_id' } },
       { type: 'async_select', name: 'model_id', label: 'Model', nullable: true, dependsOn: ['brand_id'], disableUntilDependenciesSet: true, source: { options: 'model_id' } },
+      { type: 'tags', name: 'labels', label: 'Labels', suggestions: ['urgent', 'vip', 'wholesale'], maxItems: 5 },
+      { type: 'text_list', name: 'aliases', label: 'Aliases', addLabel: 'Add alias', maxItems: 3 },
     ],
-    values: { title: { uk: 'Замовлення', en: 'Order' }, status: 'draft', discount_note: null, brand_id: null, model_id: null },
+    values: { title: { uk: 'Замовлення', en: 'Order' }, status: 'draft', discount_note: null, brand_id: null, model_id: null, labels: ['vip'], aliases: [] },
   }
 }
 

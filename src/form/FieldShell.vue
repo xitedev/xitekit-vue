@@ -16,6 +16,8 @@ const props = defineProps<{
    * prefixed with its last part (`uk: ...`).
    */
   errorKeys?: readonly string[]
+  /** A prefix for a nested key's messages in place of its last part (a tag's label for `tags.1`). */
+  errorLabels?: Readonly<Record<string, string>>
   errors: Readonly<Record<string, readonly string[]>>
 }>()
 
@@ -26,7 +28,8 @@ const error = computed(() => {
     if (!message) {
       continue
     }
-    const prefix = key.startsWith(`${props.field.name}.`) ? `${key.slice(props.field.name.length + 1)}: ` : ''
+    const nested = key.startsWith(`${props.field.name}.`)
+    const prefix = nested ? `${props.errorLabels?.[key] ?? key.slice(props.field.name.length + 1)}: ` : ''
     if (!messages.includes(prefix + message)) {
       messages.push(prefix + message)
     }

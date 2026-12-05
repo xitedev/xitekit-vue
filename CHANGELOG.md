@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+### `tags` and `text_list` fields, spec 0.5.0-alpha.3 (XIT-110)
+
+#### Added
+
+- D60: built-in `tags` (`TagsField`: suggestions, new labels unless `allowCreate: false`, trimmed, deduplicated, at most `maxItems`) and `text_list` (`TextListField`: one input per item, add and remove, at most `maxItems`) fields. Values are string arrays, `[]` when empty, read as `[]` when missing or `null`. Errors under `<name>.<index>` show on the item.
+- `src/form/stringList.ts`: `stringList`, `itemLimit`, `trimItem`, `acceptableItem`, `nextTags`; `itemErrorKeys` in `src/form/model.ts`; `FieldShell` takes `errorLabels`.
+- Mock host: the dependent form at `/mock/form-dependent` has a `labels` tags field and an `aliases` text list. E2E in `e2e/form.spec.ts`.
+
+#### Changed
+
+- Spec pinned to `xitekit-spec` 0.5.0-alpha.3 (`2d2743e`).
+- `docs/backlog.md` shows the state of every VUE item.
+
 ### Modal commands and spec 0.5.0-alpha.2 (VUE-5, XIT-093)
 
 #### Added

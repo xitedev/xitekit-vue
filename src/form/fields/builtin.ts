@@ -7,8 +7,10 @@ import MoneyField from './MoneyField.vue'
 import PhoneField from './PhoneField.vue'
 import RadioField from './RadioField.vue'
 import SelectField from './SelectField.vue'
+import TagsField from './TagsField.vue'
 import TextareaField from './TextareaField.vue'
 import TextField from './TextField.vue'
+import TextListField from './TextListField.vue'
 import TimeField from './TimeField.vue'
 
 /** The field components the library ships, by field type. */
@@ -24,6 +26,8 @@ export const builtInFields = Object.freeze({
   time: TimeField,
   money: MoneyField,
   phone: PhoneField,
+  tags: TagsField,
+  text_list: TextListField,
 })
 
 const BUILT_IN = new Set<Component>(Object.values(builtInFields))

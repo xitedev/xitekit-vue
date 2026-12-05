@@ -4,19 +4,22 @@ Self-sufficient briefs for work that has not started yet. Paste one task into Cl
 
 Related repositories: [xitekit-spec](https://github.com/xitedev/xitekit-spec), [xitekit-rs](https://github.com/xitedev/xitekit-rs). How this renderer talks to an Inertia backend: [`inertia-compat.md`](inertia-compat.md).
 
-## Current state (as of 2026-12-05)
+## Current state (as of 2026-12-05, after XIT-110)
 
 | Pin | Value |
 | --- | --- |
-| This repo `main` | `603ebf198078f83edad08ca32aa5628ba402cd74` — `[XIT-075]` |
-| Pinned spec | `0.3.0-alpha.1` at `2e3f09eeb1d0d494ef2ff3e7d6f77cbb9a05afd4` (`spec.lock`) |
-| xitekit-rs `main` | `5a54c0b9020c01c6d2342875bc6452b1b084abfd` — `[XIT-076]` |
+| Pinned spec | `0.5.0-alpha.3` at `2d2743e8103ca8798517c119cd9e9ffb8d6b6ffc` (`spec.lock`), decisions D16–D60 |
 
-Already on `main`: the `form`, `table` and `dashboard` kinds against D16–D34; field types `text`, `textarea`, `boolean`, `checkbox`, `radio`, `select`; table search, sort, filters (including `async_select` options) and pagination; global `link` commands and row `link` / `action` commands; `meta.ignored` notice; auth layouts and rate-limited submits (D26–D27) with no `Retry-After` countdown yet.
+| Item | Task | Pull request | Status |
+| --- | --- | --- | --- |
+| VUE-1 | XIT-087 | #13 | Merged |
+| VUE-2 | XIT-081 | #9 | Merged |
+| VUE-3 | XIT-082, XIT-085 (phone), XIT-110 (`tags`, `text_list`, D60) | #10, #12, this PR | Merged / this PR |
+| VUE-4 | XIT-083 | #11 | Merged |
+| Spec 0.4–0.5 repin (D54–D57) | XIT-094 | #14 | Merged |
+| VUE-5 | XIT-090 (translatable, dependent fields), XIT-093 (notifications inbox; modal commands D59, spec 0.5.0-alpha.2) | #15, #16, #17 | Merged |
 
-**In flight on the spec:** XIT-077 (`xit-077-spec-d35`) is writing D35+. Do not implement those questions as if they were already on the pinned spec. Do not edit the spec repository from this work.
-
-Re-read `origin/main` and the pinned `vendor/xitekit-spec` (or a local spec checkout at the pin, then the merged D35+ commit once it exists) before starting.
+Still not built in (see the README): `rich_text`, `markdown`, `key_value`, `file`, `media_gallery` and `component` fields, decorations (`copy`, `popover`, `quick_filter`), realtime channels, widget polling. The briefs below are kept as written for the record.
 
 ## How to run a task
 
