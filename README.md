@@ -147,6 +147,25 @@ The gradient (`--xk-primary-gradient`) paints the solid primary surfaces Nuxt UI
 
 Only CSS gradients (`linear-`, `radial-`, `conic-`, `repeating-`) and plain colours are taken, with no `url()`, quotes or anything that could end the style sheet; a refused value is skipped (a development build warns). The rules sit in `@layer components`, so a utility on the element (`bg-none`) still wins, and expect Tailwind without a class `prefix`. The style element (`<style data-xk-theme>`) is added to `<head>` on install in the browser; a server-rendered app puts `themeCss(theme)` in such an element itself, which install then reuses.
 
+### Auth pages and colour mode
+
+Sign-in, sign-up, password reset and two-factor pages use a split layout: the form on an open page on one side and, from the `lg` breakpoint up, a brand panel painted with the theme gradient (solid primary without one) on the other. Below `lg` the brand sits above the form. `auth` configures the panel:
+
+```ts
+createXitekit({
+  auth: {
+    logo: '/logo-white.svg', // else layout.brand.logo; shown on the gradient, so use a light variant
+    tagline: 'Every price, one place.',
+    description: 'One line under the tagline.',
+    image: '/auth-preview.png', // optional picture under the text
+    // aside: MyBrandPanel,     // a component of your own instead; declare its `brand` prop
+    // panel: false,            // form only, no panel
+  },
+})
+```
+
+`logo` and `image` go through the same URL check as links (a `javascript:` or `data:` URL is dropped). `tagline` and `description` are plain strings, not translated. The form rises in once on load; the theme toggle in the app header and on auth pages is a switch (`role="switch"`, checked = dark) with a sliding knob. Both use CSS transitions only and stay still under `prefers-reduced-motion`. The toggle stores the choice like Nuxt UI's colour mode (`localStorage['vueuse-color-scheme']` and the `dark` class on `<html>`), and follows changes made by the host's own Nuxt UI controls or another tab.
+
 What the server sends:
 
 | Inertia component | Props |

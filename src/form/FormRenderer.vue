@@ -7,7 +7,7 @@ import { usePageHeadingTag, useXitekitI18n } from '../context'
 import { isDevBuild } from '../dev'
 import InlineText from '../components/InlineText.vue'
 import XitekitDialog from '../overlays/XitekitDialog.vue'
-import { isFormSchema, type Form } from '../spec'
+import { isAuthPreset, isFormSchema, type Form } from '../spec'
 import AuthLinks from './AuthLinks.vue'
 import FormBody from './FormBody.vue'
 import { duplicateInputNames, formTitle, hasWellFormedFields, submitLabel } from './model'
@@ -58,6 +58,8 @@ const form = useSchemaForm(
 )
 
 const title = computed(() => formTitle(props.schema, translator.value))
+// `auth.*` presets sit on the auth layout's open page, not in a card.
+const authPreset = computed(() => isAuthPreset(props.schema.preset))
 const description = computed(() => props.schema.description)
 const open = ref(true)
 const canSave = computed(() => props.schema.can?.save !== false)
@@ -88,6 +90,45 @@ const headingTag = usePageHeadingTag()
     data-xk="form-invalid"
     :data-xk-reason="duplicates.length > 0 ? 'duplicate-names' : undefined"
   />
+  <div
+    v-else-if="schema.mode === 'page' && authPreset"
+    class="space-y-6"
+    :data-xk-mode="schema.mode"
+    :data-xk-preset="schema.preset"
+  >
+    <div
+      v-if="title || description"
+      class="space-y-1.5"
+    >
+      <component
+        :is="headingTag"
+        v-if="title"
+        class="text-2xl font-semibold tracking-tight text-highlighted"
+      >
+        {{ title }}
+      </component>
+      <p
+        v-if="description"
+        class="text-sm text-muted"
+      >
+        <InlineText :text="description" />
+      </p>
+    </div>
+    <FormBody
+      :schema="form.schema.value"
+      :values="form.values"
+      :errors="form.errors.value"
+      :processing="form.processing.value"
+      :wait="form.wait.value"
+      :alert="form.alert.value"
+      @update="form.update"
+      @submit="form.submit"
+    />
+    <AuthLinks
+      :form="schema"
+      class="border-t border-default pt-5"
+    />
+  </div>
   <UCard
     v-else-if="schema.mode === 'page'"
     :data-xk-mode="schema.mode"

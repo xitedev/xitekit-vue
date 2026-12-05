@@ -3,7 +3,7 @@ import { applyTheme, type XitekitTheme } from './theme'
 import type { App, DefineComponent } from 'vue'
 import XitekitErrorPage from './components/XitekitErrorPage.vue'
 import XitekitPage from './components/XitekitPage.vue'
-import { XITEKIT_KEY, type ResolvedXitekitOptions, type XitekitContext, type XitekitEndpoints } from './context'
+import { XITEKIT_KEY, type ResolvedXitekitOptions, type XitekitContext, type XitekitAuthOptions, type XitekitEndpoints } from './context'
 import { defaultRegistry } from './defaults'
 import { mergeRegistries, type Registry, type RegistryInput } from './registry'
 import type { I18NDictionary } from './spec'
@@ -48,6 +48,8 @@ export interface XitekitOptions {
    * head on install; server-rendered pages put `themeCss(theme)` in their CSS.
    */
   theme?: XitekitTheme
+  /** The brand panel of the auth pages: logo, tagline, description, image or a component. */
+  auth?: XitekitAuthOptions
 }
 
 export interface Xitekit extends XitekitContext {
@@ -81,6 +83,7 @@ export function createXitekit(options: XitekitOptions = {}): Xitekit {
     onClientEvent: options.onClientEvent ?? dispatchClientEvent,
     onSessionExpired: options.onSessionExpired ?? (() => router.reload()),
     liveValidation: options.liveValidation === true,
+    auth: Object.freeze({ ...options.auth }),
   })
   const context: XitekitContext = { registry, options: resolved }
 

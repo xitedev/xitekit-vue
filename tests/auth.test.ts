@@ -295,3 +295,88 @@ describe('remember-me is optional in auth.login (D31)', () => {
     expect(typeof (visit.mock.calls[0]?.[1]?.data as { values: { remember?: unknown } }).values.remember).toBe('boolean')
   })
 })
+
+describe('auth brand panel and theme toggle', () => {
+  const login = fixture<Form>('auth/valid/login.json')
+
+  async function renderWith(options: Parameters<typeof createXitekit>[0]): Promise<Mounted> {
+    mounted = await mount(XitekitPage, { schema: login, xk: authXk, errors: {} }, createXitekit(options), '/login')
+    return mounted
+  }
+
+  afterEach(() => {
+    window.localStorage.clear()
+    document.documentElement.classList.remove('dark', 'light')
+  })
+
+  it('shows the tagline, description and a safe logo from createXitekit({ auth })', async () => {
+    const page = await renderWith({ auth: { tagline: 'Every price, one place.', description: 'Sign in to go on.', logo: '/logo.svg', image: 'javascript:alert(1)' } })
+    const panel = page.root.querySelector('[data-xk="auth-panel"]')!
+    expect(panel).not.toBeNull()
+    expect(panel.querySelector('[data-xk="auth-tagline"]')?.textContent?.trim()).toBe('Every price, one place.')
+    expect(panel.textContent).toContain('Sign in to go on.')
+    const images = [...panel.querySelectorAll('img')].map((img) => img.getAttribute('src'))
+    expect(images).toEqual(['/logo.svg'])
+  })
+
+  it('renders a component of your own in the panel, and no panel with panel: false', async () => {
+    const Aside = { props: ['brand'], template: '<p data-test="aside">custom</p>' }
+    const page = await renderWith({ auth: { aside: Aside, tagline: 'hidden' } })
+    expect(page.root.querySelector('[data-test="aside"]')).not.toBeNull()
+    expect(page.root.querySelector('[data-xk="auth-tagline"]')).toBeNull()
+    page.unmount()
+    const plain = await renderWith({ auth: { panel: false } })
+    expect(plain.root.querySelector('[data-xk="auth-panel"]')).toBeNull()
+  })
+
+  it('puts auth forms on the open page, not in a card', async () => {
+    const page = await renderWith({})
+    const form = page.root.querySelector('[data-xk-preset="auth.login"]')!
+    expect(form).not.toBeNull()
+    expect(form.tagName).toBe('DIV')
+    expect(page.root.querySelector('[data-xk="auth-content"] [data-slot="header"], [data-xk="auth-content"] [data-slot="body"]')).toBeNull()
+    expect(form.querySelector('h1, h2')?.textContent?.trim()).toBeTruthy()
+  })
+
+  it('switches the color mode the way VueUse stores it', async () => {
+    const page = await renderWith({})
+    const toggle = page.root.querySelector<HTMLButtonElement>('[data-xk="theme-toggle"]')!
+    expect(toggle.getAttribute('role')).toBe('switch')
+    expect(toggle.getAttribute('aria-checked')).toBe('false')
+    const events: unknown[] = []
+    const listener = (event: Event) => events.push((event as CustomEvent).detail)
+    window.addEventListener('vueuse-storage', listener)
+    toggle.click()
+    await flush()
+    expect(toggle.getAttribute('aria-checked')).toBe('true')
+    expect(toggle.getAttribute('data-state')).toBe('dark')
+    expect(window.localStorage.getItem('vueuse-color-scheme')).toBe('dark')
+    expect(document.documentElement.classList.contains('dark')).toBe(true)
+    toggle.click()
+    await flush()
+    expect(window.localStorage.getItem('vueuse-color-scheme')).toBe('light')
+    expect(document.documentElement.classList.contains('dark')).toBe(false)
+    expect(events).toHaveLength(2)
+    window.removeEventListener('vueuse-storage', listener)
+  })
+
+  it('starts from a stored choice', async () => {
+    window.localStorage.setItem('vueuse-color-scheme', 'dark')
+    const page = await renderWith({})
+    expect(page.root.querySelector('[data-xk="theme-toggle"]')?.getAttribute('aria-checked')).toBe('true')
+    expect(document.documentElement.classList.contains('dark')).toBe(true)
+  })
+
+  it('follows a change made by another color mode control', async () => {
+    const page = await renderWith({})
+    const toggle = page.root.querySelector('[data-xk="theme-toggle"]')!
+    window.localStorage.setItem('vueuse-color-scheme', 'dark')
+    window.dispatchEvent(new CustomEvent('vueuse-storage', { detail: { key: 'vueuse-color-scheme', oldValue: 'auto', newValue: 'dark' } }))
+    await flush()
+    expect(toggle.getAttribute('aria-checked')).toBe('true')
+    window.localStorage.setItem('vueuse-color-scheme', 'light')
+    window.dispatchEvent(new CustomEvent('vueuse-storage', { detail: { key: 'other' } }))
+    await flush()
+    expect(toggle.getAttribute('aria-checked')).toBe('true')
+  })
+})

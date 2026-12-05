@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+### Polished auth pages and theme switch (XIT-142)
+
+#### Added
+
+- `createXitekit({ auth })`: a brand panel beside auth forms from `lg` up (`logo`, `tagline`, `description`, `image`, or a component of your own as `aside`; `panel: false` turns it off), painted with the theme gradient and a faint dot pattern. Auth forms sit on the open page instead of a card, with a larger heading and a light entrance (none under `prefers-reduced-motion`).
+- The theme toggle is a switch with a sun and moon track and a sliding knob (`role="switch"`, `aria-checked` = dark). It stores the choice like Nuxt UI's colour mode, so host components follow it.
+
+#### Fixed
+
+- With a gradient theme, solid primary buttons keep `primaryForeground` in dark mode (Nuxt UI's `text-inverted` turned their label dark).
+
 ### Translatable values of every D71 type (XIT-137)
 
 #### Added
