@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- `docs/backlog.md`: planned work after the 0.3.0-alpha.1 pin, as self-sufficient briefs (D35+ repin, deferred table features, remaining fields, browser E2E).
+
 ### Spec 0.3.0-alpha.1 (D26–D34)
 
 #### Changed
