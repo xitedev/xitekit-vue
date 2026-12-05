@@ -226,6 +226,10 @@ describe('datetime display patterns (format, timeFormat)', () => {
     const local = new Date(instant)
     const expected = `${String(local.getDate()).padStart(2, '0')}.${String(local.getMonth() + 1).padStart(2, '0')}.2026 ${String(local.getHours()).padStart(2, '0')}:${String(local.getMinutes()).padStart(2, '0')}`
     expect(await line({ time: true, format: 'dd.MM.yyyy', timeFormat: 'HH:mm' }, instant)).toBe(expected)
+    expect(await line({ time: true, format: 'dd.MM.yyyy HH:mm' }, instant)).toBe(expected)
+    expect(await line({ time: true, format: "dd.MM.yyyy 'at' HH:mm" }, instant)).toBe(expected.replace(' ', ' at '))
+    expect(await line({ time: true, format: 'dd.MM.yyyy' }, instant)).toMatch(new RegExp(`^${expected.slice(0, 10).replace(/\./g, '\\.')} \\d`))
+    expect(await line({ time: true, timeFormat: 'HH:mm', mode: 'range' }, { from: instant })).toMatch(new RegExp(`${expected.slice(11)} – …$`))
   })
 
   it('shows no line without a pattern, a value or a supported pattern, or for a masked field', async () => {
@@ -234,5 +238,19 @@ describe('datetime display patterns (format, timeFormat)', () => {
     expect(await line({ format: 'QQQ yyyy' }, '2026-12-05')).toBeUndefined()
     expect(await line({ format: 'dd.MM.yyyy HH:mm' }, '2026-12-05')).toBeUndefined()
     expect(await line({ format: 'dd.MM.yyyy', masked: true }, '••••')).toBeUndefined()
+    expect(await line({ time: true, format: 'dd.MM.yyyy' }, '2026-12-05')).toBeUndefined()
+    expect(await line({ time: true, format: 'dd.MM.yyyy', timeFormat: 'HH:mm zzz' }, '2026-12-05T09:30:00Z')).toBeUndefined()
+  })
+
+  it('follows the display locale and hides the line while typed text does not parse', async () => {
+    const uk: SharedProps = { ...guest, locale: 'uk' }
+    mounted = await mount(XitekitPage, { schema: patterned({ format: 'd MMMM yyyy' }, '2026-12-05'), xk: uk, errors: {} }, createXitekit())
+    await flush()
+    expect(mounted.root.querySelector('[data-xk="datetime-formatted"]')?.textContent?.trim()).toBe('5 грудня 2026')
+    const input = mounted.root.querySelector<HTMLInputElement>('input[name="at"]')!
+    input.value = '2026-02-30'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await flush()
+    expect(mounted.root.querySelector('[data-xk="datetime-formatted"]')).toBeNull()
   })
 })

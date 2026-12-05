@@ -8,7 +8,7 @@ import { fieldAttrs } from '../../security/attrs'
 import { isMasked } from '../../security/masked'
 import type { Field } from '../../spec'
 import FieldShell from '../FieldShell.vue'
-import { fromInput, isDate, rangeParts, toInput } from '../temporal'
+import { fromInput, isDate, isInstant, rangeParts, toInput } from '../temporal'
 import type { FieldComponentEmits, FieldComponentProps } from '../types'
 
 /**
@@ -21,8 +21,10 @@ import type { FieldComponentEmits, FieldComponentProps } from '../types'
  * browser's own locale format, so the CLDR display patterns `format` (the
  * date) and `timeFormat` (the time of day) are applied to a line under the
  * input that shows the current value (`dashboard/pattern.ts`, in the
- * display locale; a half without a pattern uses the locale's medium date
- * or short time; an unsupported pattern shows no line). Text that does not parse is not sent: the last valid value stays
+ * display locale; `format` alone may hold both halves; a half without a
+ * pattern uses the locale's medium date or short time; an unsupported
+ * pattern in either half hides the whole line, as does text that does not
+ * parse). Text that does not parse is not sent: the last valid value stays
  * and the input says it is invalid. A masked field shows its mask,
  * readonly.
  */
@@ -73,9 +75,13 @@ function display(value: unknown): string | undefined {
     }
     return formatPattern(new Date(`${value}T00:00:00Z`), props.field.format, locale.value, 'UTC', DATE_LETTERS)
   }
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) {
+  if (!isInstant(value)) {
     return undefined
+  }
+  const date = new Date(value)
+  // One pattern for both halves (`dd.MM.yyyy HH:mm`), as in table cells.
+  if (typeof props.field.format === 'string' && typeof props.field.timeFormat !== 'string' && /[Hhmsa]/.test(props.field.format.replace(/'(?:[^']|'')*'/g, ''))) {
+    return formatPattern(date, props.field.format, locale.value)
   }
   const day = typeof props.field.format === 'string' ? formatPattern(date, props.field.format, locale.value, undefined, DATE_LETTERS) : safeFormat({ dateStyle: 'medium' }, date)
   const time = typeof props.field.timeFormat === 'string' ? formatPattern(date, props.field.timeFormat, locale.value, undefined, TIME_LETTERS) : safeFormat({ timeStyle: 'short' }, date)
@@ -84,9 +90,9 @@ function display(value: unknown): string | undefined {
 
 function safeFormat(options: Intl.DateTimeFormatOptions, date: Date): string {
   try {
-    return new Intl.DateTimeFormat(locale.value, options).format(date)
+    return new Intl.DateTimeFormat(locale.value, { ...options, calendar: 'gregory', numberingSystem: 'latn' }).format(date)
   } catch {
-    return new Intl.DateTimeFormat('en', options).format(date)
+    return new Intl.DateTimeFormat('en', { ...options, calendar: 'gregory' }).format(date)
   }
 }
 
@@ -94,11 +100,12 @@ const formatted = computed(() => {
   if (!hasPattern.value || masked.value) {
     return undefined
   }
+  // Text that did not parse is on screen: the line must not claim another value.
   if (!range.value) {
-    return display(props.values[props.field.name])
+    return invalidText.single !== undefined ? undefined : display(props.values[props.field.name])
   }
-  const start = display(parts.value.from)
-  const end = display(parts.value.to)
+  const start = invalidText.from !== undefined ? undefined : display(parts.value.from)
+  const end = invalidText.to !== undefined ? undefined : display(parts.value.to)
   return start === undefined && end === undefined ? undefined : `${start ?? '…'} – ${end ?? '…'}`
 })
 
