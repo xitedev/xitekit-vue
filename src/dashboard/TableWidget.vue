@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { router } from '@inertiajs/vue3'
 import UAlert from '@nuxt/ui/components/Alert.vue'
 import UButton from '@nuxt/ui/components/Button.vue'
 import UCard from '@nuxt/ui/components/Card.vue'
@@ -24,7 +25,9 @@ import type { WidgetView } from './model'
  * its table offers), and each change reloads the widget with the table
  * parameters on its `url` (`widgetQueryTarget`: the widget URL is checked,
  * then the whole URL with the query). Embedded widgets may only enable
- * `selection` (not built yet), so they show no controls.
+ * `selection`: the checkboxes, the selection toolbar and the bulk commands
+ * (D14), shown for `features.selection: true` on either source. Reorder is
+ * a table page feature only.
  *
  * A query reload that fails keeps the rows and controls on screen and shows
  * the failure above them, like the table page: a 422 shows its messages
@@ -240,6 +243,25 @@ function commanded(): void {
   }
 }
 
+/**
+ * Rows changed on the server (a bulk run, "show selected only"): a lazy
+ * widget loads its rows again with the query on screen, an embedded one
+ * reloads the page props.
+ */
+function refresh(): void {
+  if (!alive) {
+    return
+  }
+  if (props.view.source === 'lazy' && state.value.state === 'ready') {
+    void load(true)
+  } else if (props.view.source === 'embedded') {
+    router.reload()
+  }
+}
+
+/** Selection and bulk commands are used only with `features.selection: true` (D14). */
+const selection = computed(() => props.view.source !== 'invalid' && props.view.features.selection === true)
+
 function retryFailed(): void {
   if (failure.value?.retry) {
     void reload(failure.value.retry)
@@ -331,8 +353,10 @@ const canRetry = computed(
         :loading="refreshing"
         :messages="failure?.messages"
         :pending="pending !== undefined"
+        :selection="selection"
         @change="change"
         @commanded="commanded"
+        @refresh="refresh"
       />
     </template>
     <div

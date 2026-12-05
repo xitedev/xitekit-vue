@@ -17,6 +17,8 @@ export const rendererDictionaries: Readonly<Record<string, I18NDictionary>> = Ob
     'ui.table.ignored.masked': '{param}: a masked column cannot be searched, sorted or filtered',
     'ui.table.ignored.not_allowed': '{param}: not allowed for this column',
     'ui.table.ignored.disabled': '{param}: switched off for this table',
+    'ui.table.move_up': 'Move up',
+    'ui.table.move_down': 'Move down',
   },
   uk: {
     'ui.table.ignored.title': 'Деякі параметри в адресі не застосовано',
@@ -24,6 +26,8 @@ export const rendererDictionaries: Readonly<Record<string, I18NDictionary>> = Ob
     'ui.table.ignored.masked': '{param}: за замаскованою колонкою не можна шукати, сортувати чи фільтрувати',
     'ui.table.ignored.not_allowed': '{param}: недозволено для цієї колонки',
     'ui.table.ignored.disabled': '{param}: вимкнено для цієї таблиці',
+    'ui.table.move_up': 'Перемістити вище',
+    'ui.table.move_down': 'Перемістити нижче',
   },
   ru: {
     'ui.table.ignored.title': 'Некоторые параметры в адресе не применены',
@@ -31,5 +35,7 @@ export const rendererDictionaries: Readonly<Record<string, I18NDictionary>> = Ob
     'ui.table.ignored.masked': '{param}: по замаскированной колонке нельзя искать, сортировать или фильтровать',
     'ui.table.ignored.not_allowed': '{param}: не разрешено для этой колонки',
     'ui.table.ignored.disabled': '{param}: отключено для этой таблицы',
+    'ui.table.move_up': 'Переместить выше',
+    'ui.table.move_down': 'Переместить ниже',
   },
 })

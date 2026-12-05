@@ -95,7 +95,7 @@ export function spanClass(span: number): string {
 /**
  * Column types that need interaction: `actions` (only a top-level column of
  * the table view, shown when a row command can be shown), `checkbox` and
- * `drag_handle` (selection and reorder, not built yet).
+ * `drag_handle` (selection and reorder, added by the table view itself).
  */
 const INTERACTIVE_COLUMNS = new Set(['actions', 'checkbox', 'drag_handle'])
 

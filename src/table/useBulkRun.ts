@@ -1,0 +1,167 @@
+import { onBeforeUnmount, shallowRef } from 'vue'
+import { useXitekitI18n } from '../context'
+import { getJson, postJson } from '../http'
+import { safeLocalHref } from '../security/href'
+import { normalizeErrors, type NormalizedErrors } from '../spec'
+import { useCallFeedback } from './callFeedback'
+import { useCommandLock } from './commandLock'
+import { bulkTarget, readRunProgress, readRunStarted, runTarget, type BulkCommand, type LockedState, type RunProgress } from './protocol'
+
+/** Milliseconds between two progress polls (§3: about every second). */
+export const RUN_POLL_INTERVAL = 1000
+/** Polls before the renderer stops watching a run (about ten minutes). */
+export const RUN_POLL_LIMIT = 600
+
+/**
+ * Bulk commands (`table.actions`, §3, §8.3.1): `POST {endpoint}/actions/{key}`
+ * with `{fields, background, state?}` (no key list: the server runs on the
+ * selection it stored), answered with `{runId, progress?}`. Until the
+ * progress says `finished`, `GET {endpoint}/actions/runs/{runId}` is polled
+ * about every second, at most `RUN_POLL_LIMIT` times; polling stops when the
+ * table unmounts. The rows are loaded again when the run ends (finished, the
+ * poll limit, or a failed poll).
+ *
+ * The start call holds the app's command lock (`commandLock.ts`), like a
+ * row action; polling does not, but this table runs one bulk command at a
+ * time. A 422 answer is handed back to the caller (the fields dialog shows
+ * it); other failures show an error toast.
+ */
+export function useBulkRun(options: { endpoint: () => unknown; onEnd: () => void }) {
+  const { t } = useXitekitI18n()
+  const { failAnswer, failGeneric, notify } = useCallFeedback()
+  const lock = useCommandLock()
+  const owner = Symbol('bulk-run')
+
+  /** Key of the command running in this table, if any. */
+  const running = shallowRef<string>()
+  const progress = shallowRef<RunProgress>()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let controller: AbortController | undefined
+  let alive = true
+
+  function stop(): void {
+    clearTimeout(timer)
+    timer = undefined
+    controller?.abort()
+    controller = undefined
+  }
+
+  function end(final?: RunProgress): void {
+    stop()
+    running.value = undefined
+    progress.value = undefined
+    if (final?.finished) {
+      notify(
+        t('ui.table.run_done'),
+        final.failed > 0 ? 'warning' : 'success',
+        final.failed > 0 ? t('ui.table.run_failed', { count: final.failed }) : undefined,
+      )
+    }
+    if (alive) {
+      options.onEnd()
+    }
+  }
+
+  function poll(target: string, left: number): void {
+    timer = setTimeout(async () => {
+      if (!alive) {
+        return
+      }
+      controller = new AbortController()
+      try {
+        const answer = await getJson(target, { signal: controller.signal })
+        if (!alive) {
+          return
+        }
+        if (answer === 'network' || answer.status !== 200) {
+          failAnswer(answer)
+          end()
+          return
+        }
+        const next = readRunProgress(answer.body)
+        if (next === undefined) {
+          failGeneric()
+          end()
+          return
+        }
+        progress.value = next
+        if (next.finished) {
+          end(next)
+        } else if (left <= 1) {
+          notify(t('ui.table.run_progress', { done: next.done, total: next.total }), 'info')
+          end()
+        } else {
+          poll(target, left - 1)
+        }
+      } catch {
+        // Aborted: the table unmounted.
+      }
+    }, RUN_POLL_INTERVAL)
+  }
+
+  /**
+   * Starts `command` with `fields`. Resolves to the 422 errors by field when
+   * the server refused the fields (nothing ran), else to `undefined`.
+   */
+  async function run(command: BulkCommand, fields: Record<string, unknown>, state?: LockedState): Promise<NormalizedErrors | undefined> {
+    if (running.value !== undefined || lock.current.value !== undefined) {
+      return undefined
+    }
+    const target = safeLocalHref(bulkTarget(options.endpoint(), command.key))
+    if (target === undefined) {
+      failGeneric()
+      return undefined
+    }
+    const claim = { owner, id: `bulk:${command.key}` }
+    lock.current.value = claim
+    running.value = command.key
+    const body: Record<string, unknown> = { fields, background: command.background }
+    if (state !== undefined) {
+      body.state = state
+    }
+    controller = new AbortController()
+    try {
+      const answer = await postJson(target, body, { signal: controller.signal })
+      if (answer !== 'network' && answer.status === 422 && answer.json) {
+        const errors = normalizeErrors(answer.body)
+        if (Object.values(errors).some((list) => list.length > 0)) {
+          running.value = undefined
+          return errors
+        }
+      }
+      if (answer === 'network' || answer.status < 200 || answer.status >= 300) {
+        running.value = undefined
+        failAnswer(answer)
+        return undefined
+      }
+      const started = readRunStarted(answer.body)
+      const target_ = started ? safeLocalHref(runTarget(options.endpoint(), started.runId)) : undefined
+      if (started === undefined || (target_ === undefined && started.progress?.finished !== true)) {
+        failGeneric()
+        end()
+        return undefined
+      }
+      progress.value = started.progress
+      if (started.progress?.finished === true) {
+        end(started.progress)
+      } else {
+        poll(target_!, RUN_POLL_LIMIT)
+      }
+      return undefined
+    } catch {
+      // Aborted: the table unmounted.
+      return undefined
+    } finally {
+      if (lock.current.value === claim) {
+        lock.current.value = undefined
+      }
+    }
+  }
+
+  onBeforeUnmount(() => {
+    alive = false
+    stop()
+  })
+
+  return { running, progress, run }
+}
