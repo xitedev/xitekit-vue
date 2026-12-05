@@ -203,6 +203,38 @@ describe('select field', () => {
     expect(await saved(visit)).not.toHaveProperty('tier')
   })
 
+  it('binds allowed attrs on the trigger only (D63)', async () => {
+    await render(form([fixture<Form['fields'][number]>('field/valid/select-attrs.json')], {}))
+    const button = trigger('status')
+    expect(button.getAttribute('aria-description')).toBe('Only published posts are visible')
+    expect(button.getAttribute('data-test')).toBe('status')
+    expect(button.getAttribute('title')).toBe('Publication status')
+    const options = await open('status')
+    expect(options.length).toBeGreaterThan(0)
+    expect(document.body.querySelectorAll('[data-test="status"]')).toHaveLength(1)
+  })
+
+  it('ignores attrs D63 does not allow, and keeps its own combobox state (D63)', async () => {
+    await render(form([fixture<Form['fields'][number]>('field/valid/select-attrs-ignored.json')], {}))
+    const button = trigger('status')
+    expect(button.hasAttribute('aria-describedby')).toBe(false)
+    expect(button.getAttribute('aria-expanded')).toBe('false')
+    expect(button.getAttribute('role')).toBe(null)
+    expect(button.getAttribute('tabindex')).toBe('0')
+    expect(button.hasAttribute('inputmode')).toBe(false)
+    expect(mounted!.root.querySelector('[data-xk-field="status"]')?.getAttribute('data-xk-field')).toBe('status')
+    expect(mounted!.root.querySelectorAll('[data-xk-field]')).toHaveLength(1)
+  })
+
+  it('keeps the trigger state and hooks the renderer sets over server data-* attrs (D63)', async () => {
+    await render(form([{ type: 'select', name: 'tier', label: 'Tier', options: [{ value: 'a', label: 'A' }], attrs: { 'data-state': 'open', 'data-disabled': 'x', 'data-xk': 'select-clear', 'data-test': 'tier' } }], {}))
+    const button = trigger('tier')
+    expect(button.getAttribute('data-state')).toBe('closed')
+    expect(button.hasAttribute('data-disabled')).toBe(false)
+    expect(button.hasAttribute('data-xk')).toBe(false)
+    expect(button.getAttribute('data-test')).toBe('tier')
+  })
+
   it('shows "no options" for an empty option list', async () => {
     await render(form([{ type: 'select', name: 'tier', label: 'Tier', options: [] }], {}))
     await open('tier')

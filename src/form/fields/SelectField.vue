@@ -5,6 +5,7 @@ import USelectMenu from '@nuxt/ui/components/SelectMenu.vue'
 import { computed } from 'vue'
 import { useXitekitI18n } from '../../context'
 import type { Field } from '../../spec'
+import { selectAttrs } from '../../security/attrs'
 import { isMasked } from '../../security/masked'
 import FieldShell from '../FieldShell.vue'
 import { selectItems, selectKey, selectKeys, selectOptions, selectValue, selectValues } from '../select'
@@ -19,7 +20,8 @@ import type { FieldComponentEmits, FieldComponentProps } from '../types'
  * Values keep their JSON type (`select.ts`). `disabled` and `readonly`
  * disable the menu; a masked field shows its mask as readonly text (it is
  * never sent, FormBody makes it readonly). Labels, descriptions and the
- * placeholder are escaped text; `field.attrs` are not bound to the menu.
+ * placeholder are escaped text; `field.attrs` are bound on the menu's
+ * trigger as D63 allows (`selectAttrs`).
  */
 type SelectFieldSpec = Extract<Field, { type: 'select' }>
 
@@ -77,6 +79,7 @@ function onClear(): void {
       class="flex w-full items-center gap-1"
     >
       <USelectMenu
+        v-bind="selectAttrs(field)"
         :id="`xk-${form.id}-${field.name}`"
         :model-value="current as never"
         :items="items"

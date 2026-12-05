@@ -206,6 +206,16 @@ describe('async select field', () => {
     expect(document.body.querySelector('[role="listbox"] img')).toBeNull()
   })
 
+  it('binds allowed attrs on the trigger, not on the search box (D63)', async () => {
+    stubFetch(() => answer({ items: [], hasMore: false }))
+    await render(form([fixture<Form['fields'][number]>('field/valid/async-select-attrs.json')], { brand_id: 3 }))
+    const button = trigger('brand_id')
+    expect(button.getAttribute('data-test')).toBe('brand')
+    expect(button.getAttribute('title')).toBe('Brand of the product')
+    await open('brand_id')
+    expect(document.body.querySelectorAll('[data-test="brand"]')).toHaveLength(1)
+  })
+
   it('a masked field shows its mask, readonly, and is never sent', async () => {
     const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
     const fetch = stubFetch(() => answer({ items: [], hasMore: false }))

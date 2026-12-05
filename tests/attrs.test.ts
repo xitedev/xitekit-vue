@@ -1,7 +1,7 @@
 import UInput from '@nuxt/ui/components/Input.vue'
 import UTextarea from '@nuxt/ui/components/Textarea.vue'
 import { describe, expect, it } from 'vitest'
-import { ALLOWED_ATTRS, COMPONENT_PROPS, fieldAttrs, isAllowedAttrName, normalizeName, safeAttrs } from '../src/security/attrs.ts'
+import { ALLOWED_ATTRS, COMPONENT_PROPS, fieldAttrs, isAllowedAttrName, normalizeName, safeAttrs, selectAttrs } from '../src/security/attrs.ts'
 
 function propNames(component: unknown): string[] {
   return Object.keys((component as { props?: Record<string, unknown> }).props ?? {})
@@ -154,5 +154,29 @@ describe('safeAttrs', () => {
 
   it.each([1, 'true', 'false', 0, null, {}])('fails closed: binds no attrs on a field with masked: %j', (masked) => {
     expect(fieldAttrs({ masked, attrs: { title: '+995 555 12 34 56' } })).toEqual({})
+  })
+})
+
+describe('selectAttrs (D63)', () => {
+  it('keeps plain aria-*, data-* and a string title, lowercased, values as JSON text', () => {
+    expect(selectAttrs({ attrs: { 'ARIA-Description': 'Help', 'data-count': 3, 'data-on': true, Title: 'Tip', 'aria-roledescription': false } })).toEqual({
+      'aria-description': 'Help',
+      'data-count': '3',
+      'data-on': 'true',
+      title: 'Tip',
+      'aria-roledescription': 'false',
+    })
+  })
+
+  it('drops combobox state, names, id references, data-xk-*, data-slot and everything else', () => {
+    const denied = ['aria-expanded', 'aria-controls', 'aria-activedescendant', 'aria-haspopup', 'aria-autocomplete', 'aria-invalid', 'aria-required', 'aria-disabled', 'aria-readonly', 'aria-multiselectable', 'aria-busy', 'aria-hidden', 'aria-selected', 'aria-checked', 'aria-pressed', 'aria-modal', 'aria-live', 'aria-atomic', 'aria-relevant', 'aria-label', 'aria-labelledby', 'aria-describedby', 'aria-errormessage', 'aria-owns', 'aria-details', 'aria-flowto', 'data-xk-field', 'data-xk', 'data-slot', 'data-state', 'data-disabled', 'data-placeholder', 'data-highlighted', 'data-reka-collection-item', 'role', 'tabindex', 'id', 'name', 'value', 'class', 'inputmode', 'pattern', 'dir', 'lang', 'onclick', 'style', 'aria-', 'data-']
+    expect(selectAttrs({ attrs: Object.fromEntries(denied.map((name) => [name, 'x'])) })).toEqual({})
+    expect(selectAttrs({ attrs: { title: 1, 'data-x': { a: 1 }, 'data-y': Number.NaN } })).toEqual({})
+  })
+
+  it('binds nothing on a masked field or from a non-object', () => {
+    expect(selectAttrs({ masked: true, attrs: { title: 'raw' } })).toEqual({})
+    expect(selectAttrs({ attrs: ['title'] })).toEqual({})
+    expect(selectAttrs({})).toEqual({})
   })
 })

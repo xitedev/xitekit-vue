@@ -1,4 +1,4 @@
-/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.5.0-alpha.5. Do not edit. */
+/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.5.0-alpha.7. Do not edit. */
 
 /**
  * Auth and profile pages (§8.6): an ordinary `kind: "form"` page form with a `preset` (`auth.*` or `profile.*`). This schema is the form schema plus a required `preset`; the preset rules (page mode, no model, `/_xk/auth|profile/*` endpoint, `autocomplete` on password and email inputs) live in form.schema.json and apply to every form that carries a preset.
@@ -237,7 +237,7 @@ export type BooleanField = FieldBase & {
   variant?: "switch" | "checkbox";
 };
 /**
- * Select field. The value of a `multiple` select is always an array, `[]` when nothing is chosen (also when the field is not `nullable`; a server validates any minimum); a single select holds one option `value`, and a `nullable` one clears to `null` (a non-nullable single select has no clear control). A value that is not one of the `options` (exact JSON value: `"1"` is not `1`) SHOULD NOT be sent; a renderer shows the placeholder, keeps and sends back such a single value unchanged until the user picks one, and drops outside values from a list when the user changes the selection. `attrs` has no defined effect on a select in this version; a renderer MAY ignore it (open question 19). D45.
+ * Select field. The value of a `multiple` select is always an array, `[]` when nothing is chosen (also when the field is not `nullable`; a server validates any minimum); a single select holds one option `value`, and a `nullable` one clears to `null` (a non-nullable single select has no clear control). A value that is not one of the `options` (exact JSON value: `"1"` is not `1`) SHOULD NOT be sent; a renderer shows the placeholder, keeps and sends back such a single value unchanged until the user picks one, and drops outside values from a list when the user changes the selection. From `attrs` a renderer MAY bind, on the element that holds focus while the menu is closed, only plain `aria-*` names (not the combobox state, the accessible name or id references), `data-*` names other than the reserved `data-xk-*`, and `title`; every other name is ignored, and nothing is bound on a field with `masked: true` (D63). D45.
  */
 export type SelectField = FieldBase & {
   type?: "select";
@@ -261,7 +261,7 @@ export type Icon = string;
  */
 export type Color = string;
 /**
- * Options loaded from `GET {endpoint}/options/{source.options}` (exactly `endpoint + "/options/" + encodeURIComponent(String(source.options))`; the client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `common.schema.json#/$defs/localHref`; D25). `selected` carries labels for the current value.
+ * Options loaded from `GET {endpoint}/options/{source.options}` (exactly `endpoint + "/options/" + encodeURIComponent(String(source.options))`; the client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `common.schema.json#/$defs/localHref`; D25). `selected` carries labels for the current value. `attrs` as on a `select` (D63).
  */
 export type AsyncSelectField = FieldBase & {
   type?: "async_select";
@@ -1180,7 +1180,7 @@ export type StatValueType = "text" | "date" | "datetime" | "badge" | "link";
  */
 export type WidgetUrl1 = Endpoint;
 /**
- * Change against a comparison period chosen by the server. `value` is the magnitude, never negative; the sign is `direction`. It follows the value rule of the stat (D19): a non-negative safe integer or non-negative canonical decimal string, or, for a money stat without `unit`, a non-negative money amount string at the canonical currency scale (`"430.00"` USD). With `unit: "percent"` the value is a percentage (`"12.5"` is 12.5 %); without `unit` it is in the unit of the stat value. `up` and `down` need a non-zero magnitude; `flat` may carry a small non-zero change the server considers negligible. `tone` says whether the change is good or bad and is independent of `direction` (rising costs are `up` and `danger`); without it the tone is `neutral`. Tone `danger` corresponds to notification `type: "error"`.
+ * Change against a comparison period chosen by the server. `value` is the magnitude, never negative; the sign is `direction`. It follows the value rule of the stat (D19): a non-negative safe integer or non-negative canonical decimal string, or, for a money stat without `unit`, a non-negative money amount string at the canonical currency scale (`"430.00"` USD). With `unit: "percent"` the value is a percentage (`"12.5"` is 12.5 %); without `unit` it is in the unit of the stat value. `up` and `down` need a non-zero magnitude; `flat` may carry a small non-zero change the server considers negligible. `tone` says whether the change is good or bad and is independent of `direction` (rising costs are `up` and `danger`); without it the tone is `neutral`. Tone `danger` corresponds to notification `type: "error"`. A server MAY name the comparison period in `label` ("vs last month"); when the period is not obvious it SHOULD name it there or in the stat `label` (D64).
  *
  * This interface was referenced by `Dashboard`'s JSON-Schema
  * via the `definition` "delta".
@@ -1192,6 +1192,10 @@ export type StatDelta = {
   direction: "up" | "down" | "flat";
   tone?: Tone;
   unit?: "percent";
+  /**
+   * Comparison period (D64): server-localized plain text on one line, 1 to 60 code points, not blank, no control characters, naming the period only (no figures; the client formats figures, D19). Rendered escaped as visible text after the change, read once, in the order direction, change, `label`; never only in a tooltip, wrapped rather than cut.
+   */
+  label?: PlainText;
 };
 /**
  * Non-negative magnitude of a delta: a safe integer, a canonical decimal string, or a money amount string. The stat narrows it (`#/$defs/stat`).
