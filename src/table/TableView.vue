@@ -15,6 +15,7 @@ import { readonlyColumns } from '../dashboard/model'
 import type { Column, Row, Table, TableData } from '../spec'
 import CommandConfirm from './CommandConfirm.vue'
 import { rowCommands, tableCommands } from './commands'
+import { readIgnored } from './ignored'
 import { isNarrowed, type FilterInput, type TableControls, type TableQuery } from './query'
 import RowCommands from './RowCommands.vue'
 import TableFilters from './TableFilters.vue'
@@ -341,6 +342,17 @@ function changePerPage(value: unknown): void {
 // ---- states ---------------------------------------------------------------
 const hasToolbar = computed(() => props.controls.search || props.controls.filters.length > 0 || commands.value.global.length > 0)
 const empty = computed(() => (isNarrowed(props.query) ? t('ui.state.no_results') : t('ui.state.empty')))
+
+// ---- meta.ignored -----------------------------------------------------------
+/**
+ * Query parameters the server dropped (`meta.ignored`, Q13), shown in a
+ * small notice the user can close. Closing hides exactly that list: an
+ * answer with other ignored parameters shows the notice again.
+ */
+const ignored = computed(() => readIgnored(props.data.meta))
+const ignoredKey = computed(() => JSON.stringify(ignored.value))
+const dismissedIgnored = ref<string>()
+const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.value !== ignoredKey.value)
 </script>
 
 <template>
@@ -423,6 +435,33 @@ const empty = computed(() => (isNarrowed(props.query) ? t('ui.state.no_results')
         @change="changeFilter"
         @clear="clearFilters"
       />
+    </div>
+    <div
+      v-if="showIgnored"
+      class="px-4"
+      :class="hasToolbar ? undefined : 'pt-4'"
+    >
+      <UAlert
+        color="neutral"
+        variant="subtle"
+        icon="i-lucide-info"
+        :title="t('ui.table.ignored.title')"
+        :close="{ 'aria-label': t('ui.action.close') }"
+        data-xk="table-ignored"
+        @update:open="(open: boolean) => { if (!open) dismissedIgnored = ignoredKey }"
+      >
+        <template #description>
+          <ul class="list-disc ps-4">
+            <li
+              v-for="(entry, index) in ignored"
+              :key="index"
+              :data-xk-ignored-reason="entry.reason"
+            >
+              {{ t(`ui.table.ignored.${entry.reason}`, { param: entry.label }) }}
+            </li>
+          </ul>
+        </template>
+      </UAlert>
     </div>
     <div
       v-if="messages && messages.length > 0"

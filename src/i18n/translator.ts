@@ -3,6 +3,7 @@ import en from '../../vendor/xitekit-spec/i18n/en.json'
 import ka from '../../vendor/xitekit-spec/i18n/ka.json'
 import ru from '../../vendor/xitekit-spec/i18n/ru.json'
 import uk from '../../vendor/xitekit-spec/i18n/uk.json'
+import { rendererDictionaries } from './renderer'
 
 export type TranslateParams = Readonly<Record<string, string | number>>
 
@@ -88,6 +89,10 @@ export function createTranslator(locale: string, ...layers: (I18NDictionary | un
  * built-in `en` < app `en` < built-in locale < app locale < `shared.xk.i18n`.
  * English is only the fallback: an app's English override never hides the
  * built-in translation of the user's locale. The server always wins.
+ *
+ * "Built-in" is the spec dictionary with the renderer's own keys
+ * (`rendererDictionaries`, keys the spec does not have yet) below it, per
+ * locale.
  */
 export function createPageTranslator(
   locale: string | undefined,
@@ -98,8 +103,10 @@ export function createPageTranslator(
   const localized = resolved !== FALLBACK_LOCALE
   return createTranslator(
     resolved,
+    rendererDictionaries[FALLBACK_LOCALE],
     builtinDictionaries[FALLBACK_LOCALE],
     messages?.[FALLBACK_LOCALE],
+    localized ? rendererDictionaries[resolved] : undefined,
     localized ? builtinDictionaries[resolved] : undefined,
     localized ? messages?.[resolved] : undefined,
     shared,

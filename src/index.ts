@@ -18,6 +18,7 @@ export {
   resolveLocale,
 } from './i18n/translator'
 export type { TranslateParams, Translator } from './i18n/translator'
+export { rendererDictionaries } from './i18n/renderer'
 
 export { default as XitekitPage } from './components/XitekitPage.vue'
 export { default as XitekitErrorPage } from './components/XitekitErrorPage.vue'
@@ -134,6 +135,8 @@ export {
 } from './table/commands'
 export type { CommandConfirm, RowCommand, TableCommand, TableCommands } from './table/commands'
 export { useTableCommands } from './table/useTableCommands'
+export { IGNORED_REASONS, readIgnored } from './table/ignored'
+export type { IgnoredNotice, IgnoredReason } from './table/ignored'
 
 export { default as FormRenderer } from './form/FormRenderer.vue'
 export { default as XitekitAuthLinks } from './form/AuthLinks.vue'
