@@ -1,5 +1,5 @@
 import type { NavigationMenuItem } from '@nuxt/ui'
-import { onBeforeUnmount, inject, shallowRef, type InjectionKey, type ShallowRef } from 'vue'
+import { getCurrentInstance, onBeforeUnmount, inject, shallowRef, type InjectionKey, type ShallowRef } from 'vue'
 
 /** A command the open page offers in the command palette. */
 export interface PaletteCommand {
@@ -37,10 +37,10 @@ export function createPaletteRegistry(): PaletteRegistry {
 
 /**
  * Offers `commands()` in the app layout's command palette while the calling
- * component is mounted. Outside the app layout this does nothing.
+ * component is mounted. Call it in `setup()`; outside the app layout it does nothing.
  */
 export function usePaletteCommands(commands: () => readonly PaletteCommand[]): void {
-  const registry = inject(PALETTE_KEY, undefined)
+  const registry = getCurrentInstance() ? inject(PALETTE_KEY, undefined) : undefined
   if (!registry) {
     return
   }

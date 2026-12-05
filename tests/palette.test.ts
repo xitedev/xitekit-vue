@@ -163,4 +163,49 @@ describe('command palette', () => {
     await press({ key: 'k', ctrlKey: true })
     expect(document.body.querySelector('[role="dialog"]')!.outerHTML).not.toContain('animate-[scale-in')
   })
+
+  it('opens on a Cyrillic layout (by key code), ignores held keys and stays shut over another dialog', async () => {
+    await render()
+    await press({ key: 'л', code: 'KeyK', ctrlKey: true })
+    expect(palette()).not.toBeNull()
+    await press({ key: 'k', ctrlKey: true, repeat: true })
+    expect(palette()).not.toBeNull()
+    await press({ key: 'Escape' })
+    const other = document.createElement('div')
+    other.setAttribute('role', 'dialog')
+    other.dataset.state = 'open'
+    document.body.appendChild(other)
+    await press({ key: 'k', ctrlKey: true })
+    other.remove()
+    expect(palette()).toBeNull()
+  })
+
+  it('asks for confirmation before a confirmed action or link chosen in the palette', async () => {
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined as never)
+    const post = vi.spyOn(router, 'post').mockImplementation(() => undefined as never)
+    const confirmed: Table = {
+      ...table,
+      buttons: {
+        ...table.buttons!,
+        global: [
+          ...table.buttons!.global!,
+          { key: 'recalculate', kind: 'action', scope: 'global', title: 'Recalculate all', confirm: 'Recalculate every price?' },
+          { key: 'export', kind: 'link', scope: 'global', title: 'Export', href: '/admin/items/export', confirm: 'Export everything?' },
+        ],
+      } as Table['buttons'],
+    }
+    mounted = await mount(XitekitPage, { schema: confirmed, xk: app, errors: {}, data: rows }, createXitekit(), '/admin/items')
+    await flush(5)
+    for (const [label, question] of [['Recalculate all', 'Recalculate every price?'], ['Export', 'Export everything?']] as const) {
+      await press({ key: 'k', ctrlKey: true })
+      item(label).click()
+      await flush(10)
+      expect(document.body.querySelector('[data-xk="command-confirm"]')).not.toBeNull()
+      expect(mounted.bodyText()).toContain(question)
+      expect(post).not.toHaveBeenCalled()
+      expect(visit).not.toHaveBeenCalled()
+      document.body.querySelector<HTMLButtonElement>('[data-xk="command-confirm-cancel"]')!.click()
+      await flush(10)
+    }
+  })
 })

@@ -161,10 +161,10 @@ They use Nuxt UI's own keyframes and Tailwind's `motion-safe:` / `motion-reduce:
 
 ### Command palette
 
-The app layout has a command palette: the search button in the header, or <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>K</kbd> anywhere (an editor that handles the chord itself keeps it). It lists:
+The app layout has a command palette: the search button in the header, or <kbd>Ctrl</kbd>+<kbd>K</kbd> (<kbd>⌘</kbd>+<kbd>K</kbd> on Apple devices) anywhere, on any keyboard layout. An editor that handles the chord itself keeps it, and the palette does not open over another dialog. It lists:
 - **Recent**: the last five pages opened from the palette, before the user types. Only menu ids are stored (`localStorage['xitekit:palette-recent']`); labels and links always come from the current menu, so an entry the server stopped sending is not offered.
-- **Commands**: the toolbar commands of the tables on the page. They run as their buttons do (a confirmation first when the command asks for one, a modal command opens its form), and are disabled while the table is busy.
-- **Pages**: every menu link, with its groups as a suffix. Local links are Inertia visits; external links and `target: _blank` leave the app as their menu items do.
+- **Commands**: the toolbar commands of the tables on the page, with the table title when the command has no description. They run as their buttons do (a confirmation first when the command asks for one, a modal command opens its form) once the palette has closed, and are disabled while the table is busy.
+- **Pages**: the menu links (up to 50 results), with their groups as a suffix. Local links are Inertia visits; external links and `target: _blank` leave the app as their menu items do.
 
 A page component of your own offers commands with `usePaletteCommands(() => [{ id, label, icon, description, disabled, run }])` while it is mounted (outside the app layout it does nothing). The palette is not shown when there is nothing to list. It opens with Nuxt UI's modal animation, the highlighted item slides a hair to the side, and both stay still under `prefers-reduced-motion` or `createXitekit({ motion: false })`. The spec's server search (`GET /_xk/palette?q=`) is not used yet: the spec fixes its result item but not the response or `module`.
 
@@ -279,7 +279,7 @@ Not built in yet (deferred to later releases):
 
 - Tables: nested "create related" modals (`parent`, not in the spec yet), realtime run progress over `private-xk.run.{runId}` (polling only) and background-batch UI beyond polling, and reorder in dashboard widgets. Embedded dashboard widgets enable only `selection` (row commands, links and reveal still work, as the spec says).
 - Notifications: no realtime (broadcast) updates; the inbox polls instead.
-- Command palette: no server search (`GET /_xk/palette?q=&module=`) until the spec defines its response.
+- Command palette: no server search (`GET /_xk/palette?q=&module=`) until the spec defines its response; row and bulk commands are not offered (they need a row or a selection).
 - Widget refresh (polling) and widget types beyond `stat` and `table` are not in the spec yet (open questions 5 and 6).
 
 - `translatable` fields of other types: D71 defines per-locale values only for the types listed above. Any other built-in type (`boolean`, dates, `money`, `phone`, `async_select`, files, number, password or hidden inputs) with a non-empty `translatable` list (and a translatable value that is not an object) shows a visible "not supported yet" notice, its value is sent back unchanged, and its `name.<locale>` errors are shown under the notice. A host component registered for the field type can support it.

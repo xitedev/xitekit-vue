@@ -319,7 +319,8 @@ usePaletteCommands(() =>
     id: `${String(props.table.endpoint)}:${item.kind}:${item.command.key}`,
     label: item.command.title,
     icon: item.command.icon,
-    description: item.command.description,
+    // The table title tells apart the same command of several tables on a dashboard.
+    description: item.command.description ?? props.table.title,
     disabled: busy.value,
     run: () => runner.follow(item),
   })),

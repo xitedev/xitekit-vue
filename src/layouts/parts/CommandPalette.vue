@@ -5,7 +5,7 @@ import UCommandPalette from '@nuxt/ui/components/CommandPalette.vue'
 import UKbd from '@nuxt/ui/components/Kbd.vue'
 import UModal from '@nuxt/ui/components/Modal.vue'
 import { router } from '@inertiajs/vue3'
-import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useXitekitI18n } from '../../context'
 import { useMotion, useMotionEnabled } from '../../motion'
 import { PALETTE_KEY, paletteCommands, palettePages, readRecent, rememberRecent, type PalettePage } from '../palette'
@@ -64,6 +64,7 @@ const groups = computed<CommandPaletteGroup[]>(() => {
       id: 'recent',
       label: t('ui.palette.recent'),
       items: recentPages.map((page) => pageItem(page, 'recent')),
+      ignoreFilter: true,
       postFilter: (term, items) => (term ? [] : items),
     })
   }
@@ -92,11 +93,23 @@ const groups = computed<CommandPaletteGroup[]>(() => {
   return out
 })
 
-/** Closes the palette, then runs the choice, so a dialog it opens takes the focus. */
+let pending: (() => void) | undefined
+let pendingTimer: ReturnType<typeof setTimeout> | undefined
+
+/** Runs the choice once the palette has left, so a dialog it opens keeps the focus. */
+function runPending(): void {
+  clearTimeout(pendingTimer)
+  const run = pending
+  pending = undefined
+  run?.()
+}
+
 function choose(run: () => void): void {
+  pending = run
   open.value = false
   searchTerm.value = ''
-  void nextTick(run)
+  // `after:leave` normally comes first; the timer covers a close without an animation event.
+  pendingTimer = setTimeout(runPending, transition.value ? 400 : 0)
 }
 
 function toggle(): void {
@@ -111,27 +124,48 @@ function toggle(): void {
   open.value = !open.value
 }
 
+let apple = false
+
+/** Another dialog (a confirmation, a modal form) is open: the palette stays out of its way. */
+function otherDialogOpen(): boolean {
+  return document.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]') !== null
+}
+
 function onKeydown(event: KeyboardEvent): void {
   // An editor that handles Ctrl+K itself (a link shortcut) has already called preventDefault.
-  if (event.defaultPrevented || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'k') {
+  if (event.defaultPrevented || event.altKey || event.shiftKey || !available.value) {
     return
   }
-  if (!(event.metaKey || event.ctrlKey)) {
+  // `code` keeps the chord working on Cyrillic and other non-Latin layouts.
+  if (event.code !== 'KeyK' && event.key.toLowerCase() !== 'k') {
+    return
+  }
+  // On Apple platforms Ctrl+K is the text fields' kill-line key: only Cmd+K opens the palette.
+  if (!(event.metaKey || (event.ctrlKey && !apple))) {
+    return
+  }
+  if (!open.value && otherDialogOpen()) {
     return
   }
   event.preventDefault()
-  toggle()
+  if (!event.repeat) {
+    toggle()
+  }
 }
 
 onMounted(() => {
+  apple = /Mac|iPhone|iPad/.test(window.navigator.platform || window.navigator.userAgent)
   window.addEventListener('keydown', onKeydown)
 })
-onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKeydown)
+  clearTimeout(pendingTimer)
+})
 
 const ui = { content: 'top-4 sm:top-[12dvh] translate-y-0 sm:max-w-xl max-h-[min(28rem,calc(100dvh-2rem))]' }
 const paletteUi = computed(() => ({
   // The highlighted item slides a hair to the side; Nuxt UI already fades its background.
-  item: motion('transition-[color,translate] duration-150 motion-safe:data-highlighted:not-data-disabled:translate-x-0.5'),
+  item: motion('transition-[color,background-color,translate] duration-150 motion-safe:data-highlighted:not-data-disabled:translate-x-0.5'),
 }))
 </script>
 
@@ -144,6 +178,8 @@ const paletteUi = computed(() => ({
       icon="i-lucide-search"
       :aria-label="t('ui.palette.open')"
       :title="t('ui.palette.open')"
+      aria-haspopup="dialog"
+      :aria-expanded="open"
       aria-keyshortcuts="Control+K Meta+K"
       data-xk="palette-button"
       @click="toggle"
@@ -161,6 +197,7 @@ const paletteUi = computed(() => ({
       :title="t('ui.palette.open')"
       :transition="transition"
       :ui="ui"
+      @after:leave="runPending"
     >
       <template #content>
         <UCommandPalette
@@ -168,14 +205,14 @@ const paletteUi = computed(() => ({
           :groups="groups"
           :placeholder="t('ui.palette.placeholder')"
           :ui="paletteUi"
-          :fuse="{ fuseOptions: { useTokenSearch: true } }"
+          :fuse="{ resultLimit: 50, fuseOptions: { useTokenSearch: true } }"
           close
           class="min-h-0 flex-1"
           data-xk="palette"
           @update:open="open = $event"
         >
           <template #empty>
-            {{ t('ui.state.no_results') }}
+            <span role="status">{{ t('ui.state.no_results') }}</span>
           </template>
         </UCommandPalette>
       </template>
