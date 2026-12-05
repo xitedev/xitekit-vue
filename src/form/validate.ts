@@ -37,9 +37,18 @@ export function validatesLive(form: Form, field: Field | undefined): boolean {
   return !secret.has(field.name)
 }
 
-/** The request body: the values the form would save, without secrets (as for resolve). */
-export function validateRequest(form: Form, values: Readonly<Record<string, unknown>>, field: string): { values: Record<string, unknown>; field: string } {
-  return { values: resolveRequest(form, values, field).values, field }
+/**
+ * The request body: the values the form would save, without secrets (as for
+ * resolve), and the record's `key` on an edit form (D70) with the JSON type
+ * it came with, so record-aware rules answer as its save would.
+ */
+export function validateRequest(form: Form, values: Readonly<Record<string, unknown>>, field: string): { values: Record<string, unknown>; field: string; key?: string | number } {
+  const body: { values: Record<string, unknown>; field: string; key?: string | number } = { values: resolveRequest(form, values, field).values, field }
+  const key = form.model?.key
+  if (typeof key === 'string' || typeof key === 'number') {
+    body.key = key
+  }
+  return body
 }
 
 /** Whether an error key belongs to the field: `name` or `name.<rest>`. */

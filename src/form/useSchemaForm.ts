@@ -45,8 +45,9 @@ export interface FormAlert {
  *   {endpoint}/validate` `{values, field}`; the answer replaces that field's
  *   errors only. An answer is dropped when the value changed meanwhile, a
  *   save is running, or the schema changed; any other answer (404, 5xx,
- *   network) changes nothing, and a 429 pauses live validation until
- *   `Retry-After`.
+ *   network) changes nothing, a 429 pauses live validation until
+ *   `Retry-After`, and 401/419/403/404 stop it. An edit form sends its
+ *   `model.key` (D70).
  */
 export interface SchemaFormOptions {
   /**
@@ -262,7 +263,8 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
         livePausedUntil = Date.now() + Math.min(answer.retryAfter ?? 1, 3600) * 1000
         return
       }
-      if (answer.status === 401 || answer.status === 419) {
+      // D70: a gone or forbidden record stops live validation for this form, with no field error.
+      if (answer.status === 401 || answer.status === 419 || answer.status === 403 || answer.status === 404) {
         liveOff = true
         return
       }

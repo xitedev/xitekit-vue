@@ -107,6 +107,17 @@ describe('live validation (POST {endpoint}/validate)', () => {
     expect(mounted!.root.textContent).toContain('Bad email')
   })
 
+  it('sends the record key on an edit form (D70) and stops after a 404', async () => {
+    const calls = stubFetch([{ status: 404, body: {} }])
+    await render(true, { ...form(), model: { key: '9007199254740993', updatedAt: '2026-12-01T10:00:00Z' } } as unknown as Form)
+    await type('name', 'a')
+    await settle()
+    expect(calls).toEqual([{ url: '/_xk/form/admin.clients/validate', body: { values: { name: 'a', email: '' }, field: 'name', key: '9007199254740993' } }])
+    await type('name', 'ab')
+    await settle()
+    expect(calls).toHaveLength(1)
+  })
+
   it('never checks or sends a password', async () => {
     const calls = stubFetch([])
     await render(true)

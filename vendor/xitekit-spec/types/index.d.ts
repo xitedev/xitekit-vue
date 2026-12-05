@@ -1,4 +1,4 @@
-/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.6.0-alpha.1. Do not edit. */
+/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.6.0-alpha.2. Do not edit. */
 
 /**
  * Auth and profile pages (§8.6): an ordinary `kind: "form"` page form with a `preset` (`auth.*` or `profile.*`). This schema is the form schema plus a required `preset`; the preset rules (page mode, no model, `/_xk/auth|profile/*` endpoint, `autocomplete` on password and email inputs) live in form.schema.json and apply to every form that carries a preset.
@@ -198,7 +198,7 @@ export type FieldBase = {
    */
   revealable?: boolean;
   /**
-   * Locales of a translatable value. The value becomes `{locale: text}`; errors use `name.locale`.
+   * Locales of a translatable value. The value becomes `{locale: value}`, each locale holding a value of the field type itself (D71: a string for the text types, a string array for `tags` and `text_list`, an object for `key_value`, option values for `select`, `radio` and `checkbox`); errors use `name.locale` (and `name.locale.index` for list items). Other types SHOULD NOT be translatable (D71).
    */
   translatable?: [Locale, ...Locale[]] | null;
   prepend?: PlainText | null;
@@ -2072,7 +2072,7 @@ export interface FormResolveResponse {
   values: {};
 }
 /**
- * `POST {endpoint}/validate` (exactly `endpoint + "/validate"`, D25) for live validation of one field.
+ * `POST {endpoint}/validate` (exactly `endpoint + "/validate"`, D25) for live validation of one field. `key` (D70): the form's `model.key` when the form edits a stored record, absent otherwise; the server loads the record through the actor's scope and validates only what that record's save would write (order, refusals and the rules without `key` in D70). Send it only to peers on 0.6.0-alpha.2 or later.
  *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "validateRequest".
@@ -2080,6 +2080,7 @@ export interface FormResolveResponse {
 export interface FormValidateRequest {
   values: {};
   field: Name;
+  key?: Key;
 }
 /**
  * Live validation result; an empty object means the field is valid.

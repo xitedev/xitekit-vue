@@ -9,7 +9,7 @@ Related repositories: [xitekit-spec](https://github.com/xitedev/xitekit-spec), [
 | Pin | Value |
 | --- | --- |
 | Last code merge | `159ba4b` — `[XIT-119]` (#23) |
-| Pinned spec | `0.6.0-alpha.1` at `4e3a079dd30cda33385ab7f7956b1747688e2b0a` (`spec.lock`, D35–D69) |
+| Pinned spec | `0.6.0-alpha.2` at `eb4d02be992be9da863049bd33a549ac46b852fa` (`spec.lock`, D35–D71) |
 | xitekit-rs `main` | `53882b2` — `[XIT-098]` (#13) |
 
 Done: flaky table test (XIT-080), VUE-2 (XIT-081), VUE-3 (XIT-082), VUE-4 E2E (XIT-083), the
