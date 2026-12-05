@@ -1,11 +1,12 @@
 import { router } from '@inertiajs/vue3'
 import { useToast } from '@nuxt/ui/composables/useToast'
-import { computed, onScopeDispose, reactive, ref, shallowRef, watch, type Ref } from 'vue'
+import { computed, nextTick, onScopeDispose, provide, reactive, ref, shallowRef, watch, type Ref } from 'vue'
 import { useXitekitI18n } from '../context'
 import { safeRedirect } from '../security/href'
 import { postJson, throttleMessage } from '../http'
 import { normalizeErrors, schemaIdentity, type Field, type Form, type NormalizedErrors } from '../spec'
 import { useCallFeedback } from '../table/callFeedback'
+import { FORM_UPLOADS, fileItems, fileValue, isFileField } from './upload'
 import { initialValues, interpretSaveResponse, saveRequest, saveTarget, sensitiveNames, isFieldlessErrorKey, isLockVersion, type SaveLock, type SaveOutcome } from './model'
 import { hasDependents, patchedFields, readResolveResponse, resolveRequest, resolveTarget } from './resolve'
 
@@ -76,6 +77,13 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
   // D67: the record has a `version`, and a save answer brought none: the
   // lock is unknown, so the next save waits for a reload of the form.
   const staleLock = ref(false)
+  // File fields still uploading: a save now would miss their files.
+  const busyUploads = reactive(new Set<symbol>())
+  provide(FORM_UPLOADS, busyUploads)
+  const uploading = computed(() => busyUploads.size > 0)
+  // D69 item 9: a save may have consumed the upload tokens; until the
+  // reload brings the new file values, a save would send them again.
+  const staleFiles = ref(false)
 
   // New page props bring their own lock tokens.
   watch(
@@ -83,6 +91,7 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
     () => {
       lock.value = {}
       staleLock.value = false
+      staleFiles.value = false
     },
   )
 
@@ -104,6 +113,50 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
       staleLock.value = false
     },
   )
+
+  // D69 item 9: a save consumed the upload tokens, and the answer carries no
+  // new value: a form that stays reloads its page props and starts its file
+  // values over from them.
+  function reloadUploads(): void {
+    if (!schema.value.fields.some(isFileField)) {
+      return
+    }
+    staleFiles.value = true
+    let refreshed = false
+    // The new props reach the component after the visit settles: take the
+    // file values from the next schema, once.
+    const stop = watch(schema, (next) => {
+      stop()
+      refreshed = true
+      const fresh = initialValues(next)
+      for (const field of next.fields) {
+        if (isFileField(field)) {
+          values[field.name] = fresh[field.name]
+        }
+      }
+      staleFiles.value = false
+    })
+    router.reload({
+      onFinish: () =>
+        void nextTick(() => {
+          if (!refreshed) {
+            stop()
+            alert.value = { color: 'error', title: t('ui.form.files_reload_failed') }
+          }
+        }),
+    })
+  }
+
+  // A modal save whose answer was lost (D69 item 9): its tokens may be
+  // consumed. Stored files stay; new uploads are dropped (the user uploads
+  // them again).
+  function dropUploads(): void {
+    for (const field of view.value.fields) {
+      if (isFileField(field) && field.name in values) {
+        values[field.name] = fileValue(field, fileItems(values[field.name]).filter((item) => 'id' in item))
+      }
+    }
+  }
 
   function hasFieldlessErrors(bag: NormalizedErrors): boolean {
     return Object.entries(bag).some(([key, list]) => list.length > 0 && isFieldlessErrorKey(view.value, key))
@@ -288,6 +341,7 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
         const next = outcome.redirect ?? schema.value.page?.redirectAfterSave
         if (!next) {
           toast.add({ title: saved, color: 'success' })
+          reloadUploads()
           return
         }
         if (!follow(next, saved)) {
@@ -296,6 +350,7 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
           // user does not submit again and create a duplicate.
           toast.add({ title: saved, color: 'success' })
           alert.value = { color: 'warning', title: t('ui.state.saved') }
+          reloadUploads()
         }
         return
       }
@@ -313,6 +368,7 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
       const answer = await postJson(url, saveRequest(view.value, values, lock.value), { method: method === 'put' ? 'PUT' : 'POST' })
       if (answer === 'network') {
         clearSensitive()
+        dropUploads()
         alert.value = { color: 'error', title: t('ui.state.error'), description: t('ui.action.retry') }
         return
       }
@@ -351,6 +407,14 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
     }
     if (staleLock.value) {
       alert.value = { color: 'warning', title: t('ui.state.conflict'), reload: settings.onSaved !== undefined || undefined }
+      return
+    }
+    if (uploading.value) {
+      alert.value = { color: 'warning', title: t('ui.form.uploading') }
+      return
+    }
+    if (staleFiles.value) {
+      alert.value = { color: 'warning', title: t('ui.form.files_stale') }
       return
     }
     alert.value = undefined
@@ -393,6 +457,7 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
       onNetworkError: () => {
         processing.value = false
         clearSensitive()
+        reloadUploads()
         alert.value = { color: 'error', title: t('ui.state.error'), description: t('ui.action.retry') }
         return false
       },
@@ -418,7 +483,7 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
     })
   }
 
-  return { schema: view, values, errors, processing, resolving, alert, update, submit, apply }
+  return { schema: view, values, errors, processing, resolving, uploading, alert, update, submit, apply }
 }
 
 function parseBody(data: unknown): unknown {

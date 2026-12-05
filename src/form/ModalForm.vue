@@ -29,7 +29,7 @@ const state = useSchemaForm(schema, noErrors, { onSaved: (outcome) => emit('save
 const canSave = computed(() => props.form.can?.save !== false)
 // The values as loaded: the dialog asks before closing a changed form (`confirmDirtyClose`).
 const loaded = JSON.stringify(state.values)
-const dirty = computed(() => JSON.stringify(state.values) !== loaded)
+const dirty = computed(() => state.uploading.value || JSON.stringify(state.values) !== loaded)
 
 defineExpose({ dirty, processing: state.processing })
 </script>

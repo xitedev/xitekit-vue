@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+### File and media gallery fields (VUE-3, XIT-122, spec D69)
+
+#### Added
+
+- Spec pinned to `xitekit-spec` 0.6.0-alpha.1 (`4e3a079`, D69 uploads, additive).
+- `file` and `media_gallery` fields. Each picked file is checked against `accept` and `maxSize`, then uploaded on its own to `POST {endpoint}/upload/{name}` as one multipart part `file`, with the D24 headers and redirects refused; uploads run one at a time. A 201 answer must carry a valid token (anything else counts as failed); a 422 shows the server message as text, a 429 stops the waiting files, a 413 reads as too large. Tokens stay in memory only and never reach a URL or the log.
+- The value is `{id}` for a kept file and `{token}` for an upload: one item or `null` for a single `file`, a list for `multiple` and `media_gallery`, capped at `maxFiles` (1000 at most). Without a value the field starts from `existing`. Stored files show as display links (safe links only; an entry whose link is unsafe stays in the value without a link) with thumbnails for images; a `sortable` gallery reorders with move up and down; `<name>.<index>` errors show on their item. Readonly fields offer no changes; masked fields show the mask.
+- A save waits while files are still uploading (a modal with uploads running counts as changed). After a save that does not redirect, or whose answer was lost, the page reloads and file fields restart from the new `existing`; until then a save is refused, so a token is never sent twice. A modal save whose answer was lost drops its new uploads. A 401/419 on an upload calls `onSessionExpired`; a 429 blocks new picks until `Retry-After`.
+- Bulk commands whose fields need uploads are not offered.
+- Renderer dictionary keys `ui.form.choose_file`, `ui.form.drop_files`, `ui.form.remove_file`, `ui.form.file_type`, `ui.form.file_too_large`, `ui.form.too_many_files`, `ui.form.uploading`, `ui.form.upload_failed`, `ui.form.uploaded_file`, `ui.form.files_stale` and `ui.form.files_reload_failed` (en, uk, ru).
+
 ### Editor and component fields (VUE-3, XIT-120)
 
 #### Added
