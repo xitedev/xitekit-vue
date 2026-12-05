@@ -354,6 +354,10 @@ describe('inertia mock host', () => {
     for (const headers of [{ 'x-inertia': 'true', 'x-inertia-version': 'old' }, { 'x-inertia': 'true' }]) {
       expect(assetVersionConflict('GET', '/auth/login?next=1', headers)).toEqual({ status: 409, headers: { 'X-Inertia-Location': '/auth/login?next=1' } })
     }
+    // Never a location off this host, whatever the request line says.
+    for (const url of ['//evil.example/x', '/\\evil.example', 'http://evil.example/']) {
+      expect(assetVersionConflict('GET', url, { 'x-inertia': 'true' })?.headers).toEqual({ 'X-Inertia-Location': '/' })
+    }
     // Only Inertia GET visits are checked.
     expect(assetVersionConflict('POST', '/_xk/auth/login', { 'x-inertia': 'true', 'x-inertia-version': 'old' })).toBeUndefined()
     expect(assetVersionConflict('GET', '/_xk/dashboard/x', { 'x-xitekit': '1' })).toBeUndefined()

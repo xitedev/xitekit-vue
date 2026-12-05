@@ -854,7 +854,10 @@ export function assetVersionConflict(
   if (method !== 'GET' || headers['x-inertia'] !== 'true' || headers['x-inertia-version'] === MOCK_VERSION) {
     return undefined
   }
-  return { status: 409, headers: { 'X-Inertia-Location': url } }
+  // The client loads this URL in full: only an app path of this host, never
+  // `//host` or `/\host` from a crafted request line.
+  const location = /^\/(?![/\\])/.test(url) ? url : '/'
+  return { status: 409, headers: { 'X-Inertia-Location': location } }
 }
 
 /**
