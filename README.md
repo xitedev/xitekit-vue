@@ -56,7 +56,7 @@ npm writes `"resolved": "git+ssh://git@github.com/xitedev/xitekit-vue.git#<sha>"
 | --- | --- | --- | --- |
 | `github:xitedev/xitekit-vue#<sha>` | `git+ssh://git@github.com/...#<sha>` | yes | yes |
 | `git+https://github.com/xitedev/xitekit-vue.git#<sha>` | `git+ssh://git@github.com/...#<sha>` | yes | yes |
-| `https://github.com/xitedev/xitekit-vue.git#<sha>` | `git+ssh://git@github.com/...#<sha>` | yes (lockfile only checked) | not checked |
+| `https://github.com/xitedev/xitekit-vue.git#<sha>` | `git+ssh://git@github.com/...#<sha>` | not checked (lockfile only) | not checked |
 | `https://codeload.github.com/xitedev/xitekit-vue/tar.gz/<sha>` | the same `https://` URL | yes | **no**: the raw source without `dist/`, unusable |
 
 - The `git+ssh` in the lockfile is only a record. For a GitHub repository npm fetches the commit as a tarball over HTTPS (`codeload.github.com`), then tries `git clone` over HTTPS, and uses SSH only when both fail. `npm install` and `npm ci` from such a lockfile worked with SSH blocked (`GIT_SSH_COMMAND` failing at once), and `prepare` built `dist/` both times. npm prints `skipping integrity check for git dependency`: the commit SHA is the pin.
