@@ -74,5 +74,8 @@
   },
   "allowScripts": {
     "vue-demi@0.14.10": true
+  },
+  "dependencies": {
+    "libphonenumber-js": "1.13.18"
   }
 }
