@@ -1617,3 +1617,85 @@ describe('feature sets', () => {
     expect(ALL_FEATURES).toEqual({ search: true, sort: true, filters: true, pagination: true })
   })
 })
+
+describe('boolean filters (D32)', () => {
+  const booleanFilter = fixture<Record<string, unknown>>('filter/valid/boolean.json')
+  const booleanOptions = fixture<Record<string, unknown>>('filter/valid/boolean-options.json')
+
+  function booleanTable(): Table {
+    return {
+      $v: 1,
+      kind: 'table',
+      id: 'admin.items',
+      title: 'Items',
+      endpoint: '/_xk/table/admin.items',
+      columns: [
+        { type: 'text', name: 'id', title: 'ID', format: 'id' },
+        { type: 'text', name: 'name', title: 'Name' },
+      ],
+      filters: [booleanFilter, booleanOptions],
+    } as unknown as Table
+  }
+
+  async function pick(filter: string, label: string): Promise<void> {
+    root().querySelector<HTMLButtonElement>(`[data-xk-filter="${filter}"] button`)!.click()
+    await flush(10)
+    const option = [...document.body.querySelectorAll<HTMLElement>('[role="option"]')].find((element) => element.textContent?.trim() === label)
+    expect(option, label).toBeDefined()
+    option!.click()
+    await flush(15)
+  }
+
+  it('offers Yes / No (ui.common.yes / no) as 1 / 0 without options, and the option values with options', () => {
+    const controls = tableControls(booleanTable(), ALL_FEATURES, ['Yes', 'No'])
+    expect(controls.filters.map((control) => [control.name, control.type, control.shape, control.choices])).toEqual([
+      ['active', 'boolean', 'scalar', [{ value: '1', label: 'Yes' }, { value: '0', label: 'No' }]],
+      ['archived', 'boolean', 'scalar', [{ value: 'only', label: 'Archived only' }, { value: 'with', label: 'With archived' }]],
+    ])
+  })
+
+  it('sends filter[active]=1 for Yes and filter[active]=0 for No (filter/valid/boolean)', async () => {
+    await renderTable(booleanTable(), data(['A']))
+    await pick('active', 'Yes')
+    await pick('active', 'No')
+    expect(requestUrls()).toEqual(['/items?filter[active]=1', '/items?filter[active]=0'])
+  })
+
+  it('sends the chosen option value of a boolean filter with options (filter/valid/boolean-options)', async () => {
+    await renderTable(booleanTable(), data(['A']))
+    await pick('archived', 'With archived')
+    expect(requestUrls()).toEqual(['/items?filter[archived]=with'])
+  })
+
+  it.each([
+    [true, '1'],
+    ['1', '1'],
+    [false, '0'],
+    ['0', '0'],
+  ])('reads the applied state %j of meta.filters (open question 16) and sends it back as %s', (applied, wire) => {
+    const controls = tableControls(booleanTable(), ALL_FEATURES, ['Yes', 'No'])
+    const state = queryFromMeta(meta({ filters: { active: applied } }), controls)
+    expect(state.filters.active).toBe(wire)
+    expect(encodePairs(queryPairs({ ...state, page: 2 }, controls))).toBe(`page=2&filter[active]=${wire}`)
+  })
+
+  it.each(['true', 'yes', '2', 'on'])('never sends %j for a boolean filter without options', (value) => {
+    const controls = tableControls(booleanTable(), ALL_FEATURES, ['Yes', 'No'])
+    expect(queryPairs(query({ filters: { active: value } }), controls)).toEqual([])
+    expect(queryPairs(query({ filters: { archived: value } }), controls)).toEqual([])
+  })
+
+  it('shows a 422 with the key filter.active in the table error area and keeps the rows', async () => {
+    await renderTable(booleanTable(), data(['Alpha']), () => ({ status: 422, body: { message: 'Invalid.', errors: { 'filter.active': ['Active: invalid value.'] } } }))
+    await pick('active', 'Yes')
+    expect(root().querySelector('[data-xk="table-messages"]')?.textContent).toContain('Active: invalid value.')
+    expect(root().querySelector('[data-xk="table-messages"]')?.textContent).not.toContain('filter.active')
+    expect(root().textContent).toContain('Alpha')
+  })
+
+  it('shows filter.active from props.errors in the table error area', async () => {
+    server = installInertiaServer()
+    mounted = await mount(XitekitPage, { schema: booleanTable(), xk: app, errors: { 'filter.active': 'Active: invalid value.' }, data: data(['A']) }, createXitekit(), '/items')
+    expect(root().querySelector('[data-xk="table-messages"]')?.textContent).toContain('Active: invalid value.')
+  })
+})
