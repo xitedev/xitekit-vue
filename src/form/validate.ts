@@ -17,9 +17,15 @@ export function validateTarget(endpoint: unknown): string | undefined {
   return computedTarget(endpoint, 'validate')
 }
 
-/** Only fields the form sends are validated live; passwords and their confirmations never (they are not sent). */
+/**
+ * Fields checked live: sent by the form, not a password, and without a
+ * confirmation input (the confirmation is left out of the body, so a
+ * `confirmed` rule would always fail). Preset forms (auth, profile) are
+ * never checked live: their values (an email, a reset token, a 2FA code)
+ * must not go out on every keystroke.
+ */
 export function validatesLive(form: Form, field: Field | undefined): boolean {
-  if (field === undefined || !isSubmitted(field)) {
+  if (form.preset !== undefined || field === undefined || !isSubmitted(field) || hasConfirmation(field)) {
     return false
   }
   const secret = new Set(sensitiveNames(form))
@@ -53,6 +59,10 @@ export function readValidateAnswer(answer: JsonAnswer, name: string): Normalized
   let bag: NormalizedErrors
   if (answer.status === 200 && typeof body === 'object' && body !== null && !Array.isArray(body) && Object.keys(body).length === 1 && 'errors' in body) {
     const errors = (body as { errors: unknown }).errors
+    if (Array.isArray(errors) && errors.length === 0) {
+      // An empty bag serialized as a list (PHP): valid.
+      return {}
+    }
     if (typeof errors !== 'object' || errors === null || Array.isArray(errors)) {
       return undefined
     }

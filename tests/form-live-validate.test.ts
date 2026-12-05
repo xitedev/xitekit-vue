@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { router } from '@inertiajs/vue3'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { XitekitPage, createXitekit, type Form, type SharedProps } from '../src/index.ts'
 import { flush, mount, type Mounted } from './helpers/mount.ts'
@@ -10,6 +11,7 @@ afterEach(() => {
   mounted?.unmount()
   mounted = undefined
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 
 function form(): Form {
@@ -44,8 +46,8 @@ function stubFetch(answers: Answer[]): { url: string; body: unknown }[] {
   return calls
 }
 
-async function render(live: boolean): Promise<void> {
-  mounted = await mount(XitekitPage, { schema: form(), xk: guest, errors: {} }, createXitekit({ liveValidation: live }))
+async function render(live: boolean, schema: Form = form()): Promise<void> {
+  mounted = await mount(XitekitPage, { schema, xk: guest, errors: {} }, createXitekit({ liveValidation: live }))
   await flush()
 }
 
@@ -122,5 +124,50 @@ describe('live validation (POST {endpoint}/validate)', () => {
     await settle()
     expect(calls).toHaveLength(1)
     expect(mounted!.root.textContent).not.toContain('Slow down')
+  })
+
+  it('skips fields with a confirmation and preset forms', async () => {
+    const calls = stubFetch([])
+    const confirmed = form()
+    ;(confirmed.fields[1] as { confirmation?: boolean }).confirmation = true
+    await render(true, confirmed)
+    await type('email', 'a@b.c')
+    await settle()
+    mounted!.unmount()
+    await render(true, { ...form(), preset: 'profile.edit' } as unknown as Form)
+    await type('name', 'a')
+    await settle()
+    expect(calls).toEqual([])
+  })
+
+  it('drops a pending check when the form is saved', async () => {
+    const calls = stubFetch([])
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => {})
+    await render(true)
+    await type('name', 'a')
+    mounted!.root.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    await settle()
+    expect(visit).toHaveBeenCalledTimes(1)
+    expect(calls).toEqual([])
+  })
+
+  it('drops an answer for a value that changed meanwhile, and stops after a 401', async () => {
+    const calls: string[] = []
+    let release: (response: Response) => void = () => {}
+    const answers: (() => Promise<Response>)[] = [
+      () => new Promise<Response>((resolve) => (release = resolve)),
+      async () => new Response('{}', { status: 401 }),
+    ]
+    vi.stubGlobal('fetch', vi.fn(async (input: string) => (calls.push(String(input)), answers.shift()!())))
+    await render(true)
+    await type('name', 'a')
+    await settle()
+    await type('name', 'ab')
+    release(new Response(JSON.stringify({ errors: { name: ['Stale'] } }), { status: 200 }))
+    await settle()
+    expect(mounted!.root.textContent).not.toContain('Stale')
+    await type('name', 'abc')
+    await settle()
+    expect(calls).toHaveLength(2)
   })
 })

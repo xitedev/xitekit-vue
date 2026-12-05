@@ -77,8 +77,11 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
   let controller: AbortController | undefined
   const errors = ref<NormalizedErrors>(normalizeErrors(inertiaErrors.value))
   const live = inject(XITEKIT_KEY, undefined)?.options.liveValidation === true
-  const checks = new Map<string, { timer?: ReturnType<typeof setTimeout>; controller?: AbortController }>()
+  type Check = { timer?: ReturnType<typeof setTimeout>; controller?: AbortController }
+  const checks = new Map<string, Check>()
   let livePausedUntil = 0
+  // A 401/419 on a check: the session is gone; the next save reports it.
+  let liveOff = false
   const processing = ref(false)
   const alert = ref<FormAlert>()
   // Lock tokens from the last JSON `saveResponse.model` (`updatedAt`, and the
@@ -212,37 +215,58 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
   }
   onScopeDispose(dropChecks)
 
-  function scheduleCheck(name: string): void {
+  function liveField(name: string): boolean {
     const form = view.value
-    if (!live || !validatesLive(form, form.fields.find((field) => field.name === name))) {
+    return live && !liveOff && validatesLive(form, form.fields.find((field) => field.name === name))
+  }
+
+  function scheduleCheck(name: string, delay = 500): void {
+    if (!liveField(name)) {
       return
     }
     const check = checks.get(name) ?? {}
     clearTimeout(check.timer)
     check.controller?.abort()
     check.controller = undefined
-    check.timer = setTimeout(() => void runCheck(name, check), 500)
+    check.timer = setTimeout(() => void runCheck(name, check), delay)
     checks.set(name, check)
   }
 
-  async function runCheck(name: string, check: { timer?: ReturnType<typeof setTimeout>; controller?: AbortController }): Promise<void> {
+  async function runCheck(name: string, check: Check): Promise<void> {
     check.timer = undefined
+    // A resolve may still change the fields this one is checked against: check after it.
+    if (resolving.value || timers.size > 0 || uploading.value) {
+      scheduleCheck(name, 250)
+      return
+    }
     const form = view.value
     const target = validateTarget(form.endpoint)
-    if (target === undefined || processing.value || Date.now() < livePausedUntil) {
+    if (target === undefined || !liveField(name) || processing.value || staleFiles.value || Date.now() < livePausedUntil) {
+      checks.delete(name)
       return
     }
     const sentIn = generation
+    const sentPatches = patches.value
     const sent = JSON.stringify(values[name] ?? null)
     const current = new AbortController()
     check.controller = current
     try {
       const answer = await postJson(target, validateRequest(form, values, name), { signal: current.signal })
-      if (current.signal.aborted || sentIn !== generation || processing.value || JSON.stringify(values[name] ?? null) !== sent || answer === 'network') {
+      if (current.signal.aborted || sentIn !== generation || answer === 'network') {
         return
       }
       if (answer.status === 429) {
+        // D50: no new call before Retry-After. The message is not shown: a
+        // background check is not something the user asked for, and a save
+        // still reports its own 429.
         livePausedUntil = Date.now() + Math.min(answer.retryAfter ?? 1, 3600) * 1000
+        return
+      }
+      if (answer.status === 401 || answer.status === 419) {
+        liveOff = true
+        return
+      }
+      if (processing.value || patches.value !== sentPatches || !liveField(name) || JSON.stringify(values[name] ?? null) !== sent) {
         return
       }
       const found = readValidateAnswer(answer, name)
@@ -252,7 +276,11 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
       const next = Object.fromEntries(Object.entries(errors.value).filter(([key]) => !isFieldKey(key, name)))
       errors.value = { ...next, ...found }
     } catch {
-      // Aborted: a newer change, a schema change or unmount.
+      // Aborted: a newer change, a save, a schema change or unmount.
+    } finally {
+      if (checks.get(name) === check && check.controller === current && check.timer === undefined) {
+        checks.delete(name)
+      }
     }
   }
 
@@ -489,6 +517,8 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
     // URL actually sent, after the model key is appended (D25): `endpoint: "/"`
     // plus key `evil.example` would be `//evil.example`.
     const { method, url } = saveTarget(form)
+    // A check sent before the save must not overwrite what the save answers.
+    dropChecks()
     const version = form.model?.version
     if (url === undefined || (version !== undefined && !isLockVersion(version))) {
       clearSensitive()
