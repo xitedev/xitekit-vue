@@ -20,7 +20,12 @@
 #### Fixed
 
 - Forms: a `fields` entry that is not an object with a string `type` and a non-empty `name` (`null`, a string) made the form throw while rendering; such a form now shows the invalid-payload error and nothing that could submit (`hasWellFormedFields`).
-- D33: on the table's own partial reloads, an answer without `errors` no longer leaves the previous error bag in the page: Inertia merged the old bag into the new props (and the history entry) and called `onError` and fired an `error` event for a request that had no errors. The merged copy, recognised by identity in `onBeforeUpdate`, is replaced with `{}` before the page is stored. Partial reloads the renderer does not make are still covered by the stale-bag check of the error area.
+- D33: on a table page, an answer to a partial reload without `errors` no longer leaves the previous error bag in the page: Inertia merged the old bag into the new props (and the history entry) and called `onError` and fired an `error` event for a request that had no errors. While a table page is mounted, an Inertia visit response interceptor adds `errors: {}` to such an answer before Inertia merges it; this covers the table's own visits and a host's `router.reload`/polling alike.
+- Table pages: a partial answer that carries the same error bag the page already shows (the same `filter.x` message for another invalid value) showed no message (on `main` too): Inertia swaps a deep-equal prop for the old object, and the error area took the old object for a stale bag. The error area no longer guesses by identity; it shows the `errors` of the latest answer.
+
+#### Dependencies
+
+- `@inertiajs/core` `3.11.0` is a new peer dependency (and dev dependency): the exact version `@inertiajs/vue3` 3.11.0 already installs. The D33 fix registers a visit response interceptor, which `@inertiajs/vue3` does not re-export; it stays external in the build so the app's router instance is used.
 
 ### R1.4a: row commands, global buttons, select field, ignored parameters
 

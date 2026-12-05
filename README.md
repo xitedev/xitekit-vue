@@ -7,7 +7,7 @@ Status: pre-alpha. The package is `@xitedev/xitekit` at `0.0.0` and is not publi
 ## Stack
 
 - Vue `3.5.47`
-- `@inertiajs/vue3` `3.11.0`
+- `@inertiajs/vue3` `3.11.0` (and its `@inertiajs/core` `3.11.0`)
 - `@nuxt/ui` `4.13.1` with `ui({ router: 'inertia' })`
 - Tailwind CSS 4
 - TypeScript
@@ -29,6 +29,7 @@ The package is not on npm yet. Pin it as a git dependency by commit SHA (or by a
 {
   "dependencies": {
     "@xitedev/xitekit": "github:xitedev/xitekit-vue#<commit-sha>",
+    "@inertiajs/core": "3.11.0",
     "@inertiajs/vue3": "3.11.0",
     "@nuxt/ui": "4.13.1",
     "tailwindcss": "4.3.5",
@@ -45,7 +46,7 @@ The package is not on npm yet. Pin it as a git dependency by commit SHA (or by a
 ```
 
 - `dist/` is not committed. On a git install npm clones the repo, installs its dev dependencies and runs the `prepare` script (`vite build`), so the first install takes a while and needs Node 22 or newer. The lockfile records the resolved commit.
-- The peers are pinned exactly: `vue` `3.5.47`, `@inertiajs/vue3` `3.11.0`, `@nuxt/ui` `4.13.1`, `tailwindcss` `4.3.5`. npm installs missing peers on its own, but list them in your `package.json` so the versions stay under your control.
+- The peers are pinned exactly: `vue` `3.5.47`, `@inertiajs/vue3` `3.11.0`, `@inertiajs/core` `3.11.0` (the version `@inertiajs/vue3` 3.11.0 itself depends on; the renderer registers an Inertia visit interceptor, so it must resolve to the same copy the app's router uses), `@nuxt/ui` `4.13.1`, `tailwindcss` `4.3.5`. npm installs missing peers on its own, but list them in your `package.json` so the versions stay under your control.
 - `allowScripts` approves the `prepare` build. npm 11 warns about unreviewed install scripts today and will block them in a later release (try it now with `--strict-allow-scripts`). For git dependencies the key is the repository spec (optionally `#<sha-prefix>`), not the package name, so `npm approve-scripts @xitedev/xitekit` does not cover it. Nuxt UI pulls in `vue-demi`, whose `postinstall` needs the same approval in your project.
 
 ### `git+ssh` in `package-lock.json`
@@ -146,7 +147,7 @@ Built in today:
 - dashboard table widgets share the table view: a lazy widget turns on the search, sort, filters and pagination its `features` enable (D14) and loads them with `GET {url}?{query}` (plain JSON); a failed query reload keeps the rows and controls and shows the failure above them (422 messages, refusal, or an error with retry); embedded widgets enable no control (row commands and links still work);
 - rapid table changes build on the request still on its way, and a typed but unsent search term goes with any other change, so no input is lost to a cancelled request;
 - the `guest`, `app`, `auth` and `error` layouts; `auth.*` presets always render in `auth` (D18), with the `links.forgot` / `links.register` auth links when present (D21: app path or `https://`, navigation only);
-- spec 0.3.0-alpha.1 (D26–D33): a rate-limited submit's message (the 303 back with `props.errors`) shows on the field with that key or, for a key no rendered field shows (`email` on `auth.twofactor`, a hidden `token`), in the form's error alert (D27); a `429 {message}` answer to a save shows the message in the alert; typed values stay and password inputs are cleared either way. A form whose input names repeat, counting the `<name>_confirmation` input of a `confirmation: true` field, is not rendered (D28, fail closed, a development warning names them). An application field on a preset form without `label` and without a dictionary row is labelled with its humanized name, with a development warning (D29). The asset-version `409` with `X-Inertia-Location` is left to Inertia (a full page load, D30). `auth.login` without `remember` renders and submits without it (D31). Boolean filters send `filter[x]=1` / `0`, or the option value (D32). The table's error area shows only the `errors` of the latest answer, and an absent `errors` on the partial reloads it makes counts as `{}`, in the page props, the history entry and Inertia's error events too (D33; see [`docs/inertia-compat.md`](docs/inertia-compat.md));
+- spec 0.3.0-alpha.1 (D26–D33): a rate-limited submit's message (the 303 back with `props.errors`) shows on the field with that key or, for a key no rendered field shows (`email` on `auth.twofactor`, a hidden `token`), in the form's error alert (D27); a `429 {message}` answer to a save shows the message in the alert; typed values stay and password inputs are cleared either way. A form whose input names repeat, counting the `<name>_confirmation` input of a `confirmation: true` field, is not rendered (D28, fail closed, a development warning names them). An application field on a preset form without `label` and without a dictionary row is labelled with its humanized name, with a development warning (D29). The asset-version `409` with `X-Inertia-Location` is left to Inertia (a full page load, D30). `auth.login` without `remember` renders and submits without it (D31). Boolean filters send `filter[x]=1` / `0`, or the option value (D32). The table's error area shows only the `errors` of the latest answer (also when it repeats the bag already shown), and an absent `errors` on a partial reload of a table page counts as `{}`, in the page props, the history entry and Inertia's error events too, whoever made the reload (D33; see [`docs/inertia-compat.md`](docs/inertia-compat.md));
 - URL checks for every server URL (`safeHref`, `safeLocalHref`, `safeNavHref`, `safeEndpoint`, `safeWidgetUrl`, `computedTarget` for D25, `notificationHref`, and `tableVisitTarget`, `widgetQueryTarget`, `optionsTarget`, `buttonTarget` for the URLs the table builds, each checked as a whole), see [`docs/inertia-compat.md`](docs/inertia-compat.md).
 
 Field types: `text`, `textarea`, `boolean`, `checkbox`, `radio` and `select` are registered. The other spec field types (`async_select`, `datetime`, `time`, `money`, `phone`, `rich_text`, `markdown`, `key_value`, `file`, `media_gallery`, `tags`, `text_list`, `component`) render a visible "not registered" notice until they land, or until the host registers a component for them (`defineRegistry({ fields })`).

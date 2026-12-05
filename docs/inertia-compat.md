@@ -32,7 +32,7 @@ Spec: `xitekit-spec` 0.3.0-alpha.1 (`2e3f09e`), decisions D16–D34 in its
 ## Page forms: save protocol (decided)
 
 These points were decided by the owner for R1.3a, where spec `8a5f6a1` was
-silent. Spec 0.3.0-alpha.0 now pins the protocol in D20 (303 back to the
+silent. Since 0.3.0-alpha.0 the spec pins the protocol in D20 (303 back to the
 form page, errors in the next visit, no password echo), D22 (preset
 endpoints speak Inertia first) and D23 (one string per key in
 `props.errors`); the renderer already behaved that way.
@@ -357,23 +357,30 @@ router.get(target, {}, { only: ['data'], preserveState: true, preserveScroll: tr
 - **`errors` on partial reloads (D33).** A server SHOULD send `errors`
   (`{}` when empty) in every answer, partial reloads included; the error
   area above the table shows only what the latest answer carried, and an
-  absent `errors` counts as `{}`. How the client tells absence apart:
-  Inertia 3.11 merges a partial answer into the current props
-  (`{...current, ...answer}`), so an answer without `errors` leaves the
-  *same object* the page already had, while an answer's own bag (even `{}`)
-  is a new object. On its own visits the renderer checks this in
-  `onBeforeUpdate` and replaces the merged copy with `{}` before Inertia
-  stores the page. Without that, the old bag would stay in the page props
-  and in the history entry (`replace: true` writes the merged page; back
-  and forward would bring it back as a new object and show it again), and
-  Inertia, which looks at the merged bag after the swap, would call
-  `onError` instead of `onSuccess` and fire a global `error` event for a
-  request that had no errors. With it, all three see `{}`. Partial reloads
-  the renderer does not make (a host's `router.reload({only: ["data"]})`,
-  polling) are not rewritten: there the renderer still hides the merged
-  bag (new `data` with the same `errors` object), but the stale bag stays
-  in the page props and history and Inertia's `error` event fires; a server
-  that follows the SHOULD avoids all of it. An Inertia error
+  absent `errors` counts as `{}`. The client cannot tell absence apart
+  after Inertia 3.11 has merged the answer: a partial answer is merged
+  into the current props (`{...current, ...answer}`), so a left-out
+  `errors` keeps the old object, and `preserveEqualProps` then swaps every
+  prop that deep-equals the current one for the current object, so a bag
+  the server sends again unchanged (the same `filter.x` message for
+  another invalid value) is that old object too. The renderer therefore
+  decides on the raw answer: while a table page is mounted it registers an
+  Inertia visit response interceptor (`interceptors.onVisitResponse` of
+  `@inertiajs/core`), which runs before the merge, and adds `errors: {}`
+  to an answer of a partial reload (`only`, `except` or `reset`) of the
+  same page component whose `props` have no `errors` key. Its own visits,
+  a host's `router.reload({only: ["data"]})` and polling are all covered;
+  an answer that carries a bag (even `{}`, even one equal to the bag
+  on the page) is left as it is and shown. Without that, the old bag would
+  stay in the page props and in the history entry (`replace: true` writes
+  the merged page), and Inertia, which looks at the merged bag after the
+  swap, would call `onError` instead of `onSuccess` and fire a global
+  `error` event for a request that had no errors; with it, all three see
+  `{}`. A host that asks for `preserveErrors: true` on such a reload still
+  keeps its old bag (Inertia applies that after the merge). This is why
+  `@inertiajs/core` is a peer dependency (the same version
+  `@inertiajs/vue3` 3.11.0 depends on): the interceptor must be registered
+  with the router instance the app uses. An Inertia error
   page (403, 500, ...) is rendered by Inertia. Any other failure or a
   network error keeps the rows and shows `ui.state.error` with a retry that
   repeats the same visit. A visit URL that fails the check is not sent.
