@@ -2,14 +2,15 @@
 import UAlert from '@nuxt/ui/components/Alert.vue'
 import UButton from '@nuxt/ui/components/Button.vue'
 import UForm from '@nuxt/ui/components/Form.vue'
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import { useXitekit, useXitekitI18n } from '../context'
+import { isDevBuild } from '../dev'
 import { resolveField } from '../registry'
 import { isMasked } from '../security/masked'
 import type { Field, Form, NormalizedErrors } from '../spec'
 import { isBuiltInField } from './fields/builtin'
 import UnsupportedField from './fields/UnsupportedField.vue'
-import { fieldLabel, isRendered, submitLabel, translatableLocales, unshownErrorMessages } from './model'
+import { fieldLabel, isRendered, submitLabel, translatableLocales, unlabelledPresetFields, unshownErrorMessages } from './model'
 import type { FormAlert } from './useSchemaForm'
 
 const props = withDefaults(defineProps<{
@@ -75,6 +76,24 @@ const fields = computed(() =>
   }),
 )
 const submitText = computed(() => submitLabel(props.schema, translator.value))
+
+// D29: an application field on a preset form without `label` and without a
+// dictionary row is labelled with its humanized name; development builds
+// say so, once per form and set of names (the page still renders).
+const unlabelled = computed(() => unlabelledPresetFields(props.schema, translator.value).join('\u0000'))
+watch(
+  unlabelled,
+  (joined) => {
+    if (joined !== '' && isDevBuild()) {
+      const names = joined.split('\u0000').map((name) => JSON.stringify(name)).join(', ')
+      console.warn(
+        `xitekit: preset form ${JSON.stringify(String(props.schema.id))} has field(s) ${names} without \`label\` ` +
+          `and without a dictionary row (auth.field.<name>, ui.password.*); labelled with the field name (D29).`,
+      )
+    }
+  },
+  { immediate: true },
+)
 
 // Errors no rendered field shows (a hidden `token` input, a field the server
 // hid, `values.email`, an unknown key) would otherwise vanish: the form would

@@ -148,6 +148,7 @@ export {
   confirmationName,
   duplicateInputNames,
   fieldLabel,
+  fieldLabelWithSource,
   formTitle,
   initialValues,
   interpretSaveResponse,
@@ -158,8 +159,9 @@ export {
   saveTarget,
   sensitiveNames,
   submitLabel,
+  unlabelledPresetFields,
 } from './form/model'
-export type { AuthResponseBody, SaveOutcome } from './form/model'
+export type { AuthResponseBody, FieldLabelSource, SaveOutcome } from './form/model'
 export { useSchemaForm } from './form/useSchemaForm'
 export type { FormAlert } from './form/useSchemaForm'
 export type { FieldComponentEmits, FieldComponentProps, FormSaveRequestBody } from './form/types'
