@@ -290,8 +290,8 @@ shown, nothing on the client hides one.
   `onSessionExpired`) show `ui.state.error` with a retry of that request.
   The controls go back to the rows on screen, so the query that failed can
   be changed. 403 and 404 replace the widget as on the first load.
-  Embedded widgets enable no control (the spec lets them enable
-  selection only, which is not built yet). Each widget exposes its own
+  Embedded widgets enable only `selection` (see "Selection, bulk
+  commands, reorder and reveal"). Each widget exposes its own
   `table.id` as `data-xk-table-id` (D17).
 - **Lazy widgets** load after the page renders: `GET {url}`, same-origin,
   credentials `same-origin`, `redirect: "error"`, headers
@@ -421,7 +421,8 @@ table pages and dashboard table widgets (`src/table/commands.ts`,
   decides).
   Not rendered: `kind: "modal"` (B03, deferred: no dead button), global
   `action` commands (the spec defines no target for them; open question),
-  and bulk commands (`table.actions`, with selection).
+  and bulk commands here (`table.actions` belong to the selection, see
+  "Selection, bulk commands, reorder and reveal" below).
 - **Links.** A row `link` goes to the row's `links[key]`, else the command
   `href`; both must be a `localHref`. A row link that is present but
   refused drops the command (it never falls back to the generic `href`).
@@ -508,6 +509,78 @@ table pages and dashboard table widgets (`src/table/commands.ts`,
   Georgian falls back to English) below the spec dictionaries, the app's
   messages and `xk.i18n`. Closing the notice hides that list; another list
   shows it again.
+
+## Selection, bulk commands, reorder and reveal (§3, §6a.5, §8.3, D34)
+
+Plain-JSON calls the table makes itself (`src/table/protocol.ts`,
+`useSelection.ts`, `useBulkRun.ts`, `useReorder.ts`, `useReveal.ts`), on
+table pages and dashboard table widgets. Each is a `fetch` with
+`credentials: "same-origin"`, `redirect: "error"` (no redirect is
+followed), `Accept: application/json`, `Content-Type: application/json`,
+`X-Xitekit: 1` (D24) and, when the `XSRF-TOKEN` cookie exists, its value as
+`X-XSRF-TOKEN` (Laravel's CSRF convention; a backend with another scheme
+needs a same-origin cookie of that name or its own exemption for these
+JSON routes). They are not Inertia visits: no `X-Inertia`, and the answer
+never replaces the page. Every target is a D25 computed target, checked as
+a whole (`localHref`) before anything is sent; a refused target sends
+nothing and shows an error toast.
+
+| Call | Request | Accepted answer |
+| --- | --- | --- |
+| Selection | `POST {endpoint}/selection` `{op: "add"\|"remove", keys}` (spec keys, 1–1000) or `{op: "all"\|"clear"\|"toggleShowSelected"}` | 2xx `selection.schema.json` (`{count, showSelected, state?}`) |
+| Bulk run | `POST {endpoint}/actions/{key}` `{fields, background, state?}` | 2xx `runStarted` (`{runId, progress?}`) |
+| Run progress | `GET {endpoint}/actions/runs/{runId}` | 200 `runProgress` |
+| Reorder | `POST {endpoint}/reorder` `{op: "up"\|"down", key}` or `{op: "order", keys}` | any 2xx (204 in the spec) |
+| Reveal | `POST {endpoint}/reveal` `{key, column}` | 2xx `{value}` (scalar, money or phone) |
+
+- **Who shows what.** Selection and bulk commands: a table with
+  `selectable: true` on a page, or in a widget with `features.selection:
+  true` (D14). Reorder: a table page with `sortableRows: true`. Reveal:
+  every masked cell (`masked: true` on the cell) of a column with
+  `masked` and `revealable: true`, pages and widgets alike. A
+  `ReadonlyTable` has none of them.
+- **Selection state is the server's.** The count and `showSelected` come
+  from the latest selection answer, then from `meta.selection` of each new
+  page of rows. Nothing changes on screen before the answer; a failure
+  leaves everything as it was. The answer has no key list, so which rows
+  show a tick is remembered by the renderer from its own calls (the keys it
+  added, or after `all` the keys it removed) and forgotten when the count
+  is 0. The `state` token of the latest selection answer is sent back
+  unchanged with a bulk run. After `toggleShowSelected` the rows load again:
+  a page table with `router.reload({only: ["data"]})`, a lazy widget with
+  its plain `GET`, an embedded widget with `router.reload()`.
+- **Bulk runs.** Enabled with a non-empty selection. `confirm` first when
+  the command has one; `fields` in a dialog rendered by the form field
+  registry (a command with a field type nothing renders is not shown). The
+  body is `{fields, background}` (`background: true` for
+  `backgroundOnly`) plus the locked `state`. A 2xx `runStarted` with
+  finished progress ends at once; otherwise the run is polled about every
+  second, at most 600 times, and polling stops when the table unmounts.
+  When it ends (finished, the cap, a failed poll) the rows load again; a
+  finished run shows `ui.table.run_done` (with `ui.table.run_failed` when
+  rows failed). A 422 with field errors keeps the dialog open with them.
+  The start call holds the app-wide command lock (one at a time, like a
+  row action); polling does not, but a table runs one bulk command at a
+  time.
+- **Reorder.** Move up / move down buttons (keyboard) and native HTML5
+  drag and drop on the handle. The move is shown at once and rolled back on
+  any failure; the rows load again after every call, so the order on screen
+  is the server's. A move past the edge of the page is sent without the
+  optimistic step. Enabled only while the rows are in the default order:
+  no search, no filter, `sort` empty or `sort.default`, and not "show
+  selected only" (the server swaps neighbours in the order column among
+  all rows the actor sees, not among the rows shown). The call holds the
+  command lock.
+- **Reveal.** No value is in the DOM, in text or attributes, before a 2xx
+  answer whose body is exactly `{value}` with a value of the spec shape; a
+  money value is shown in the locale's currency format, a phone as its
+  E.164 number, others like an unmasked cell. The hide button drops the
+  value; new rows drop every revealed value. 403, 404, 422, 429, 5xx, a
+  network error or a broken body keep the mask and show an error toast.
+- **Failures** of all of them: 401/419 call `onSessionExpired`, 403
+  `ui.state.forbidden`, 404 `ui.state.not_found`, 409
+  `ui.state.conflict`, 422 its messages, 429 its `{message}` (nothing is
+  retried or followed), anything else `ui.state.error`.
 
 ## Auth layout (D18)
 
