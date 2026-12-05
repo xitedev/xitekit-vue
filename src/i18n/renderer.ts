@@ -13,6 +13,8 @@ import type { I18NDictionary } from '../../vendor/xitekit-spec/types/index'
 export const rendererDictionaries: Readonly<Record<string, I18NDictionary>> = Object.freeze({
   en: {
     'ui.table.move_up': 'Move up',
+    'ui.table.details': 'Details',
+    'ui.table.quick_filter': 'Filter by {value}',
     'ui.table.move_down': 'Move down',
     'ui.form.markdown_write': 'Write',
     'ui.form.markdown_preview': 'Preview',
@@ -48,6 +50,8 @@ export const rendererDictionaries: Readonly<Record<string, I18NDictionary>> = Ob
   },
   uk: {
     'ui.table.move_up': 'Перемістити вище',
+    'ui.table.details': 'Деталі',
+    'ui.table.quick_filter': 'Фільтрувати за: {value}',
     'ui.table.move_down': 'Перемістити нижче',
     'ui.form.markdown_write': 'Редагування',
     'ui.form.markdown_preview': 'Перегляд',
@@ -83,6 +87,8 @@ export const rendererDictionaries: Readonly<Record<string, I18NDictionary>> = Ob
   },
   ru: {
     'ui.table.move_up': 'Переместить выше',
+    'ui.table.details': 'Подробнее',
+    'ui.table.quick_filter': 'Фильтровать по: {value}',
     'ui.table.move_down': 'Переместить ниже',
     'ui.form.markdown_write': 'Редактирование',
     'ui.form.markdown_preview': 'Просмотр',

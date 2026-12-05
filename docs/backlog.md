@@ -71,7 +71,7 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-2 | Selection, bulk actions, reorder UI, reveal | P2 | — | Done (XIT-081) |
 | VUE-3 | Remaining form field types | P2 | — | Partly done: `datetime`, `time`, `money`, `async_select` (XIT-082), `phone` (XIT-085), `tags` / `text_list` (XIT-110, D60), `rich_text`, `markdown`, `key_value`, `component` (XIT-120), `file`, `media_gallery` (XIT-122, spec D69). Done |
 | VUE-4 | Browser E2E of the table and dashboard screens | P2 | — | Done (XIT-083) |
-| VUE-5 | Notifications inbox, translatable fields, dependent fields, `kind: "modal"` commands, decorations | P2 | Widget polling is still open (spec still-open item 5) | Partly done: translatable and dependent fields (XIT-090), inbox and modal commands (XIT-093). Decorations and the rest: later |
+| VUE-5 | Notifications inbox, translatable fields, dependent fields, `kind: "modal"` commands, decorations | P2 | Widget polling is still open (spec still-open item 5) | Partly done: translatable and dependent fields (XIT-090), inbox and modal commands (XIT-093), `component` columns, decorations, row/column/cell `class` and CLDR patterns (XIT-123). Open: command `class`, `description` and `size`; async filter `cursor` |
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 
@@ -258,7 +258,7 @@ Follow the process and checklist at the top of this file.
 
 ## VUE-5 — Notifications, translatable fields, dependent fields, modal commands, decorations
 
-> **Status:** Partly done (XIT-090 vue#15, XIT-093 vue#16 and vue#17); open: decorations and the rest of the list. The brief below is kept as written.
+> **Status:** Partly done (XIT-090 vue#15, XIT-093 vue#16 and vue#17, XIT-123); open: command `class` / `description` / `size` and async filter `cursor`. The brief below is kept as written.
 
 - **Priority:** P2
 - **Dependencies:** Widget *refresh* / polling is still an open spec question (still-open item 5); do not invent a poll contract. The notifications inbox (`GET /_xk/notifications`) is already specified. `kind: "modal"` is B03 in the older backlog.

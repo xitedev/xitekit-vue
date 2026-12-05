@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+### Component columns, decorations, classes and CLDR patterns (VUE-5, XIT-123)
+
+#### Added
+
+- `component` columns: the host component registered under the column's `component` name with the new `defineRegistry({ columnComponents })` (`resolveColumnComponent`) gets copies of the column `props` (`props`), the cell `props` (`cellProps`), the column and the cell. A masked cell or an unregistered name shows the cell text as before. Also on detail pages.
+- `copy` decoration: a copy button puts `cell.copy` (else the shown text) on the clipboard, with a "Copied" toast.
+- `popover` decoration: an info button opens `cell.popover` (`text` or `{title, text}`), as escaped text.
+- `quick_filter` decoration: a filter button sets `filter[name]=value` from the cell's `filter` when it names the decoration's filter and the table offers that filter as one value or a list (page 1, like any filter change). Not offered otherwise.
+- Server `class` (`cssClass`: no markup or quote characters, at most 512 characters) on rows (`<tr>`), columns (their cells and header) and cells, masked cells included.
+- CLDR `formatOptions.pattern` for `date`, `datetime` and `time` cells (`formatPattern`): `y`, `yy`, `yyyy`, `M`…`MMMMM`, `L`…`LLLLL`, `d`, `dd`, `E`…`EEEEE`, `H`, `HH`, `h`, `hh`, `m`, `mm`, `s`, `ss`, `a` and quoted text, with month and weekday names from `Intl` in the display locale. Any other letter keeps the locale's medium style. A `time` cell without a pattern shows the time as sent.
+- Renderer dictionary keys `ui.table.details` and `ui.table.quick_filter` (en, uk, ru).
+
+#### Changed
+
+- A `date` cell whose value is not a real day (`2026-02-30`) is shown as sent instead of rolling over.
+
 ### File and media gallery fields (VUE-3, XIT-122, spec D69)
 
 #### Added

@@ -6,6 +6,7 @@ import { computed, watch } from 'vue'
 import { usePageHeadingTag, useXitekitI18n } from '../context'
 import { cellView, type CellLabels } from '../dashboard/cells'
 import { gridCols } from '../dashboard/model'
+import ComponentCell from '../dashboard/ComponentCell.vue'
 import TableCell from '../dashboard/TableCell.vue'
 import WidgetGrid from '../dashboard/WidgetGrid.vue'
 import { isSafeKey } from '../security/href'
@@ -257,6 +258,12 @@ function toggle(item: DetailItemView): void {
                   @click="toggle(item)"
                 />
               </div>
+              <ComponentCell
+                v-else-if="item.column.type === 'component'"
+                :column="item.column"
+                :cell="item.cell"
+                :view="view(item)"
+              />
               <TableCell
                 v-else
                 :view="view(item)"
