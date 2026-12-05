@@ -341,9 +341,17 @@ table pages and dashboard table widgets (`src/table/commands.ts`,
   row lists in `buttons` (in schema order; a row without `buttons` shows
   none); the column is left out when no row command can be shown. A row
   whose key is not a spec key gets no command, so no URL or body is built
-  from it. A command is not rendered at all when its key, scope, kind,
-  title, `target`, `href` or `confirm` breaks the contract, or when the
-  table's `can` sets its key to `false` (a UI hint; the server decides).
+  from it. A command is rendered only when it is valid against
+  `command.schema.json` for its scope; otherwise it is not rendered at all:
+  a key the schema does not define (`additionalProperties: false`, for
+  example an old-style `action: {method, confirm}` or a `global` flag, so
+  a confirmation nested there is never skipped), `fields`,
+  `backgroundOnly` or `realtime` on a row or global command (bulk only), a
+  global link without `href`, or a key, scope, kind, title, `icon`,
+  `description`, `color`, `class`, `target`, `href`, `modal`, `size` or
+  `confirm` that breaks its definition (on any kind). It is also hidden
+  when the table's `can` sets its key to `false` (a UI hint; the server
+  decides).
   Not rendered: `kind: "modal"` (B03, deferred: no dead button), global
   `action` commands (the spec defines no target for them; open question),
   and bulk commands (`table.actions`, with selection).
