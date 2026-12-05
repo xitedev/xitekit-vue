@@ -1,11 +1,14 @@
 // @vitest-environment happy-dom
+/* eslint-disable vue/one-component-per-file -- small test hosts */
 import { router } from '@inertiajs/vue3'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, reactive } from 'vue'
+import RichTextField from '../src/form/fields/RichTextField.vue'
 import { XitekitPage, createXitekit, defineRegistry, type Form, type SharedProps } from '../src/index.ts'
-import { editorAttributes, editorSizeStyle, markdownToolbar, richTextToolbar, richTextValue, toolbarItems } from '../src/form/editor.ts'
-import { keyValueObject, keyValueRows, repeatedKeyRows, sameKeyValue } from '../src/form/keyValue.ts'
-import { shownErrorKey } from '../src/form/model.ts'
+import { editorAttributes, editorSizeStyle, previewAttributes, unsupportedMarkdown, markdownToolbar, richTextToolbar, richTextValue, toolbarItems } from '../src/form/editor.ts'
+import { keylessRows, keyValueObject, keyValueRows, keyValueValue, repeatedKeyRows, sameKeyValue } from '../src/form/keyValue.ts'
+import { allowedEditorLink, guardEditorLinks } from '../src/form/useFieldEditor.ts'
+import { initialValues, saveRequest, shownErrorKey } from '../src/form/model.ts'
 import { fixture } from './helpers/fixtures.ts'
 import { flush, mount, type Mounted } from './helpers/mount.ts'
 
@@ -56,7 +59,8 @@ describe('editor toolbars', () => {
       ['mark', 'bulletList'],
       ['horizontalRule', 'heading'],
     ])
-    expect(richTextToolbar(richText)[0].map((item) => item['aria-label'])).toEqual(['Bold', 'Italic', 'Link'])
+    expect(richTextToolbar(richText)[0].map((item) => item['aria-label'])).toEqual(['ui.editor.bold', 'ui.editor.italic', 'ui.editor.link'])
+    expect(richTextToolbar(richText, (key) => `[${key}]`)[0][0]).toMatchObject({ 'aria-label': '[ui.editor.bold]', tooltip: { text: '[ui.editor.bold]' } })
     expect(markdownToolbar(markdown).flat().map((item) => item.kind)).toEqual(['heading', 'mark', 'bulletList', 'orderedList'])
     expect(richTextToolbar({ type: 'rich_text', name: 'x' } as RichText).flat().length).toBeGreaterThan(3)
     expect(toolbarItems([['__proto__', 'constructor', 'toString']])).toEqual([])
@@ -67,10 +71,39 @@ describe('editor toolbars', () => {
     expect(richTextValue('<p></p><p></p>')).toBe('')
     expect(richTextValue('<p>a</p>')).toBe('<p>a</p>')
     expect(richTextValue(null)).toBe('')
+    expect(richTextValue('<p><br></p>')).toBe('')
+    expect(richTextValue('<h1>H</h1><p></p>')).toBe('<h1>H</h1>')
+    expect(richTextValue('<p></p><p>a</p><p> </p>')).toBe('<p></p><p>a</p>')
     expect(editorAttributes({ id: 'a', label: 'L', invalid: false, editable: true })).toEqual({ id: 'a', role: 'textbox', 'aria-multiline': 'true', 'aria-label': 'L' })
-    expect(editorAttributes({ id: 'a', label: 'L', invalid: true, editable: false })).toMatchObject({ 'aria-invalid': 'true', 'aria-readonly': 'true' })
+    expect(editorAttributes({ id: 'a', label: 'L', invalid: true, editable: false, required: true })).toEqual({ id: 'a', role: 'textbox', 'aria-multiline': 'true', 'aria-label': 'L', 'aria-invalid': 'true', 'aria-readonly': 'true', tabindex: '0' })
+    expect(editorAttributes({ id: 'a', label: 'L', invalid: false, editable: true, required: true })['aria-required']).toBe('true')
+    expect(previewAttributes({ id: 'p', label: 'L' })).toEqual({ id: 'p', role: 'region', 'aria-label': 'L', tabindex: '0' })
     expect(editorSizeStyle({ minHeight: 200, height: -1 })).toEqual({ '--xk-editor-min-height': '200px' })
     expect(editorSizeStyle({ height: '300px; background: red' })).toEqual({})
+  })
+})
+
+describe('editor links and unsupported Markdown', () => {
+  const tiptap = (url: string) => !/^\s*(javascript|data|vbscript):/i.test(url)
+
+  it('keeps only safe display links', () => {
+    expect(allowedEditorLink('https://example.test/a', tiptap)).toBe(true)
+    expect(allowedEditorLink('/local', tiptap)).toBe(true)
+    expect(allowedEditorLink('mailto:a@example.test', tiptap)).toBe(true)
+    for (const url of ['JaVaScRiPt:alert(1)', 'data:text/html,x', 'vbscript:x', '//evil.example/x', '/\\evil.example', ' https://example.test', 'https://exa mple.test']) {
+      expect(allowedEditorLink(url, tiptap), url).toBe(false)
+    }
+  })
+
+  it('finds tables, task lists, images and HTML', () => {
+    expect(unsupportedMarkdown('# T\n\n- a\n- b\n\n**b** [x](/a)')).toBe(false)
+    expect(unsupportedMarkdown('- [ ] todo')).toBe(true)
+    expect(unsupportedMarkdown('1. [x] done')).toBe(true)
+    expect(unsupportedMarkdown('| a | b |\n| --- | --- |\n| 1 | 2 |')).toBe(true)
+    expect(unsupportedMarkdown('a | b\n--- | ---')).toBe(true)
+    expect(unsupportedMarkdown('![i](/a.png)')).toBe(true)
+    expect(unsupportedMarkdown('x <span>y</span>')).toBe(true)
+    expect(unsupportedMarkdown('<!-- c -->')).toBe(true)
   })
 })
 
@@ -95,6 +128,43 @@ describe('rich_text field', () => {
     expect(mounted!.root.querySelector('[data-xk-rich-text="notes"]')?.getAttribute('contenteditable')).toBe('false')
     expect(mounted!.root.querySelector('[data-xk-field="notes"] [data-xk="editor-toolbar"]')).toBeNull()
     expect(await saved(visit)).toEqual({ body: '<p>Kept</p>' })
+  })
+
+  it('sends what the user types, keeping the editor and its focus when the error clears', async () => {
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
+    await render(form([richText], { body: '<p>Hi</p>' }), { body: 'Too short.' })
+    const before = mounted!.root.querySelector<HTMLElement>('[data-xk-rich-text="body"]')!
+    expect(before.getAttribute('aria-invalid')).toBe('true')
+    const editor = (before as unknown as { editor: { commands: { focus(at: string): void; insertContent(text: string): void }; isFocused: boolean } }).editor
+    editor.commands.focus('end')
+    editor.commands.insertContent(' there')
+    await flush()
+    const after = mounted!.root.querySelector<HTMLElement>('[data-xk-rich-text="body"]')!
+    expect(after).toBe(before)
+    expect(after.hasAttribute('aria-invalid')).toBe(false)
+    expect(editor.isFocused).toBe(true)
+    expect(await saved(visit)).toEqual({ body: '<p>Hi there</p>' })
+  })
+
+  it('drops unsafe links from server HTML and keeps safe ones inert', async () => {
+    await render(form([{ ...richText, readonly: true }], { body: '<p><a href="JaVaScRiPt:alert(1)">a</a><a href="//evil.example/x">b</a><a href="data:text/html,x">c</a><a href="https://example.test/">d</a></p>' }))
+    const editor = mounted!.root.querySelector<HTMLElement>('[data-xk-rich-text="body"]')!
+    expect([...editor.querySelectorAll('a')].map((link) => link.getAttribute('href'))).toEqual(['https://example.test/'])
+    expect(editor.textContent).toBe('abcd')
+  })
+
+  it('does not turn a value replaced from outside into an edit', async () => {
+    const values = reactive<Record<string, unknown>>({ body: '<p>One</p>' })
+    const updates: unknown[] = []
+    const Host = defineComponent({
+      setup: () => () => h(RichTextField, { field: richText, values, label: 'Body', errors: {}, form: form([richText], {}), onUpdate: (_name: string, value: unknown) => updates.push(value) }),
+    })
+    mounted = await mount(Host, {}, createXitekit())
+    await flush(10)
+    values.body = '<p>Two <b>x</b></p><table><tr><td>c</td></tr></table>'
+    await flush(10)
+    expect(mounted.root.querySelector('[data-xk-rich-text="body"]')?.textContent).toContain('Two')
+    expect(updates).toEqual([])
   })
 
   it('shows the mask of a masked field in a readonly input', async () => {
@@ -151,6 +221,34 @@ describe('markdown field', () => {
     expect(root.querySelector<HTMLTextAreaElement>('textarea')?.value).toBe('**b**')
   })
 
+  it('keeps a source with tables, task lists, images or HTML out of the visual editor', async () => {
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
+    const text = '- [ ] todo\n\n| a | b |\n| - | - |\n\n![i](/a.png)'
+    await render(form([{ ...markdown, initialEditType: 'wysiwyg' }], { readme: text }))
+    const root = mounted!.root.querySelector('[data-xk-markdown="readme"]')!
+    expect(root.getAttribute('data-xk-mode')).toBe('markdown')
+    expect(root.querySelector<HTMLButtonElement>('[data-xk="markdown-visual"]')?.disabled).toBe(true)
+    expect(root.querySelector('[data-xk="markdown-partial"]')?.textContent).toContain('not shown here')
+    expect(root.querySelector('[contenteditable="true"]')).toBeNull()
+    expect(await saved(visit)).toEqual({ readme: text })
+  })
+
+  it('gives the preview a labelled region role without textbox attributes', async () => {
+    await render(form([{ ...markdown, previewStyle: 'vertical' }], { readme: '[x](javascript:alert(1)) [y](https://example.test/)' }))
+    const preview = mounted!.root.querySelector<HTMLElement>('[data-xk="markdown-rendered"]')!
+    expect(preview.getAttribute('role')).toBe('region')
+    expect(preview.getAttribute('aria-label')).toBe('Readme (Preview)')
+    expect(preview.hasAttribute('aria-multiline') || preview.hasAttribute('aria-readonly')).toBe(false)
+    const links = [...preview.querySelectorAll('a')]
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['', 'https://example.test/'])
+    const unsafe = new MouseEvent('click', { bubbles: true, cancelable: true })
+    links[0].dispatchEvent(unsafe)
+    expect(unsafe.defaultPrevented).toBe(true)
+    const safe = { target: links[1], preventDefault: vi.fn() } as unknown as MouseEvent
+    guardEditorLinks(safe)
+    expect(safe.preventDefault).not.toHaveBeenCalled()
+  })
+
   it('is read-only with its preview when readonly, and masked shows the mask', async () => {
     await render(form([{ ...markdown, readonly: true }, { type: 'markdown', name: 'secret', label: 'Secret', masked: true }], { readme: '*a*', secret: '••••' }))
     const root = mounted!.root.querySelector('[data-xk-markdown="readme"]')!
@@ -178,6 +276,14 @@ describe('key_value values', () => {
     expect(JSON.parse(JSON.stringify(hostile))).toEqual(JSON.parse('{"__proto__":"x"}'))
     expect(sameKeyValue([{ key: 'a', value: '1' }, { key: '', value: '' }], { a: '1' })).toBe(true)
     expect(sameKeyValue([{ key: 'a', value: '1' }], { a: '2' })).toBe(false)
+    expect(keyValueValue([])).toEqual({})
+    expect(keyValueValue('x')).toEqual({})
+    expect(keyValueValue({ n: 1, o: { a: 1 } })).toEqual({ n: '1', o: '{"a":1}' })
+    expect([...keylessRows([{ key: '', value: 'x' }, { key: '', value: '' }, { key: 'a', value: 'b' }])]).toEqual([0])
+    const schema = form([keyValue, { ...keyValue, name: 'secret', masked: true }], { meta: [], secret: '••••' })
+    expect(initialValues(schema)).toMatchObject({ meta: {}, secret: '••••' })
+    expect(initialValues(form([keyValue], {}))).toEqual({ meta: {} })
+    expect(saveRequest(schema, { meta: null, secret: '••••' }).values).toEqual({ meta: {} })
     expect([...repeatedKeyRows([{ key: 'a', value: '' }, { key: 'b', value: '' }, { key: 'a', value: '' }, { key: '', value: '' }, { key: '', value: '' }])]).toEqual([0, 2])
   })
 
@@ -224,6 +330,11 @@ describe('key_value field', () => {
     type(inputs()[2], 'colour')
     await flush()
     expect(mounted!.root.querySelectorAll('[data-xk-repeated]').length).toBe(2)
+    type(inputs()[2], '')
+    await flush()
+    expect(mounted!.root.querySelectorAll('[data-xk-keyless]').length).toBe(1)
+    const ids = [...mounted!.root.querySelectorAll('[id]')].map((element) => element.id)
+    expect(new Set(ids).size).toBe(ids.length)
   })
 
   it('is readonly without add or remove buttons when readonly, and masked shows the mask', async () => {
@@ -292,6 +403,14 @@ describe('component field', () => {
     expect(notice.getAttribute('data-xk-reason')).toBe('component')
     expect(notice.textContent).toContain('"Missing"')
     expect(await saved(visit)).toEqual({ color: { hex: '#ff0000' } })
+  })
+
+  it('shows the mask of a masked field instead of the component', async () => {
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
+    await render(form([{ ...colour, masked: true }], { color: '••••' }), {}, createXitekit({ registry }))
+    expect(mounted!.root.querySelector('[data-test="picker"]')).toBeNull()
+    expect(mounted!.root.querySelector<HTMLInputElement>('input[data-xk-masked]')?.value).toBe('••••')
+    expect(await saved(visit)).toEqual({})
   })
 
   it('never resolves a name from the object prototype', async () => {

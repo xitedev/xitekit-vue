@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import UAlert from '@nuxt/ui/components/Alert.vue'
+import UInput from '@nuxt/ui/components/Input.vue'
 import { computed } from 'vue'
 import { useXitekit } from '../../context'
 import { resolveFieldComponent } from '../../registry'
@@ -14,9 +15,11 @@ import type { FieldComponentEmits, FieldComponentProps } from '../types'
  * field's label, help and errors (`<name>` and every `<name>.*` key). It
  * gets the value as `modelValue` and the field's JSON `props` as `props`,
  * and every `update:modelValue` it emits becomes the field's value. A
- * readonly, disabled or masked field passes `readonly` / `disabled` and
- * drops its updates. An unregistered name shows a visible notice and the
- * value goes back unchanged.
+ * readonly or disabled field passes `readonly` / `disabled` and drops its
+ * updates. A masked field never reaches the component: its mask shows in a
+ * readonly input. An unregistered name shows a visible notice and the value
+ * goes back unchanged. `props` is a copy, so the component cannot change
+ * the page props.
  */
 type ComponentFieldSpec = Extract<Field, { type: 'component' }>
 
@@ -25,11 +28,16 @@ const emit = defineEmits<FieldComponentEmits>()
 const { registry } = useXitekit()
 
 const component = computed(() => resolveFieldComponent(registry, props.field.component))
-const locked = computed(() => props.field.disabled === true || props.field.readonly === true || isMasked(props.field.masked))
+const masked = computed(() => isMasked(props.field.masked))
+const locked = computed(() => props.field.disabled === true || props.field.readonly === true || masked.value)
+const maskText = computed(() => {
+  const value = props.values[props.field.name]
+  return typeof value === 'string' ? value : ''
+})
 const errorKeys = computed(() => [props.field.name, ...Object.keys(props.errors).filter((key) => key.startsWith(`${props.field.name}.`))])
 const componentProps = computed(() => {
   const value = props.field.props
-  return value !== null && typeof value === 'object' && !Array.isArray(value) ? value : {}
+  return value !== null && typeof value === 'object' && !Array.isArray(value) ? (JSON.parse(JSON.stringify(value)) as Record<string, unknown>) : {}
 })
 
 const missingTitle = computed(() => `xitekit: no component registered under the name ${JSON.stringify(String(props.field.component))}`)
@@ -49,9 +57,18 @@ function update(value: unknown): void {
     :errors="errors"
     :error-keys="errorKeys"
   >
+    <UInput
+      v-if="masked"
+      :id="`xk-${form.id}-${field.name}`"
+      :model-value="maskText"
+      :name="field.name"
+      readonly
+      class="w-full"
+      data-xk-masked=""
+    />
     <component
       :is="component"
-      v-if="component"
+      v-else-if="component"
       :id="`xk-${form.id}-${field.name}`"
       :model-value="values[field.name]"
       :field="field"

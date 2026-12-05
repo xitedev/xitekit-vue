@@ -11,30 +11,31 @@ import type { Field } from '../spec'
 export interface EditorToolbarEntry {
   kind: string
   icon: string
+  /** Dictionary key of the item's accessible name and tooltip. */
   label: string
   mark?: string
   level?: 1 | 2 | 3
 }
 
 const ENTRIES: Readonly<Record<string, EditorToolbarEntry>> = Object.freeze({
-  bold: { kind: 'mark', mark: 'bold', icon: 'i-lucide-bold', label: 'Bold' },
-  italic: { kind: 'mark', mark: 'italic', icon: 'i-lucide-italic', label: 'Italic' },
-  underline: { kind: 'mark', mark: 'underline', icon: 'i-lucide-underline', label: 'Underline' },
-  strike: { kind: 'mark', mark: 'strike', icon: 'i-lucide-strikethrough', label: 'Strikethrough' },
-  code: { kind: 'mark', mark: 'code', icon: 'i-lucide-code', label: 'Code' },
-  heading: { kind: 'heading', level: 2, icon: 'i-lucide-heading', label: 'Heading' },
-  h1: { kind: 'heading', level: 1, icon: 'i-lucide-heading-1', label: 'Heading 1' },
-  h2: { kind: 'heading', level: 2, icon: 'i-lucide-heading-2', label: 'Heading 2' },
-  h3: { kind: 'heading', level: 3, icon: 'i-lucide-heading-3', label: 'Heading 3' },
-  link: { kind: 'link', icon: 'i-lucide-link', label: 'Link' },
-  bulletList: { kind: 'bulletList', icon: 'i-lucide-list', label: 'Bullet list' },
-  orderedList: { kind: 'orderedList', icon: 'i-lucide-list-ordered', label: 'Numbered list' },
-  blockquote: { kind: 'blockquote', icon: 'i-lucide-text-quote', label: 'Quote' },
-  codeBlock: { kind: 'codeBlock', icon: 'i-lucide-square-code', label: 'Code block' },
-  horizontalRule: { kind: 'horizontalRule', icon: 'i-lucide-separator-horizontal', label: 'Horizontal rule' },
-  undo: { kind: 'undo', icon: 'i-lucide-undo', label: 'Undo' },
-  redo: { kind: 'redo', icon: 'i-lucide-redo', label: 'Redo' },
-  clearFormatting: { kind: 'clearFormatting', icon: 'i-lucide-remove-formatting', label: 'Clear formatting' },
+  bold: { kind: 'mark', mark: 'bold', icon: 'i-lucide-bold', label: 'ui.editor.bold' },
+  italic: { kind: 'mark', mark: 'italic', icon: 'i-lucide-italic', label: 'ui.editor.italic' },
+  underline: { kind: 'mark', mark: 'underline', icon: 'i-lucide-underline', label: 'ui.editor.underline' },
+  strike: { kind: 'mark', mark: 'strike', icon: 'i-lucide-strikethrough', label: 'ui.editor.strike' },
+  code: { kind: 'mark', mark: 'code', icon: 'i-lucide-code', label: 'ui.editor.code' },
+  heading: { kind: 'heading', level: 2, icon: 'i-lucide-heading', label: 'ui.editor.heading' },
+  h1: { kind: 'heading', level: 1, icon: 'i-lucide-heading-1', label: 'ui.editor.h1' },
+  h2: { kind: 'heading', level: 2, icon: 'i-lucide-heading-2', label: 'ui.editor.h2' },
+  h3: { kind: 'heading', level: 3, icon: 'i-lucide-heading-3', label: 'ui.editor.h3' },
+  link: { kind: 'link', icon: 'i-lucide-link', label: 'ui.editor.link' },
+  bulletList: { kind: 'bulletList', icon: 'i-lucide-list', label: 'ui.editor.bulletList' },
+  orderedList: { kind: 'orderedList', icon: 'i-lucide-list-ordered', label: 'ui.editor.orderedList' },
+  blockquote: { kind: 'blockquote', icon: 'i-lucide-text-quote', label: 'ui.editor.blockquote' },
+  codeBlock: { kind: 'codeBlock', icon: 'i-lucide-square-code', label: 'ui.editor.codeBlock' },
+  horizontalRule: { kind: 'horizontalRule', icon: 'i-lucide-separator-horizontal', label: 'ui.editor.horizontalRule' },
+  undo: { kind: 'undo', icon: 'i-lucide-undo', label: 'ui.editor.undo' },
+  redo: { kind: 'redo', icon: 'i-lucide-redo', label: 'ui.editor.redo' },
+  clearFormatting: { kind: 'clearFormatting', icon: 'i-lucide-remove-formatting', label: 'ui.editor.clearFormatting' },
 })
 
 /** Aliases: ToastUI `toolbarItems` names and common short names. */
@@ -68,7 +69,7 @@ export function toolbarEntry(name: string): EditorToolbarEntry | undefined {
  * The toolbar as Nuxt UI `UEditorToolbar` items: one group per input group,
  * unknown names skipped, empty groups dropped, a name shown once.
  */
-export function toolbarItems(groups: readonly (readonly string[])[]): Record<string, unknown>[][] {
+export function toolbarItems(groups: readonly (readonly string[])[], t: (key: string) => string = (key) => key): Record<string, unknown>[][] {
   const seen = new Set<string>()
   const out: Record<string, unknown>[][] = []
   for (const group of groups) {
@@ -80,7 +81,8 @@ export function toolbarItems(groups: readonly (readonly string[])[]): Record<str
         continue
       }
       seen.add(id)
-      const item: Record<string, unknown> = { kind: entry.kind, icon: entry.icon, 'aria-label': entry.label, tooltip: { text: entry.label } }
+      const label = t(entry.label)
+      const item: Record<string, unknown> = { kind: entry.kind, icon: entry.icon, 'aria-label': label, tooltip: { text: label } }
       if (entry.mark) {
         item.mark = entry.mark
       }
@@ -96,12 +98,12 @@ export function toolbarItems(groups: readonly (readonly string[])[]): Record<str
   return out
 }
 
-export function richTextToolbar(field: Extract<Field, { type: 'rich_text' }>): Record<string, unknown>[][] {
-  return toolbarItems([Array.isArray(field.toolbar) ? field.toolbar : DEFAULT_RICH_TEXT_TOOLBAR])
+export function richTextToolbar(field: Extract<Field, { type: 'rich_text' }>, t?: (key: string) => string): Record<string, unknown>[][] {
+  return toolbarItems([Array.isArray(field.toolbar) ? field.toolbar : DEFAULT_RICH_TEXT_TOOLBAR], t)
 }
 
-export function markdownToolbar(field: Extract<Field, { type: 'markdown' }>): Record<string, unknown>[][] {
-  return toolbarItems(Array.isArray(field.toolbarItems) ? field.toolbarItems : DEFAULT_MARKDOWN_TOOLBAR)
+export function markdownToolbar(field: Extract<Field, { type: 'markdown' }>, t?: (key: string) => string): Record<string, unknown>[][] {
+  return toolbarItems(Array.isArray(field.toolbarItems) ? field.toolbarItems : DEFAULT_MARKDOWN_TOOLBAR, t)
 }
 
 /** A string value as the editor gets it; anything else is empty. */
@@ -109,15 +111,37 @@ export function editorText(value: unknown): string {
   return typeof value === 'string' ? value : ''
 }
 
+const EMPTY_PARAGRAPH = /<p>(?:\s|<br\s*\/?>)*<\/p>\s*$/
+
 /**
- * The HTML an empty rich text editor reports (`<p></p>`) is sent as `""`,
- * so opening and leaving an empty field does not turn it into markup.
+ * The HTML the editor reports, without the empty paragraphs at its end (the
+ * editor's empty document is `<p></p>`), so an empty field is sent as `""`
+ * and a trailing empty line is not sent as markup.
  */
 export function richTextValue(html: unknown): string {
   if (typeof html !== 'string') {
     return ''
   }
-  return /^(<p>\s*<\/p>)*$/.test(html.trim()) ? '' : html
+  let out = html.trim()
+  while (EMPTY_PARAGRAPH.test(out)) {
+    out = out.replace(EMPTY_PARAGRAPH, '').trimEnd()
+  }
+  return out
+}
+
+/**
+ * Markdown the editor's schema cannot hold (GFM task lists and tables,
+ * images, raw HTML). The visual editor would drop or damage it on the first
+ * edit, so a source with any of these stays in the source editor, and the
+ * preview says it is incomplete.
+ */
+export function unsupportedMarkdown(source: string): boolean {
+  return (
+    /^\s{0,3}(?:[-*+]|\d+[.)])\s+\[[ xX]\]/m.test(source) ||
+    /^\s{0,3}\|?\s*:?-{1,}:?\s*\|/m.test(source) ||
+    /!\[[^\]]*\]/.test(source) ||
+    /<\/?[a-zA-Z!?]/.test(source)
+  )
 }
 
 /**
@@ -151,13 +175,23 @@ export function pixels(value: unknown): string | undefined {
  * once, when the editor is created, and ProseMirror writes every attribute
  * it gets (`undefined` as "undefined"), so only set ones are listed.
  */
-export function editorAttributes(input: { id: string; label: string; invalid: boolean; editable: boolean }): Record<string, string> {
+export function editorAttributes(input: { id: string; label: string; invalid: boolean; editable: boolean; required?: boolean }): Record<string, string> {
   const attrs: Record<string, string> = { id: input.id, role: 'textbox', 'aria-multiline': 'true', 'aria-label': input.label }
   if (input.invalid) {
     attrs['aria-invalid'] = 'true'
   }
+  if (input.required && input.editable) {
+    attrs['aria-required'] = 'true'
+  }
   if (!input.editable) {
     attrs['aria-readonly'] = 'true'
+    // Read-only content can be taller than its box: keyboard users scroll it.
+    attrs.tabindex = '0'
   }
   return attrs
+}
+
+/** Attributes of a read-only rendering (the Markdown preview): a labelled region. */
+export function previewAttributes(input: { id: string; label: string }): Record<string, string> {
+  return { id: input.id, role: 'region', 'aria-label': input.label, tabindex: '0' }
 }

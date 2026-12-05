@@ -1,3 +1,4 @@
+import { keyValueValue } from './keyValue'
 import { isStringListField, stringList } from './stringList'
 import type { Translator } from '../i18n/translator'
 import type { Field, Form, FormPreset, FormSaveRequestBody, FormSaveResponse, NormalizedErrors } from './types'
@@ -197,6 +198,10 @@ export function initialValues(form: Form): Record<string, unknown> {
     if (isStringListField(field) && !isMasked(field.masked)) {
       values[field.name] = stringList(values[field.name])
     }
+    // An object of strings; a missing or `null` value reads as `{}` (as D60 does for lists).
+    if (field.type === 'key_value' && !isMasked(field.masked)) {
+      values[field.name] = keyValueValue(values[field.name])
+    }
     if (hasConfirmation(field) && !(confirmationName(field.name) in values)) {
       values[confirmationName(field.name)] = ''
     }
@@ -249,6 +254,8 @@ export function saveRequest(
     } else if (isStringListField(field)) {
       // D60: always an array of strings, `[]` when empty.
       out[field.name] = stringList(values[field.name])
+    } else if (field.type === 'key_value') {
+      out[field.name] = keyValueValue(values[field.name])
     } else if (field.name in values) {
       out[field.name] = values[field.name]
     }

@@ -58,3 +58,17 @@ export function repeatedKeyRows(rows: readonly KeyValueRow[]): Set<number> {
   })
   return new Set([...seen.values()].filter((indexes) => indexes.length > 1).flat())
 }
+
+/** Indexes of rows with a value but no key: they would not be sent. */
+export function keylessRows(rows: readonly KeyValueRow[]): Set<number> {
+  return new Set(rows.flatMap((row, index) => (row.key === '' && row.value !== '' ? [index] : [])))
+}
+
+/**
+ * A `key_value` value as the form keeps and sends it: an object of strings
+ * (`{}` for a missing, `null`, list or other value; numbers and booleans as
+ * their text).
+ */
+export function keyValueValue(value: unknown): Record<string, string> {
+  return keyValueObject(keyValueRows(value))
+}

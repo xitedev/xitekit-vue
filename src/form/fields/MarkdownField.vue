@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UAlert from '@nuxt/ui/components/Alert.vue'
 import UButton from '@nuxt/ui/components/Button.vue'
 import UEditor from '@nuxt/ui/components/Editor.vue'
 import UEditorToolbar from '@nuxt/ui/components/EditorToolbar.vue'
@@ -8,9 +9,10 @@ import { computed, ref } from 'vue'
 import { useXitekitI18n } from '../../context'
 import type { Field } from '../../spec'
 import { isMasked } from '../../security/masked'
-import { EDITOR_SIZE_CLASS, editorAttributes, editorSizeStyle, editorText, markdownToolbar, pixels } from '../editor'
+import { EDITOR_SIZE_CLASS, editorAttributes, editorSizeStyle, editorText, markdownToolbar, previewAttributes, unsupportedMarkdown } from '../editor'
 import FieldShell from '../FieldShell.vue'
 import type { FieldComponentEmits, FieldComponentProps } from '../types'
+import { EDITOR_STARTER_KIT, guardEditorLinks, useFieldEditor } from '../useFieldEditor'
 
 /**
  * `type: "markdown"`: the value is Markdown source (a string). Two modes,
@@ -18,10 +20,14 @@ import type { FieldComponentEmits, FieldComponentProps } from '../types'
  * textarea with a preview (`previewStyle`: `tab`, the default, switches
  * between writing and preview; `vertical` shows both side by side), and a
  * visual editor (Nuxt UI `UEditor` in Markdown mode, toolbar from
- * `toolbarItems`). The preview is the same editor, read-only: Markdown and
- * any HTML in it are parsed into the editor's schema, never inserted as
- * markup. `height` is in pixels. A readonly or disabled field shows the
- * source read-only and its preview; a masked field its mask.
+ * `toolbarItems`). The editor's schema has no tables, task lists, images or
+ * HTML: a source with any of them (`unsupportedMarkdown`) stays in the
+ * source editor, where nothing is lost, and the preview says it is
+ * incomplete. The preview is the same editor, read-only: Markdown and any
+ * HTML in it are parsed into the schema, never inserted as markup, and links
+ * are kept only when safe. Only the user's edits change the value. `height`
+ * is in pixels. A readonly or disabled field shows the source read-only and
+ * its preview; a masked field its mask.
  */
 type MarkdownFieldSpec = Extract<Field, { type: 'markdown' }>
 
@@ -31,15 +37,23 @@ const { t } = useXitekitI18n()
 
 const masked = computed(() => isMasked(props.field.masked))
 const editable = computed(() => props.field.disabled !== true && props.field.readonly !== true)
+const source = computed(() => editorText(props.values[props.field.name]))
+const partial = computed(() => unsupportedMarkdown(source.value))
 const mode = ref<'markdown' | 'wysiwyg'>(props.field.initialEditType === 'wysiwyg' ? 'wysiwyg' : 'markdown')
-const visual = computed(() => mode.value === 'wysiwyg' && editable.value)
+const visual = computed(() => mode.value === 'wysiwyg' && editable.value && !partial.value)
 const vertical = computed(() => props.field.previewStyle === 'vertical')
 const previewing = ref(false)
-const items = computed(() => markdownToolbar(props.field))
-const height = computed(() => pixels(props.field.height))
+const showSource = computed(() => vertical.value || !previewing.value || !editable.value)
+const showPreview = computed(() => vertical.value || previewing.value || !editable.value)
+const items = computed(() => markdownToolbar(props.field, t))
 const size = computed(() => editorSizeStyle({ height: props.field.height }))
-const source = computed(() => editorText(props.values[props.field.name]))
 const id = computed(() => `xk-${props.form.id}-${props.field.name}`)
+const invalid = computed(() => (props.errors[props.field.name]?.length ?? 0) > 0)
+const attrs = computed(() =>
+  editorAttributes({ id: id.value, label: props.label, invalid: invalid.value, editable: true, required: props.field.required === true }),
+)
+const preview = computed(() => previewAttributes({ id: `${id.value}-preview`, label: `${props.label} (${t('ui.form.markdown_preview')})` }))
+const { editorRef, fromUser, handlers } = useFieldEditor(attrs, () => props.values[props.field.name])
 
 function update(value: unknown): void {
   const next = typeof value === 'string' ? value : ''
@@ -48,25 +62,21 @@ function update(value: unknown): void {
   }
 }
 
+function updateVisual(value: unknown): void {
+  if (fromUser()) {
+    update(value)
+  }
+}
+
 function toggleVisual(): void {
-  mode.value = mode.value === 'wysiwyg' ? 'markdown' : 'wysiwyg'
+  mode.value = visual.value ? 'markdown' : 'wysiwyg'
   previewing.value = false
-}
-
-// UEditor hands its attributes to the editable element once, when the
-// editor is created: a change of them remounts it.
-function attrs(invalid: boolean): Record<string, string> {
-  return editorAttributes({ id: id.value, label: props.label, invalid, editable: true })
-}
-
-function previewAttrs(): Record<string, string> {
-  return { ...editorAttributes({ id: `${id.value}-preview`, label: `${props.label} (${t('ui.form.markdown_preview')})`, invalid: false, editable: false }), role: 'document' }
 }
 </script>
 
 <template>
   <FieldShell
-    v-slot="{ invalid }"
+    v-slot="{ invalid: shellInvalid }"
     :field="field"
     :label="label"
     :errors="errors"
@@ -84,8 +94,9 @@ function previewAttrs(): Record<string, string> {
       v-else
       class="w-full space-y-2"
       :data-xk-markdown="field.name"
-      :style="size"
       :data-xk-mode="visual ? 'wysiwyg' : 'markdown'"
+      :style="size"
+      @click.capture="guardEditorLinks"
     >
       <div
         v-if="editable"
@@ -119,24 +130,35 @@ function previewAttrs(): Record<string, string> {
           :color="visual ? 'primary' : 'neutral'"
           :variant="visual ? 'soft' : 'ghost'"
           :aria-pressed="visual"
+          :disabled="partial"
           data-xk="markdown-visual"
           @click="toggleVisual"
         />
       </div>
+      <UAlert
+        v-if="partial"
+        color="neutral"
+        variant="subtle"
+        icon="i-lucide-info"
+        :description="t('ui.form.markdown_partial')"
+        data-xk="markdown-partial"
+      />
       <UEditor
         v-if="visual"
+        ref="editorRef"
         v-slot="{ editor }"
-        :key="JSON.stringify(attrs(invalid))"
         :model-value="source"
         content-type="markdown"
+        :starter-kit="EDITOR_STARTER_KIT"
         :image="false"
         :mention="false"
+        :handlers="handlers"
         :placeholder="field.placeholder ?? undefined"
-        v-bind="attrs(invalid)"
+        v-bind="attrs"
         class="w-full rounded-md border border-default"
         :ui="{ base: EDITOR_SIZE_CLASS }"
         data-xk="markdown-editor"
-        @update:model-value="update"
+        @update:model-value="updateVisual"
       >
         <UEditorToolbar
           v-if="items.length > 0"
@@ -148,11 +170,10 @@ function previewAttrs(): Record<string, string> {
       </UEditor>
       <div
         v-else
-        :class="vertical ? 'grid gap-2 sm:grid-cols-2' : ''"
+        :class="vertical ? 'grid gap-2 sm:grid-cols-2' : 'space-y-2'"
       >
         <UTextarea
-          v-if="vertical || !previewing || !editable"
-          v-show="vertical || !previewing"
+          v-show="showSource"
           :id="id"
           :model-value="source"
           :name="field.name"
@@ -161,22 +182,21 @@ function previewAttrs(): Record<string, string> {
           :required="field.required"
           :disabled="field.disabled"
           :readonly="!editable || undefined"
-          :aria-invalid="invalid || undefined"
-          :style="height ? { height } : undefined"
-          class="w-full font-mono"
-          :ui="{ base: 'font-mono' }"
+          :aria-invalid="shellInvalid || undefined"
+          class="w-full"
+          :ui="{ base: `font-mono ${EDITOR_SIZE_CLASS}` }"
           data-xk="markdown-source"
           @update:model-value="update"
         />
         <UEditor
-          v-if="vertical || previewing || !editable"
-          :key="JSON.stringify(previewAttrs())"
+          v-if="showPreview"
           :model-value="source"
           content-type="markdown"
           :editable="false"
+          :starter-kit="EDITOR_STARTER_KIT"
           :image="false"
           :mention="false"
-          v-bind="previewAttrs()"
+          v-bind="preview"
           class="w-full rounded-md border border-default"
           :ui="{ base: EDITOR_SIZE_CLASS }"
           data-xk="markdown-rendered"
