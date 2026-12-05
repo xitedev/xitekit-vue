@@ -1095,6 +1095,23 @@ describe('table page failures', () => {
       expect(pageErrors()).toEqual({ 'filter.status': 'Status: invalid value.' })
     })
 
+    it('renders markup in a partial answer\'s bag as text, and shows nothing for errors: null', async () => {
+      const hostile = '<img src=x onerror="window.__xk_pwned=1"><b>Status</b>'
+      let errors: Record<string, string> | null = { 'filter.status': hostile }
+      await renderWithPropsErrors(() => ({ data: data(['Zeta']), errors: errors as Record<string, string> }))
+      await submitSearch('ze')
+      const area = root().querySelector('[data-xk="table-messages"]')
+      expect(area?.textContent).toContain(hostile)
+      expect(area?.querySelector('img, b')).toBeNull()
+      expect((window as { __xk_pwned?: unknown }).__xk_pwned).toBeUndefined()
+      // A bag that is not an object is the answer's own (not absent): it is
+      // left alone and shows nothing.
+      errors = null
+      await submitSearch('zet')
+      expect(root().querySelector('[data-xk="table-messages"]')).toBeNull()
+      expect(state()).toBe('ready')
+    })
+
     it('stops rewriting answers once the table is gone', async () => {
       await renderWithPropsErrors(() => ({ data: data(['Zeta']) }))
       mounted?.unmount()
