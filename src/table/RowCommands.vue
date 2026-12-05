@@ -51,6 +51,8 @@ const menu = computed<DropdownMenuItem[]>(() =>
           label: item.command.title,
           icon: item.command.icon,
           to: item.href,
+          description: item.command.description,
+          class: item.command.className,
           target: item.command.newTab ? '_blank' : undefined,
           disabled: props.busy === true,
         }
@@ -58,6 +60,8 @@ const menu = computed<DropdownMenuItem[]>(() =>
           label: item.command.title,
           icon: item.command.icon,
           color: buttonColor(item),
+          description: item.command.description,
+          class: item.command.className,
           disabled: props.busy === true,
           onSelect: () => emit('activate', item),
         },
@@ -83,6 +87,8 @@ const menu = computed<DropdownMenuItem[]>(() =>
           :rel="item.command.newTab ? 'noopener noreferrer' : undefined"
           :label="item.command.title"
           :icon="item.command.icon"
+          :title="item.command.description"
+          :class="item.command.className"
           :disabled="busy"
           color="neutral"
           variant="ghost"
@@ -95,6 +101,8 @@ const menu = computed<DropdownMenuItem[]>(() =>
           type="button"
           :label="item.command.title"
           :icon="item.command.icon"
+          :title="item.command.description"
+          :class="item.command.className"
           :color="buttonColor(item)"
           :loading="running === commandId(item)"
           :disabled="busy"

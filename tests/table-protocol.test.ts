@@ -88,13 +88,17 @@ describe('bulk commands', () => {
   const base = { key: 'publish', scope: 'bulk', kind: 'action', title: 'Publish' }
 
   it('reads a valid command', () => {
-    expect(readBulkCommand({ ...base, icon: 'i-lucide-send', color: 'success', confirm: 'Sure?', fields: [{ type: 'text', name: 'note' }], backgroundOnly: true, realtime: true, size: 6, description: 'd' })).toEqual({
+    expect(readBulkCommand({ ...base, icon: 'i-lucide-send', color: 'success', confirm: 'Sure?', fields: [{ type: 'text', name: 'note' }], backgroundOnly: true, realtime: true, size: 6, description: 'd <b>x</b>', class: ' px-2 ' })).toEqual({
       key: 'publish',
       title: 'Publish',
       icon: 'i-lucide-send',
       color: 'success',
       confirm: { message: 'Sure?', danger: false },
       fields: [{ type: 'text', name: 'note' }],
+      description: 'd <b>x</b>',
+      tooltip: 'd x',
+      size: 6,
+      className: 'px-2',
       background: true,
     })
   })

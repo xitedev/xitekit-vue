@@ -47,7 +47,7 @@ function table(patch: Record<string, unknown> = {}): Table {
     actions: [
       { key: 'publish', scope: 'bulk', kind: 'action', title: 'Publish' },
       { key: 'archive', scope: 'bulk', kind: 'action', title: 'Archive', confirm: { title: 'Archive them?', message: 'They will be hidden.' } },
-      { key: 'label', scope: 'bulk', kind: 'action', title: 'Label', fields: [{ type: 'text', name: 'label', label: 'Label' }] },
+      { key: 'label', scope: 'bulk', kind: 'action', title: 'Label', description: 'Adds a <b>label</b>. <a href="javascript:alert(1)">x</a><img src=x>', size: 8, class: 'tracking-wide', fields: [{ type: 'text', name: 'label', label: 'Label' }] },
       { key: 'later', scope: 'bulk', kind: 'action', title: 'Later', fields: [{ type: 'file', name: 'at', label: 'At' }] },
     ],
     ...patch,
@@ -392,8 +392,16 @@ describe('bulk commands (POST {endpoint}/actions/{key})', () => {
     const calls = stubFetch((call) => (call.url.endsWith('/selection') ? selectionAnswer(1) : answer))
     await render()
     await selectOne(calls)
-    root().querySelector<HTMLButtonElement>('[data-xk-bulk="label"]')!.click()
+    const button = root().querySelector<HTMLButtonElement>('[data-xk-bulk="label"]')!
+    expect(button.className).toContain('tracking-wide')
+    expect(button.getAttribute('title')).toBe('Adds a label. x<img src=x>')
+    button.click()
     await settle()
+    const description = document.querySelector('[data-xk="bulk-description"]')!
+    expect(description.querySelector('b')?.textContent).toBe('label')
+    expect(description.querySelector('a')).toBeNull()
+    expect(description.querySelector('img')).toBeNull()
+    expect(document.querySelector('[data-xk="dialog"]')?.className).toContain('sm:max-w-3xl')
     const input = document.querySelector<HTMLInputElement>('[data-xk="bulk-fields"] input[name="label"]')!
     input.value = 'Sale'
     input.dispatchEvent(new Event('input', { bubbles: true }))

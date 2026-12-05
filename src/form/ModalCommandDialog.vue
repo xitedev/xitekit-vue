@@ -180,6 +180,7 @@ function reload(): void {
     :options="dialogOptions"
     :title="title"
     :description="description"
+    inline-description
   >
     <div
       v-if="load.state === 'loading'"

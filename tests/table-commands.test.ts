@@ -162,7 +162,7 @@ describe('commands: reading the schema', () => {
       'row',
     )
     // `href` and `target` only steer a link: an action keeps neither.
-    expect(command).toEqual({ key: 'archive', kind: 'action', title: 'Archive', icon: 'i-lucide-archive', color: 'error', newTab: false, confirm: { message: 'Sure?', danger: false } })
+    expect(command).toEqual({ key: 'archive', kind: 'action', title: 'Archive', icon: 'i-lucide-archive', description: 'Hides the item', className: 'font-bold', color: 'error', newTab: false, confirm: { message: 'Sure?', danger: false } })
   })
 
   it('reads the command fixtures of every href rule as refused', () => {
@@ -444,6 +444,20 @@ function toastTitles(): string[] {
 }
 
 describe('table page: global buttons and row commands', () => {
+  it('puts the server class and the plain-text description on global and row buttons', async () => {
+    const schema = itemsTable()
+    const buttons = schema.buttons as unknown as { global: Record<string, unknown>[]; row: Record<string, unknown>[] }
+    Object.assign(buttons.global[0], { description: 'New <b>item</b>', class: 'uppercase' })
+    Object.assign(buttons.row[2], { description: 'Hides <i>it</i> &amp; more', class: 'font-bold' })
+    await renderItems(schema)
+    const create = root().querySelector<HTMLElement>('[data-xk="table-toolbar"] [data-xk-command="create"]')!
+    expect(create.getAttribute('title')).toBe('New item')
+    expect(create.className).toContain('uppercase')
+    expect(command('archive')?.getAttribute('title')).toBe('Hides it & more')
+    expect(command('archive')?.className).toContain('font-bold')
+    expect(command('edit')?.hasAttribute('title')).toBe(false)
+  })
+
   it('renders the demo-like page: Create in the toolbar, Open, Edit and Archive per row', async () => {
     await renderItems()
     expect(mounted!.errors).toEqual([])

@@ -5,6 +5,7 @@ import UCard from '@nuxt/ui/components/Card.vue'
 import { computed, ref, toRef, watch } from 'vue'
 import { usePageHeadingTag, useXitekitI18n } from '../context'
 import { isDevBuild } from '../dev'
+import InlineText from '../components/InlineText.vue'
 import XitekitDialog from '../overlays/XitekitDialog.vue'
 import { isFormSchema, type Form } from '../spec'
 import AuthLinks from './AuthLinks.vue'
@@ -107,7 +108,7 @@ const headingTag = usePageHeadingTag()
         v-if="description"
         class="mt-1 text-sm text-muted"
       >
-        {{ description }}
+        <InlineText :text="description" />
       </p>
     </template>
     <FormBody
@@ -151,6 +152,7 @@ const headingTag = usePageHeadingTag()
       :options="schema.modal"
       :title="title"
       :description="description"
+      inline-description
     >
       <FormBody
         :schema="form.schema.value"

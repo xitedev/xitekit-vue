@@ -1,5 +1,6 @@
-import { badgeColor, cellView, isIconToken, type BadgeColor, type CellLabels } from '../dashboard/cells'
+import { badgeColor, cellView, cssClass, isIconToken, type BadgeColor, type CellLabels } from '../dashboard/cells'
 import { formatMoney } from '../dashboard/format'
+import { inlinePlainText } from '../security/inline'
 import { computedTarget, isSafeKey } from '../security/href'
 import { isMasked } from '../security/masked'
 import type { Column, Field, Row, Table } from '../spec'
@@ -141,6 +142,14 @@ export interface BulkCommand {
   fields: Field[]
   /** `backgroundOnly`: the run is always sent with `background: true`. */
   background: boolean
+  /** Inline text (§8.2) shown above the fields. */
+  description?: string
+  /** `description` as plain text, for the button's `title`. */
+  tooltip?: string
+  /** Width of the fields dialog on a 12-column grid. */
+  size?: number
+  /** Server `class` (`cssClass`) of the command's button. */
+  className?: string
 }
 
 const BULK_PROPERTIES = [
@@ -228,6 +237,17 @@ export function readBulkCommand(value: unknown): BulkCommand | undefined {
   }
   if (confirm !== undefined) {
     command.confirm = confirm
+  }
+  if (typeof value.description === 'string' && value.description !== '') {
+    command.description = value.description
+    command.tooltip = inlinePlainText(value.description) || undefined
+  }
+  if (typeof value.size === 'number') {
+    command.size = value.size
+  }
+  const className = cssClass(value.class)
+  if (className !== undefined) {
+    command.className = className
   }
   return command
 }

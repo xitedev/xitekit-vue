@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Command description, size and class; inline text (VUE-5, XIT-128)
+
+#### Added
+
+- Row, global and bulk commands take the server `class` on their button and show `description` as its tooltip (plain text).
+- The bulk fields dialog shows the command `description` as inline text and takes its width from `size` (1–12; default `lg`).
+- Inline text (§8.2) for command descriptions and field `help`: `<b>`, `<i>` and `<a href>` (safe links only, opened in a new tab with `rel="noopener noreferrer"`); any other `<` is literal text and character references are decoded. Read by a small tokenizer (same result on server and client), never `v-html`. Form `description` (page and modal forms) renders the same way.
+
 ### Form reveal and throttled saves (XIT-127)
 
 #### Added

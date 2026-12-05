@@ -92,6 +92,8 @@ const canSelectAll = computed(() => props.total !== undefined && props.total > p
         :key="command.key"
         :label="command.title"
         :icon="command.icon"
+        :title="command.tooltip"
+        :class="command.className"
         :color="command.color ?? 'primary'"
         size="sm"
         :loading="running === command.key"
