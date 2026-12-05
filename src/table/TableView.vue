@@ -7,18 +7,28 @@ import UInput from '@nuxt/ui/components/Input.vue'
 import UPagination from '@nuxt/ui/components/Pagination.vue'
 import USelect from '@nuxt/ui/components/Select.vue'
 import UTable from '@nuxt/ui/components/Table.vue'
-import { computed, h, onBeforeUnmount, reactive, ref, watch } from 'vue'
-import { useXitekitI18n } from '../context'
+import { computed, h, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue'
+import { useXitekit, useXitekitI18n } from '../context'
 import { cellView, type CellLabels } from '../dashboard/cells'
 import TableCell from '../dashboard/TableCell.vue'
 import { readonlyColumns } from '../dashboard/model'
-import type { Column, Row, Table, TableData } from '../spec'
+import { resolveField } from '../registry'
+import { isSafeKey } from '../security/href'
+import { isMasked } from '../security/masked'
+import type { Column, NormalizedErrors, Row, Table, TableData } from '../spec'
+import BulkFieldsDialog from './BulkFieldsDialog.vue'
 import CommandConfirm from './CommandConfirm.vue'
 import { globalLink, rowCommands, tableCommands, type LinkCommand } from './commands'
 import { readIgnored } from './ignored'
 import { isNarrowed, type FilterInput, type TableControls, type TableQuery } from './query'
+import { bulkCommands, isRevealable, isSelectableRow, revealedText, type BulkCommand } from './protocol'
 import RowCommands from './RowCommands.vue'
+import SelectionBar from './SelectionBar.vue'
 import TableFilters from './TableFilters.vue'
+import { useBulkRun } from './useBulkRun'
+import { useReorder } from './useReorder'
+import { useReveal } from './useReveal'
+import { useSelection } from './useSelection'
 import { useTableCommands } from './useTableCommands'
 
 /**
@@ -47,9 +57,23 @@ import { useTableCommands } from './useTableCommands'
  * request the view makes itself: `useTableCommands` confirms and sends them
  * as Inertia visits, the same way for a page and a widget, and emits
  * `commanded` after a success (a lazy widget then reloads its rows).
- * Checkbox and drag-handle columns are left out (selection and reorder are
- * not built yet). Cells are escaped text, badges, safe links, relation items
- * or media; a masked cell shows its mask only.
+ *
+ * Selection and bulk commands (`useSelection`, `useBulkRun`) when the owner
+ * allows them (`selection`) and the table is `selectable`: a checkbox
+ * column (the schema's `checkbox` column, or one in front), the page
+ * checkbox in its header, and the selection toolbar. Reorder (`useReorder`)
+ * when the owner allows it (`reorder`) and the table has `sortableRows`: a
+ * handle column (the schema's `drag_handle` column, or one in front) with
+ * move up / move down buttons and native drag and drop, enabled only while
+ * the rows are in the default order (no search, filter, other sort, or
+ * "show selected only"). Reveal (`useReveal`) on masked cells of
+ * `revealable` columns. These calls are plain JSON; after a bulk run, a
+ * reorder or `toggleShowSelected`, `refresh` asks the owner to load the
+ * rows again. `noCommands` switches all of them off.
+ *
+ * Cells are escaped text, badges, safe links, relation items or media; a
+ * masked cell shows its mask only, and a revealed value only after a
+ * successful reveal answer.
  */
 const props = defineProps<{
   table: Table
@@ -61,17 +85,24 @@ const props = defineProps<{
   messages?: readonly string[]
   /** A change the owner sent is on its way; `query` is that change. */
   pending?: boolean
-  /** Hide the table's commands (toolbar links, `actions` column), as in `ReadonlyTable`. */
+  /** Hide the table's commands (toolbar links, `actions` column), selection, reorder and reveal, as in `ReadonlyTable`. */
   noCommands?: boolean
+  /** The owner allows selection and bulk commands (a page; a widget with `features.selection`). */
+  selection?: boolean
+  /** The owner allows reorder (a page). */
+  reorder?: boolean
 }>()
 
 const emit = defineEmits<{
   change: [query: TableQuery]
   /** A row action succeeded. */
   commanded: []
+  /** The rows must be loaded again (after a bulk run, a reorder, `toggleShowSelected`). */
+  refresh: []
 }>()
 
 const { t, locale } = useXitekitI18n()
+const { registry } = useXitekit()
 const labels = computed<CellLabels>(() => ({ yes: t('ui.common.yes'), no: t('ui.common.no') }))
 
 /**
@@ -214,14 +245,244 @@ const runner = useTableCommands(() => emit('commanded'))
 const busy = computed(() => runner.locked.value || runner.confirming.value !== undefined)
 const toolbarLinks = computed(() => commands.value.global.map(globalLink).filter((link): link is LinkCommand => link !== undefined))
 
+// ---- selection and bulk commands ------------------------------------------
+const selectionOn = computed(() => !props.noCommands && props.selection === true && props.table.selectable === true)
+const selection = useSelection({
+  endpoint: () => props.table.endpoint,
+  data: () => props.data,
+  enabled: () => selectionOn.value,
+  onRows: () => emit('refresh'),
+  blocked: () => runner.locked.value,
+})
+const bulk = useBulkRun({ endpoint: () => props.table.endpoint, onEnd: () => emit('refresh') })
+/** Bulk commands whose fields all have a component (built in or the host's). */
+const bulkList = computed(() =>
+  selectionOn.value ? bulkCommands(props.table).filter((command) => command.fields.every((field) => resolveField(registry, field.type) !== undefined)) : [],
+)
+const selectionBusy = computed(() => selection.busy.value || runner.locked.value || bulk.running.value !== undefined)
+/** The command whose fields are asked, and the 422 errors of its last run. */
+const asking = shallowRef<BulkCommand>()
+const askErrors = shallowRef<NormalizedErrors>({})
+/** The run waiting for its confirmation. */
+const confirmingRun = shallowRef<{ command: BulkCommand; fields: Record<string, unknown> }>()
+
+function startBulk(command: BulkCommand): void {
+  if (selectionBusy.value || selection.state.value.count === 0) {
+    return
+  }
+  if (command.fields.length > 0) {
+    askErrors.value = {}
+    asking.value = command
+    return
+  }
+  confirmOrRun(command, {})
+}
+
+function confirmOrRun(command: BulkCommand, fields: Record<string, unknown>): void {
+  if (command.confirm !== undefined) {
+    confirmingRun.value = { command, fields }
+    return
+  }
+  void runBulk(command, fields)
+}
+
+async function runBulk(command: BulkCommand, fields: Record<string, unknown>): Promise<void> {
+  const errors = await bulk.run(command, fields, selection.state.value.state)
+  if (errors !== undefined && command.fields.length > 0) {
+    askErrors.value = errors
+    asking.value = command
+    return
+  }
+  asking.value = undefined
+}
+
+function confirmRun(): void {
+  const waiting = confirmingRun.value
+  confirmingRun.value = undefined
+  if (waiting) {
+    void runBulk(waiting.command, waiting.fields)
+  }
+}
+
+// ---- reorder --------------------------------------------------------------
+const reorderOn = computed(() => !props.noCommands && props.reorder === true && props.table.sortableRows === true)
+/** Rows are in the default order: no search, filter, other sort, or "show selected only". */
+const reorderActive = computed(
+  () =>
+    reorderOn.value &&
+    !isNarrowed(props.query) &&
+    (props.query.sort === '' || props.query.sort === props.controls.sortDefault) &&
+    !selection.state.value.showSelected,
+)
+const reorder = useReorder({ endpoint: () => props.table.endpoint, data: () => props.data, onEnd: () => emit('refresh') })
+const rows = computed(() => reorder.rows.value ?? props.data.rows)
+let dragFrom: number | undefined
+
+function rowIndexAt(target: EventTarget | null): number | undefined {
+  const tr = target instanceof Element ? target.closest('tr') : null
+  const index = Number(tr?.querySelector('[data-xk-row-index]')?.getAttribute('data-xk-row-index'))
+  return Number.isInteger(index) && index >= 0 ? index : undefined
+}
+
+function onDragStart(event: DragEvent, index: number): void {
+  if (!reorderActive.value || runner.locked.value) {
+    event.preventDefault()
+    return
+  }
+  dragFrom = index
+  event.dataTransfer?.setData('text/plain', String(index))
+  if (event.dataTransfer) {
+    event.dataTransfer.effectAllowed = 'move'
+  }
+}
+
+function onDragOver(event: DragEvent): void {
+  if (dragFrom !== undefined && rowIndexAt(event.target) !== undefined) {
+    event.preventDefault()
+  }
+}
+
+function onDrop(event: DragEvent): void {
+  const from = dragFrom
+  dragFrom = undefined
+  const to = rowIndexAt(event.target)
+  if (from === undefined || to === undefined) {
+    return
+  }
+  event.preventDefault()
+  reorder.drop(from, to)
+}
+
+function onDragEnd(): void {
+  dragFrom = undefined
+}
+
+// ---- reveal ---------------------------------------------------------------
+const reveal = useReveal(() => props.table.endpoint)
+watch(
+  () => props.data,
+  () => reveal.clear(),
+)
+
 // ---- columns --------------------------------------------------------------
 const STACK_DEPTH = 3
+const SELECT_COLUMN = '_xk_select'
+const HANDLE_COLUMN = '_xk_reorder'
 
-/** Columns of the view: checkbox and drag-handle columns left out, `actions` only when a row command exists. */
+/**
+ * Columns of the view: `actions` only when a row command exists; the first
+ * `checkbox` column with selection on, the first `drag_handle` column with
+ * reorder on (each added in front when the schema has none), every other
+ * checkbox and drag-handle column left out.
+ */
 function viewColumns(table: Table): Column[] {
-  return table.columns.filter((column) =>
-    column.type === 'actions' ? commands.value.row.length > 0 : column.type !== 'checkbox' && column.type !== 'drag_handle',
-  )
+  const out: Column[] = []
+  let checkbox = false
+  let handle = false
+  for (const column of table.columns) {
+    if (column.type === 'actions') {
+      if (commands.value.row.length > 0) {
+        out.push(column)
+      }
+    } else if (column.type === 'checkbox') {
+      if (selectionOn.value && !checkbox) {
+        out.push(column)
+        checkbox = true
+      }
+    } else if (column.type === 'drag_handle') {
+      if (reorderOn.value && !handle) {
+        out.push(column)
+        handle = true
+      }
+    } else {
+      out.push(column)
+    }
+  }
+  if (reorderOn.value && !handle) {
+    out.unshift({ type: 'drag_handle', name: HANDLE_COLUMN } as Column)
+  }
+  if (selectionOn.value && !checkbox) {
+    out.unshift({ type: 'checkbox', name: SELECT_COLUMN } as Column)
+  }
+  return out
+}
+
+function renderCheckbox(row: Row): ReturnType<typeof h> {
+  const selectable = isSelectableRow(row)
+  return h(UCheckbox, {
+    modelValue: selection.isChecked(row),
+    disabled: selectionBusy.value || !selectable,
+    'aria-label': t('ui.table.select_row'),
+    'data-xk': 'row-select',
+    'data-xk-row-key': selectable ? String(row.key) : undefined,
+    'onUpdate:modelValue': (value: unknown) => selection.setRow(row, value === true),
+  })
+}
+
+function renderHandle(index: number): ReturnType<typeof h> {
+  const paged = paging.value
+  const disabled = !reorderActive.value || runner.locked.value
+  const first = index === 0 && (paged === undefined || paged.page <= 1)
+  const last = index === rows.value.length - 1 && (paged === undefined || paged.page >= paged.lastPage)
+  return h('div', { class: 'flex items-center gap-0.5', 'data-xk': 'row-reorder', 'data-xk-row-index': index }, [
+    h(
+      'span',
+      {
+        class: disabled ? 'text-dimmed' : 'cursor-grab text-muted',
+        draggable: !disabled,
+        title: t('ui.table.drag_handle'),
+        'aria-hidden': 'true',
+        'data-xk': 'row-drag',
+        onDragstart: (event: DragEvent) => onDragStart(event, index),
+        onDragend: onDragEnd,
+      },
+      [h('span', { class: 'i-lucide-grip-vertical size-4 inline-block align-middle' })],
+    ),
+    h(UButton, {
+      icon: 'i-lucide-chevron-up',
+      color: 'neutral',
+      variant: 'ghost',
+      size: 'xs',
+      square: true,
+      disabled: disabled || first,
+      'aria-label': t('ui.table.move_up'),
+      'data-xk': 'row-move-up',
+      onClick: () => reorder.move(index, 'up'),
+    }),
+    h(UButton, {
+      icon: 'i-lucide-chevron-down',
+      color: 'neutral',
+      variant: 'ghost',
+      size: 'xs',
+      square: true,
+      disabled: disabled || last,
+      'aria-label': t('ui.table.move_down'),
+      'data-xk': 'row-move-down',
+      onClick: () => reorder.move(index, 'down'),
+    }),
+  ])
+}
+
+/** A masked cell of a `revealable` column: the mask (or the revealed value) and a reveal / hide button. */
+function renderRevealable(column: Column, row: Row, view: ReturnType<typeof cellView>): ReturnType<typeof h> {
+  const key = row.key
+  const shown = reveal.value(key, column.name)
+  return h('div', { class: 'inline-flex items-center gap-1', 'data-xk': 'cell-reveal', 'data-xk-revealed': shown ? 'true' : 'false' }, [
+    shown
+      ? h('span', { 'data-xk': 'cell-revealed' }, revealedText(column, shown.value, locale.value, labels.value))
+      : h(TableCell, { view }),
+    h(UButton, {
+      icon: shown ? 'i-lucide-eye-off' : 'i-lucide-eye',
+      color: 'neutral',
+      variant: 'ghost',
+      size: 'xs',
+      square: true,
+      loading: reveal.isLoading(key, column.name),
+      'aria-label': t(shown ? 'ui.action.hide' : 'ui.action.reveal'),
+      'data-xk': 'cell-reveal-toggle',
+      onClick: () => (shown ? reveal.hide(key, column.name) : void reveal.reveal(key, column.name)),
+    }),
+  ])
 }
 
 function renderCommands(row: Row): ReturnType<typeof h> {
@@ -252,13 +513,31 @@ function renderCell(column: Column, row: Row, depth = 0): ReturnType<typeof h> {
       children.map((child) => renderCell(child, row, depth + 1)),
     )
   }
-  return h(TableCell, { view: cellView(column, row.cells[column.name], locale.value, labels.value) })
+  const cell = row.cells[column.name]
+  const view = cellView(column, cell, locale.value, labels.value)
+  if (!props.noCommands && isRevealable(column) && isMasked((cell as { masked?: unknown } | undefined)?.masked) && isSafeKey(row.key)) {
+    return renderRevealable(column, row, view)
+  }
+  return h(TableCell, { view })
 }
 
 function header(column: Column): string | (() => ReturnType<typeof h>) {
   const title = typeof column.title === 'string' ? column.title : ''
   if (column.type === 'actions' && title === '') {
     return () => h('span', { class: 'sr-only' }, t('ui.table.actions'))
+  }
+  if (column.type === 'checkbox') {
+    return () =>
+      h(UCheckbox, {
+        modelValue: selection.pageState.value,
+        disabled: selectionBusy.value || selection.pageRows.value.length === 0,
+        'aria-label': t('ui.table.select_page'),
+        'data-xk': 'table-select-page',
+        'onUpdate:modelValue': (value: unknown) => selection.setPage(value === true),
+      })
+  }
+  if (column.type === 'drag_handle') {
+    return () => h('span', { class: 'sr-only' }, title === '' ? t('ui.table.drag_handle') : title)
   }
   if (props.controls.sortKeys[column.name] === undefined) {
     return title
@@ -286,7 +565,18 @@ const columns = computed<TableColumn<Row>[]>(() =>
     return {
       id: column.name,
       header: header(column),
-      cell: ({ row }) => (column.type === 'actions' ? renderCommands(row.original) : renderCell(column, row.original)),
+      cell: ({ row }) => {
+        switch (column.type) {
+          case 'actions':
+            return renderCommands(row.original)
+          case 'checkbox':
+            return renderCheckbox(row.original)
+          case 'drag_handle':
+            return renderHandle(row.index)
+          default:
+            return renderCell(column, row.original)
+        }
+      },
       meta: flags ? { class: { th: flags, td: flags } } : undefined,
     }
   }),
@@ -345,7 +635,9 @@ function changePerPage(value: unknown): void {
 }
 
 // ---- states ---------------------------------------------------------------
-const hasToolbar = computed(() => props.controls.search || props.controls.filters.length > 0 || toolbarLinks.value.length > 0)
+const hasToolbar = computed(
+  () => props.controls.search || props.controls.filters.length > 0 || toolbarLinks.value.length > 0 || selectionOn.value,
+)
 const empty = computed(() => (isNarrowed(props.query) ? t('ui.state.no_results') : t('ui.state.empty')))
 
 // ---- meta.ignored -----------------------------------------------------------
@@ -406,6 +698,19 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
           />
         </template>
       </div>
+      <SelectionBar
+        v-if="selectionOn"
+        :selection="selection.state.value"
+        :total="paging?.total"
+        :commands="bulkList"
+        :busy="selectionBusy"
+        :running="bulk.running.value"
+        :progress="bulk.progress.value"
+        @select-all="selection.selectAll"
+        @clear="selection.clear"
+        @toggle-show-selected="selection.toggleShowSelected"
+        @run="startBulk"
+      />
       <form
         v-if="controls.search"
         class="flex flex-wrap items-center gap-2"
@@ -510,16 +815,33 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
       </UAlert>
     </div>
     <UTable
-      :data="data.rows"
+      :data="rows"
       :columns="columns"
       :empty="empty"
       :loading="loading"
       :data-xk-table="table.id"
+      @dragover="onDragOver"
+      @drop="onDrop"
     />
     <CommandConfirm
       :confirm="runner.confirming.value?.command.confirm"
       @confirm="runner.confirm"
       @cancel="runner.cancel"
+    />
+    <BulkFieldsDialog
+      v-if="selectionOn"
+      :command="asking"
+      :errors="askErrors"
+      :processing="bulk.running.value !== undefined"
+      :endpoint="table.endpoint"
+      @submit="(fields) => asking && confirmOrRun(asking, fields)"
+      @cancel="asking = undefined"
+    />
+    <CommandConfirm
+      v-if="selectionOn"
+      :confirm="confirmingRun?.command.confirm"
+      @confirm="confirmRun"
+      @cancel="confirmingRun = undefined"
     />
     <div
       v-if="controls.pagination && paging"

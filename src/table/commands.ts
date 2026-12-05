@@ -21,8 +21,8 @@ import type { Row, Table } from '../spec'
  *   `buttonTarget`), itself a `localHref`.
  *
  * Not rendered (deferred or undefined by the spec): `kind: "modal"` (B03),
- * a global `action` (the spec names no target for it), bulk commands
- * (`table.actions`, selection is not built yet).
+ * a global `action` (the spec names no target for it). Bulk commands
+ * (`table.actions`) are read by `protocol.ts` and run with the selection.
  */
 
 type JsonRecord = Record<string, unknown>

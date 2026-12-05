@@ -152,6 +152,11 @@ export function tagItems(count = 30): MockItem[] {
   })
 }
 
+/** Rows of the reorder table: tag names, ordered by a `position` the reorder calls change. */
+export function positionItems(count = 24): MockItem[] {
+  return tagItems(count).map((item) => ({ ...item, values: { ...item.values, position: item.key * 10 } }))
+}
+
 /** Orders for a lazy dashboard widget, shaped like the `tableWidgetResponse` fixture. */
 export function orderItems(count = 23): MockItem[] {
   return Array.from({ length: count }, (_, index) => {

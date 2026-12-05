@@ -618,8 +618,9 @@ describe('table page rendering', () => {
     expect(text).toContain('+7')
     expect(root().querySelector('a[href="/admin/models/4"]')?.textContent).toBe('A4')
     expect(root().querySelector('img[data-xk="cell-image"]')?.getAttribute('src')).toBe('/media/5/thumb.png')
-    // The checkbox column is left out (selection is not built yet); the actions column shows the row commands.
-    expect(root().querySelectorAll('thead th').length).toBe(fullTable.columns.length - 1)
+    // The table is selectable: its checkbox column shows; the actions column shows the row commands.
+    expect(root().querySelectorAll('thead th').length).toBe(fullTable.columns.length)
+    expect(root().querySelector('thead [data-xk="table-select-page"]')).not.toBeNull()
     expect(root().querySelector('[data-xk="row-commands"] [data-xk-command="archive"]')).not.toBeNull()
   })
 
