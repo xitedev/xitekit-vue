@@ -158,13 +158,13 @@ createXitekit({
     tagline: 'Every price, one place.',
     description: 'One line under the tagline.',
     image: '/auth-preview.png', // optional picture under the text
-    // aside: MyBrandPanel,     // a component of your own instead (gets `brand`)
+    // aside: MyBrandPanel,     // a component of your own instead; declare its `brand` prop
     // panel: false,            // form only, no panel
   },
 })
 ```
 
-`logo` and `image` must be same-origin paths or `https` URLs. The form rises in once on load; the theme toggle in the app header and on auth pages is a switch (`role="switch"`, checked = dark) with a sliding knob. Both use CSS transitions only and stay still under `prefers-reduced-motion`. The toggle stores the choice like Nuxt UI's colour mode (`localStorage['vueuse-color-scheme']` and the `light` / `dark` class on `<html>`), so the host's own Nuxt UI components follow it.
+`logo` and `image` go through the same URL check as links (a `javascript:` or `data:` URL is dropped). `tagline` and `description` are plain strings, not translated. The form rises in once on load; the theme toggle in the app header and on auth pages is a switch (`role="switch"`, checked = dark) with a sliding knob. Both use CSS transitions only and stay still under `prefers-reduced-motion`. The toggle stores the choice like Nuxt UI's colour mode (`localStorage['vueuse-color-scheme']` and the `dark` class on `<html>`), and follows changes made by the host's own Nuxt UI controls or another tab.
 
 What the server sends:
 

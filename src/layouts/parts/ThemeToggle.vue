@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import UIcon from '@nuxt/ui/components/Icon.vue'
-import { computed } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { useXitekitI18n } from '../../context'
 import { useDarkMode } from '../colorMode'
 
@@ -13,6 +13,9 @@ const props = withDefaults(defineProps<{ size?: 'sm' | 'md' }>(), { size: 'sm' }
 
 const { t } = useXitekitI18n()
 const { dark, set } = useDarkMode()
+// The knob springs only on a click: not from its mount position to the stored side.
+const ready = ref(false)
+onMounted(() => nextTick(() => requestAnimationFrame(() => (ready.value = true))))
 const sizes = computed(() =>
   props.size === 'md'
     ? { track: 'h-9 w-[4.5rem]', knob: 'size-7', shift: 'translate-x-9', icon: 'size-4' }
@@ -53,7 +56,7 @@ const sizes = computed(() =>
       :class="[
         'pointer-events-none relative z-10 flex items-center justify-center rounded-full bg-default text-highlighted ring-1 ring-default',
         'shadow-[0_1px_2px_rgb(0_0_0/0.15),0_4px_10px_-2px_rgb(0_0_0/0.25)]',
-        'transition-transform duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)] motion-reduce:transition-none',
+        ready ? 'transition-transform duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)] motion-reduce:transition-none' : '',
         sizes.knob,
         dark ? sizes.shift : 'translate-x-0',
         dark === undefined ? 'opacity-0' : 'opacity-100',

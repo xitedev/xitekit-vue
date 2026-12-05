@@ -355,7 +355,7 @@ describe('auth brand panel and theme toggle', () => {
     toggle.click()
     await flush()
     expect(window.localStorage.getItem('vueuse-color-scheme')).toBe('light')
-    expect(document.documentElement.classList.contains('light')).toBe(true)
+    expect(document.documentElement.classList.contains('dark')).toBe(false)
     expect(events).toHaveLength(2)
     window.removeEventListener('vueuse-storage', listener)
   })
@@ -364,5 +364,19 @@ describe('auth brand panel and theme toggle', () => {
     window.localStorage.setItem('vueuse-color-scheme', 'dark')
     const page = await renderWith({})
     expect(page.root.querySelector('[data-xk="theme-toggle"]')?.getAttribute('aria-checked')).toBe('true')
+    expect(document.documentElement.classList.contains('dark')).toBe(true)
+  })
+
+  it('follows a change made by another color mode control', async () => {
+    const page = await renderWith({})
+    const toggle = page.root.querySelector('[data-xk="theme-toggle"]')!
+    window.localStorage.setItem('vueuse-color-scheme', 'dark')
+    window.dispatchEvent(new CustomEvent('vueuse-storage', { detail: { key: 'vueuse-color-scheme', oldValue: 'auto', newValue: 'dark' } }))
+    await flush()
+    expect(toggle.getAttribute('aria-checked')).toBe('true')
+    window.localStorage.setItem('vueuse-color-scheme', 'light')
+    window.dispatchEvent(new CustomEvent('vueuse-storage', { detail: { key: 'other' } }))
+    await flush()
+    expect(toggle.getAttribute('aria-checked')).toBe('true')
   })
 })

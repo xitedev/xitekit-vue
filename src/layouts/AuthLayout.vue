@@ -52,28 +52,29 @@ const year = new Date().getFullYear()
         />
       </div>
       <UMain class="flex flex-1 items-start justify-center px-4 pt-6 pb-16 sm:items-center sm:px-6 sm:pt-0">
-        <Transition
-          appear
-          enter-active-class="transition duration-500 ease-out motion-reduce:transition-none"
-          enter-from-class="translate-y-3 opacity-0"
+        <!-- CSS @starting-style, not <Transition appear>: a hydrated
+             server-rendered form must not blink out and fade in again. -->
+        <div
+          class="w-full max-w-sm space-y-6 transition duration-500 ease-out starting:translate-y-3 starting:opacity-0 motion-reduce:transition-none"
+          data-xk="auth-content"
         >
-          <div
-            class="w-full max-w-sm space-y-6"
-            data-xk="auth-content"
-          >
-            <slot />
-          </div>
-        </Transition>
+          <slot />
+        </div>
       </UMain>
     </div>
     <aside
       v-if="panel"
-      class="relative hidden overflow-hidden bg-primary text-white lg:flex lg:flex-col"
+      class="relative hidden overflow-hidden bg-primary text-(--xk-primary-foreground,#fff) lg:flex lg:flex-col"
       :style="{ backgroundImage: 'var(--xk-primary-gradient, none)' }"
       data-xk="auth-panel"
     >
       <div
         class="pointer-events-none absolute inset-0 [background-image:radial-gradient(rgb(255_255_255/0.16)_1px,transparent_1px)] [background-size:22px_22px] [mask-image:linear-gradient(to_bottom,black,transparent_85%)]"
+        aria-hidden="true"
+      />
+      <!-- Dark mode's primary is a light shade: dim it so the text keeps its contrast. -->
+      <div
+        class="pointer-events-none absolute inset-0 dark:bg-black/35"
         aria-hidden="true"
       />
       <div
@@ -106,7 +107,7 @@ const year = new Date().getFullYear()
             </p>
             <p
               v-if="auth.description"
-              class="text-base text-white/80"
+              class="text-base opacity-80"
             >
               {{ auth.description }}
             </p>
@@ -117,7 +118,7 @@ const year = new Date().getFullYear()
             alt=""
             class="w-full max-w-xl rounded-2xl shadow-2xl ring-1 ring-white/20"
           >
-          <p class="text-sm text-white/60">
+          <p class="text-sm opacity-60">
             {{ brand?.title ? `© ${year} ${brand.title}` : `© ${year}` }}
           </p>
         </template>
