@@ -343,11 +343,14 @@ export function answerTable(table: MockTable, url: string, gates: TableFeatureGa
   const states = new Map<string, FilterState>()
   const ignored: Ignored[] = []
   const errors: Record<string, string[]> = {}
+  /** Filters named by any `filter[x]` parameter, blank ones included: their `default` does not apply (D36). */
+  const present = new Set<string>()
 
   for (const [param, value] of parseQuery(url)) {
     const bracket = /^(search|filter)\[([^\]]*)\](.*)$/.exec(param)
     if (param === 'page' || param === 'perPage') {
-      if (!gates.pagination) {
+      // D42: without `perPageOptions` the table offers no size, so any `perPage` is `disabled`.
+      if (!gates.pagination || (param === 'perPage' && !Array.isArray(pagination.perPageOptions))) {
         ignored.push({ param, value, reason: 'disabled' })
       } else if (param === 'page') {
         page = positiveInt(value) ?? 1
@@ -405,6 +408,11 @@ export function answerTable(table: MockTable, url: string, gates: TableFeatureGa
         ignored.push({ param, reason: maskedNames(schema).has(name) ? 'masked' : 'unknown' })
         continue
       }
+      present.add(name)
+      // D37: a blank value (empty or whitespace) is no value, whatever the shape.
+      if (/^\s*$/u.test(value)) {
+        continue
+      }
       const state = states.get(name) ?? {}
       const range = filter.type === 'date_range' || filter.type === 'number_range'
       const suffix = bracket[3]
@@ -431,6 +439,27 @@ export function answerTable(table: MockTable, url: string, gates: TableFeatureGa
         errors[`filter.${name}`] = [`${filterLabel(filter)}: invalid value.`]
       }
       states.set(name, state)
+    }
+  }
+
+  // D36: a filter without any parameter gets its `default`, as if the client had sent it.
+  if (gates.filters) {
+    for (const [name, filter] of filters) {
+      const value = (filter as { default?: unknown }).default
+      if (present.has(name) || value === undefined || maskedNames(schema).has(name)) {
+        continue
+      }
+      const text = (item: unknown): string => (typeof item === 'boolean' ? (item ? '1' : '0') : String(item))
+      if (Array.isArray(value)) {
+        states.set(name, { list: value.map(text) })
+      } else if (isRecord(value)) {
+        states.set(name, {
+          ...(value.from !== undefined ? { from: text(value.from) } : {}),
+          ...(value.to !== undefined ? { to: text(value.to) } : {}),
+        })
+      } else {
+        states.set(name, { scalar: text(value) })
+      }
     }
   }
 
@@ -524,18 +553,14 @@ export function answerTable(table: MockTable, url: string, gates: TableFeatureGa
  * the choices of an async filter, filtered by `search`, `limit` per page
  * (1–100, 25 by default), an opaque `cursor` for the next page.
  */
-export function answerOptions(choices: { value: number; label: string }[], url: string): { status: 200 | 422; body: JsonObject } {
+export function answerOptions(choices: { value: number; label: string }[], url: string): { status: 200; body: JsonObject } {
+  // D42: lenient and bounded, never a 422 for its own parameters.
   const params = new Map(parseQuery(url))
   const limitParam = params.get('limit')
-  const limit = limitParam === undefined ? 25 : positiveInt(limitParam)
-  if (limit === undefined || limit > 100) {
-    return { status: 422, body: { errors: { limit: ['The limit must be between 1 and 100.'] } } }
-  }
+  const asked = limitParam === undefined ? undefined : /^[0-9]{1,9}$/.test(limitParam) ? Number(limitParam) : undefined
+  const limit = asked === undefined || asked < 1 ? 20 : Math.min(asked, 100)
   const cursor = params.get('cursor')
-  const offset = cursor === undefined ? 0 : /^o[0-9]{1,6}$/.test(cursor) ? Number(cursor.slice(1)) : undefined
-  if (offset === undefined) {
-    return { status: 422, body: { errors: { cursor: ['The cursor is invalid.'] } } }
-  }
+  const offset = cursor !== undefined && /^o[0-9]{1,6}$/.test(cursor) ? Number(cursor.slice(1)) : 0
   const search = (params.get('search') ?? '').trim().toLowerCase()
   const matching = choices.filter((choice) => search === '' || choice.label.toLowerCase().includes(search))
   const items = matching.slice(offset, offset + limit)
