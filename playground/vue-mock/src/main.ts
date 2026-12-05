@@ -15,7 +15,8 @@ const xitekit = createXitekit({
     primaryDark: '#a78bfa',
   },
   auth: {
-    seamMark: '/brand/demo-mark.svg',
+    logo: '/brand/demo-logo.svg',
+    panelLogo: '/brand/demo-logo-white.svg',
     tagline: 'Every price, one place.',
     description: 'Synthetic data only: this playground runs against a mock Inertia host.',
   },
