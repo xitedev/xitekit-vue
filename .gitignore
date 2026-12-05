@@ -15,3 +15,5 @@ components.d.ts
 playground/**/auto-imports.d.ts
 playground/**/components.d.ts
 .vite
+test-results
+playwright-report

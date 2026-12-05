@@ -299,7 +299,7 @@ export function tableRoutes(): MockTable[] {
   const page = readFixture<{ props: { schema: JsonObject } }>('page/valid/table.json')
   return [
     { path: '/page/table', fixture: 'page/valid/table.json', schema: page.props.schema, items: pageItems() },
-    { path: '/table/full', fixture: 'table/valid/full.json', schema: withBulkCommands(withOpenLink(readFixture('table/valid/full.json'))), items: fullItems(), options: { brand_id: BRANDS } },
+    { path: '/table/full', fixture: 'table/valid/full.json', schema: withActiveFilter(withBulkCommands(withOpenLink(readFixture('table/valid/full.json')))), items: fullItems(), options: { brand_id: BRANDS } },
     { path: '/table/minimal', fixture: 'table/valid/minimal.json', schema: readFixture('table/valid/minimal.json'), items: tagItems() },
     { path: TABLE_WITHOUT_ERRORS_PATH, fixture: 'page/valid/table.json', schema: page.props.schema, items: pageItems(), partialErrors: false },
     { path: REORDER_TABLE_PATH, fixture: 'table/valid/minimal.json', schema: reorderTable(readFixture('table/valid/minimal.json')), items: positionItems() },
@@ -343,6 +343,11 @@ function reorderTable(schema: JsonObject): JsonObject {
  * fixture's `archive` action. The fixture's `edit` (`kind: "modal"`) is
  * not rendered by the renderer yet.
  */
+/** `/table/full` also gets the spec's boolean filter fixture (`active`: every third row is inactive). */
+function withActiveFilter(schema: JsonObject): JsonObject {
+  return { ...schema, filters: [...((schema.filters as unknown[] | undefined) ?? []), readFixture('filter/valid/boolean.json')] }
+}
+
 function withOpenLink(schema: JsonObject): JsonObject {
   const buttons = (schema.buttons ?? {}) as { global?: unknown[]; row?: unknown[] }
   const open = { key: 'open', scope: 'row', kind: 'link', title: 'Open', icon: 'i-lucide-search' }
