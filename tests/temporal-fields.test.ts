@@ -194,3 +194,45 @@ describe('time field', () => {
     expect(page.root.querySelector('[data-xk-field="at"]')?.textContent).toContain('Bad time.')
   })
 })
+
+describe('datetime display patterns (format, timeFormat)', () => {
+  function patterned(field: Record<string, unknown>, value: unknown): Form {
+    return {
+      $v: 1,
+      kind: 'form',
+      id: 'admin.events.edit',
+      mode: 'page',
+      endpoint: '/_xk/form/admin.events',
+      fields: [{ type: 'datetime', name: 'at', label: 'At', ...field }],
+      values: { at: value },
+    } as unknown as Form
+  }
+
+  async function line(field: Record<string, unknown>, value: unknown): Promise<string | undefined> {
+    mounted = await mount(XitekitPage, { schema: patterned(field, value), xk: guest, errors: {} }, createXitekit())
+    await flush()
+    const text = mounted.root.querySelector('[data-xk="datetime-formatted"]')?.textContent?.trim()
+    mounted.unmount()
+    mounted = undefined
+    return text
+  }
+
+  it('shows the value by the CLDR patterns under the native input', async () => {
+    expect(await line({ format: 'dd.MM.yyyy' }, '2026-12-05')).toBe('05.12.2026')
+    expect(await line({ format: "EEEE, d MMMM ''yy" }, '2026-12-05')).toBe("Saturday, 5 December '26")
+    expect(await line({ format: 'dd.MM.yyyy', mode: 'range' }, { from: '2026-12-01', to: '2026-12-05' })).toBe('01.12.2026 – 05.12.2026')
+    expect(await line({ format: 'dd.MM.yyyy', mode: 'range' }, { to: '2026-12-05' })).toBe('… – 05.12.2026')
+    const instant = '2026-12-05T09:30:00Z'
+    const local = new Date(instant)
+    const expected = `${String(local.getDate()).padStart(2, '0')}.${String(local.getMonth() + 1).padStart(2, '0')}.2026 ${String(local.getHours()).padStart(2, '0')}:${String(local.getMinutes()).padStart(2, '0')}`
+    expect(await line({ time: true, format: 'dd.MM.yyyy', timeFormat: 'HH:mm' }, instant)).toBe(expected)
+  })
+
+  it('shows no line without a pattern, a value or a supported pattern, or for a masked field', async () => {
+    expect(await line({}, '2026-12-05')).toBeUndefined()
+    expect(await line({ format: 'dd.MM.yyyy' }, null)).toBeUndefined()
+    expect(await line({ format: 'QQQ yyyy' }, '2026-12-05')).toBeUndefined()
+    expect(await line({ format: 'dd.MM.yyyy HH:mm' }, '2026-12-05')).toBeUndefined()
+    expect(await line({ format: 'dd.MM.yyyy', masked: true }, '••••')).toBeUndefined()
+  })
+})

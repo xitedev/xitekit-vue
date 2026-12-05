@@ -3,6 +3,7 @@ import UButton from '@nuxt/ui/components/Button.vue'
 import UInput from '@nuxt/ui/components/Input.vue'
 import { computed, reactive, watch } from 'vue'
 import { useXitekitI18n } from '../../context'
+import { DATE_LETTERS, TIME_LETTERS, formatPattern } from '../../dashboard/pattern'
 import { fieldAttrs } from '../../security/attrs'
 import { isMasked } from '../../security/masked'
 import type { Field } from '../../spec'
@@ -16,9 +17,12 @@ import type { FieldComponentEmits, FieldComponentProps } from '../types'
  * `datetime-local` input in the browser's time zone, sent as a canonical
  * UTC instant (`temporal.ts`). `mode: "range"` edits `{from, to}` with two
  * inputs. `min` / `max` (dates) bound the inputs; `allowClear` adds a clear
- * button (the value becomes `null`). The CLDR `format` / `timeFormat`
- * patterns are not applied: the browser shows the date in the user's
- * locale. Text that does not parse is not sent: the last valid value stays
+ * button (the value becomes `null`). A native input always shows the
+ * browser's own locale format, so the CLDR display patterns `format` (the
+ * date) and `timeFormat` (the time of day) are applied to a line under the
+ * input that shows the current value (`dashboard/pattern.ts`, in the
+ * display locale; a half without a pattern uses the locale's medium date
+ * or short time; an unsupported pattern shows no line). Text that does not parse is not sent: the last valid value stays
  * and the input says it is invalid. A masked field shows its mask,
  * readonly.
  */
@@ -26,7 +30,7 @@ type DateTimeFieldSpec = Extract<Field, { type: 'datetime' }>
 
 const props = defineProps<FieldComponentProps<DateTimeFieldSpec>>()
 const emit = defineEmits<FieldComponentEmits>()
-const { t } = useXitekitI18n()
+const { t, locale } = useXitekitI18n()
 
 const withTime = computed(() => props.field.time === true)
 const range = computed(() => props.field.mode === 'range')
@@ -54,6 +58,48 @@ const to = computed(() => invalidText.to ?? toInput(parts.value.to, withTime.val
 const maskText = computed(() => {
   const value = props.values[props.field.name]
   return typeof value === 'string' ? value : ''
+})
+
+const hasPattern = computed(() => typeof props.field.format === 'string' || (withTime.value && typeof props.field.timeFormat === 'string'))
+
+/** One stored value by the field's patterns, or `undefined` (no value, or a pattern that cannot be applied). */
+function display(value: unknown): string | undefined {
+  if (typeof value !== 'string' || value === '') {
+    return undefined
+  }
+  if (!withTime.value) {
+    if (!isDate(value)) {
+      return undefined
+    }
+    return formatPattern(new Date(`${value}T00:00:00Z`), props.field.format, locale.value, 'UTC', DATE_LETTERS)
+  }
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) {
+    return undefined
+  }
+  const day = typeof props.field.format === 'string' ? formatPattern(date, props.field.format, locale.value, undefined, DATE_LETTERS) : safeFormat({ dateStyle: 'medium' }, date)
+  const time = typeof props.field.timeFormat === 'string' ? formatPattern(date, props.field.timeFormat, locale.value, undefined, TIME_LETTERS) : safeFormat({ timeStyle: 'short' }, date)
+  return day === undefined || time === undefined ? undefined : `${day} ${time}`
+}
+
+function safeFormat(options: Intl.DateTimeFormatOptions, date: Date): string {
+  try {
+    return new Intl.DateTimeFormat(locale.value, options).format(date)
+  } catch {
+    return new Intl.DateTimeFormat('en', options).format(date)
+  }
+}
+
+const formatted = computed(() => {
+  if (!hasPattern.value || masked.value) {
+    return undefined
+  }
+  if (!range.value) {
+    return display(props.values[props.field.name])
+  }
+  const start = display(parts.value.from)
+  const end = display(parts.value.to)
+  return start === undefined && end === undefined ? undefined : `${start ?? '…'} – ${end ?? '…'}`
 })
 
 const hasValue = computed(() => {
@@ -177,6 +223,13 @@ function onClear(): void {
         data-xk="datetime-clear"
         @click="onClear"
       />
+      <p
+        v-if="formatted !== undefined"
+        class="basis-full text-xs text-muted"
+        data-xk="datetime-formatted"
+      >
+        {{ formatted }}
+      </p>
     </div>
   </FieldShell>
 </template>

@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Datetime display patterns (XIT-136)
+
+#### Added
+
+- `datetime` fields apply the CLDR display patterns `format` (date) and `timeFormat` (time of day) to a line under the native input that shows the current value (also each side of a range), in the display locale, with the same pattern support as table cells. A half without a pattern uses the locale's medium date or short time; an unsupported pattern, an empty value or a masked field shows no line. The native input keeps the browser's own format: it cannot take a pattern.
 ### Gradient primary colour (XIT-139)
 
 #### Added
