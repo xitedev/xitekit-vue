@@ -82,15 +82,84 @@ describe('commands: reading the schema', () => {
     expect(readCommand(fixture('command/valid/bulk.json'), 'global')).toBeUndefined()
   })
 
-  it.each(fixtureDir('command/invalid'))('renders nothing unsafe for %s', (_path, command) => {
-    for (const scope of ['global', 'row'] as const) {
-      const read = readCommand(command, scope)
-      if (read?.href !== undefined) {
-        // Only a localHref ever comes out.
-        expect(read.href.startsWith('/') && !read.href.startsWith('//') && !read.href.includes('\\')).toBe(true)
-      }
+  it.each(fixtureDir('command/invalid'))('renders nothing for the invalid fixture %s, in either scope', (_path, command) => {
+    expect(readCommand(command, 'row')).toBeUndefined()
+    expect(readCommand(command, 'global')).toBeUndefined()
+  })
+
+  it.each(fixtureDir('command/valid'))('renders the valid fixture %s in its own scope unless it is deferred', (_path, command) => {
+    const { scope, kind } = command as { scope: string; kind: string }
+    const read = readCommand(command, scope === 'global' ? 'global' : 'row')
+    if (scope === 'bulk' || kind === 'modal') {
+      expect(read).toBeUndefined()
+    } else {
+      expect(read).toBeDefined()
     }
-    expect(readCommand(fixture('command/invalid/href-javascript.json'), 'global')).toBeUndefined()
+  })
+
+  it.each([
+    ['an old-style nested action with its confirm', { action: { method: 'archive', confirm: 'Sure?' } }],
+    ['an old-style action without confirm', { action: { method: 'archive' } }],
+    ['the old global flag', { global: false }],
+    ['an unknown key', { method: 'archive' }],
+    ['a misspelled confirm', { confirmation: 'Sure?' }],
+    ['a prototype key', JSON.parse('{"__proto__": {"confirm": "Sure?"}}') as object],
+    ['fields (bulk only)', { fields: [] }],
+    ['backgroundOnly (bulk only)', { backgroundOnly: false }],
+    ['realtime (bulk only)', { realtime: true }],
+    ['a bad target on an action', { target: '_top' }],
+    ['a hostile href on an action', { href: 'javascript:alert(1)' }],
+    ['a protocol-relative href on an action', { href: '//evil.example/x' }],
+    ['a modal that is not a formRef', { modal: { form: 'Bad Form' } }],
+    ['a modal with an extra key', { modal: { form: 'f', method: 'archive' } }],
+    ['a modal that is a string', { modal: 'f' }],
+  ])('drops a row action with %s', (_name, patch) => {
+    const base = { key: 'archive', scope: 'row', kind: 'action', title: 'Archive' }
+    expect(readCommand({ ...base, ...patch }, 'row')).toBeUndefined()
+    expect(readCommand({ ...base, ...patch, scope: 'global' }, 'global')).toBeUndefined()
+    expect(readCommand({ key: 'open', scope: 'row', kind: 'link', title: 'Open', href: '/items', ...patch }, 'row')).toBeUndefined()
+  })
+
+  it.each([
+    ['an icon outside the token pattern', { icon: '"><img' }],
+    ['an icon that is not a string', { icon: 3 }],
+    ['a raw CSS color', { color: '#f00' }],
+    ['a color that is not a string', { color: 1 }],
+    ['a class with markup', { class: '"><script>' }],
+    ['a class that is not a string', { class: ['a'] }],
+    ['a description over 4000 characters', { description: 'x'.repeat(4001) }],
+    ['a description that is not a string', { description: { html: '<b>' } }],
+    ['a size outside 1..12', { size: 13 }],
+    ['a size that is not an integer', { size: 1.5 }],
+    ['a modal fill with a bad name', { modal: { form: 'f', fill: { 'a-b': 1 } } }],
+    ['a modal fill with an object value', { modal: { form: 'f', fill: { a: {} } } }],
+    ['a modal with an unknown mode', { modal: { form: 'f', mode: 'popup' } }],
+  ])('drops a command with %s', (_name, patch) => {
+    expect(readCommand({ key: 'archive', scope: 'row', kind: 'action', title: 'Archive', ...patch }, 'row')).toBeUndefined()
+    expect(readCommand({ key: 'create', scope: 'global', kind: 'link', title: 'Create', href: '/x', ...patch }, 'global')).toBeUndefined()
+  })
+
+  it('keeps a command with every schema property it may carry', () => {
+    const command = readCommand(
+      {
+        key: 'archive',
+        scope: 'row',
+        kind: 'action',
+        title: 'Archive',
+        icon: 'i-lucide-archive',
+        description: 'Hides the item',
+        color: 'danger',
+        class: 'font-bold',
+        href: '/admin/items',
+        target: '_blank',
+        modal: { form: 'admin.items.edit-form', mode: 'slideover', fill: { name: '$q' } },
+        confirm: 'Sure?',
+        size: 3,
+      },
+      'row',
+    )
+    // `href` and `target` only steer a link: an action keeps neither.
+    expect(command).toEqual({ key: 'archive', kind: 'action', title: 'Archive', icon: 'i-lucide-archive', color: 'error', newTab: false, confirm: { message: 'Sure?', danger: false } })
   })
 
   it('reads the command fixtures of every href rule as refused', () => {
@@ -133,9 +202,11 @@ describe('commands: reading the schema', () => {
       icon: 'i-lucide-archive',
       color: 'error',
     })
-    const odd = readCommand({ key: 'a', scope: 'row', kind: 'action', title: 'A', icon: '"><img', color: 'red;x' }, 'row')
-    expect(odd?.icon).toBeUndefined()
-    expect(odd?.color).toBe('neutral')
+    // A value that breaks its schema definition drops the whole command (fix round 2).
+    expect(readCommand({ key: 'a', scope: 'row', kind: 'action', title: 'A', icon: '"><img' }, 'row')).toBeUndefined()
+    expect(readCommand({ key: 'a', scope: 'row', kind: 'action', title: 'A', color: 'red;x' }, 'row')).toBeUndefined()
+    // A valid color token the renderer does not know is neutral.
+    expect(readCommand({ key: 'a', scope: 'row', kind: 'action', title: 'A', color: 'teal-ish' }, 'row')?.color).toBe('neutral')
     // No color: the renderer picks one (neutral in rows, primary in the toolbar).
     expect(readCommand({ key: 'a', scope: 'row', kind: 'action', title: 'A' }, 'row')?.color).toBeUndefined()
     expect(readCommand({ key: 'a', scope: 'row', kind: 'action', title: 'A', color: 'gray' }, 'row')?.color).toBe('neutral')
@@ -404,6 +475,25 @@ describe('table page: global buttons and row commands', () => {
     expect(root().querySelectorAll('[data-xk="row-commands"]')).toHaveLength(1)
     expect(root().querySelector('[data-xk="row-commands"] [data-xk-command="open"]')?.getAttribute('href')).toBe('/admin/items/2')
     expect(root().querySelector('[data-xk-command="archive"]')).toBeNull()
+  })
+
+  it('renders no button for a row action carrying an old-style nested confirm, and sends nothing', async () => {
+    const table = itemsTable()
+    // The §2.3 prose shape: the confirmation sits in `action`, which the schema does not define.
+    table.buttons!.row![2] = { key: 'archive', scope: 'row', kind: 'action', title: 'Archive', action: { method: 'archive', confirm: 'Sure?' } } as never
+    table.buttons!.global = [{ key: 'create', scope: 'global', kind: 'link', title: 'Create', href: '/admin/items/create', global: true } as never]
+    await renderItems(table)
+    expect(mounted!.errors).toEqual([])
+    expect(root().querySelector('[data-xk-command="archive"]')).toBeNull()
+    expect(root().querySelector('[data-xk-command="create"]')).toBeNull()
+    // The valid row link next to it stays.
+    expect(command('open')?.getAttribute('href')).toBe('/admin/items/1')
+    for (const button of root().querySelectorAll<HTMLElement>('[data-xk="table-view"] button')) {
+      button.click()
+    }
+    await flush(5)
+    expect(okButton()).toBeNull()
+    expect(posts()).toEqual([])
   })
 
   it('leaves the actions column out when no row command can be shown', async () => {
@@ -835,7 +925,9 @@ describe('links with confirm', () => {
   it('globalLink keeps links with a checked href only', () => {
     const link = readCommand({ key: 'export', scope: 'global', kind: 'link', title: 'Export', href: '/x', confirm: 'Sure?' }, 'global')!
     expect(globalLink(link)).toEqual({ command: link, kind: 'link', href: '/x' })
-    expect(globalLink(readCommand({ key: 'nohref', scope: 'global', kind: 'link', title: 'No' }, 'global')!)).toBeUndefined()
+    // The reader already drops a global link without href (schema); globalLink refuses one built by hand.
+    expect(readCommand({ key: 'nohref', scope: 'global', kind: 'link', title: 'No' }, 'global')).toBeUndefined()
+    expect(globalLink({ key: 'nohref', kind: 'link', title: 'No', newTab: false })).toBeUndefined()
     expect(globalLink(readCommand({ key: 'run', scope: 'row', kind: 'action', title: 'Run' }, 'row')!)).toBeUndefined()
   })
 

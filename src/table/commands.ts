@@ -115,19 +115,125 @@ export interface TableCommand {
   confirm?: CommandConfirm
 }
 
+/** The properties of `command.schema.json` (`additionalProperties: false`). */
+const COMMAND_PROPERTIES = new Set([
+  'key',
+  'scope',
+  'kind',
+  'title',
+  'icon',
+  'description',
+  'color',
+  'class',
+  'href',
+  'target',
+  'modal',
+  'confirm',
+  'fields',
+  'size',
+  'backgroundOnly',
+  'realtime',
+])
+
+/** Allowed on `scope: "bulk"` only (the schema's `else` branch sets them to `false`). */
+const BULK_ONLY_PROPERTIES = ['fields', 'backgroundOnly', 'realtime'] as const
+
+/** `common.schema.json#/$defs/identifier`. */
+const IDENTIFIER = /^[a-z0-9][a-z0-9_.-]*$/
+/** `common.schema.json#/$defs/name`. */
+const NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
+/** `common.schema.json#/$defs/color`. */
+const COLOR = /^[a-z][a-z0-9-]*$/
+/** `common.schema.json#/$defs/cssClass`. */
+const CSS_CLASS = /^[^<>"'`]*$/
+
+function isFill(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    Object.entries(value).every(
+      ([name, entry]) =>
+        name.length <= 128 &&
+        NAME.test(name) &&
+        (entry === null || typeof entry === 'string' || typeof entry === 'boolean' || (typeof entry === 'number' && Number.isFinite(entry))),
+    )
+  )
+}
+
+/** `common.schema.json#/$defs/formRef` (`modal` is not rendered yet, but a broken one is not tolerated). */
+function isFormRef(value: unknown): boolean {
+  if (!isRecord(value) || Object.keys(value).some((key) => key !== 'form' && key !== 'mode' && key !== 'fill')) {
+    return false
+  }
+  if (typeof value.form !== 'string' || value.form.length > 191 || !IDENTIFIER.test(value.form)) {
+    return false
+  }
+  if (value.mode !== undefined && value.mode !== 'modal' && value.mode !== 'slideover' && value.mode !== 'page') {
+    return false
+  }
+  return value.fill === undefined || isFill(value.fill)
+}
+
+/**
+ * The optional properties of a row or global command, each checked against
+ * its schema definition (`undefined` = absent, always fine). `href` and
+ * `confirm` are read by `readCommand` itself.
+ */
+const OPTIONAL_CHECKS: Record<string, (value: unknown) => boolean> = {
+  icon: isIconToken,
+  description: (value) => typeof value === 'string' && value.length <= 4000,
+  color: (value) => typeof value === 'string' && value.length <= 32 && COLOR.test(value),
+  class: (value) => typeof value === 'string' && value.length <= 512 && CSS_CLASS.test(value),
+  target: (value) => value === '_self' || value === '_blank',
+  modal: isFormRef,
+  size: (value) => typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 12,
+}
+
 /**
  * One command of `buttons.global` or `buttons.row`, or `undefined` when it
- * is not rendered: not an object, a key outside the pattern, another scope,
- * `kind: "modal"` or an unknown kind, an empty or over-long title, a link
- * with a `target` other than `_self`/`_blank` or an `href` that is not a
- * `localHref`, or a broken `confirm` (on any kind: a command the server
- * wants confirmed never runs or navigates unconfirmed).
+ * is not rendered. A command is rendered only when it is valid against
+ * `command.schema.json` for its scope; anything else is dropped whole:
+ *
+ * - not an object, or a key the schema does not define
+ *   (`additionalProperties: false`; for example an old-style
+ *   `action: {method, confirm}` or `global` flag: a confirmation nested
+ *   there would otherwise be skipped);
+ * - `fields`, `backgroundOnly` or `realtime` (bulk only);
+ * - a key outside the pattern, another scope, an empty or over-long title,
+ *   or a value of `icon`, `description`, `color`, `class`, `target`,
+ *   `modal`, `size` or `href` that breaks its definition (on any kind;
+ *   `href` must be a `localHref`);
+ * - a global `link` without `href`;
+ * - a broken `confirm` (on any kind: a command the server wants confirmed
+ *   never runs or navigates unconfirmed).
+ *
+ * Valid but not rendered: `kind: "modal"` (B03). A valid color token the
+ * renderer does not know is neutral; `class`, `description` and `size` are
+ * not used; `href` and `target` on an action are unused.
  */
 export function readCommand(value: unknown, scope: 'global' | 'row'): TableCommand | undefined {
-  if (!isRecord(value) || !isCommandKey(value.key) || value.scope !== scope) {
+  if (!isRecord(value) || Object.keys(value).some((key) => !COMMAND_PROPERTIES.has(key))) {
+    return undefined
+  }
+  if (BULK_ONLY_PROPERTIES.some((key) => value[key] !== undefined)) {
+    return undefined
+  }
+  if (!isCommandKey(value.key) || value.scope !== scope) {
     return undefined
   }
   if (value.kind !== 'link' && value.kind !== 'action') {
+    return undefined
+  }
+  for (const [key, check] of Object.entries(OPTIONAL_CHECKS)) {
+    if (value[key] !== undefined && !check(value[key])) {
+      return undefined
+    }
+  }
+  const href = value.href === undefined ? undefined : safeLocalHref(value.href)
+  if (value.href !== undefined && href === undefined) {
+    return undefined
+  }
+  // The schema: a global link needs its `href` (a row link may take it from `rows[].links`).
+  if (scope === 'global' && value.kind === 'link' && href === undefined) {
     return undefined
   }
   const title = plainText(value.title)
@@ -138,19 +244,13 @@ export function readCommand(value: unknown, scope: 'global' | 'row'): TableComma
   if (value.color !== undefined) {
     command.color = badgeColor(value.color)
   }
-  if (isIconToken(value.icon)) {
+  if (typeof value.icon === 'string') {
     command.icon = value.icon
   }
+  // `href` and `target` only steer a link; on an action they are checked above and unused.
   if (value.kind === 'link') {
-    if (value.target !== undefined && value.target !== '_self' && value.target !== '_blank') {
-      return undefined
-    }
     command.newTab = value.target === '_blank'
-    if (value.href !== undefined) {
-      const href = safeLocalHref(value.href)
-      if (href === undefined) {
-        return undefined
-      }
+    if (href !== undefined) {
       command.href = href
     }
   }
