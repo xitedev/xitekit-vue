@@ -779,4 +779,27 @@ describe('lazy table widget: row commands and global buttons', () => {
     expect(calls).toEqual(['/_xk/dashboard/admin.home/widgets/items', '/_xk/dashboard/admin.home/widgets/items'])
     expect(root().querySelectorAll('[data-xk="table-widget"] tbody tr[data-slot="tr"]')).toHaveLength(1)
   })
+
+  it('loads nothing more when the action answered another page (the widget is gone)', async () => {
+    const table = itemsTable({ id: 'admin.home.items' } as never)
+    delete (table.buttons!.row![2] as { confirm?: unknown }).confirm
+    const calls: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        calls.push(String(input))
+        return new Response(JSON.stringify({ table, data: itemsData() }), { status: 200 })
+      }),
+    )
+    server = installInertiaServer()
+    server.route('POST', ARCHIVE, () => ({ redirect: '/admin/items' }))
+    server.route('GET', '/admin/items', () => ({ page: { component: 'Test', url: '/admin/items', props: { schema: itemsTable(), xk: app, data: itemsData(['Elsewhere']) } } }))
+    mounted = await mount(XitekitPage, { schema: dashboard, xk: app, errors: {} }, createXitekit(), '/admin')
+    await flush(15)
+    root().querySelector<HTMLButtonElement>('[data-xk="table-widget"] [data-xk-command="archive"]')!.click()
+    await flush(20)
+    expect(root().querySelector('[data-xk="table-widget"]')).toBeNull()
+    expect(root().textContent).toContain('Elsewhere')
+    expect(calls).toEqual(['/_xk/dashboard/admin.home/widgets/items'])
+  })
 })
