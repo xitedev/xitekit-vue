@@ -4,6 +4,7 @@ import UInput from '@nuxt/ui/components/Input.vue'
 import USelectMenu from '@nuxt/ui/components/SelectMenu.vue'
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useXitekit, useXitekitI18n } from '../../context'
+import { selectAttrs } from '../../security/attrs'
 import { isMasked } from '../../security/masked'
 import type { Field, Option } from '../../spec'
 import { currentValues, keyValue, loadFieldOptions, minInput, optionKey, pageLimit, readFieldOptions } from '../asyncSelect'
@@ -202,6 +203,7 @@ onBeforeUnmount(() => {
       class="flex w-full items-center gap-1"
     >
       <USelectMenu
+        v-bind="selectAttrs(field)"
         :id="`xk-${form.id}-${field.name}`"
         :model-value="current as never"
         :items="items"

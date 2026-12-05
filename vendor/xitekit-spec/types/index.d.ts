@@ -1,4 +1,4 @@
-/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.5.0-alpha.5. Do not edit. */
+/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.5.0-alpha.6. Do not edit. */
 
 /**
  * Auth and profile pages (§8.6): an ordinary `kind: "form"` page form with a `preset` (`auth.*` or `profile.*`). This schema is the form schema plus a required `preset`; the preset rules (page mode, no model, `/_xk/auth|profile/*` endpoint, `autocomplete` on password and email inputs) live in form.schema.json and apply to every form that carries a preset.
@@ -237,7 +237,7 @@ export type BooleanField = FieldBase & {
   variant?: "switch" | "checkbox";
 };
 /**
- * Select field. The value of a `multiple` select is always an array, `[]` when nothing is chosen (also when the field is not `nullable`; a server validates any minimum); a single select holds one option `value`, and a `nullable` one clears to `null` (a non-nullable single select has no clear control). A value that is not one of the `options` (exact JSON value: `"1"` is not `1`) SHOULD NOT be sent; a renderer shows the placeholder, keeps and sends back such a single value unchanged until the user picks one, and drops outside values from a list when the user changes the selection. `attrs` has no defined effect on a select in this version; a renderer MAY ignore it (open question 19). D45.
+ * Select field. The value of a `multiple` select is always an array, `[]` when nothing is chosen (also when the field is not `nullable`; a server validates any minimum); a single select holds one option `value`, and a `nullable` one clears to `null` (a non-nullable single select has no clear control). A value that is not one of the `options` (exact JSON value: `"1"` is not `1`) SHOULD NOT be sent; a renderer shows the placeholder, keeps and sends back such a single value unchanged until the user picks one, and drops outside values from a list when the user changes the selection. From `attrs` a renderer MAY bind, on the element that holds focus while the menu is closed, only plain `aria-*` names (not the combobox state, the accessible name or id references), `data-*` names other than the reserved `data-xk-*`, and `title`; every other name is ignored, and nothing is bound on a field with `masked: true` (D63). D45.
  */
 export type SelectField = FieldBase & {
   type?: "select";
@@ -261,7 +261,7 @@ export type Icon = string;
  */
 export type Color = string;
 /**
- * Options loaded from `GET {endpoint}/options/{source.options}` (exactly `endpoint + "/options/" + encodeURIComponent(String(source.options))`; the client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `common.schema.json#/$defs/localHref`; D25). `selected` carries labels for the current value.
+ * Options loaded from `GET {endpoint}/options/{source.options}` (exactly `endpoint + "/options/" + encodeURIComponent(String(source.options))`; the client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `common.schema.json#/$defs/localHref`; D25). `selected` carries labels for the current value. `attrs` as on a `select` (D63).
  */
 export type AsyncSelectField = FieldBase & {
   type?: "async_select";

@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Spec catch-up (XIT-114)
+
+#### Changed
+
+- Spec pinned to `xitekit-spec` 0.5.0-alpha.6 (`73e9e9d`).
+- D63: `select` and `async_select` now bind `attrs` on the menu trigger: plain `aria-*` (not the combobox state, the accessible name or id references), `data-*` (not `data-xk-*` or `data-slot`) and a string `title`; other names are ignored, a masked field binds none (`selectAttrs`).
+
 ### Spec 0.5.0-alpha.5 (D61, D62, XIT-113)
 
 #### Changed

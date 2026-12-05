@@ -270,7 +270,8 @@ validation (`src/security/href.ts`, `src/security/attrs.ts`):
   replaces the element that wraps the input, and `model-modifiers` trims the
   typed value, passwords included. A `masked` field gets no server attrs at
   all: `title`, `aria-*` or `data-*` must not carry its unmasked value into
-  the DOM. `masked` fails closed everywhere (fields, table cells): any value
+  the DOM. A `select` or `async_select` uses the narrower D63 list instead
+  (see "Spec 0.5.0-alpha.6"). `masked` fails closed everywhere (fields, table cells): any value
   other than `false` or absent (`1`, `"true"`, `null`, invalid per spec)
   counts as masked (`isMasked`), so the field is readonly, never sent and
   gets no attrs, and the cell shows its mask only. A cell of a masked
@@ -754,7 +755,8 @@ What the renderer does for the decisions of 0.3.0-alpha.2 that constrain it.
 - **D45, `select` values.** A `multiple` select always sends a list (`[]`
   for nothing, also when the value it got was `null` or absent); a single
   value outside the options is kept and sent back until the user picks;
-  options are compared by exact JSON value; `attrs` are not bound.
+  options are compared by exact JSON value; `attrs` follow D63 since
+  0.5.0-alpha.6 (below).
 - **D48, invalid filters on Inertia visits.** The page (or the partial
   props) arrives with `props.errors` and without the invalid filter; the
   error area above the table shows the messages and the rows stay. A raw
@@ -877,3 +879,16 @@ What the renderer does for the decisions of 0.3.0-alpha.2 that constrain it.
   a detail page, covers `ceil(cols / 4)` columns when it is a stat and the
   full row otherwise (`cols` is `grid.cols`, 12 by default). Widgets flow
   in order and wrap; narrow screens use one column.
+
+## Spec 0.5.0-alpha.6 (D63)
+
+- **D63, `attrs` on `select` and `async_select`.** Bound on the menu's
+  trigger button only (the element that holds focus while the menu is
+  closed), never on the popup, its search box or the options
+  (`selectAttrs`). Allowed: `aria-*` other than the combobox state, the
+  accessible name and id references (`aria-expanded`, `aria-controls`,
+  `aria-label`, `aria-describedby`, ... as D63 lists them), `data-*` other
+  than `data-xk-*` and `data-slot` (Nuxt UI's styling hook), and a string
+  `title`. Names are bound lowercase, numbers and booleans as their JSON
+  text. Everything else (`role`, `tabindex`, `inputmode`, ...) is ignored,
+  and attributes the renderer sets itself win. A masked field binds none.

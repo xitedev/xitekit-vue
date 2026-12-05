@@ -141,3 +141,75 @@ export function safeAttrs(attrs: unknown): Record<string, AttrValue> {
 export function fieldAttrs(field: { attrs?: unknown; masked?: unknown }): Record<string, AttrValue> {
   return isMasked(field.masked) ? {} : safeAttrs(field.attrs)
 }
+
+/**
+ * `aria-*` names a select never takes from `attrs` (D63): the combobox state
+ * the renderer keeps, the control's accessible name, and id references.
+ */
+const SELECT_DENIED_ARIA: ReadonlySet<string> = new Set([
+  'aria-expanded',
+  'aria-controls',
+  'aria-activedescendant',
+  'aria-haspopup',
+  'aria-autocomplete',
+  'aria-invalid',
+  'aria-required',
+  'aria-disabled',
+  'aria-readonly',
+  'aria-multiselectable',
+  'aria-busy',
+  'aria-hidden',
+  'aria-selected',
+  'aria-checked',
+  'aria-pressed',
+  'aria-modal',
+  'aria-live',
+  'aria-atomic',
+  'aria-relevant',
+  'aria-label',
+  'aria-labelledby',
+  'aria-describedby',
+  'aria-errormessage',
+  'aria-owns',
+  'aria-details',
+  'aria-flowto',
+])
+
+function isSelectAttrName(lower: string): boolean {
+  if (lower === 'title') {
+    return true
+  }
+  if (lower.startsWith('aria-')) {
+    return lower.length > 5 && !SELECT_DENIED_ARIA.has(lower)
+  }
+  // `data-slot` is the Nuxt UI styling hook the trigger sets itself.
+  return lower.startsWith('data-') && lower.length > 5 && !lower.startsWith('data-xk-') && lower !== 'data-slot'
+}
+
+/**
+ * The attrs bound on the focused element of a `select` or `async_select`
+ * (D63): plain `aria-*`, `data-*` other than `data-xk-*`, and a string
+ * `title`; names lowercased, numbers and booleans as their JSON text, nothing
+ * on a masked field.
+ */
+export function selectAttrs(field: { attrs?: unknown; masked?: unknown }): Record<string, string> {
+  const out: Record<string, string> = {}
+  const attrs = field.attrs
+  if (isMasked(field.masked) || typeof attrs !== 'object' || attrs === null || Array.isArray(attrs)) {
+    return out
+  }
+  for (const [name, value] of Object.entries(attrs)) {
+    const lower = name.toLowerCase()
+    if (!SPEC_ATTR_NAME_PATTERN.test(name) || !isSelectAttrName(lower) || !isAttrValue(value)) {
+      continue
+    }
+    if (lower === 'title') {
+      if (typeof value === 'string') {
+        out[lower] = value
+      }
+    } else {
+      out[lower] = String(value)
+    }
+  }
+  return out
+}
