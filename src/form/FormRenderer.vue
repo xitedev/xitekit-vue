@@ -2,13 +2,14 @@
 import UAlert from '@nuxt/ui/components/Alert.vue'
 import UButton from '@nuxt/ui/components/Button.vue'
 import UCard from '@nuxt/ui/components/Card.vue'
-import { computed, ref, toRef } from 'vue'
+import { computed, ref, toRef, watch } from 'vue'
 import { usePageHeadingTag, useXitekitI18n } from '../context'
+import { isDevBuild } from '../dev'
 import XitekitDialog from '../overlays/XitekitDialog.vue'
 import { isFormSchema, type Form } from '../spec'
 import AuthLinks from './AuthLinks.vue'
 import FormBody from './FormBody.vue'
-import { formTitle, submitLabel } from './model'
+import { duplicateInputNames, formTitle, submitLabel } from './model'
 import { useSchemaForm } from './useSchemaForm'
 
 /**
@@ -16,6 +17,9 @@ import { useSchemaForm } from './useSchemaForm'
  * card; `mode: "modal"` renders it in a XitekitDialog (modal or drawer),
  * opened on load, with a button to reopen it. A payload that is not a form
  * (no `fields` list) shows `ui.state.error` and nothing that could submit.
+ * So does a form whose input names repeat (D28, fail closed): the renderer
+ * cannot tell which input a value or an error belongs to. Development builds
+ * warn with the repeated names.
  */
 const props = defineProps<{
   schema: Form
@@ -23,7 +27,23 @@ const props = defineProps<{
 }>()
 
 const { t, translator } = useXitekitI18n()
-const valid = computed(() => isFormSchema(props.schema))
+const duplicates = computed(() => (isFormSchema(props.schema) ? duplicateInputNames(props.schema) : []))
+const valid = computed(() => isFormSchema(props.schema) && duplicates.value.length === 0)
+
+watch(
+  duplicates,
+  (names) => {
+    if (names.length > 0 && isDevBuild()) {
+      // Development builds only: the payload breaks D28; nothing is rendered.
+      console.warn(
+        `xitekit: invalid payload: form ${JSON.stringify(String(props.schema.id))} repeats the input name(s) ` +
+          `${names.map((name) => JSON.stringify(name)).join(', ')}; input names must be unique, ` +
+          `including <name>_confirmation of a field with confirmation: true (D28). The form is not rendered.`,
+      )
+    }
+  },
+  { immediate: true },
+)
 // An invalid payload never reaches the form logic: it gets an empty,
 // unsavable form, and the template shows an error instead.
 const schema = computed<Form>(() =>
@@ -63,6 +83,7 @@ const headingTag = usePageHeadingTag()
     :title="t('ui.state.error')"
     role="alert"
     data-xk="form-invalid"
+    :data-xk-reason="duplicates.length > 0 ? 'duplicate-names' : undefined"
   />
   <UCard
     v-else-if="schema.mode === 'page'"

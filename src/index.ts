@@ -146,6 +146,7 @@ export type { AuthLinkItem } from './form/authLinks'
 export { default as FieldShell } from './form/FieldShell.vue'
 export {
   confirmationName,
+  duplicateInputNames,
   fieldLabel,
   formTitle,
   initialValues,

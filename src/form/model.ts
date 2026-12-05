@@ -25,6 +25,33 @@ export function isPasswordField(field: Field): boolean {
   return field.inputType === 'password' || ('currentPassword' in field && field.currentPassword === true)
 }
 
+/**
+ * Input names of a form that are not unique (D28), in field order, each
+ * once. The input names are every field `name` (rendered or not) plus
+ * `<name>_confirmation` for a `text` field with `confirmation: true`. Values,
+ * errors and the password rule are keyed by name, so a form with a repeated
+ * name cannot be shown safely: two inputs would share one value (a clear
+ * text field named `password_confirmation` would show the confirmation of
+ * the password field) and one error.
+ */
+export function duplicateInputNames(form: Pick<Form, 'fields'>): string[] {
+  const seen = new Set<string>()
+  const duplicates: string[] = []
+  for (const field of form.fields) {
+    const names = hasConfirmation(field) ? [field.name, confirmationName(field.name)] : [field.name]
+    for (const name of names) {
+      if (seen.has(name)) {
+        if (!duplicates.includes(name)) {
+          duplicates.push(name)
+        }
+      } else {
+        seen.add(name)
+      }
+    }
+  }
+  return duplicates
+}
+
 /** A field the client renders: everything except `visible: false` (displayIf). */
 export function isRendered(field: Field): boolean {
   return field.visible !== false
