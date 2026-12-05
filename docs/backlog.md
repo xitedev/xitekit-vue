@@ -1,30 +1,32 @@
 # Backlog
 
-Self-sufficient briefs for work that has not started yet. Paste one task into Claude Code (or follow it yourself). Do not treat this file as permission to merge, tag, or publish.
+Self-sufficient briefs for xitekit work. Finished briefs stay for history and carry a **Status** line; open work is in the task index. Paste one task into Claude Code (or follow it yourself). Do not treat this file as permission to merge, tag, or publish.
 
 Related repositories: [xitekit-spec](https://github.com/xitedev/xitekit-spec), [xitekit-rs](https://github.com/xitedev/xitekit-rs). How this renderer talks to an Inertia backend: [`inertia-compat.md`](inertia-compat.md).
 
-## Current state (as of 2026-12-05, after XIT-110)
+## Current state (as of 2026-12-05)
 
 | Pin | Value |
 | --- | --- |
-| Pinned spec | `0.5.0-alpha.3` at `2d2743e8103ca8798517c119cd9e9ffb8d6b6ffc` (`spec.lock`), decisions D16–D60 |
+| Last code merge | `4733d98` — `[XIT-093]` (#17) |
+| Pinned spec | `0.5.0-alpha.3` at `2d2743e8103ca8798517c119cd9e9ffb8d6b6ffc` (`spec.lock`, D35–D60) |
+| xitekit-rs `main` | `53882b2` — `[XIT-098]` (#13) |
 
-| Item | Task | Pull request | Status |
-| --- | --- | --- | --- |
-| VUE-1 | XIT-087 | #13 | Merged |
-| VUE-2 | XIT-081 | #9 | Merged |
-| VUE-3 | XIT-082, XIT-085 (phone), XIT-110 (`tags`, `text_list`, D60) | #10, #12, this PR | Merged / this PR |
-| VUE-4 | XIT-083 | #11 | Merged |
-| Spec 0.4–0.5 repin (D54–D57) | XIT-094 | #14 | Merged |
-| VUE-5 | XIT-090 (translatable, dependent fields), XIT-093 (notifications inbox; modal commands D59, spec 0.5.0-alpha.2) | #15, #16, #17 | Merged |
+Done: flaky table test (XIT-080), VUE-2 (XIT-081), VUE-3 (XIT-082), VUE-4 E2E (XIT-083), the
+phone field (XIT-085), VUE-1, the repin onto D35–D53 (XIT-087), the repin onto 0.5.0-alpha.0
+with detail pages and typed and lazy stats (XIT-094, D54–D57), and from VUE-5: translatable and
+dependent fields (XIT-090), the notifications inbox and modal commands with the repin onto
+0.5.0-alpha.2 (XIT-093, D58–D59), and VUE-3's `tags` / `text_list` fields with the repin onto
+0.5.0-alpha.3 (XIT-110, D60). See `CHANGELOG.md`.
 
-Still not built in (see the README): `rich_text`, `markdown`, `key_value`, `file`, `media_gallery` and `component` fields, decorations (`copy`, `popover`, `quick_filter`), realtime channels, widget polling. The briefs below are kept as written for the record.
+Next: XIT-113, the repin onto 0.5.0-alpha.5 (D61 nullable filters, D62 default widget span). The rest of
+VUE-5 and the README "Not built in yet" list stay open. Re-read `origin/main` and the pinned
+`vendor/xitekit-spec` before starting.
 
 ## How to run a task
 
 1. Take **one** task from the index. If `Can start` is not "now", wait for the dependency.
-2. Request a new task id from the register in [xitedev/tasks](https://github.com/xitedev/tasks) if you do not already have one. Ids are issued only into that register. **Do not invent an `XIT-NNN`. Do not edit `REGISTER.md` yourself.**
+2. Get a task id before you start. The coordinator issues the next free `XIT-NNN` and records it in the register in [xitedev/tasks](https://github.com/xitedev/tasks) (`REGISTER.md`). **Do not invent an `XIT-NNN`.**
 3. Branch from a fresh `origin/main`: `xit-NNN-short-slug`.
 4. Open a pull request titled `[XIT-NNN] …` (English body: What / Why / How verified / Deferred / Open questions). No private names, no AI trailers.
 5. Review loop: fix, then re-review, until the review is **clean (0 blocker, 0 should)** before asking to merge.
@@ -62,13 +64,13 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 
 | Id | Title | Priority | Dependencies | Can start |
 | --- | --- | --- | --- | --- |
-| VUE-1 | Repin to D35+ and implement the renderer side | P0 | XIT-077 merged on xitekit-spec `main` | After XIT-077 |
-| VUE-2 | Selection, bulk actions, reorder UI, reveal | P2 | Spec already has the shapes (D34 for reorder). Canonical action-visit errors (U5) are pending D35+; follow the merged rule if it has landed, otherwise keep today's visit / JSON behaviour and list any remainder as a question. | Now (or after VUE-1 if you prefer one pin) |
-| VUE-3 | Remaining form field types | P2 | Q18 (`tags`, `text_list`) is still open on the spec; those two wait or follow the merged note. `async_select` / `datetime` / `money` / `phone` do not. | Now |
-| VUE-4 | Browser E2E of the table and dashboard screens | P2 | Exercises what is already on `main`; extend after VUE-1 / VUE-2 if those have merged | Now |
-| VUE-5 | Notifications inbox, translatable fields, dependent fields, `kind: "modal"` commands, decorations | P2 | Notifications transport is in the spec; widget polling is still open (spec still-open item 5) | Later |
+| VUE-1 | Repin to D35+ and implement the renderer side | P0 | XIT-077 merged on xitekit-spec `main` | Done (XIT-087; later repins XIT-094, XIT-093) |
+| VUE-2 | Selection, bulk actions, reorder UI, reveal | P2 | — | Done (XIT-081) |
+| VUE-3 | Remaining form field types | P2 | — | Partly done: `datetime`, `time`, `money`, `async_select` (XIT-082), `phone` (XIT-085), `tags` / `text_list` (XIT-110, D60). Open: editor, file and `component` fields |
+| VUE-4 | Browser E2E of the table and dashboard screens | P2 | — | Done (XIT-083) |
+| VUE-5 | Notifications inbox, translatable fields, dependent fields, `kind: "modal"` commands, decorations | P2 | Widget polling is still open (spec still-open item 5) | Partly done: translatable and dependent fields (XIT-090), inbox and modal commands (XIT-093). Decorations and the rest: later |
 
-Priority: **P0** is what a downstream app needs for a complete auth flow and dashboard on the next contract (the 422-on-visit and dictionary work lives in VUE-1). Auth, dashboard, filters, row commands, buttons and `select` already work on current `main`. **P2** is deferred table and form surface.
+Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 
 `git+ssh` in a consumer `package-lock.json` is already documented in this README (`Install from git`). Not a code task.
 
@@ -77,6 +79,8 @@ Global `action` commands, 429 handling, `meta.ignored` dictionary keys, and sele
 ---
 
 ## VUE-1 — Repin to D35+ and implement the renderer side
+
+> **Status:** Done (XIT-087, vue#13; later repins XIT-094, XIT-093). The brief below is kept as written.
 
 - **Priority:** P0
 - **Dependencies:** XIT-077 merged; use the new xitekit-spec `main` SHA and `SPEC_VERSION`.
@@ -130,6 +134,8 @@ Follow [How to run a task](#how-to-run-a-task) and [Security and contract checkl
 
 ## VUE-2 — Selection, bulk actions, reorder UI, reveal
 
+> **Status:** Done (XIT-081, vue#9). The brief below is kept as written.
+
 - **Priority:** P2
 - **Dependencies:** The spec already defines selection, bulk runs, reveal, and (D34) reorder. Action-visit error shapes are pending D35+ (U5); if VUE-1 has not landed, do not invent a second error protocol.
 - **Can start:** Now.
@@ -171,6 +177,8 @@ Follow the process and checklist at the top of this file. Item 3 of the checklis
 
 ## VUE-3 — Remaining form field types
 
+> **Status:** Partly done (XIT-082 vue#10, XIT-085 vue#12, XIT-110 vue#19); open: editor, file and `component` fields. The brief below is kept as written.
+
 - **Priority:** P2
 - **Dependencies:** `tags` and `text_list` wait on spec Q18 (or the merged D35+ / later note). The others can start now.
 - **Can start:** Now (for the types that are already in the schema).
@@ -209,6 +217,8 @@ Follow the process and checklist at the top of this file.
 
 ## VUE-4 — Browser E2E of the table and dashboard screens
 
+> **Status:** Done (XIT-083, vue#11). The brief below is kept as written.
+
 - **Priority:** P2
 - **Dependencies:** None to start. Re-run and extend after VUE-1 / VUE-2 if those have merged.
 - **Can start:** Now.
@@ -244,6 +254,8 @@ Follow the process and checklist at the top of this file.
 ---
 
 ## VUE-5 — Notifications, translatable fields, dependent fields, modal commands, decorations
+
+> **Status:** Partly done (XIT-090 vue#15, XIT-093 vue#16 and vue#17); open: decorations and the rest of the list. The brief below is kept as written.
 
 - **Priority:** P2
 - **Dependencies:** Widget *refresh* / polling is still an open spec question (still-open item 5); do not invent a poll contract. The notifications inbox (`GET /_xk/notifications`) is already specified. `kind: "modal"` is B03 in the older backlog.
