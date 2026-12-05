@@ -129,6 +129,24 @@ The host keeps the Nuxt UI Vite plugin (`ui({ router: 'inertia' })`) and lets Ta
 @source "../node_modules/@xitedev/xitekit/dist";
 ```
 
+### Gradient primary colour
+
+`theme` makes the primary colour a gradient for the whole app (the host's own Nuxt UI components included):
+
+```ts
+const xitekit = createXitekit({
+  theme: {
+    primaryGradient: 'linear-gradient(135deg, #7c3aed, #c026d3)',
+    // Optional solid fallback (sets `--ui-primary`, light and dark).
+    primary: '#7c3aed',
+  },
+})
+```
+
+The gradient (`--xk-primary-gradient`) paints the solid primary surfaces Nuxt UI draws with `bg-primary`: solid buttons, badges and alerts, progress bars, checked checkboxes and switches, selected calendar days, the highlight bar of a navigation menu (`highlight`; the default active pill keeps `text-primary`), and stepper and timeline indicators. Text on it uses `primaryForeground` (white by default); a hover brightens it. Everything a gradient cannot paint keeps the solid `--ui-primary`: text, links, borders, focus rings and tints (`bg-primary/10`, soft and subtle variants). `primaryGradientDark` and `primaryDark` set dark mode; each defaults to its light value. Set `primary` to a colour inside the gradient so text and rings match it; it changes `--ui-primary` only, not the `primary-50…950` shades.
+
+Only CSS gradients (`linear-`, `radial-`, `conic-`, `repeating-`) and plain colours are taken, with no `url()`, quotes or anything that could end the style sheet; a refused value is skipped (a development build warns). The rules sit in `@layer components`, so a utility on the element (`bg-none`) still wins, and expect Tailwind without a class `prefix`. The style element (`<style data-xk-theme>`) is added to `<head>` on install in the browser; a server-rendered app puts `themeCss(theme)` in such an element itself, which install then reuses.
+
 What the server sends:
 
 | Inertia component | Props |

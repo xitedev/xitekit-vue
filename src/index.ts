@@ -2,6 +2,8 @@ export { version } from './version'
 
 export { createXitekit } from './plugin'
 export type { Xitekit, XitekitOptions } from './plugin'
+export { themeCss } from './theme'
+export type { XitekitTheme } from './theme'
 
 export { defineRegistry, mergeRegistries, resolveField, resolveColumnComponent, resolveFieldComponent, resolveKind, LAYOUT_NAMES } from './registry'
 export type { KindComponentProps, LayoutName, Registry, RegistryInput } from './registry'
