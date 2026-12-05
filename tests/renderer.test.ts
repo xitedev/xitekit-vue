@@ -929,17 +929,21 @@ describe('translatable fields', () => {
     },
   } as Form
 
-  it('shows a visible notice instead of an input and sends the value back untouched', async () => {
+  it('renders one input per locale and sends {locale: text} back', async () => {
     const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
     const page = await render({ schema, xk: guest })
     expectClean(page)
-    for (const name of ['title', 'summary']) {
-      const notice = page.root.querySelector(`[data-xk-field="${name}"] [data-xk="unsupported-field"]`)
-      expect(notice?.getAttribute('data-xk-reason'), name).toBe('translatable')
-      expect(notice?.textContent, name).toContain('translatable')
-    }
+    const uk = page.root.querySelector<HTMLInputElement>('input[name="title.uk"]')!
+    const en = page.root.querySelector<HTMLInputElement>('input[name="title.en"]')!
+    expect(uk.value).toBe('Синтетичний заголовок')
+    expect(en.value).toBe('Synthetic title')
+    expect(page.root.querySelector('[data-xk-field="title.uk"]')?.textContent).toContain('Title (UK)')
+    expect(page.root.querySelector<HTMLTextAreaElement>('textarea[name="summary.en"]')?.value).toBe('Summary text')
+    expect(page.root.querySelector('[data-xk="unsupported-field"]')).toBeNull()
     expect(page.root.querySelector('input[name="title"]')).toBeNull()
-    expect(page.root.querySelector('textarea')).toBeNull()
+    en.value = 'Edited title'
+    en.dispatchEvent(new Event('input', { bubbles: true }))
+    await flush()
     // `translatable: null` is a plain field.
     expect((page.root.querySelector('input[name="slug"]') as HTMLInputElement).value).toBe('synthetic-slug')
     submitForm(page)
@@ -947,11 +951,38 @@ describe('translatable fields', () => {
     expect(visit).toHaveBeenCalledTimes(1)
     expect(visit.mock.calls[0]![1]?.data).toEqual({
       values: {
-        title: { uk: 'Синтетичний заголовок', en: 'Synthetic title' },
+        title: { uk: 'Синтетичний заголовок', en: 'Edited title' },
         summary: { uk: 'Опис', en: 'Summary text' },
         slug: 'synthetic-slug',
       },
     })
+  })
+
+  it('keeps locales the field does not list and starts a missing locale empty', async () => {
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
+    const page = await render({ schema: { ...schema, values: { title: { uk: 'Тільки uk', fr: 'Gardé' }, summary: null, slug: 'x' } } as Form, xk: guest })
+    expect(page.root.querySelector<HTMLInputElement>('input[name="title.en"]')?.value).toBe('')
+    const en = page.root.querySelector<HTMLInputElement>('input[name="title.en"]')!
+    en.value = 'Added'
+    en.dispatchEvent(new Event('input', { bubbles: true }))
+    await flush()
+    submitForm(page)
+    await flush()
+    expect((visit.mock.calls[0]![1]?.data as { values: Record<string, unknown> }).values.title).toEqual({ uk: 'Тільки uk', fr: 'Gardé', en: 'Added' })
+  })
+
+  it.each([
+    ['a value that is not an object', { type: 'text', name: 'title', translatable: ['uk'] }, 'plain string'],
+    ['a number input', { type: 'text', name: 'title', inputType: 'number', translatable: ['uk'] }, { uk: 'x' }],
+    ['a select', { type: 'select', name: 'title', options: [], translatable: ['uk'] }, { uk: 'x' }],
+  ])('shows %s as unsupported and sends the value back untouched', async (_name, field, value) => {
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
+    const form = { ...schema, fields: [field], values: { title: value } } as unknown as Form
+    const page = await render({ schema: form, xk: guest })
+    expect(page.root.querySelector('[data-xk-field="title"] [data-xk="unsupported-field"]')?.getAttribute('data-xk-reason')).toBe('translatable')
+    submitForm(page)
+    await flush()
+    expect((visit.mock.calls[0]![1]?.data as { values: Record<string, unknown> }).values.title).toEqual(value)
   })
 
   it('shows the name.<locale> errors on the field, not in the form alert', async () => {
@@ -960,9 +991,8 @@ describe('translatable fields', () => {
       xk: guest,
       errors: { 'title.uk': 'Ukrainian title is required.', 'title.en': 'English title is too long.', summary: 'Summary is invalid.' },
     })
-    const title = page.root.querySelector('[data-xk-field="title"]')?.textContent ?? ''
-    expect(title).toContain('uk: Ukrainian title is required.')
-    expect(title).toContain('en: English title is too long.')
+    expect(page.root.querySelector('[data-xk-field="title.uk"]')?.textContent).toContain('Ukrainian title is required.')
+    expect(page.root.querySelector('[data-xk-field="title.en"]')?.textContent).toContain('English title is too long.')
     expect(page.root.querySelector('[data-xk-field="summary"]')?.textContent).toContain('Summary is invalid.')
     expect(page.root.querySelector('[data-xk="form-alert"]')).toBeNull()
   })

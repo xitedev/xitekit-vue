@@ -111,7 +111,7 @@ const headingTag = usePageHeadingTag()
       </p>
     </template>
     <FormBody
-      :schema="schema"
+      :schema="form.schema.value"
       :values="form.values"
       :errors="form.errors.value"
       :processing="form.processing.value"
@@ -152,7 +152,7 @@ const headingTag = usePageHeadingTag()
       :description="description"
     >
       <FormBody
-        :schema="schema"
+        :schema="form.schema.value"
         :values="form.values"
         :errors="form.errors.value"
         :processing="form.processing.value"

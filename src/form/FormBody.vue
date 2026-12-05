@@ -9,8 +9,10 @@ import { resolveField } from '../registry'
 import { isMasked } from '../security/masked'
 import type { Field, Form, NormalizedErrors } from '../spec'
 import { isBuiltInField } from './fields/builtin'
+import TranslatableField from './fields/TranslatableField.vue'
 import UnsupportedField from './fields/UnsupportedField.vue'
-import { fieldLabel, isRendered, submitLabel, translatableLocales, unlabelledPresetFields, unshownErrorMessages } from './model'
+import { fieldLabel, isRendered, submitLabel, supportsTranslatable, translatableLocales, unlabelledPresetFields, unshownErrorMessages } from './model'
+import { waitsForDependencies } from './resolve'
 import type { FormAlert } from './useSchemaForm'
 
 const props = withDefaults(defineProps<{
@@ -56,19 +58,30 @@ const fields = computed(() =>
   props.schema.fields.filter(isRendered).map((field: Field) => {
     const registered = resolveField(registry, field.type)
     const builtIn = isBuiltInField(registered)
-    // The built-in components edit plain values only. A translatable value is
-    // `{locale: text}`: shown as unsupported and sent back untouched, instead
-    // of an empty input whose first keystroke replaces the object by a string.
+    // The built-in text and textarea components edit a translatable value
+    // (`{locale: text}`) one locale at a time. Other built-in components edit
+    // plain values only: their translatable fields are shown as unsupported
+    // and sent back untouched, as is a translatable value that is not an
+    // object, instead of an input whose first keystroke replaces it.
+    const translatable = builtIn && translatableLocales(field).length > 0
+    const value = props.values[field.name]
+    const editable = translatable && supportsTranslatable(field) && (value === undefined || value === null || (typeof value === 'object' && !Array.isArray(value)))
     const reason = registered === undefined
       ? 'unregistered'
-      : builtIn && translatableLocales(field).length > 0 ? 'translatable' : undefined
+      : translatable && !editable ? 'translatable' : undefined
+    // Without `can.save` nothing can be saved, so nothing is editable
+    // either. A masked field is readonly (spec `masked`), whatever the
+    // component: a toggle that is silently not saved is worse than none.
+    // A field that waits for its dependencies (`disableUntilDependenciesSet`)
+    // is disabled until each of them has a value.
+    let shown: Field = readonly.value || isMasked(field.masked) ? ({ ...field, readonly: true } as Field) : field
+    if (waitsForDependencies(field, props.values)) {
+      shown = { ...shown, disabled: true } as Field
+    }
     return {
-      // Without `can.save` nothing can be saved, so nothing is editable
-      // either. A masked field is readonly (spec `masked`), whatever the
-      // component: a toggle that is silently not saved is worse than none.
-      field: readonly.value || isMasked(field.masked) ? ({ ...field, readonly: true } as Field) : field,
-      component: reason ? UnsupportedField : registered!,
-      extra: reason ? { reason } : {},
+      field: shown,
+      component: reason ? UnsupportedField : editable ? TranslatableField : registered!,
+      extra: reason ? { reason } : editable ? { inner: registered } : {},
       rendering: reason ? 'unsupported' as const : builtIn ? 'builtin' as const : 'host' as const,
       label: fieldLabel(field, translator.value),
       span: SPANS[field.size ?? 12] ?? SPANS[12],
