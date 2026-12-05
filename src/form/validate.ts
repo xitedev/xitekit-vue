@@ -1,0 +1,66 @@
+import type { JsonAnswer } from '../http'
+import { computedTarget } from '../security/href'
+import { isValidationError, normalizeErrors, type Field, type Form, type NormalizedErrors } from '../spec'
+import { confirmationName, hasConfirmation, isSubmitted, sensitiveNames } from './model'
+import { resolveRequest } from './resolve'
+
+/**
+ * Live validation (`form.schema.json#/$defs/validateRequest`): opt-in
+ * (`createXitekit({ liveValidation: true })`), because a server without
+ * `POST {endpoint}/validate` would answer every change with a 404. The
+ * form posts `{values, field}` to exactly `endpoint + "/validate"` (D25)
+ * and gets `{errors}` (200, `{}` when valid) or a 422 validation error.
+ */
+
+/** `endpoint + "/validate"`, a `localHref`, or `undefined` (nothing is sent). */
+export function validateTarget(endpoint: unknown): string | undefined {
+  return computedTarget(endpoint, 'validate')
+}
+
+/** Only fields the form sends are validated live; passwords and their confirmations never (they are not sent). */
+export function validatesLive(form: Form, field: Field | undefined): boolean {
+  if (field === undefined || !isSubmitted(field)) {
+    return false
+  }
+  const secret = new Set(sensitiveNames(form))
+  for (const item of form.fields) {
+    if (hasConfirmation(item)) {
+      secret.add(confirmationName(item.name))
+    }
+  }
+  return !secret.has(field.name)
+}
+
+/** The request body: the values the form would save, without secrets (as for resolve). */
+export function validateRequest(form: Form, values: Readonly<Record<string, unknown>>, field: string): { values: Record<string, unknown>; field: string } {
+  return { values: resolveRequest(form, values, field).values, field }
+}
+
+/** Whether an error key belongs to the field: `name` or `name.<rest>`. */
+export function isFieldKey(key: string, name: string): boolean {
+  return key === name || key.startsWith(`${name}.`)
+}
+
+/**
+ * The field's errors from a validate answer (`{}` when valid), only keys of
+ * that field; `undefined` for any other answer (it changes nothing).
+ */
+export function readValidateAnswer(answer: JsonAnswer, name: string): NormalizedErrors | undefined {
+  if (!answer.json) {
+    return undefined
+  }
+  const body = answer.body
+  let bag: NormalizedErrors
+  if (answer.status === 200 && typeof body === 'object' && body !== null && !Array.isArray(body) && Object.keys(body).length === 1 && 'errors' in body) {
+    const errors = (body as { errors: unknown }).errors
+    if (typeof errors !== 'object' || errors === null || Array.isArray(errors)) {
+      return undefined
+    }
+    bag = normalizeErrors(errors)
+  } else if (answer.status === 422 && isValidationError(body)) {
+    bag = normalizeErrors(body)
+  } else {
+    return undefined
+  }
+  return Object.fromEntries(Object.entries(bag).filter(([key]) => isFieldKey(key, name)))
+}

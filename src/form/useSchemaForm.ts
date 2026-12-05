@@ -1,7 +1,7 @@
 import { router } from '@inertiajs/vue3'
 import { useToast } from '@nuxt/ui/composables/useToast'
-import { computed, nextTick, onScopeDispose, provide, reactive, ref, shallowRef, watch, type Ref } from 'vue'
-import { useXitekitI18n } from '../context'
+import { computed, inject, nextTick, onScopeDispose, provide, reactive, ref, shallowRef, watch, type Ref } from 'vue'
+import { XITEKIT_KEY, useXitekitI18n } from '../context'
 import { safeRedirect } from '../security/href'
 import { postJson, readRetryAfter, throttleMessage } from '../http'
 import { normalizeErrors, schemaIdentity, type Field, type Form, type NormalizedErrors } from '../spec'
@@ -9,6 +9,7 @@ import { useCallFeedback } from '../table/callFeedback'
 import { FORM_UPLOADS, fileItems, fileValue, isFileField } from './upload'
 import { initialValues, interpretSaveResponse, saveRequest, saveTarget, sensitiveNames, isFieldlessErrorKey, isLockVersion, type SaveLock, type SaveOutcome } from './model'
 import { hasDependents, patchedFields, readResolveResponse, resolveRequest, resolveTarget } from './resolve'
+import { isFieldKey, readValidateAnswer, validateRequest, validateTarget, validatesLive } from './validate'
 
 export interface FormAlert {
   color: 'error' | 'warning'
@@ -39,6 +40,13 @@ export interface FormAlert {
  *   patches the values. A failed call shows an error toast and changes
  *   nothing; an answer that would repeat an input name (D28) is dropped.
  *   Everything pending is dropped when the schema identity changes.
+ * - live validation (opt-in, `createXitekit({ liveValidation: true })`):
+ *   500 ms after the last change of a sent, non-secret field, `POST
+ *   {endpoint}/validate` `{values, field}`; the answer replaces that field's
+ *   errors only. An answer is dropped when the value changed meanwhile, a
+ *   save is running, or the schema changed; any other answer (404, 5xx,
+ *   network) changes nothing, and a 429 pauses live validation until
+ *   `Retry-After`.
  */
 export interface SchemaFormOptions {
   /**
@@ -68,6 +76,9 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
   let generation = 0
   let controller: AbortController | undefined
   const errors = ref<NormalizedErrors>(normalizeErrors(inertiaErrors.value))
+  const live = inject(XITEKIT_KEY, undefined)?.options.liveValidation === true
+  const checks = new Map<string, { timer?: ReturnType<typeof setTimeout>; controller?: AbortController }>()
+  let livePausedUntil = 0
   const processing = ref(false)
   const alert = ref<FormAlert>()
   // Lock tokens from the last JSON `saveResponse.model` (`updatedAt`, and the
@@ -192,7 +203,61 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
     Object.assign(values, next)
   }
 
+  function dropChecks(): void {
+    for (const check of checks.values()) {
+      clearTimeout(check.timer)
+      check.controller?.abort()
+    }
+    checks.clear()
+  }
+  onScopeDispose(dropChecks)
+
+  function scheduleCheck(name: string): void {
+    const form = view.value
+    if (!live || !validatesLive(form, form.fields.find((field) => field.name === name))) {
+      return
+    }
+    const check = checks.get(name) ?? {}
+    clearTimeout(check.timer)
+    check.controller?.abort()
+    check.controller = undefined
+    check.timer = setTimeout(() => void runCheck(name, check), 500)
+    checks.set(name, check)
+  }
+
+  async function runCheck(name: string, check: { timer?: ReturnType<typeof setTimeout>; controller?: AbortController }): Promise<void> {
+    check.timer = undefined
+    const form = view.value
+    const target = validateTarget(form.endpoint)
+    if (target === undefined || processing.value || Date.now() < livePausedUntil) {
+      return
+    }
+    const sentIn = generation
+    const sent = JSON.stringify(values[name] ?? null)
+    const current = new AbortController()
+    check.controller = current
+    try {
+      const answer = await postJson(target, validateRequest(form, values, name), { signal: current.signal })
+      if (current.signal.aborted || sentIn !== generation || processing.value || JSON.stringify(values[name] ?? null) !== sent || answer === 'network') {
+        return
+      }
+      if (answer.status === 429) {
+        livePausedUntil = Date.now() + Math.min(answer.retryAfter ?? 1, 3600) * 1000
+        return
+      }
+      const found = readValidateAnswer(answer, name)
+      if (found === undefined) {
+        return
+      }
+      const next = Object.fromEntries(Object.entries(errors.value).filter(([key]) => !isFieldKey(key, name)))
+      errors.value = { ...next, ...found }
+    } catch {
+      // Aborted: a newer change, a schema change or unmount.
+    }
+  }
+
   function dropResolves(): void {
+    dropChecks()
     generation += 1
     controller?.abort()
     controller = undefined
@@ -303,6 +368,7 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
     if (hasDependents(view.value.fields, name)) {
       scheduleResolve(name)
     }
+    scheduleCheck(name)
   }
 
   /**

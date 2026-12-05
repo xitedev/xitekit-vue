@@ -34,6 +34,13 @@ export interface XitekitOptions {
    * widget that keeps answering 401 is not requested again in a loop.
    */
   onSessionExpired?: (status: 401 | 419) => void
+  /**
+   * Live validation: a change of a form field is checked with `POST
+   * {endpoint}/validate` `{values, field}` after 500 ms. Default `false`:
+   * enable it only when the backend implements `/validate` (otherwise
+   * every change would meet a 404).
+   */
+  liveValidation?: boolean
 }
 
 export interface Xitekit extends XitekitContext {
@@ -66,6 +73,7 @@ export function createXitekit(options: XitekitOptions = {}): Xitekit {
     messages: Object.freeze({ ...options.messages }),
     onClientEvent: options.onClientEvent ?? dispatchClientEvent,
     onSessionExpired: options.onSessionExpired ?? (() => router.reload()),
+    liveValidation: options.liveValidation === true,
   })
   const context: XitekitContext = { registry, options: resolved }
 

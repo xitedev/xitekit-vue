@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Live validation, opt-in (XIT-132)
+
+#### Added
+
+- `createXitekit({ liveValidation: true })`: 500 ms after a change of a sent, non-secret field, `POST {endpoint}/validate` `{values, field}` (`form.schema.json#/$defs/validateRequest`); the answer (`validateResponse` 200, or a 422) replaces that field's errors only. Stale answers (value changed, save running, schema changed) are dropped; 404/5xx/network change nothing; a 429 pauses it until `Retry-After`. Off by default.
+
 ### Async filter options by cursor (VUE-5, XIT-129)
 
 #### Added
