@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Gradient primary colour (XIT-139)
+
+#### Added
+
+- `createXitekit({ theme: { primaryGradient, primary } })` and `themeCss(theme)`: a CSS gradient over every solid Nuxt UI primary surface (`bg-primary`: solid buttons and badges, progress, checked checkbox and switch, selected calendar day, navigation highlight bar), with the solid `primary` (`--ui-primary`) as the fallback for text, borders, rings and tints. Values are checked before they go into the style sheet.
+
 ### Live validation, opt-in (XIT-132)
 
 #### Added

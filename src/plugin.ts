@@ -1,4 +1,5 @@
 import { router } from '@inertiajs/vue3'
+import { applyTheme, type XitekitTheme } from './theme'
 import type { App, DefineComponent } from 'vue'
 import XitekitErrorPage from './components/XitekitErrorPage.vue'
 import XitekitPage from './components/XitekitPage.vue'
@@ -41,6 +42,12 @@ export interface XitekitOptions {
    * every change would meet a 404).
    */
   liveValidation?: boolean
+  /**
+   * A gradient primary colour (`primaryGradient`) and its solid fallback
+   * (`primary`) for the whole app: see `themeCss`. Added to the document
+   * head on install; server-rendered pages put `themeCss(theme)` in their CSS.
+   */
+  theme?: XitekitTheme
 }
 
 export interface Xitekit extends XitekitContext {
@@ -84,6 +91,7 @@ export function createXitekit(options: XitekitOptions = {}): Xitekit {
     install(app) {
       app.provide(XITEKIT_KEY, context)
       app.provide(COMMAND_LOCK_KEY, createCommandLock())
+      applyTheme(options.theme)
     },
     resolve(name) {
       if (name === resolved.pageComponent) {

@@ -129,6 +129,22 @@ The host keeps the Nuxt UI Vite plugin (`ui({ router: 'inertia' })`) and lets Ta
 @source "../node_modules/@xitedev/xitekit/dist";
 ```
 
+### Gradient primary colour
+
+`theme` makes the primary colour a gradient for the whole app (the host's own Nuxt UI components included):
+
+```ts
+const xitekit = createXitekit({
+  theme: {
+    primaryGradient: 'linear-gradient(135deg, #7c3aed, #c026d3)',
+    // Optional solid fallback (sets `--ui-primary`, light and dark).
+    primary: '#7c3aed',
+  },
+})
+```
+
+The gradient (`--xk-primary-gradient`) paints the solid primary surfaces Nuxt UI draws with `bg-primary`: solid buttons and badges, progress bars, checked checkboxes and switches, selected calendar days and the active-item bar of a navigation menu (a hover brightens it). Everything a gradient cannot paint keeps the solid `--ui-primary`: text, links, borders, focus rings and tints (`bg-primary/10`, soft and subtle variants). Only CSS gradients (`linear-`, `radial-`, `conic-`, `repeating-`) are taken, and nothing that could end the style sheet. The style element is added to `<head>` on install in the browser; a server-rendered app puts `themeCss(theme)` in its CSS instead, so the first paint already has it. Set `primary` to a colour inside the gradient so text and rings match it.
+
 What the server sends:
 
 | Inertia component | Props |
