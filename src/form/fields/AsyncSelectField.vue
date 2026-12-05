@@ -2,7 +2,7 @@
 import UButton from '@nuxt/ui/components/Button.vue'
 import UInput from '@nuxt/ui/components/Input.vue'
 import USelectMenu from '@nuxt/ui/components/SelectMenu.vue'
-import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue'
 import { useXitekit, useXitekitI18n } from '../../context'
 import { selectAttrs } from '../../security/attrs'
 import { isMasked } from '../../security/masked'
@@ -10,6 +10,9 @@ import type { Field, Option } from '../../spec'
 import { currentValues, keyValue, loadFieldOptions, minInput, optionKey, pageLimit, readFieldOptions } from '../asyncSelect'
 import FieldShell from '../FieldShell.vue'
 import { dependencies } from '../resolve'
+import { readFormRef, type ModalRequest } from '../modal'
+import ModalCommandDialog from '../ModalCommandDialog.vue'
+import type { SaveOutcome } from '../model'
 import type { FieldComponentEmits, FieldComponentProps } from '../types'
 
 /**
@@ -22,7 +25,11 @@ import type { FieldComponentEmits, FieldComponentProps } from '../types'
  * loads. 401/419 go to `onSessionExpired`; any other failure shows the
  * error state and the next open tries again. `nullable`, `disabled`,
  * `readonly` and masks work as in `select`. `tree` indents by `depth`.
- * `create` and `edit` are not built in yet.
+ * `create` opens its form (D59 `formRef`, `fill` `$q` = the search text) in
+ * a nested dialog: the saved record (`saveResponse.model` `{key, label}`)
+ * becomes the value (added to a `multiple` one). `edit` opens the form of
+ * the selected record (`key`) and takes the new label. Neither follows a
+ * redirect or reloads the page, so the outer form keeps what was typed.
  */
 type AsyncSelectFieldSpec = Extract<Field, { type: 'async_select' }>
 
@@ -172,6 +179,45 @@ function onUpdate(next: unknown): void {
   emit('update', props.field.name, keyValue(next) ?? null)
 }
 
+const locked = computed(() => props.field.disabled === true || props.field.readonly === true || masked.value)
+const createRef = computed(() => (locked.value ? undefined : readFormRef(props.field.create)))
+const editRef = computed(() => (locked.value || multiple.value || values.value.length !== 1 ? undefined : readFormRef(props.field.edit)))
+const dialog = shallowRef<{ request: ModalRequest; editing: boolean }>()
+
+function openCreate(): void {
+  if (createRef.value) {
+    dialog.value = { request: { ref: createRef.value, search: term.value, title: t('ui.action.create') }, editing: false }
+  }
+}
+
+function openEdit(): void {
+  const key = values.value[0]
+  if (editRef.value && (typeof key === 'string' || typeof key === 'number')) {
+    dialog.value = { request: { ref: editRef.value, key, title: t('ui.action.edit') }, editing: true }
+  }
+}
+
+function onSaved(outcome: Extract<SaveOutcome, { type: 'saved' }>): void {
+  const editing = dialog.value?.editing === true
+  dialog.value = undefined
+  const model = outcome.model
+  // Options already loaded may miss or mislabel the record: the next open loads afresh.
+  loaded.value = undefined
+  if (model === undefined) {
+    return
+  }
+  labels[optionKey(model.key)] = { value: model.key, label: model.label }
+  if (editing) {
+    return
+  }
+  if (multiple.value) {
+    const keys = values.value.map(optionKey)
+    emit('update', props.field.name, keys.includes(optionKey(model.key)) ? values.value : [...values.value, model.key])
+    return
+  }
+  emit('update', props.field.name, model.key)
+}
+
 function onClear(): void {
   emit('update', props.field.name, multiple.value ? [] : null)
 }
@@ -248,6 +294,26 @@ onBeforeUnmount(() => {
         </template>
       </USelectMenu>
       <UButton
+        v-if="editRef"
+        icon="i-lucide-pencil"
+        color="neutral"
+        variant="ghost"
+        size="sm"
+        :aria-label="`${t('ui.action.edit')}: ${items.find((item) => item.value === current)?.label ?? ''}`"
+        data-xk="async-select-edit"
+        @click="openEdit"
+      />
+      <UButton
+        v-if="createRef"
+        icon="i-lucide-plus"
+        color="neutral"
+        variant="ghost"
+        size="sm"
+        :aria-label="t('ui.action.create')"
+        data-xk="async-select-create"
+        @click="openCreate"
+      />
+      <UButton
         v-if="clearable"
         icon="i-lucide-x"
         color="neutral"
@@ -258,5 +324,12 @@ onBeforeUnmount(() => {
         @click="onClear"
       />
     </div>
+    <ModalCommandDialog
+      v-if="dialog"
+      :request="dialog.request"
+      nested
+      @saved="onSaved"
+      @close="dialog = undefined"
+    />
   </FieldShell>
 </template>

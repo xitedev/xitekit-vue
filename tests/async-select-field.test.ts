@@ -227,3 +227,77 @@ describe('async select field', () => {
     expect(fetch).not.toHaveBeenCalled()
   })
 })
+
+describe('async select create and edit (D59 forms)', () => {
+  const brandForm = (key?: number) => ({
+    $v: 1,
+    kind: 'form',
+    id: 'admin.brands.modal-form',
+    mode: 'modal',
+    title: 'Brand',
+    endpoint: '/_xk/form/admin.brands',
+    ...(key === undefined ? {} : { model: { key, updatedAt: '2026-12-01T10:00:00Z' } }),
+    fields: [{ type: 'text', name: 'name', label: 'Name' }],
+    values: { name: key === undefined ? '' : 'Acme' },
+  })
+
+  function dialog(): HTMLElement | null {
+    return document.body.querySelector<HTMLElement>('[data-xk="dialog"], [data-xk="drawer"]')
+  }
+
+  async function submitDialog(): Promise<void> {
+    dialog()!.querySelector<HTMLButtonElement>('[data-xk="submit"]')!.click()
+    await flush(10)
+  }
+
+  it('creates a record with the search text filled in and selects it, without leaving the page', async () => {
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
+    const fetch = stubFetch((url) => {
+      if (url.startsWith('/_xk/form/admin.brands.modal-form')) {
+        return answer(brandForm())
+      }
+      if (url === '/_xk/form/admin.brands') {
+        return answer({ status: 'created', model: { key: 9, label: 'Zeta' }, redirect: '/brands/9' }, 201)
+      }
+      return answer({ items: [], hasMore: false })
+    })
+    await render(form([BRAND], { brand_id: 3, title: 'typed' }))
+    mounted!.root.querySelector<HTMLButtonElement>('[data-xk="async-select-create"]')!.click()
+    await flush(10)
+    expect(fetch.mock.calls.map(([url]) => url)).toContain('/_xk/form/admin.brands.modal-form?fill[name]=')
+    expect(dialog()).not.toBeNull()
+    await submitDialog()
+    expect(dialog()).toBeNull()
+    // The nested save neither redirects nor reloads; the outer form now holds the new key.
+    expect(visit).not.toHaveBeenCalled()
+    expect(trigger('brand_id').textContent).toContain('Zeta')
+    expect(await saved(visit)).toEqual({ brand_id: 9 })
+  })
+
+  it('adds a created record to a multiple value', async () => {
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
+    stubFetch((url) => (url.startsWith('/_xk/form/admin.brands.modal-form') ? answer(brandForm()) : answer({ status: 'created', model: { key: 'z', label: 'Zeta' } }, 201)))
+    await render(form([{ ...BRAND, multiple: true, selected: [] } as Form['fields'][number]], { brand_id: ['a'] }))
+    mounted!.root.querySelector<HTMLButtonElement>('[data-xk="async-select-create"]')!.click()
+    await flush(10)
+    await submitDialog()
+    expect(await saved(visit)).toEqual({ brand_id: ['a', 'z'] })
+  })
+
+  it('edits the selected record and takes its new label; no buttons when locked', async () => {
+    const fetch = stubFetch((url) => (url.startsWith('/_xk/form/admin.brands.modal-form') ? answer(brandForm(3)) : answer({ status: 'updated', model: { key: 3, label: 'Acme Corp' } })))
+    await render(form([{ ...BRAND, create: null, edit: { form: 'admin.brands.modal-form' } } as Form['fields'][number]], { brand_id: 3 }))
+    expect(mounted!.root.querySelector('[data-xk="async-select-create"]')).toBeNull()
+    const edit = mounted!.root.querySelector<HTMLButtonElement>('[data-xk="async-select-edit"]')!
+    expect(edit.getAttribute('aria-label')).toBe('Edit: Acme')
+    edit.click()
+    await flush(10)
+    expect(fetch.mock.calls.map(([url]) => url)).toContain('/_xk/form/admin.brands.modal-form?key=3')
+    await submitDialog()
+    expect(trigger('brand_id').textContent).toContain('Acme Corp')
+    mounted!.unmount()
+    mounted = undefined
+    await render(form([{ ...BRAND, readonly: true, edit: { form: 'admin.brands.modal-form' } } as Form['fields'][number]], { brand_id: 3 }))
+    expect(mounted!.root.querySelector('[data-xk="async-select-create"], [data-xk="async-select-edit"]')).toBeNull()
+  })
+})

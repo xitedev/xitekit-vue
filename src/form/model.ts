@@ -337,7 +337,7 @@ export type SaveOutcome =
   /** An auth `response` (login, register, ...): go to `href`. */
   | { type: 'redirect'; href: string; message?: string }
   /** A `saveResponse` or an empty 204: the values were saved; `redirect` is where to go next. */
-  | { type: 'saved'; message?: string; updatedAt?: string; version?: string; redirect?: string }
+  | { type: 'saved'; message?: string; updatedAt?: string; version?: string; redirect?: string; model?: { key: string | number; label: string } }
   | { type: 'failed'; status: number; message?: string }
 
 function messageOf(data: unknown): string | undefined {
@@ -429,6 +429,9 @@ export function interpretSaveResponse(status: number, data: unknown, form?: Pick
   if (status >= 200 && status < 300) {
     if (isSaveResponse(data)) {
       const outcome: SaveOutcome = { type: 'saved' }
+      if (data.model !== undefined) {
+        outcome.model = { key: data.model.key, label: data.model.label }
+      }
       if (data.model?.updatedAt) {
         outcome.updatedAt = data.model.updatedAt
       }
