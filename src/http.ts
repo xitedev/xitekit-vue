@@ -48,6 +48,55 @@ export interface JsonAnswer {
   body: unknown
   /** The body parsed as JSON. */
   json: boolean
+  /** A 429's `Retry-After`, in whole seconds (D26, D50), when the header is a number of seconds. */
+  retryAfter?: number
+}
+
+/** `Retry-After` as whole seconds (at least 1); `undefined` for an absent or unreadable header (an HTTP date included). */
+export function readRetryAfter(value: string | null): number | undefined {
+  if (value === null || !/^\s*\d{1,9}\s*$/.test(value)) {
+    return undefined
+  }
+  return Math.max(1, Number(value.trim()))
+}
+
+/**
+ * The `{message}` of a 429 answer (`common.schema.json#/$defs/errorBody`,
+ * D50), plain text to show escaped; `undefined` for any other answer or a
+ * body without a usable message.
+ */
+export function throttleMessage(answer: JsonAnswer | 'network'): string | undefined {
+  if (answer === 'network' || answer.status !== 429 || typeof answer.body !== 'object' || answer.body === null || Array.isArray(answer.body)) {
+    return undefined
+  }
+  const message = (answer.body as Record<string, unknown>).message
+  return typeof message === 'string' && message.length <= 4000 && message.trim() !== '' ? message : undefined
+}
+
+/** What the renderer waits before it may call again after a 429 without `Retry-After`. */
+const DEFAULT_RETRY_AFTER = 1
+
+/**
+ * When a call that answered 429 may run again (epoch milliseconds): now
+ * plus `Retry-After` (D50: no retry before it has passed). `undefined` for
+ * any other answer.
+ */
+export function retryNotBefore(answer: JsonAnswer | 'network', now = Date.now()): number | undefined {
+  if (answer === 'network' || answer.status !== 429) {
+    return undefined
+  }
+  return now + (answer.retryAfter ?? DEFAULT_RETRY_AFTER) * 1000
+}
+
+function answerOf(response: Response, body: unknown, json: boolean): JsonAnswer {
+  const answer: JsonAnswer = { status: response.status, body, json }
+  if (response.status === 429) {
+    const retryAfter = readRetryAfter(response.headers.get('Retry-After'))
+    if (retryAfter !== undefined) {
+      answer.retryAfter = retryAfter
+    }
+  }
+  return answer
 }
 
 export interface GetJsonOptions {
@@ -62,9 +111,9 @@ export interface GetJsonOptions {
  * `X-Xitekit: 1` (D24), no `X-Inertia`, and no redirect followed
  * (`redirect: "error"`: these endpoints never answer one, and a redirect
  * could lead anywhere). `target` must already be checked by the caller.
- * The body is parsed for a 200 and a 422 (the validation messages of D20)
- * only. Returns `"network"` when no answer arrived; throws only when
- * `signal` aborts.
+ * The body is parsed for a 200, a 422 (the validation messages of D20) and
+ * a 429 (`{message}`, with `Retry-After`, D50) only. Returns `"network"`
+ * when no answer arrived; throws only when `signal` aborts.
  */
 export async function getJson(target: string, options: GetJsonOptions = {}): Promise<JsonAnswer | 'network'> {
   const request = options.fetch ?? fetch
@@ -83,18 +132,19 @@ export async function getJson(target: string, options: GetJsonOptions = {}): Pro
     }
     return 'network'
   }
-  // Only a 200 (the answer) and a 422 (validation messages, D20) carry a
-  // body the renderer reads; other statuses are judged by the status alone.
-  if (response.status !== 200 && response.status !== 422) {
-    return { status: response.status, body: undefined, json: false }
+  // Only a 200 (the answer), a 422 (validation messages, D20) and a 429
+  // (`{message}`, D50) carry a body the renderer reads; other statuses are
+  // judged by the status alone.
+  if (response.status !== 200 && response.status !== 422 && response.status !== 429) {
+    return answerOf(response, undefined, false)
   }
   try {
-    return { status: response.status, body: JSON.parse(await response.text()) as unknown, json: true }
+    return answerOf(response, JSON.parse(await response.text()) as unknown, true)
   } catch (error) {
     if (options.signal?.aborted) {
       throw error
     }
-    return { status: response.status, body: undefined, json: false }
+    return answerOf(response, undefined, false)
   }
 }
 
@@ -129,7 +179,7 @@ export async function postJson(target: string, body: unknown, options: PostJsonO
   }
   const readable = (response.status >= 200 && response.status < 300) || response.status === 422 || response.status === 429
   if (!readable) {
-    return { status: response.status, body: undefined, json: false }
+    return answerOf(response, undefined, false)
   }
   let text: string
   try {
@@ -138,14 +188,14 @@ export async function postJson(target: string, body: unknown, options: PostJsonO
     if (options.signal?.aborted) {
       throw error
     }
-    return { status: response.status, body: undefined, json: false }
+    return answerOf(response, undefined, false)
   }
   if (text === '') {
-    return { status: response.status, body: undefined, json: false }
+    return answerOf(response, undefined, false)
   }
   try {
-    return { status: response.status, body: JSON.parse(text) as unknown, json: true }
+    return answerOf(response, JSON.parse(text) as unknown, true)
   } catch {
-    return { status: response.status, body: undefined, json: false }
+    return answerOf(response, undefined, false)
   }
 }

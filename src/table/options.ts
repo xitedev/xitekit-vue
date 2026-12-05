@@ -1,4 +1,4 @@
-import { getJson, type GetJsonOptions } from '../http'
+import { getJson, retryNotBefore, throttleMessage, type GetJsonOptions } from '../http'
 import { optionsTarget, type FilterChoice, type OptionsRequest } from './query'
 
 /**
@@ -10,6 +10,8 @@ export type OptionsResult =
   | { state: 'expired'; status: 401 | 419 }
   /** A refused URL (nothing was requested), another status, a network error or a bad body. */
   | { state: 'error'; reason: 'refused' | 'status' | 'network' | 'invalid'; status?: number }
+  /** 429 (D50): the server's `{message}` (escaped text) and when the call may run again (epoch ms). */
+  | { state: 'throttled'; message?: string; notBefore: number }
 
 type JsonRecord = Record<string, unknown>
 
@@ -97,6 +99,9 @@ export async function loadFilterOptions(
   }
   if (answer.status === 401 || answer.status === 419) {
     return { state: 'expired', status: answer.status }
+  }
+  if (answer.status === 429) {
+    return { state: 'throttled', message: throttleMessage(answer), notBefore: retryNotBefore(answer) ?? Date.now() }
   }
   if (answer.status !== 200) {
     return { state: 'error', reason: 'status', status: answer.status }

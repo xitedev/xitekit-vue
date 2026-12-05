@@ -1,15 +1,7 @@
 import { useToast } from '@nuxt/ui/composables/useToast'
 import { useXitekit, useXitekitI18n } from '../context'
-import type { JsonAnswer } from '../http'
+import { throttleMessage, type JsonAnswer } from '../http'
 import { normalizeErrors } from '../spec'
-
-function plainMessage(body: unknown): string | undefined {
-  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
-    return undefined
-  }
-  const message = (body as Record<string, unknown>).message
-  return typeof message === 'string' && message.length <= 4000 && message.trim() !== '' ? message : undefined
-}
 
 /** The 422 messages of an answer (`validation-error`), flat. */
 export function answerMessages(answer: JsonAnswer): string[] {
@@ -63,7 +55,7 @@ export function useCallFeedback() {
         fail(t('ui.state.error'), answerMessages(answer))
         return
       case 429: {
-        const message = plainMessage(answer.body)
+        const message = throttleMessage(answer)
         fail(t('ui.state.error'), message === undefined ? [] : [message])
         return
       }

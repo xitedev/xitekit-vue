@@ -3,7 +3,7 @@ import USelect from '@nuxt/ui/components/Select.vue'
 import { useToast } from '@nuxt/ui/composables/useToast'
 import { computed, ref } from 'vue'
 import { useXitekit, useXitekitI18n, usePageContext } from '../../context'
-import { switchLocale } from '../locale'
+import { LocaleSwitchError, switchLocale } from '../locale'
 
 const { options } = useXitekit()
 const { shared } = usePageContext()
@@ -20,8 +20,10 @@ async function onChange(code: unknown): Promise<void> {
   pending.value = true
   try {
     await switchLocale(options.endpoints.locale, code)
-  } catch {
-    toast.add({ title: t('ui.state.error'), color: 'error' })
+  } catch (error) {
+    // A 429's message (D50) is shown as escaped toast text.
+    const description = error instanceof LocaleSwitchError ? error.serverMessage : undefined
+    toast.add({ title: t('ui.state.error'), description, color: 'error' })
   } finally {
     pending.value = false
   }

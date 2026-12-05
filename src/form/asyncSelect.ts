@@ -1,4 +1,4 @@
-import { getJson, type GetJsonOptions } from '../http'
+import { getJson, retryNotBefore, throttleMessage, type GetJsonOptions } from '../http'
 import type { Option } from '../spec'
 import { readOptionsPage } from '../table/options'
 import { optionsTarget, type OptionsRequest } from '../table/query'
@@ -104,6 +104,8 @@ export type FieldOptionsResult =
   | { state: 'ready'; items: Option[]; hasMore: boolean; cursor?: string }
   | { state: 'expired'; status: 401 | 419 }
   | { state: 'error'; reason: 'refused' | 'status' | 'network' | 'invalid'; status?: number }
+  /** 429 (D50): the server's `{message}` (escaped text) and when the call may run again (epoch ms). */
+  | { state: 'throttled'; message?: string; notBefore: number }
 
 /** Loads one page of options. A refused target (D25) requests nothing. */
 export async function loadFieldOptions(
@@ -122,6 +124,9 @@ export async function loadFieldOptions(
   }
   if (answer.status === 401 || answer.status === 419) {
     return { state: 'expired', status: answer.status }
+  }
+  if (answer.status === 429) {
+    return { state: 'throttled', message: throttleMessage(answer), notBefore: retryNotBefore(answer) ?? Date.now() }
   }
   if (answer.status !== 200) {
     return { state: 'error', reason: 'status', status: answer.status }

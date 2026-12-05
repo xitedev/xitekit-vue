@@ -1,4 +1,4 @@
-import { getJson, type GetJsonOptions } from '../http'
+import { getJson, throttleMessage, type GetJsonOptions } from '../http'
 import { widgetQueryTarget } from '../table/query'
 import { normalizeErrors, type Table, type TableData } from '../spec'
 import { isTableWidgetResponse } from './model'
@@ -14,7 +14,9 @@ import { isTableWidgetResponse } from './model'
  *   `tableWidgetResponse`. `retry` says whether trying again can help.
  *   A 422 (a table query the server refuses, D20) carries its `messages`
  *   (one list, `normalizeErrors` of the body) and no retry: the same query
- *   gets the same answer.
+ *   gets the same answer. A 429 (D50) carries the server's `{message}` as
+ *   its `messages` and a retry the user may start (the renderer never
+ *   retries it by itself).
  */
 export type LazyWidgetResult =
   | { state: 'ready'; table: Table; data: TableData }
@@ -63,6 +65,10 @@ export async function loadTableWidget(url: unknown, options: LoadOptions = {}): 
   if (status === 422) {
     const messages = Object.values(normalizeErrors(answer.json ? answer.body : undefined)).flat()
     return { state: 'error', reason: 'status', retry: false, status, messages }
+  }
+  if (status === 429) {
+    const message = throttleMessage(answer)
+    return { state: 'error', reason: 'status', retry: true, status, messages: message === undefined ? [] : [message] }
   }
   if (status !== 200) {
     // 400 means the request lacked X-Xitekit (or the server rejects it);

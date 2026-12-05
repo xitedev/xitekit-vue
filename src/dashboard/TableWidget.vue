@@ -296,6 +296,12 @@ const message = computed(() => {
   }
 })
 
+/** The server's messages of a failed load (a 422, a 429 `{message}`, D50): escaped text. */
+const detail = computed(() => {
+  const messages = state.value.state === 'error' ? (state.value.messages ?? []).filter((text) => text.trim() !== '') : []
+  return messages.length > 0 ? messages.slice(0, 3).join(' ') : undefined
+})
+
 // A user retry after 401/419 is not a loop: it runs once per click.
 const canRetry = computed(
   () =>
@@ -387,6 +393,7 @@ const canRetry = computed(
         :color="state.state === 'forbidden' || state.state === 'not_found' ? 'neutral' : 'error'"
         variant="subtle"
         :title="message"
+        :description="detail"
         role="alert"
         data-xk="widget-alert"
       >

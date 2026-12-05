@@ -952,6 +952,34 @@ describe('table page requests (Inertia partial visits of the page URL)', () => {
     expect(mounted!.errors).toEqual([])
   })
 
+  it('an async filter answered 429 shows its message and asks again only after Retry-After (D50)', async () => {
+    await renderTable(richTable(), data(['A']))
+    let now = 1_000_000
+    vi.spyOn(Date, 'now').mockImplementation(() => now)
+    const fetchMock = vi.fn(async () =>
+      new Response(JSON.stringify({ message: 'Slow <b>down</b>.' }), { status: 429, headers: { 'Retry-After': '30', Location: '/elsewhere' } }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    const trigger = root().querySelector<HTMLButtonElement>('[data-xk-filter="brand_id"] button')!
+    trigger.click()
+    await flush(15)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(document.body.textContent).toContain('Slow <b>down</b>.')
+    expect(document.body.querySelector('[role="listbox"] b')).toBeNull()
+    trigger.click()
+    await flush(5)
+    trigger.click()
+    await flush(15)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    now += 31_000
+    trigger.click()
+    await flush(5)
+    trigger.click()
+    await flush(15)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(server!.sent).toEqual([])
+  })
+
   it('clears the filters a filter lists in resetOnChange, and all filters at once', async () => {
     await renderTable(richTable(), data(['A'], { filters: { tag: [1], code: 'x' } }))
     // brand_id resets tag
