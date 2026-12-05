@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { TOAST_ICONS } from '../icons/defaults'
 import { router } from '@inertiajs/vue3'
 import UAlert from '@nuxt/ui/components/Alert.vue'
 import UButton from '@nuxt/ui/components/Button.vue'
@@ -391,6 +392,7 @@ const canRetry = computed(
     >
       <UAlert
         :color="state.state === 'forbidden' || state.state === 'not_found' ? 'neutral' : 'error'"
+        :icon="state.state === 'forbidden' ? 'i-lucide-lock' : state.state === 'not_found' ? 'i-lucide-search-x' : TOAST_ICONS.error"
         variant="subtle"
         :title="message"
         :description="detail"

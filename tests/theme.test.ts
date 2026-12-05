@@ -103,3 +103,4 @@ describe('gradient primary theme', () => {
     expect(document.head.querySelector('style[data-xk-theme]')).toBeNull()
   })
 })
+

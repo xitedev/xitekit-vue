@@ -1,4 +1,5 @@
 import { inlinePlainText } from '../security/inline'
+import { commandIcon } from '../icons/defaults'
 import { badgeColor, cssClass, isIconToken, type BadgeColor } from '../dashboard/cells'
 import { computedTarget, isSafeKey, safeLocalHref } from '../security/href'
 import { readFormRef, type FormRef } from '../form/modal'
@@ -234,8 +235,9 @@ export function readCommand(value: unknown, scope: 'global' | 'row'): TableComma
   if (value.color !== undefined) {
     command.color = badgeColor(value.color)
   }
-  if (typeof value.icon === 'string') {
-    command.icon = value.icon
+  const icon = typeof value.icon === 'string' ? value.icon : commandIcon(value.key)
+  if (icon !== undefined) {
+    command.icon = icon
   }
   // `href` and `target` only steer a link; on an action they are checked above and unused.
   if (value.kind === 'link') {

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { submitIcon } from '../icons/defaults'
 import UAlert from '@nuxt/ui/components/Alert.vue'
 import UButton from '@nuxt/ui/components/Button.vue'
 import UCard from '@nuxt/ui/components/Card.vue'
@@ -218,6 +219,7 @@ const headingTag = usePageHeadingTag()
             v-if="canSave"
             type="submit"
             :form="formId"
+            :icon="submitIcon(schema)"
             :label="form.wait.value > 0 ? t('ui.form.retry_in', { seconds: form.wait.value }) : submitLabel(schema, translator)"
             :loading="form.processing.value"
             :aria-disabled="form.wait.value > 0 || undefined"

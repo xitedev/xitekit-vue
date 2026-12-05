@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3'
 import UButton from '@nuxt/ui/components/Button.vue'
+import UIcon from '@nuxt/ui/components/Icon.vue'
 import UChip from '@nuxt/ui/components/Chip.vue'
 import UPopover from '@nuxt/ui/components/Popover.vue'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
@@ -195,6 +196,7 @@ const label = computed(() => (unread.value > 0 ? `${t('ui.notifications.title')}
           <UButton
             v-if="unread > 0"
             :label="t('ui.notifications.mark_all_read')"
+            icon="i-lucide-check-check"
             color="neutral"
             variant="link"
             size="xs"
@@ -202,13 +204,18 @@ const label = computed(() => (unread.value > 0 ? `${t('ui.notifications.title')}
             @click="markAll"
           />
         </div>
-        <p
+        <div
           v-if="items.length === 0"
-          class="px-3 py-6 text-center text-sm text-muted"
+          class="flex flex-col items-center gap-2 px-3 py-6 text-center text-sm text-muted"
           data-xk="notifications-empty"
         >
-          {{ failed ? t('ui.state.error') : t('ui.notifications.empty') }}
-        </p>
+          <UIcon
+            :name="failed ? 'i-lucide-circle-x' : 'i-lucide-bell-off'"
+            class="size-6 text-dimmed"
+            aria-hidden="true"
+          />
+          <span>{{ failed ? t('ui.state.error') : t('ui.notifications.empty') }}</span>
+        </div>
         <ul
           v-else
           class="max-h-96 divide-y divide-default overflow-y-auto"

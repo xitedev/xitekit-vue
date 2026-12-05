@@ -140,6 +140,7 @@ function dialogWidth(size: number | undefined): NonNullable<ModalOptions['maxWid
         />
         <UButton
           :label="shown?.title ?? t('ui.action.submit')"
+          :icon="shown?.icon"
           :loading="processing"
           data-xk="bulk-fields-submit"
           @click="submit"

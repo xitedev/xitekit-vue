@@ -1,4 +1,5 @@
 import { badgeColor, cellView, cssClass, isIconToken, type BadgeColor, type CellLabels } from '../dashboard/cells'
+import { commandIcon } from '../icons/defaults'
 import { formatMoney } from '../dashboard/format'
 import { inlinePlainText } from '../security/inline'
 import { computedTarget, isSafeKey } from '../security/href'
@@ -229,8 +230,9 @@ export function readBulkCommand(value: unknown): BulkCommand | undefined {
     return undefined
   }
   const command: BulkCommand = { key: value.key, title: value.title, fields, background: value.backgroundOnly === true }
-  if (typeof value.icon === 'string') {
-    command.icon = value.icon
+  const icon = typeof value.icon === 'string' ? value.icon : commandIcon(value.key)
+  if (icon !== undefined) {
+    command.icon = icon
   }
   if (typeof value.color === 'string') {
     command.color = badgeColor(value.color)

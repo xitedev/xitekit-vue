@@ -280,6 +280,7 @@ function toggle(item: DetailItemView): void {
     </template>
     <CommandConfirm
       :confirm="runner.confirming.value?.command.confirm"
+      :icon="runner.confirming.value?.command.icon"
       @confirm="runner.confirm"
       @cancel="runner.cancel"
     />

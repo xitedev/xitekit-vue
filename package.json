@@ -32,6 +32,7 @@
   "scripts": {
     "lint": "eslint .",
     "typecheck": "vue-tsc --noEmit -p tsconfig.json && vue-tsc --noEmit -p tsconfig.node.json",
+    "icons": "node scripts/icons.mjs",
     "typecheck:playground": "vue-tsc --noEmit -p playground/vue-mock/tsconfig.json",
     "test": "vitest run",
     "e2e": "playwright test -c e2e/playwright.config.ts",
@@ -44,6 +45,7 @@
     "sync:spec": "node scripts/sync-spec.mjs"
   },
   "peerDependencies": {
+    "@iconify/vue": "^5.0.5",
     "@inertiajs/core": "3.11.0",
     "@inertiajs/vue3": "3.11.0",
     "@nuxt/ui": "4.13.1",
@@ -52,6 +54,8 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@iconify-json/lucide": "1.2.164",
+    "@iconify/vue": "5.0.5",
     "@inertiajs/core": "3.11.0",
     "@inertiajs/vue3": "3.11.0",
     "@microsoft/api-extractor": "7.60.2",

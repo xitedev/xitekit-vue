@@ -1,3 +1,4 @@
+import { TOAST_ICONS } from '../icons/defaults'
 import { router } from '@inertiajs/vue3'
 import { useToast } from '@nuxt/ui/composables/useToast'
 import { computed, inject, nextTick, onScopeDispose, provide, reactive, ref, shallowRef, watch, type Ref } from 'vue'
@@ -412,7 +413,7 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
       return false
     }
     if (message) {
-      toast.add({ title: message, color: 'success' })
+      toast.add({ title: message, color: 'success', icon: TOAST_ICONS.success })
     }
     router.visit(target)
     return true
@@ -460,7 +461,7 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
         // serves is rendered as an Inertia page for now.)
         const next = outcome.redirect ?? schema.value.page?.redirectAfterSave
         if (!next) {
-          toast.add({ title: saved, color: 'success' })
+          toast.add({ title: saved, color: 'success', icon: TOAST_ICONS.success })
           reloadUploads()
           return
         }
@@ -468,7 +469,7 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
           // The values were saved; only the navigation is skipped. Say so,
           // and keep it on the form (a warning, not the error alert), so the
           // user does not submit again and create a duplicate.
-          toast.add({ title: saved, color: 'success' })
+          toast.add({ title: saved, color: 'success', icon: TOAST_ICONS.success })
           alert.value = { color: 'warning', title: t('ui.state.saved') }
           reloadUploads()
         }

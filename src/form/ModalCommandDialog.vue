@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { TOAST_ICONS } from '../icons/defaults'
 import UAlert from '@nuxt/ui/components/Alert.vue'
 import UButton from '@nuxt/ui/components/Button.vue'
 import { router } from '@inertiajs/vue3'
@@ -153,7 +154,7 @@ function saved(outcome: Extract<SaveOutcome, { type: 'saved' }>): void {
   discarding = true
   open.value = false
   if (outcome.message) {
-    toast.add({ title: outcome.message, color: 'success' })
+    toast.add({ title: outcome.message, color: 'success', icon: TOAST_ICONS.success })
   }
   if (props.nested) {
     emit('saved', outcome)

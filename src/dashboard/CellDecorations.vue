@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { TOAST_ICONS } from '../icons/defaults'
 import UButton from '@nuxt/ui/components/Button.vue'
 import UPopover from '@nuxt/ui/components/Popover.vue'
 import { useToast } from '@nuxt/ui/composables/useToast'
@@ -26,7 +27,7 @@ async function copy(): Promise<void> {
     await navigator.clipboard.writeText(text)
     toast.add({ title: t('ui.action.copied'), color: 'success', icon: 'i-lucide-check' })
   } catch {
-    toast.add({ title: t('ui.state.error'), color: 'error', icon: 'i-lucide-triangle-alert' })
+    toast.add({ title: t('ui.state.error'), color: 'error', icon: TOAST_ICONS.error })
   }
 }
 </script>

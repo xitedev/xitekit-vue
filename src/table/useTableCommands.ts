@@ -1,3 +1,4 @@
+import { TOAST_ICONS } from '../icons/defaults'
 import { router, usePage } from '@inertiajs/vue3'
 import { useToast } from '@nuxt/ui/composables/useToast'
 import { computed, shallowRef } from 'vue'
@@ -134,7 +135,7 @@ export function useTableCommands(settings: TableCommandsOptions = {}) {
 
   function fail(title: string, messages: string[] = []): void {
     const description = messages.filter((message) => message !== '').slice(0, 3).join(' ')
-    toast.add({ title, description: description === '' ? undefined : description, color: 'error', icon: 'i-lucide-triangle-alert' })
+    toast.add({ title, description: description === '' ? undefined : description, color: 'error', icon: TOAST_ICONS.error })
   }
 
   function failStatus(status: number, messages: string[] = []): void {

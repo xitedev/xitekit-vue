@@ -2,7 +2,7 @@
 
 ## Lucide
 
-The sun and moon icons in `src/layouts/parts/ThemeIcon.vue` are Lucide shapes.
+The sun and moon icons in `src/layouts/parts/ThemeIcon.vue` are Lucide shapes, and `src/icons/lucide.ts` bundles a subset of the Lucide icon set (from `@iconify-json/lucide`).
 
 ISC License
 

@@ -3,6 +3,7 @@ import type { TableColumn } from '@nuxt/ui'
 import UAlert from '@nuxt/ui/components/Alert.vue'
 import UButton from '@nuxt/ui/components/Button.vue'
 import UCheckbox from '@nuxt/ui/components/Checkbox.vue'
+import UIcon from '@nuxt/ui/components/Icon.vue'
 import UInput from '@nuxt/ui/components/Input.vue'
 import UPagination from '@nuxt/ui/components/Pagination.vue'
 import USelect from '@nuxt/ui/components/Select.vue'
@@ -505,7 +506,7 @@ function renderHandle(index: number): ReturnType<typeof h> {
         onDragstart: (event: DragEvent) => onDragStart(event, index),
         onDragend: onDragEnd,
       },
-      [h('span', { class: 'i-lucide-grip-vertical size-4 inline-block align-middle' })],
+      [h(UIcon, { name: 'i-lucide-grip-vertical', class: 'size-4 align-middle' })],
     ),
     h(UButton, {
       icon: 'i-lucide-chevron-up',
@@ -834,6 +835,7 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
         <UButton
           type="submit"
           :label="t('ui.action.search')"
+          icon="i-lucide-search"
           color="neutral"
           variant="outline"
           data-xk="table-search-submit"
@@ -908,9 +910,24 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
       :data-xk-table="table.id"
       @dragover="onDragOver"
       @drop="onDrop"
-    />
+    >
+      <template #empty>
+        <div
+          class="flex flex-col items-center gap-2 py-6 text-muted"
+          data-xk="table-empty"
+        >
+          <UIcon
+            :name="isNarrowed(query) ? 'i-lucide-search-x' : 'i-lucide-inbox'"
+            class="size-8 text-dimmed"
+            aria-hidden="true"
+          />
+          <span class="text-sm">{{ empty }}</span>
+        </div>
+      </template>
+    </UTable>
     <CommandConfirm
       :confirm="runner.confirming.value?.command.confirm"
+      :icon="runner.confirming.value?.command.icon"
       @confirm="runner.confirm"
       @cancel="runner.cancel"
     />
@@ -931,6 +948,7 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
     <CommandConfirm
       v-if="selectionOn"
       :confirm="confirmingRun?.command.confirm"
+      :icon="confirmingRun?.command.icon"
       @confirm="confirmRun"
       @cancel="confirmingRun = undefined"
     />
