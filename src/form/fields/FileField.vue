@@ -2,8 +2,8 @@
 import UButton from '@nuxt/ui/components/Button.vue'
 import UIcon from '@nuxt/ui/components/Icon.vue'
 import UInput from '@nuxt/ui/components/Input.vue'
-import { computed, onBeforeUnmount, reactive, ref } from 'vue'
-import { useXitekitI18n } from '../../context'
+import { computed, inject, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { useXitekit, useXitekitI18n } from '../../context'
 import { safeHref } from '../../security/href'
 import { isMasked } from '../../security/masked'
 import FieldShell from '../FieldShell.vue'
@@ -16,13 +16,13 @@ import {
   fileValue,
   formatBytes,
   isFileList,
+  FORM_UPLOADS,
   itemKey,
-  rememberUpload,
   uploadFile,
-  uploadInfo,
   uploadTarget,
   type FileField as FileFieldSpec,
   type FileItem,
+  type UploadInfo,
 } from '../upload'
 
 /**
@@ -43,6 +43,9 @@ import {
 const props = defineProps<FieldComponentProps<FileFieldSpec>>()
 const emit = defineEmits<FieldComponentEmits>()
 const { t } = useXitekitI18n()
+const { options } = useXitekit()
+const busyFields = inject(FORM_UPLOADS, undefined)
+const busyKey = Symbol(props.field.name)
 
 interface Pending {
   id: number
@@ -62,17 +65,25 @@ const limit = computed(() => fileLimit(props.field))
 const target = computed(() => uploadTarget(props.form.endpoint, props.field.name))
 const pending = ref<Pending[]>([])
 const previews = reactive(new Map<string, string>())
+// Display data of this field's uploads, by token; in memory only (D66, D69 item 5).
+const infos = reactive(new Map<string, UploadInfo>())
+const root = ref<HTMLElement | null>(null)
 const input = ref<HTMLInputElement | null>(null)
 const dragging = ref(false)
+const throttledUntil = ref(0)
 const base = computed(() => `xk-${props.form.id}-${props.field.name}`)
 let nextId = 0
 let running = false
 let unmounted = false
-const controller = new AbortController()
+let controller = new AbortController()
+let throttleTimer: ReturnType<typeof setTimeout> | undefined
 
 const waiting = computed(() => pending.value.filter((entry) => entry.state !== 'failed').length)
-const canAdd = computed(() => !locked.value && target.value !== undefined && (!list.value || items.value.length + waiting.value < limit.value))
-const accept = computed(() => (props.field.type === 'file' && Array.isArray(props.field.accept) ? props.field.accept.join(',') : props.field.type === 'media_gallery' ? 'image/*' : undefined))
+const throttled = computed(() => throttledUntil.value > 0)
+const canAdd = computed(() => !locked.value && !throttled.value && target.value !== undefined && (!list.value || items.value.length + waiting.value < limit.value))
+const showDrop = computed(() => !locked.value && target.value !== undefined && (canAdd.value || (!list.value && !throttled.value)))
+// Galleries take any media the server accepts (the schema gives no `accept`).
+const accept = computed(() => (props.field.type === 'file' && Array.isArray(props.field.accept) ? props.field.accept.join(',') : undefined))
 const maskText = computed(() => {
   const value = props.values[props.field.name]
   return typeof value === 'string' ? value : ''
@@ -102,7 +113,7 @@ const rows = computed<Row[]>(() =>
         thumbnail: safeHref(stored?.thumbnail),
       }
     }
-    const info = uploadInfo(item.token)
+    const info = infos.get(item.token)
     return {
       item,
       key: itemKey(item),
@@ -123,6 +134,12 @@ function commit(next: FileItem[]): void {
 
 function remove(index: number): void {
   commit(items.value.filter((_, at) => at !== index))
+  // The removed row's button is gone: keep focus in the field.
+  void nextTick(() => {
+    const buttons = root.value?.querySelectorAll<HTMLElement>('[data-xk="file-remove"]')
+    const next = buttons?.[Math.min(index, buttons.length - 1)] ?? root.value?.querySelector<HTMLElement>('[data-xk="file-choose"]')
+    next?.focus()
+  })
 }
 
 function move(index: number, by: -1 | 1): void {
@@ -140,7 +157,7 @@ function choose(): void {
 }
 
 function add(files: FileList | readonly File[] | null | undefined): void {
-  if (!files || locked.value || target.value === undefined) {
+  if (!files || locked.value || throttled.value || target.value === undefined) {
     return
   }
   const chosen = list.value ? [...files] : [...files].slice(0, 1)
@@ -165,11 +182,32 @@ function onPicked(event: Event): void {
   element.value = ''
 }
 
+// The whole field takes the drop (a file dropped next to a full list must
+// not open in the browser); only the zone accepts it.
 function onDrop(event: DragEvent): void {
   dragging.value = false
-  if (canAdd.value || (!list.value && !locked.value)) {
+  if (showDrop.value) {
     add(event.dataTransfer?.files)
   }
+}
+
+function onDragLeave(event: DragEvent): void {
+  const into = event.relatedTarget
+  if (!(into instanceof Node) || !(event.currentTarget as HTMLElement).contains(into)) {
+    dragging.value = false
+  }
+}
+
+function failWaiting(message: string): void {
+  pending.value = pending.value.map((other) => (other.state === 'waiting' ? { ...other, state: 'failed', message } : other))
+}
+
+function throttle(seconds: number | undefined): void {
+  clearTimeout(throttleTimer)
+  throttledUntil.value = Date.now() + (seconds ?? 1) * 1000
+  throttleTimer = setTimeout(() => {
+    throttledUntil.value = 0
+  }, (seconds ?? 1) * 1000)
 }
 
 function dismiss(id: number): void {
@@ -190,21 +228,32 @@ async function drain(): Promise<void> {
     for (;;) {
       const entry = pending.value.find((candidate) => candidate.state === 'waiting')
       const url = target.value
-      if (!entry || url === undefined || unmounted) {
+      if (!entry || unmounted) {
+        return
+      }
+      if (url === undefined) {
+        failWaiting(t('ui.form.upload_failed'))
         return
       }
       patch(entry.id, { state: 'uploading' })
       let result
+      const signal = controller.signal
       try {
-        result = await uploadFile(url, entry.file, props.field.name, { signal: controller.signal })
+        result = await uploadFile(url, entry.file, props.field.name, { signal })
       } catch {
         return
       }
-      if (unmounted) {
+      if (unmounted || signal.aborted) {
+        return
+      }
+      if (result.type === 'expired') {
+        failWaiting(t('ui.form.upload_failed'))
+        patch(entry.id, { state: 'failed', message: t('ui.form.upload_failed') })
+        options.onSessionExpired(result.status)
         return
       }
       if (result.type === 'uploaded') {
-        rememberUpload(result.token, result.info)
+        infos.set(result.token, result.info)
         if (entry.file.type.startsWith('image/') && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
           previews.set(result.token, URL.createObjectURL(entry.file))
         }
@@ -218,7 +267,8 @@ async function drain(): Promise<void> {
       patch(entry.id, { state: 'failed', message: message ?? t('ui.form.upload_failed') })
       if (result.type === 'throttled') {
         // D50: nothing is retried before `Retry-After`; the files still waiting fail too.
-        pending.value = pending.value.map((other) => (other.state === 'waiting' ? { ...other, state: 'failed', message: message ?? t('ui.form.upload_failed') } : other))
+        failWaiting(message ?? t('ui.form.upload_failed'))
+        throttle(result.retryAfter)
         return
       }
     }
@@ -227,9 +277,49 @@ async function drain(): Promise<void> {
   }
 }
 
+// The save waits while this field has files to upload.
+watch(
+  waiting,
+  (count) => {
+    if (count > 0) {
+      busyFields?.add(busyKey)
+    } else {
+      busyFields?.delete(busyKey)
+    }
+  },
+  { immediate: true },
+)
+
+// Tokens and previews no longer in the value are let go.
+watch(items, (next) => {
+  const kept = new Set(next.flatMap((item) => ('token' in item ? [item.token] : [])))
+  for (const [token, url] of previews) {
+    if (!kept.has(token)) {
+      URL.revokeObjectURL?.(url)
+      previews.delete(token)
+    }
+  }
+  for (const token of infos.keys()) {
+    if (!kept.has(token)) {
+      infos.delete(token)
+    }
+  }
+})
+
+// A token belongs to its form and field (D69 item 5): a reused component
+// for another form drops what was running for the old one.
+watch(target, () => {
+  controller.abort()
+  controller = new AbortController()
+  pending.value = []
+  running = false
+})
+
 onBeforeUnmount(() => {
   unmounted = true
   controller.abort()
+  clearTimeout(throttleTimer)
+  busyFields?.delete(busyKey)
   for (const url of previews.values()) {
     URL.revokeObjectURL?.(url)
   }
@@ -254,10 +344,14 @@ onBeforeUnmount(() => {
     />
     <div
       v-else
+      :id="showDrop ? undefined : base"
+      ref="root"
       role="group"
       :aria-label="label"
       class="w-full space-y-2"
       :data-xk-files="field.name"
+      @dragover.prevent
+      @drop.prevent="onDrop"
     >
       <ul
         v-if="rows.length > 0"
@@ -327,6 +421,7 @@ onBeforeUnmount(() => {
                 variant="ghost"
                 size="sm"
                 :aria-label="`${t('ui.form.remove_file')}: ${row.name}`"
+                :aria-describedby="itemError(index) ? `${base}-item-${index}` : undefined"
                 data-xk="file-remove"
                 @click="remove(index)"
               />
@@ -334,6 +429,7 @@ onBeforeUnmount(() => {
           </div>
           <p
             v-if="itemError(index)"
+            :id="`${base}-item-${index}`"
             class="text-sm text-error"
             data-xk="file-item-error"
           >
@@ -376,15 +472,13 @@ onBeforeUnmount(() => {
         </li>
       </ul>
       <div
-        v-if="!locked && target !== undefined && (canAdd || !list)"
+        v-if="showDrop"
         :class="['flex flex-wrap items-center gap-2 rounded-md border border-dashed p-3', dragging ? 'border-primary bg-primary/5' : 'border-default']"
         data-xk="file-drop"
         @dragover.prevent="dragging = true"
-        @dragleave="dragging = false"
-        @drop.prevent="onDrop"
+        @dragleave="onDragLeave"
       >
         <input
-          :id="base"
           ref="input"
           type="file"
           class="sr-only"
@@ -398,12 +492,12 @@ onBeforeUnmount(() => {
           @change="onPicked"
         >
         <UButton
+          :id="base"
           icon="i-lucide-upload"
           color="neutral"
           variant="outline"
           size="sm"
           :label="t('ui.form.choose_file')"
-          :aria-describedby="undefined"
           data-xk="file-choose"
           @click="choose"
         />

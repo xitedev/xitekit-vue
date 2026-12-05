@@ -1,6 +1,7 @@
 import { readRetryAfter, xitekitHeaders } from '../http'
-import { computedTarget, safeHref } from '../security/href'
+import { computedTarget } from '../security/href'
 import type { Field } from '../spec'
+import type { InjectionKey } from 'vue'
 
 /**
  * `file` and `media_gallery` fields (D69, `upload.schema.json`).
@@ -88,16 +89,15 @@ export function fileItems(value: unknown): FileItem[] {
   return out
 }
 
-/** The field's `existing` media with a usable `id` and `url`. */
+/**
+ * The field's `existing` media with a usable `id`. The URL is not checked
+ * here: an entry whose link the renderer will not show still stays in the
+ * value, or a save would detach it (D69 item 7). Links go through
+ * `safeHref` where they are shown.
+ */
 export function existingMedia(field: FileField): Media[] {
   const list = Array.isArray(field.existing) ? (field.existing as unknown[]) : []
-  return list.filter((media): media is Media => {
-    if (media === null || typeof media !== 'object') {
-      return false
-    }
-    const record = media as Record<string, unknown>
-    return isKey(record.id) && safeHref(record.url) !== undefined
-  })
+  return list.filter((media): media is Media => media !== null && typeof media === 'object' && isKey((media as Record<string, unknown>).id))
 }
 
 /** The value as the form keeps it: a list, or `null` / one item for a single file. */
@@ -138,6 +138,10 @@ export function acceptsFile(field: FileField, file: { name: string; type: string
     const ok = accept.some((entry) => {
       if (entry.startsWith('.')) {
         return name.endsWith(entry.toLowerCase())
+      }
+      // Browsers report no type for many files: the server checks the content.
+      if (type === '') {
+        return true
       }
       const [major, minor] = entry.split('/')
       const [fileMajor, fileMinor] = type.split('/')
@@ -196,6 +200,7 @@ export type UploadResult =
   | { type: 'throttled'; message?: string; retryAfter?: number }
   | { type: 'too_large' }
   | { type: 'failed' }
+  | { type: 'expired'; status: 401 | 419 }
 
 function firstMessage(body: unknown, name: string): string | undefined {
   const errors = body !== null && typeof body === 'object' ? (body as { errors?: unknown }).errors : undefined
@@ -204,6 +209,11 @@ function firstMessage(body: unknown, name: string): string | undefined {
   }
   const list = (errors as Record<string, unknown>)[name]
   const message = Array.isArray(list) ? list[0] : list
+  return typeof message === 'string' && message !== '' ? message : undefined
+}
+
+function bodyMessage(body: unknown): string | undefined {
+  const message = body !== null && typeof body === 'object' ? (body as { message?: unknown }).message : undefined
   return typeof message === 'string' && message !== '' ? message : undefined
 }
 
@@ -244,28 +254,15 @@ export async function uploadFile(target: string, file: File, name: string, optio
     return { type: 'uploaded', token, info }
   }
   if (response.status === 422) {
-    return { type: 'refused', message: firstMessage(parsed, name) }
+    return { type: 'refused', message: firstMessage(parsed, name) ?? bodyMessage(parsed) }
   }
   if (response.status === 429) {
-    const message = parsed !== null && typeof parsed === 'object' ? (parsed as { message?: unknown }).message : undefined
-    return { type: 'throttled', message: typeof message === 'string' && message !== '' ? message : undefined, retryAfter: readRetryAfter(response.headers.get('Retry-After')) }
+    return { type: 'throttled', message: bodyMessage(parsed), retryAfter: readRetryAfter(response.headers.get('Retry-After')) }
+  }
+  if (response.status === 401 || response.status === 419) {
+    return { type: 'expired', status: response.status }
   }
   return { type: 'failed' }
-}
-
-/**
- * Display data of the uploads made on this page, by token (D69 item 9: a
- * token item the renderer has no data for shows without a name). Kept in
- * memory only, never persisted.
- */
-const uploads = new Map<string, UploadInfo>()
-
-export function rememberUpload(token: string, info: UploadInfo): void {
-  uploads.set(token, info)
-}
-
-export function uploadInfo(token: string): UploadInfo | undefined {
-  return uploads.get(token)
 }
 
 /** Human-readable size (B, KB, MB, GB; 1024-based, one decimal). */
@@ -279,3 +276,9 @@ export function formatBytes(size: number): string {
   }
   return unit === 0 ? `${value} B` : `${value.toFixed(1)} ${units[unit]}`
 }
+
+/**
+ * The file fields of a form with uploads still waiting or running, provided
+ * by `useSchemaForm`: a save waits for them (the value would miss the file).
+ */
+export const FORM_UPLOADS: InjectionKey<Set<symbol>> = Symbol('xitekit.formUploads')

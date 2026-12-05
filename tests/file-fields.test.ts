@@ -59,6 +59,8 @@ describe('D69 values', () => {
     expect(initialFileValue(gallery, {})).toEqual([{ id: 1 }, { id: 2 }])
     expect(initialFileValue(gallery, { photos: [{ id: 2 }] })).toEqual([{ id: 2 }])
     expect(initialFileValue(multiple, {})).toEqual([])
+    // A stored file whose link is not shown still stays in the value.
+    expect(initialFileValue({ ...attachment, existing: [{ id: 9, url: 'javascript:alert(1)', name: 'x' }] } as FileField, {})).toEqual({ id: 9 })
     const schema = form([attachment, gallery], {})
     expect(initialValues(schema)).toEqual({ attachment: { id: 7 }, photos: [{ id: 1 }, { id: 2 }] })
     expect(saveRequest(schema, { attachment: [{ id: 7 }, { id: 8 }], photos: 'x' }).values).toEqual({ attachment: { id: 7 }, photos: [] })
@@ -110,6 +112,8 @@ describe('uploadFile', () => {
   it('maps refusals, throttling, 413 and malformed answers', async () => {
     expect(await uploadFile('/u', file('a', ''), 'f', { fetch: answer(422, { errors: { f: ['Too big.'] } }) })).toEqual({ type: 'refused', message: 'Too big.' })
     expect(await uploadFile('/u', file('a', ''), 'f', { fetch: answer(429, { message: 'Slow down.' }, { 'Retry-After': '30' }) })).toEqual({ type: 'throttled', message: 'Slow down.', retryAfter: 30 })
+    expect(await uploadFile('/u', file('a', ''), 'f', { fetch: answer(422, { message: 'No.' }) })).toEqual({ type: 'refused', message: 'No.' })
+    expect(await uploadFile('/u', file('a', ''), 'f', { fetch: answer(419, {}) })).toEqual({ type: 'expired', status: 419 })
     expect(await uploadFile('/u', file('a', ''), 'f', { fetch: answer(413, undefined) })).toEqual({ type: 'too_large' })
     expect(await uploadFile('/u', file('a', ''), 'f', { fetch: answer(201, { token: 'short' }) })).toEqual({ type: 'failed' })
     expect(await uploadFile('/u', file('a', ''), 'f', { fetch: answer(201, { token: TOKEN_A, url: '/tmp/x' }) })).toEqual({ type: 'failed' })
@@ -198,6 +202,37 @@ describe('file and media_gallery fields', () => {
     mounted!.root.querySelectorAll<HTMLButtonElement>('[data-xk="file-remove"]')[0].click()
     await flush()
     expect(await saved(visit)).toEqual({ photos: [{ token: TOKEN_A }, { id: 2 }, { token: TOKEN_B }] })
+  })
+
+  it('does not save while a file is still uploading', async () => {
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
+    let answer: (response: Response) => void = () => undefined
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => (answer = resolve))))
+    await render(form([gallery], {}))
+    expect(mounted!.root.querySelector('[data-xk="file-input"]')?.getAttribute('accept')).toBeNull()
+    pick([file('a.png', 'image/png')])
+    await flush()
+    mounted!.root.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    await flush()
+    expect(visit).not.toHaveBeenCalled()
+    expect(mounted!.root.querySelector('[data-xk="form-alert"]')?.textContent).toContain('Uploading')
+    answer(new Response(JSON.stringify({ token: TOKEN_A }), { status: 201 }))
+    await flush(10)
+    expect(await saved(visit)).toEqual({ photos: [{ id: 1 }, { id: 2 }, { token: TOKEN_A }] })
+  })
+
+  it('refuses a second save until the reload after a save brings the file values', async () => {
+    const reload = vi.spyOn(router, 'reload').mockImplementation(() => undefined)
+    const visit = vi.spyOn(router, 'visit').mockImplementation((_url, options) => {
+      ;(options as { onNetworkError?: () => unknown }).onNetworkError?.()
+    })
+    await render(form([gallery], {}))
+    await saved(visit)
+    expect(reload).toHaveBeenCalledTimes(1)
+    visit.mockClear()
+    await saved(visit)
+    expect(visit).not.toHaveBeenCalled()
+    expect(mounted!.root.querySelector('[data-xk="form-alert"]')?.textContent).toContain('The files are reloading')
   })
 
   it('stops at maxFiles and shows item errors under their item', async () => {
