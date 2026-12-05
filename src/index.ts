@@ -65,7 +65,7 @@ export { default as DashboardRenderer } from './dashboard/DashboardRenderer.vue'
 export { default as XitekitStatWidget } from './dashboard/StatWidget.vue'
 export { default as XitekitTableWidget } from './dashboard/TableWidget.vue'
 export { default as ReadonlyTable } from './dashboard/ReadonlyTable.vue'
-export { DECIMAL_PATTERN, TONE_COLORS, formatDelta, formatStatValue, isDecimalString, isMoneyValue, isStatValue } from './dashboard/format'
+export { DECIMAL_PATTERN, TONE_COLORS, formatCellNumber, formatDelta, formatStatValue, isDecimalString, isMoneyValue, isStatValue } from './dashboard/format'
 export type { FormattedDelta, MoneyValue } from './dashboard/format'
 export {
   gridClass,
@@ -83,9 +83,46 @@ export {
 export type { WidgetView } from './dashboard/model'
 export { loadTableWidget } from './dashboard/lazy'
 export type { LazyWidgetResult, LoadOptions } from './dashboard/lazy'
-export { cellView } from './dashboard/cells'
-export type { BadgeColor, CellView } from './dashboard/cells'
-export { XITEKIT_HEADER, xitekitHeaders } from './http'
+export { cellView, formatDateValue, isIconToken } from './dashboard/cells'
+export type { BadgeColor, CellItem, CellLabels, CellMedia, CellView } from './dashboard/cells'
+export { XITEKIT_HEADER, getJson, xitekitHeaders } from './http'
+export type { GetJsonOptions, JsonAnswer } from './http'
+
+export { default as TableRenderer } from './table/TableRenderer.vue'
+export { default as XitekitTableView } from './table/TableView.vue'
+export { default as XitekitTableFilters } from './table/TableFilters.vue'
+export {
+  ALL_FEATURES,
+  FILTER_TYPES,
+  NO_FEATURES,
+  columnSortKey,
+  emptyQuery,
+  encodePairs,
+  featureGates,
+  isNarrowed,
+  maskedNames,
+  optionsTarget,
+  queryFromMeta,
+  queryPairs,
+  sanitizeSort,
+  tableControls,
+  tableVisitTarget,
+  widgetQueryTarget,
+} from './table/query'
+export type {
+  FilterChoice,
+  FilterControl,
+  FilterInput,
+  FilterShape,
+  FilterType,
+  OptionsRequest,
+  SearchFieldControl,
+  TableControls,
+  TableFeatures,
+  TableQuery,
+} from './table/query'
+export { loadFilterOptions, readOptionsResponse } from './table/options'
+export type { OptionsResult } from './table/options'
 
 export { default as FormRenderer } from './form/FormRenderer.vue'
 export { default as XitekitAuthLinks } from './form/AuthLinks.vue'

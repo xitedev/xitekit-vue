@@ -6,15 +6,17 @@ import AuthLayout from './layouts/AuthLayout.vue'
 import ErrorLayout from './layouts/ErrorLayout.vue'
 import GuestLayout from './layouts/GuestLayout.vue'
 import { defineRegistry } from './registry'
+import TableRenderer from './table/TableRenderer.vue'
 
 /**
- * Built-in components: the `form` and `dashboard` kinds. `table` and the remaining field types
+ * Built-in components: the `form`, `table` and `dashboard` kinds. The remaining field types
  * (select, async_select, money, phone, datetime, ...) come in later releases;
  * until then they render a visible "not registered" notice.
  */
 export const defaultRegistry = defineRegistry({
   kinds: {
     form: FormRenderer,
+    table: TableRenderer,
     dashboard: DashboardRenderer,
   },
   fields: { ...builtInFields },

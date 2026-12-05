@@ -1,11 +1,12 @@
 import { safeHref } from '../security/href'
 import { isMasked } from '../security/masked'
 import type { Cell, Column } from '../spec'
-import { formatStatValue, isMoneyValue } from './format'
+import { formatCellNumber, formatStatValue, isMoneyValue } from './format'
 
 /**
- * What a read-only table cell shows. Every value is plain text the template
- * interpolates (escaped); there is no HTML anywhere (§8.2).
+ * What a table cell shows (dashboard widgets and table pages). Every value
+ * is plain text the template interpolates (escaped); there is no HTML
+ * anywhere (§8.2). Links are display links that passed `safeHref`.
  */
 export interface CellView {
   text: string
@@ -17,6 +18,48 @@ export interface CellView {
   href?: string
   /** `v` is a mask string: nothing but the mask is shown. */
   masked: boolean
+  /** Badge `hideText`: the text is for screen readers only. */
+  srOnly?: boolean
+  /** `link` column with `appearance: "button"`. */
+  button?: boolean
+  /** `link` column with `target: "_blank"`. */
+  newTab?: boolean
+  /** Many-relation items (`cell.items`), each with its own safe link. */
+  items?: CellItem[]
+  /** Many-relation items not listed (`cell.more`). */
+  more?: number
+  /** `media` column items with safe URLs. */
+  media?: CellMedia[]
+  /** `prefix` / `suffix` decorations (plain text). */
+  prefix?: string
+  suffix?: string
+  /** `icon` decoration: an icon token of the spec pattern. */
+  icon?: string
+  iconEnd?: boolean
+  /** `tooltip` decoration: the cell's plain-text `tooltip`. */
+  tooltip?: string
+}
+
+export interface CellItem {
+  label: string
+  href?: string
+  color: BadgeColor
+}
+
+export interface CellMedia {
+  /** `image` shows a picture, `file` a download link. */
+  kind: 'image' | 'file'
+  /** Link target (`url`). */
+  url: string
+  /** Picture source (`thumbnail`, else `url`). */
+  src: string
+  name: string
+}
+
+/** Texts a cell needs from the dictionary. */
+export interface CellLabels {
+  yes: string
+  no: string
 }
 
 export type BadgeColor = 'primary' | 'secondary' | 'success' | 'info' | 'warning' | 'error' | 'neutral'
@@ -33,6 +76,13 @@ const COLORS: Record<string, BadgeColor> = {
   gray: 'neutral',
 }
 
+/** `common.schema.json#/$defs/icon`. */
+const ICON = /^[a-z0-9]+([:-][a-z0-9]+)*$/
+
+export function isIconToken(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= 128 && ICON.test(value)
+}
+
 function badgeColor(value: unknown): BadgeColor {
   return typeof value === 'string' && Object.prototype.hasOwnProperty.call(COLORS, value) ? COLORS[value]! : 'neutral'
 }
@@ -41,7 +91,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function scalarText(value: unknown, locale: string): string {
+function scalarText(value: unknown, locale: string, labels: CellLabels): string {
   if (value === null || value === undefined) {
     return ''
   }
@@ -52,10 +102,10 @@ function scalarText(value: unknown, locale: string): string {
     return Number.isFinite(value) ? String(value) : ''
   }
   if (typeof value === 'boolean') {
-    return value ? '✓' : '✗'
+    return value ? labels.yes : labels.no
   }
   if (Array.isArray(value)) {
-    return value.map((item) => scalarText(item, locale)).filter((item) => item !== '').join(', ')
+    return value.map((item) => scalarText(item, locale, labels)).filter((item) => item !== '').join(', ')
   }
   if (isMoneyValue(value)) {
     return formatStatValue(value, locale) ?? `${value.amount} ${value.currency}`
@@ -67,46 +117,208 @@ function scalarText(value: unknown, locale: string): string {
   return ''
 }
 
+const DATE = /^\d{4}-\d{2}-\d{2}$/
+const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?Z$/
+
+function dateFormat(locale: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  try {
+    return new Intl.DateTimeFormat(locale, options)
+  } catch {
+    return new Intl.DateTimeFormat('en', options)
+  }
+}
+
 /**
- * Display of one cell of a read-only table widget:
- * - a masked cell (`masked` other than `false`/absent, `isMasked`) shows
- *   its mask string `v` and nothing
- *   else: no `text`, `formatted`, `href`, `tooltip` or anything a server
- *   might have added against the contract;
- * - otherwise `formatted`, else `text`, else `v` as text (money and arrays
- *   formatted, many-relation `items` as their labels);
- * - `href` only when it passes `safeHref`.
+ * A `date` (`YYYY-MM-DD`) or `datetime` (UTC instant, Q5) value in the
+ * display locale. The server's `text` wins when it sends one; a CLDR
+ * `formatOptions.pattern` is not applied on the client (Intl has no pattern
+ * API), the locale's medium style is used instead. `undefined` for any other
+ * value: the caller shows it as text.
  */
-export function cellView(column: Pick<Column, 'type'>, cell: Cell | undefined, locale: string): CellView {
+export function formatDateValue(value: unknown, format: 'date' | 'datetime', locale: string): string | undefined {
+  if (typeof value !== 'string') {
+    return undefined
+  }
+  try {
+    if (DATE.test(value)) {
+      const date = new Date(`${value}T00:00:00Z`)
+      return Number.isNaN(date.getTime()) ? undefined : dateFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(date)
+    }
+    if (INSTANT.test(value)) {
+      const date = new Date(value)
+      if (Number.isNaN(date.getTime())) {
+        return undefined
+      }
+      return dateFormat(locale, format === 'date' ? { dateStyle: 'medium' } : { dateStyle: 'medium', timeStyle: 'short' }).format(date)
+    }
+  } catch {
+    return undefined
+  }
+  return undefined
+}
+
+function formattedValue(column: Partial<Column>, cell: Record<string, unknown>, locale: string, labels: CellLabels): string {
+  const format = (column as { format?: unknown }).format ?? cell.format
+  const v = cell.v
+  if (format === 'number' || format === 'percent' || format === 'id') {
+    return formatCellNumber(v, locale, format) ?? scalarText(v, locale, labels)
+  }
+  if (format === 'date' || format === 'datetime') {
+    return formatDateValue(v, format, locale) ?? scalarText(v, locale, labels)
+  }
+  return scalarText(v, locale, labels)
+}
+
+/** A media URL a picture or download may point at: an app path or `http(s)`, never `mailto:`/`tel:`/`?`/`#`. */
+function mediaUrl(value: unknown): string | undefined {
+  const href = safeHref(value)
+  return href !== undefined && (/^\/(?![/\\])/.test(href) || /^https?:\/\//i.test(href)) ? href : undefined
+}
+
+function mediaItems(column: Partial<Column>, cell: Record<string, unknown>): CellMedia[] {
+  const display = (column as { display?: unknown }).display
+  const kind: CellMedia['kind'] = display === 'file' ? 'file' : 'image'
+  const count = (column as { count?: unknown }).count
+  const limit = display === 'gallery' ? (typeof count === 'number' && Number.isInteger(count) && count >= 1 ? Math.min(count, 12) : 4) : display === 'file' ? 12 : 1
+  const out: CellMedia[] = []
+  for (const item of Array.isArray(cell.media) ? cell.media : []) {
+    if (out.length >= limit || !isRecord(item)) {
+      continue
+    }
+    const url = mediaUrl(item.url)
+    if (url === undefined) {
+      continue
+    }
+    out.push({ kind, url, src: mediaUrl(item.thumbnail) ?? url, name: typeof item.name === 'string' ? item.name : '' })
+  }
+  return out
+}
+
+function relationItems(cell: Record<string, unknown>): CellItem[] {
+  const out: CellItem[] = []
+  for (const item of Array.isArray(cell.items) ? cell.items : []) {
+    if (!isRecord(item) || typeof item.label !== 'string' || item.label === '') {
+      continue
+    }
+    const entry: CellItem = { label: item.label, color: badgeColor(item.color) }
+    const href = safeHref(item.href)
+    if (href !== undefined) {
+      entry.href = href
+    }
+    out.push(entry)
+  }
+  return out
+}
+
+function applyDecorations(view: CellView, column: Partial<Column>, cell: Record<string, unknown>): void {
+  const decorations = (column as { decorations?: unknown }).decorations
+  for (const decoration of Array.isArray(decorations) ? decorations : []) {
+    if (!isRecord(decoration)) {
+      continue
+    }
+    switch (decoration.kind) {
+      case 'prefix':
+        if (typeof decoration.text === 'string' && decoration.text !== '') {
+          view.prefix = decoration.text
+        }
+        break
+      case 'suffix':
+        if (typeof decoration.text === 'string' && decoration.text !== '') {
+          view.suffix = decoration.text
+        }
+        break
+      case 'icon':
+        if (isIconToken(decoration.icon)) {
+          view.icon = decoration.icon
+          view.iconEnd = decoration.position === 'end'
+        }
+        break
+      case 'tooltip':
+        if (typeof cell.tooltip === 'string' && cell.tooltip !== '') {
+          view.tooltip = cell.tooltip
+        }
+        break
+      default:
+        // `copy`, `popover`, `link` (the cell `href` is used anyway) and
+        // `quick_filter` add no display of their own yet.
+        break
+    }
+  }
+}
+
+/**
+ * Display of one cell:
+ * - a masked cell (`masked` other than `false`/absent, `isMasked`) shows its
+ *   mask string `v` and nothing else (a cell of a masked column that is not
+ *   flagged masked shows nothing at all): no
+ *   `text`, `formatted`, `href`, `tooltip`, items, media, decoration or
+ *   anything a server might have added against the contract;
+ * - otherwise `formatted`, else `text`, else `v` formatted by the column
+ *   `format` (number, percent, id, date, datetime, money, boolean) or as
+ *   text; many-relation `items` as labels, each with its own safe link;
+ * - `href` (and item and media URLs) only when they pass `safeHref`.
+ */
+export function cellView(
+  column: Partial<Column> & Pick<Column, 'type'>,
+  cell: Cell | undefined,
+  locale: string,
+  labels: CellLabels = { yes: '✓', no: '✗' },
+): CellView {
   const badge = column.type === 'badge'
   if (!isRecord(cell)) {
     return { text: '', badge: false, color: 'neutral', masked: false }
   }
-  if (isMasked(cell.masked)) {
+  // A masked column's cells arrive masked (`{v: mask, masked: true}`, §6a.3).
+  // A cell of a masked column without the flag breaks the contract and may
+  // carry the raw value: nothing of it is shown.
+  const cellMasked = isMasked(cell.masked)
+  if (cellMasked || isMasked((column as { masked?: unknown }).masked)) {
     return {
-      text: typeof cell.v === 'string' ? cell.v : '',
+      text: cellMasked && typeof cell.v === 'string' ? cell.v : '',
       badge,
       color: badgeColor(cell.color),
       masked: true,
     }
   }
+  const items = relationItems(cell)
   let text: string
   if (typeof cell.formatted === 'string') {
     text = cell.formatted
   } else if (typeof cell.text === 'string') {
     text = cell.text
-  } else if (Array.isArray(cell.items)) {
-    text = cell.items
-      .map((item) => (isRecord(item) && typeof item.label === 'string' ? item.label : ''))
-      .filter((label) => label !== '')
-      .join(', ')
+  } else if (items.length > 0) {
+    text = items.map((item) => item.label).join(', ')
   } else {
-    text = scalarText(cell.v, locale)
+    text = formattedValue(column, cell, locale, labels)
   }
   const view: CellView = { text, badge, color: badgeColor(cell.color), masked: false }
   const href = safeHref(cell.href)
   if (href !== undefined) {
     view.href = href
   }
+  if (items.length > 0 && typeof cell.formatted !== 'string' && typeof cell.text !== 'string') {
+    view.items = items
+  }
+  if (typeof cell.more === 'number' && Number.isSafeInteger(cell.more) && cell.more > 0) {
+    view.more = cell.more
+  }
+  if (column.type === 'media') {
+    view.media = mediaItems(column, cell)
+  }
+  if (column.type === 'link') {
+    if ((column as { appearance?: unknown }).appearance === 'button') {
+      view.button = true
+    }
+    if ((column as { target?: unknown }).target === '_blank') {
+      view.newTab = true
+    }
+    if (view.text === '' && view.href !== undefined) {
+      view.text = view.href
+    }
+  }
+  if (badge && (column as { hideText?: unknown }).hideText === true) {
+    view.srOnly = true
+  }
+  applyDecorations(view, column, cell)
   return view
 }

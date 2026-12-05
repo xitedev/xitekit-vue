@@ -14,7 +14,7 @@ export interface StubRequest {
  * or no answer at all (`networkError`: the XHR fails the way it does offline).
  */
 export type StubAnswer =
-  | { page: { component: string; url: string; props: Record<string, unknown> }; status?: number }
+  | { page: { component: string; url: string; props: Record<string, unknown> }; status?: number; omitErrors?: boolean }
   | { redirect: string }
   | { status: number; body: unknown; headers?: Record<string, string> }
   | { networkError: true }
@@ -22,8 +22,10 @@ export type StubAnswer =
 export type StubRoute = (request: StubRequest) => StubAnswer
 
 export interface StubServer {
-  /** Every request the client sent, redirect follow-ups included. */
+  /** Every request the server answered, redirect follow-ups included (an aborted request is not answered). */
   requests: StubRequest[]
+  /** Every request the client sent, in order, aborted ones included (no redirect follow-ups). */
+  sent: (StubRequest & { aborted: boolean })[]
   route(method: string, path: string, handler: StubRoute): void
   restore(): void
 }
@@ -36,9 +38,15 @@ const VERSION = 'test'
  * the browser's XHR does, so the client only sees the final page, exactly as
  * with a real backend.
  */
-export function installInertiaServer(): StubServer {
+export interface StubServerOptions {
+  /** Milliseconds before an answer arrives (0 by default): room for a second visit to cancel the first. */
+  delay?: number
+}
+
+export function installInertiaServer(serverOptions: StubServerOptions = {}): StubServer {
   const routes = new Map<string, StubRoute>()
   const requests: StubRequest[] = []
+  const sent: (StubRequest & { aborted: boolean })[] = []
 
   function answer(request: StubRequest, hops = 0): { status: number; body: string; headers: Record<string, string> } | 'network-error' {
     requests.push(request)
@@ -66,7 +74,9 @@ export function installInertiaServer(): StubServer {
         flash: {},
         component: result.page.component,
         url: result.page.url,
-        props: { errors: {}, ...result.page.props } as Page['props'],
+        // `omitErrors`: an answer without the `errors` key (a partial reload
+        // may send `data` alone); Inertia then keeps the old `errors` prop.
+        props: (result.omitErrors === true ? { ...result.page.props } : { errors: {}, ...result.page.props }) as Page['props'],
       }
       return {
         status: result.status ?? 200,
@@ -93,6 +103,7 @@ export function installInertiaServer(): StubServer {
     private requestHeaders: Record<string, string> = {}
     private responseHeaders: Record<string, string> = {}
     private aborted = false
+    private record: (StubRequest & { aborted: boolean }) | undefined
 
     open(method: string, url: string): void {
       this.method = method
@@ -110,11 +121,14 @@ export function installInertiaServer(): StubServer {
     }
 
     send(body: unknown): void {
+      const parsed = typeof body === 'string' && body.length > 0 ? (JSON.parse(body) as unknown) : body
+      this.record = { method: this.method, url: this.url, headers: { ...this.requestHeaders }, body: parsed, aborted: false }
+      sent.push(this.record)
       setTimeout(() => {
         if (this.aborted) {
           return
         }
-        const parsed = typeof body === 'string' && body.length > 0 ? (JSON.parse(body) as unknown) : body
+        this.record = undefined
         const result = answer({ method: this.method, url: this.url, headers: this.requestHeaders, body: parsed })
         if (result === 'network-error') {
           this.onerror?.()
@@ -124,11 +138,14 @@ export function installInertiaServer(): StubServer {
         this.responseText = result.body
         this.responseHeaders = result.headers
         this.onload?.()
-      }, 0)
+      }, serverOptions.delay ?? 0)
     }
 
     abort(): void {
       this.aborted = true
+      if (this.record) {
+        this.record.aborted = true
+      }
       this.onabort?.()
     }
   }
@@ -136,6 +153,7 @@ export function installInertiaServer(): StubServer {
   vi.stubGlobal('XMLHttpRequest', StubXMLHttpRequest)
   return {
     requests,
+    sent,
     route(method, path, handler) {
       routes.set(`${method.toUpperCase()} ${path}`, handler)
     },

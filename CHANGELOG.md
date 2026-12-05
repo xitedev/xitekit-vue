@@ -15,6 +15,16 @@
 ### Added
 
 - `dashboard` page kind (D14), registered by default: title or `ui.dashboard.title`, description, grid of `grid.cols` columns, `stat` widgets (D19 values formatted with the display locale, deltas with direction label and tone, safe links) and read-only `table` widgets, embedded or lazy. Lazy widgets load with a plain JSON `GET` under `/_xk/` with `X-Xitekit: 1`, check the URL (`safeWidgetUrl`) before any request and the answer shape (row keys included) after it, and show loading, error with retry, forbidden, not found and empty states. Each widget table keeps its own `table.id` (D17).
+- `table` page kind (D16), registered by default: the schema in `schema`, the rows in prop `data`. Search (`search`, `search[field]` on the allowlist, `strict=1`), sort, the spec filter types and pagination are Inertia partial visits of the page URL (`only: ["data"]`, `preserveState`, `preserveScroll`, `replace`) with the §8.1 query string; the controls follow `data.meta` and every new `data` prop. The visit URL keeps the page path and its own parameters and is checked as a whole (`localHref`) before it is sent. 422 filter messages, 401/419 to `onSessionExpired`, loading, empty, no-results and error-with-retry states. A schema or data that breaks the contract (row keys included) shows an error and no rows.
+- Async filter options: `GET {endpoint}/options/{name}?search=&limit=` at the D25 target (plain JSON, `X-Xitekit: 1`), answer checked against `options.schema.json` (`loadFilterOptions`, `readOptionsResponse`).
+- Table cells: number, percent and id formats, date and datetime in the display locale, relation items with their own safe links, media (app paths and `http(s)` only), link columns as link or button (`_blank` with `noopener noreferrer`), prefix, suffix, icon and tooltip decorations, stack columns.
+- Lazy dashboard table widgets turn on the controls their `features` enable (D14): the query goes to `GET {url}?{query}` (plain JSON), checked as a whole; embedded widgets stay read-only. Dashboard widgets and table pages share `XitekitTableView`. A failed query reload keeps the rows and controls and shows the failure above them: 422 messages (`getJson` now parses the body of a 422), a refusal for a URL that fails the check, an error with a retry of that request otherwise; the controls go back to the rows on screen.
+- Rapid table changes: while a visit or widget reload is on its way its query is the base of the next change, and a typed but unsent search term goes with any other change, so a second filter, a sort then a page, or a term then a filter are never lost to the cancelled request.
+- A table page stops showing `props.errors` once newer rows arrive in a partial answer without `errors` (Inertia keeps the old prop); an answer with its own `errors` is shown as it is.
+- Text typed but not yet applied in a text, number or date filter survives the answer to a visit on its way: only the filters whose value changes are rebuilt. "Clear all" and `resetOnChange` drop typed text of the filters they clear.
+- Filter choices keep `option.disabled` (declared and async); a failed async options load is tried again when the menu opens.
+- Query helpers: `tableControls`, `queryFromMeta`, `queryPairs`, `encodePairs`, `tableVisitTarget`, `widgetQueryTarget`, `optionsTarget`, `featureGates`; `getJson` for plain-JSON GETs.
+- Mock host: `/table/full`, `/table/minimal` and `/page/table` with search, sort, filters and pagination over synthetic rows, `meta.ignored` reasons (Q13), 422 for a filter value outside the filter, async options with `cursor`; lazy widgets answer only the parameters their `features` enable.
 - `createXitekit({ onSessionExpired })`: called when a plain-JSON call answers 401 or 419 (default `router.reload()`).
 - `X-Xitekit: 1` (D24), `Accept: application/json` and the XSRF token on every plain-JSON call the renderer makes (`xitekitHeaders`); the locale switch uses it.
 - Auth links (D21): `links.forgot` / `links.register` on `auth.*` presets, rendered only when present and a `navHref` (app path or `https://` without userinfo), navigation only.
@@ -26,6 +36,11 @@
 
 ### Fixed
 
+- Security: a cell of a masked column that arrives without `masked: true` shows nothing (fail closed) instead of its value; masked columns get no search field, sort or filter.
+- Forms: a `kind: "form"` payload without a `fields` list shows an error instead of crashing.
+- Tables: `number` and `number_range` filters send their value (Nuxt UI's number input emits numbers; the filter read only strings and a range threw).
+- Tables: a value with a lone UTF-16 surrogate refuses the URL instead of throwing (`encodePairs` and the target builders return `undefined`); the options search is cut at 255 code points, never inside a surrogate pair, and the options spinner always stops.
+- Masked stats and cells carry `data-xk-masked=""` (no value).
 - Page props outside the contract (`old`, `values`, a payload under another name) no longer fall through to the DOM as attributes.
 - Dashboard table widgets follow new props on a preserve-state visit (`router.reload()`, polling): embedded widgets show the new rows (and newly masked cells) without a request; lazy widgets load again only when their `url` changes, so the session-expiry reload cannot loop. The expired state offers a retry.
 - Security: a stat carrying a `masked` key (invalid per spec) shows a dash and no delta, never its figure.
