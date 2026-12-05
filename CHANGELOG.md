@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Translatable values of every D71 type (XIT-137)
+
+#### Added
+
+- Translatable `tags`, `text_list`, `select`, `radio`, `checkbox` and `key_value` fields (D71) are edited per locale with their own control, besides the text types. Each locale holds a value of the type; a missing locale starts with the type's empty value; list and object normalisation (D45, D60, `key_value`) runs per listed locale on load and save, unlisted locales are kept. `<name>.<locale>.<index>` errors show on the list item. Other types stay unsupported (shown as such, value sent back unchanged).
+
 ### Spec 0.6.0-alpha.2: record key in live validation (XIT-138)
 
 #### Changed

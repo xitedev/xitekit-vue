@@ -2,20 +2,23 @@
 import { computed, type Component } from 'vue'
 import type { Field } from '../../spec'
 import FieldShell from '../FieldShell.vue'
-import { translatableLocales } from '../model'
+import { emptyLocaleValue, translatableLocales } from '../model'
 import type { FieldComponentEmits, FieldComponentProps } from '../types'
 
 /**
- * A `translatable` text, textarea, rich_text or markdown field (§4.1): its value is
- * `{locale: text}`, one input per locale of `translatable`, in that order,
+ * A `translatable` field (§4.1, D71): its value is `{locale: value}`, each
+ * locale holding a value of the field type (text, a string list, a
+ * key/value object, option values), one control per locale of
+ * `translatable`, in that order,
  * each rendered by the field type's own component under the name
  * `name.<locale>`, so the server's `name.<locale>` errors show on that
  * input. An error on `name` itself shows below them. A change emits the
  * whole object with that locale replaced; locales the field does not list
- * are kept as they came. A locale without a text starts empty.
+ * are kept as they came. A locale without a value starts with the type's
+ * empty value (`''`, `[]`, `{}`, `null`).
  */
 const props = defineProps<FieldComponentProps & {
-  /** The component of the field's type (TextField, TextareaField, RichTextField, MarkdownField). */
+  /** The built-in component of the field's type. */
   inner: Component
 }>()
 const emit = defineEmits<FieldComponentEmits>()
@@ -31,13 +34,15 @@ const localeFields = computed<Record<string, Field>>(() =>
   Object.fromEntries(locales.value.map((locale) => [locale, { ...props.field, name: `${props.field.name}.${locale}`, translatable: null, help: undefined } as Field])),
 )
 
+const empty = computed(() => emptyLocaleValue(props.field))
+
 function localeValues(locale: string): Record<string, unknown> {
-  const text = texts.value[locale]
-  return { [`${props.field.name}.${locale}`]: typeof text === 'string' ? text : '' }
+  const value = texts.value[locale]
+  return { [`${props.field.name}.${locale}`]: value === undefined ? empty.value : value }
 }
 
 function onUpdate(locale: string, value: unknown): void {
-  emit('update', props.field.name, { ...texts.value, [locale]: typeof value === 'string' ? value : '' })
+  emit('update', props.field.name, { ...texts.value, [locale]: value === undefined ? empty.value : value })
 }
 </script>
 

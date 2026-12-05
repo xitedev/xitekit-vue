@@ -64,8 +64,8 @@ const fields = computed(() =>
   props.schema.fields.filter(isRendered).map((field: Field) => {
     const registered = resolveField(registry, field.type)
     const builtIn = isBuiltInField(registered)
-    // The built-in text, textarea, rich_text and markdown components edit a translatable value
-    // (`{locale: text}`) one locale at a time. Other built-in components edit
+    // Built-in components of the D71 types edit a translatable value
+    // (`{locale: value}`) one locale at a time. Other built-in components edit
     // plain values only: their translatable fields are shown as unsupported
     // and sent back untouched, as is a translatable value that is not an
     // object, instead of an input whose first keystroke replaces it.
