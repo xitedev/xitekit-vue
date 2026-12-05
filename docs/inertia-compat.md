@@ -25,6 +25,7 @@ Spec: `xitekit-spec` 0.3.0-alpha.0 (`0ed35ec`), decisions D16–D25 in its
 | Lazy dashboard widgets | `GET {url}` under `/_xk/` (plain JSON, D24), with `?{query}` when the widget's `features` enable controls, answers the bare `{table, data}`; 403/404 with an empty body or `{message}`; 401/419 go to `onSessionExpired` | `src/dashboard/lazy.ts` |
 | Table pages | Inertia partial reload `GET {page path}?{§8.1 query}` with `only: ["data"]` answers the page with `props.data`; a filter value the filter cannot take answers 422 `{errors: {"filter.x": [...]}}` (or a 303 back with `props.errors`) | `src/table/TableRenderer.vue` |
 | Async filter options | `GET {endpoint}/options/{name}?search=&limit=25` (plain JSON, `X-Xitekit: 1`) answers `{items, hasMore, cursor?}` | `src/table/options.ts` |
+| Row actions | Inertia visit `POST {endpoint}/buttons/{key}` `{rowKey}` answers `303` to the table page with a flash toast in `xk.notify`; failures as a status (403/404 `{message}`, 422 `{errors}` or a 303 back with `props.errors`); a plain-JSON `buttonResponse` is tolerated | `src/table/useTableCommands.ts` |
 
 ## Page forms: save protocol (decided)
 
@@ -232,7 +233,9 @@ shown, nothing on the client hides one.
   value) shows a dash and no delta, never its figure. A dashboard without a
   `widgets` list shows `ui.state.error`; an empty title counts as none.
 - **Table widgets** use the table page's view: the columns of
-  `table.columns` (action, checkbox and drag-handle columns left out) and
+  `table.columns` (checkbox and drag-handle columns left out; the
+  `actions` column and the toolbar links work as on a table page, see
+  "Table commands") and
   the rows of `data.rows`, every cell as escaped text (a masked cell shows
   its mask only), a link only for a cell `href` that passes the
   display-link rule. On a lazy widget, `features` (D14) turn on search,
@@ -286,8 +289,11 @@ router.get(target, {}, { only: ['data'], preserveState: true, preserveScroll: tr
   `0`. Clearing a sort goes back to the default sort.
 - **State.** The controls show `data.meta` (the state the server applied
   after it cleaned the query), never the client's guess; a new `data` prop
-  (the partial reload's answer, back/forward, a full reload) replaces it and
-  clears earlier failures. `meta.ignored` is not shown yet.
+  (the partial reload's answer, back/forward, a full reload) clears earlier
+  failures and replaces the search draft and the filters whose value it
+  changes. Other filter inputs keep text typed but not applied (see rapid
+  changes below). `meta.ignored` is shown in a notice (see "Table
+  commands" below for its texts).
 - **Rapid changes.** While a visit (or a lazy widget reload) is on its
   way, its query is the base of the next change: Inertia cancels the
   earlier visit when the next one starts (a widget aborts its fetch), so
@@ -323,6 +329,118 @@ router.get(target, {}, { only: ['data'], preserveState: true, preserveScroll: tr
   (declared or loaded) are shown but cannot be picked.
 - **Encoding.** A value that cannot be percent-encoded (a lone UTF-16
   surrogate) refuses the whole URL: nothing is sent.
+
+## Table commands (§2.3, decided for R1.4a)
+
+`table.buttons.global` and `table.buttons.row` (`command.schema.json`) on
+table pages and dashboard table widgets (`src/table/commands.ts`,
+`src/table/useTableCommands.ts`).
+
+- **What is rendered.** Global `link` commands with an `href` sit in the
+  table toolbar. An `actions` column shows, per row, the row commands that
+  row lists in `buttons` (in schema order; a row without `buttons` shows
+  none); the column is left out when no row command can be shown. A row
+  whose key is not a spec key gets no command, so no URL or body is built
+  from it. A command is rendered only when it is valid against
+  `command.schema.json` for its scope; otherwise it is not rendered at all:
+  a key the schema does not define (`additionalProperties: false`, for
+  example an old-style `action: {method, confirm}` or a `global` flag, so
+  a confirmation nested there is never skipped), `fields`,
+  `backgroundOnly` or `realtime` on a row or global command (bulk only), a
+  global link without `href`, or a key, scope, kind, title, `icon`,
+  `description`, `color`, `class`, `target`, `href`, `modal`, `size` or
+  `confirm` that breaks its definition (on any kind). It is also hidden
+  when the table's `can` sets its key to `false` (a UI hint; the server
+  decides).
+  Not rendered: `kind: "modal"` (B03, deferred: no dead button), global
+  `action` commands (the spec defines no target for them; open question),
+  and bulk commands (`table.actions`, with selection).
+- **Links.** A row `link` goes to the row's `links[key]`, else the command
+  `href`; both must be a `localHref`. A row link that is present but
+  refused drops the command (it never falls back to the generic `href`).
+  Same-tab links are Inertia visits (Nuxt UI's `ULink` with
+  `router: 'inertia'`); `target: "_blank"` is a plain `<a target="_blank"
+  rel="noopener noreferrer">`.
+- **Links with `confirm`** (row or toolbar; `confirm` is allowed on every
+  kind and "shown before a command runs"). Such a link is rendered as a
+  button, not an anchor, so a middle click or "open in new tab" cannot
+  skip the confirmation. The click opens the same dialog as an action;
+  cancel, Escape or a click outside goes nowhere. The confirm button then
+  follows the link it was rendered with (the row's `links[key]`, else the
+  command `href`, checked again): `router.visit(href)`, or
+  `window.open(href, '_blank', 'noopener,noreferrer')` for
+  `target: "_blank"`. A link whose `confirm` breaks the schema is not
+  rendered, like an action (it never navigates unconfirmed).
+- **Actions are Inertia visits.** A row `action` shows its `confirm` first
+  (title, message and labels as escaped text; without its own texts
+  `ui.confirm.title`, `ui.action.confirm`, `ui.action.cancel`; a `danger`
+  confirm has an error-colored button). Cancel, Escape or a click outside
+  sends nothing. Then:
+
+  ```ts
+  router.post(endpoint + '/buttons/' + encodeURIComponent(key), { rowKey }, { preserveScroll: true })
+  ```
+
+  The target is a D25 computed target (`buttonTarget`: a spec `endpoint`, a
+  command key of the spec pattern, the result a `localHref`), checked again
+  right before the request; the body is exactly `{rowKey}`
+  (`buttonRequest`), the row key as the server sent it (number or string).
+  Why an Inertia visit and not plain JSON: the canonical answer is the same
+  as for page forms (D20, D22): a **303** back to the table page with the
+  flash toast in `xk.notify`, so the page props, the rows included, reload
+  with the server's state and the toast comes through the normal flash
+  path. Inertia sends its own CSRF handling (`X-XSRF-TOKEN` from the
+  cookie) and `X-Inertia`, so D24's `X-Xitekit` is not needed for it. The
+  visit keeps scroll and component state (`router.post` defaults to
+  `preserveState: true`), and the table follows the new `data` prop.
+- **One at a time, in the whole app.** Inertia cancels a sync visit when
+  another starts, and there is one router per app. So while an action is
+  on its way, every command of every table is disabled (the page table
+  and every dashboard widget share one lock, provided by
+  `createXitekit().install`); only the table that runs it shows the
+  spinner. While a command of a table waits for its confirmation, that
+  table's commands are disabled too. A double click therefore sends once,
+  and no command, in this table or another widget, can cancel the action.
+  Other visits are not blocked: a table control change (search, sort,
+  filters, pagination of a page table), a menu link or a form save during
+  the action still starts its own visit. The client then stops waiting
+  for the action's answer (no toast; the lock is released), although the
+  server may already have run it.
+- **Failures** never pretend success and keep the table usable (the rows
+  stay, the commands are enabled again): 403 (`ui.state.forbidden`), 404
+  (`ui.state.not_found`), 409 (`ui.state.conflict`), 422 (the messages of a
+  plain 422 body, or of `props.errors` after a 303 back; on a table page
+  those also show above the table, like any `props.errors`), 5xx, 400 and
+  network errors (`ui.state.error`) show an error toast. An Inertia error
+  page (`X-Inertia` with a 4xx/5xx status) is **not** rendered for an
+  action: the table stays and the toast says why. 401 and 419 show the
+  toast and call `onSessionExpired`.
+- **Tolerated JSON answer.** A backend that answers the visit with plain
+  JSON (no `X-Inertia`) and a 2xx: an empty body (204) reloads the page
+  props; a spec `buttonResponse` (`{redirect?, notify?}`, no other key)
+  shows its toasts (well-formed ones, each id once) and follows `redirect`
+  when it is a `localHref`, else reloads the page props. Any other 2xx
+  body (an HTML login page, extra keys) is an error toast. New backends
+  should answer the canonical 303.
+- **Widgets.** Row links and commands work in dashboard table widgets
+  whatever their `features` say (D14) and use the widget table's own
+  `endpoint`. An action in one widget disables the commands of every other
+  widget until it is answered (see "One at a time"). After a successful action a lazy widget loads its rows again
+  with the query on screen (an unchanged widget URL is otherwise never
+  fetched again); an embedded widget gets new rows with the page props.
+- **Redirects the server chooses.** The 303 of the canonical answer is
+  followed by the browser's XHR, like a page form save; a `409` with
+  `X-Inertia-Location` is a full-page visit. Both are the backend's own
+  answers and are not checked by the renderer (the same trust as for page
+  forms); only a `redirect` in a JSON `buttonResponse` is checked.
+- **`meta.ignored`** (Q13). A notice above the table (not an alert: no
+  `role="alert"`) lists each parameter the server dropped, as
+  `param` or `param=value` (cut to 120 characters, at most 20 entries),
+  with `ui.table.ignored.<reason>`. The spec dictionaries have no such keys
+  yet: the renderer ships them in its own dictionary (`en`, `uk`, `ru`;
+  Georgian falls back to English) below the spec dictionaries, the app's
+  messages and `xk.i18n`. Closing the notice hides that list; another list
+  shows it again.
 
 ## Auth layout (D18)
 

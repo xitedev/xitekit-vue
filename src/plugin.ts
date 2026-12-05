@@ -6,6 +6,7 @@ import { XITEKIT_KEY, type ResolvedXitekitOptions, type XitekitContext, type Xit
 import { defaultRegistry } from './defaults'
 import { mergeRegistries, type Registry, type RegistryInput } from './registry'
 import type { I18NDictionary } from './spec'
+import { COMMAND_LOCK_KEY, createCommandLock } from './table/commandLock'
 import { version } from './version'
 
 export interface XitekitOptions {
@@ -73,6 +74,7 @@ export function createXitekit(options: XitekitOptions = {}): Xitekit {
     options: resolved,
     install(app) {
       app.provide(XITEKIT_KEY, context)
+      app.provide(COMMAND_LOCK_KEY, createCommandLock())
     },
     resolve(name) {
       if (name === resolved.pageComponent) {

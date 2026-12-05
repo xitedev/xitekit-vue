@@ -83,7 +83,8 @@ export function isIconToken(value: unknown): value is string {
   return typeof value === 'string' && value.length <= 128 && ICON.test(value)
 }
 
-function badgeColor(value: unknown): BadgeColor {
+/** A spec color token as a Nuxt UI color; unknown tokens are `neutral`. */
+export function badgeColor(value: unknown): BadgeColor {
   return typeof value === 'string' && Object.prototype.hasOwnProperty.call(COLORS, value) ? COLORS[value]! : 'neutral'
 }
 

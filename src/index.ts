@@ -18,6 +18,7 @@ export {
   resolveLocale,
 } from './i18n/translator'
 export type { TranslateParams, Translator } from './i18n/translator'
+export { rendererDictionaries } from './i18n/renderer'
 
 export { default as XitekitPage } from './components/XitekitPage.vue'
 export { default as XitekitErrorPage } from './components/XitekitErrorPage.vue'
@@ -83,7 +84,7 @@ export {
 export type { WidgetView } from './dashboard/model'
 export { loadTableWidget } from './dashboard/lazy'
 export type { LazyWidgetResult, LoadOptions } from './dashboard/lazy'
-export { cellView, formatDateValue, isIconToken } from './dashboard/cells'
+export { badgeColor, cellView, formatDateValue, isIconToken } from './dashboard/cells'
 export type { BadgeColor, CellItem, CellLabels, CellMedia, CellView } from './dashboard/cells'
 export { XITEKIT_HEADER, getJson, xitekitHeaders } from './http'
 export type { GetJsonOptions, JsonAnswer } from './http'
@@ -123,6 +124,20 @@ export type {
 } from './table/query'
 export { loadFilterOptions, readOptionsResponse } from './table/options'
 export type { OptionsResult } from './table/options'
+export {
+  buttonTarget,
+  globalLink,
+  isCommandKey,
+  readButtonResponse,
+  readCommand,
+  readConfirm,
+  rowCommands,
+  tableCommands,
+} from './table/commands'
+export type { CommandConfirm, LinkCommand, RowCommand, TableCommand, TableCommands } from './table/commands'
+export { useTableCommands } from './table/useTableCommands'
+export { IGNORED_REASONS, readIgnored } from './table/ignored'
+export type { IgnoredNotice, IgnoredReason } from './table/ignored'
 
 export { default as FormRenderer } from './form/FormRenderer.vue'
 export { default as XitekitAuthLinks } from './form/AuthLinks.vue'

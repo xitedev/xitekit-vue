@@ -92,14 +92,18 @@ export function spanClass(span: number): string {
   return COL_SPANS[span] ?? COL_SPANS[12]!
 }
 
-/** Column types that need interaction (PR B); a read-only widget leaves them out. */
+/**
+ * Column types that need interaction: `actions` (only a top-level column of
+ * the table view, shown when a row command can be shown), `checkbox` and
+ * `drag_handle` (selection and reorder, not built yet).
+ */
 const INTERACTIVE_COLUMNS = new Set(['actions', 'checkbox', 'drag_handle'])
 
 function isColumn(value: unknown): value is Column {
   return isRecord(value) && typeof value.name === 'string' && value.name.length > 0 && typeof value.type === 'string'
 }
 
-/** Columns a read-only table widget shows: every column except actions, checkboxes and drag handles. */
+/** Columns without interaction: every column except actions, checkboxes and drag handles (the columns of a `stack`). */
 export function readonlyColumns(table: Table): Column[] {
   return table.columns.filter((column) => !INTERACTIVE_COLUMNS.has(column.type))
 }

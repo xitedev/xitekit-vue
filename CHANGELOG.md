@@ -2,6 +2,30 @@
 
 ## [Unreleased]
 
+### R1.4a: row commands, global buttons, select field, ignored parameters
+
+#### Added
+
+- Table commands (§2.3, `command.schema.json`), on table pages and dashboard table widgets:
+  - an `actions` column with each row's commands: only those the row lists in `buttons` (a row without `buttons`, or with a key that is not a spec key, gets none), in schema order, up to three as buttons and more behind a labelled menu;
+  - row `link` commands go to the row's `links[key]` (a refused row link drops the command, no fallback) or the command `href`, `localHref` only, as Inertia visits; `target: "_blank"` opens a plain link with `noopener noreferrer`;
+  - row and toolbar `link` commands with `confirm` are buttons that show the confirmation first and navigate only after the confirm button (`router.visit`, or `window.open(href, '_blank', 'noopener,noreferrer')` for `target: "_blank"`); cancel goes nowhere;
+  - row `action` commands show `confirm` first (escaped title, message and labels; cancel, Escape or a click outside sends nothing), (the dialog keeps the server's texts and danger color while it animates out), then send `router.post(endpoint + "/buttons/" + encodeURIComponent(key), {rowKey}, {preserveScroll: true})`, the target built and checked as a D25 computed target (`buttonTarget`). The canonical answer is a 303 back with a flash toast; the page props (rows) reload, and a lazy widget loads its rows again. A plain-JSON `buttonResponse` answer is tolerated (its toasts, its `redirect` when it is a `localHref`, otherwise a reload);
+  - one action at a time in the whole app: every command of every table (page table and dashboard widgets share one lock) is disabled while one is on its way, so a double click sends once and an action in one widget cannot cut off another's; 403, 404, 409, 422 (`props.errors` or a plain 422 body), 5xx, an Inertia error page and network errors show an error toast and leave the table as it was; 401/419 also call `onSessionExpired`;
+  - global `link` commands (Create) in the table toolbar;
+  - a command is rendered only when it is valid against `command.schema.json` for its scope (no key outside the schema, such as an old-style `action: {method, confirm}` or `global` flag; no bulk-only `fields`/`backgroundOnly`/`realtime`; every property within its definition, `href` a `localHref` and `confirm` well formed on every kind); it is also hidden when the table's `can` sets its key to `false`;
+  - helpers `tableCommands`, `readCommand`, `readConfirm`, `rowCommands`, `globalLink`, `buttonTarget`, `readButtonResponse`, `useTableCommands`.
+- `select` form field (`field.schema.json#/$defs/select`), registered by default: static `options` on `USelectMenu` in the shared field shell; values keep their JSON type (string, integer, boolean); `multiple` sends a list in option order; `searchable` adds a search box; `nullable` adds a clear button (a real button labelled `ui.action.clear`) that sends `null` or `[]`; `disabled`, `readonly`, `required`, errors under the field; a masked select shows its mask as readonly text.
+- `meta.ignored` (Q13): a small notice above the table lists each dropped query parameter (`param` or `param=value`) with its reason, as escaped text; closing it hides that list until the server reports another one.
+- Renderer dictionary (`rendererDictionaries`) for keys the spec dictionaries do not have yet: `ui.table.ignored.title` and `ui.table.ignored.{unknown,masked,not_allowed,disabled}` in `en`, `uk` and `ru` (Georgian falls back to English). It sits below the spec dictionary of each locale, the app messages and `xk.i18n`.
+- Mock host: `/table/full` has a row link `open` and the fixture's `archive` action; `POST /_xk/table/admin.items/buttons/archive {rowKey}` answers an Inertia visit with a 303 and a toast, a JSON client with a `buttonResponse`, and 422, 404 and 403 (every 13th row) like a backend. Table visits read the flash cookie.
+- The command and field fixtures of `0ed35ec` are vendored (`fixtures/command`, `fixtures/field`).
+- README: what npm 11 writes into `package-lock.json` for a git dependency (`git+ssh://...`), which spec forms install over HTTPS with `prepare`, why the codeload tarball URL does not work, and the `url.insteadOf` rewrite for CI.
+
+#### Changed
+
+- `XitekitDialog` renders no empty body when it gets no default slot.
+
 ### Changed (breaking)
 
 - Spec bumped to `xitekit-spec` 0.3.0-alpha.0 (`0ed35ec`), a breaking release of the contract. `spec.lock` and `vendor/xitekit-spec` are re-pinned; the dashboard, page, table, table-data and common URL fixtures are vendored too. What changes for a backend:

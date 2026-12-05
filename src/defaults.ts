@@ -9,9 +9,10 @@ import { defineRegistry } from './registry'
 import TableRenderer from './table/TableRenderer.vue'
 
 /**
- * Built-in components: the `form`, `table` and `dashboard` kinds. The remaining field types
- * (select, async_select, money, phone, datetime, ...) come in later releases;
- * until then they render a visible "not registered" notice.
+ * Built-in components: the `form`, `table` and `dashboard` kinds, and the
+ * `text`, `textarea`, `boolean`, `checkbox`, `radio` and `select` fields. The
+ * remaining field types (async_select, money, phone, datetime, ...) come in
+ * later releases; until then they render a visible "not registered" notice.
  */
 export const defaultRegistry = defineRegistry({
   kinds: {

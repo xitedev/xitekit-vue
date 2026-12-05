@@ -2,6 +2,7 @@ import type { Component } from 'vue'
 import BooleanField from './BooleanField.vue'
 import CheckboxField from './CheckboxField.vue'
 import RadioField from './RadioField.vue'
+import SelectField from './SelectField.vue'
 import TextareaField from './TextareaField.vue'
 import TextField from './TextField.vue'
 
@@ -12,6 +13,7 @@ export const builtInFields = Object.freeze({
   boolean: BooleanField,
   checkbox: CheckboxField,
   radio: RadioField,
+  select: SelectField,
 })
 
 const BUILT_IN = new Set<Component>(Object.values(builtInFields))

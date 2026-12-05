@@ -13,8 +13,13 @@ import { cellView, type CellLabels } from '../dashboard/cells'
 import TableCell from '../dashboard/TableCell.vue'
 import { readonlyColumns } from '../dashboard/model'
 import type { Column, Row, Table, TableData } from '../spec'
+import CommandConfirm from './CommandConfirm.vue'
+import { globalLink, rowCommands, tableCommands, type LinkCommand } from './commands'
+import { readIgnored } from './ignored'
 import { isNarrowed, type FilterInput, type TableControls, type TableQuery } from './query'
+import RowCommands from './RowCommands.vue'
 import TableFilters from './TableFilters.vue'
+import { useTableCommands } from './useTableCommands'
 
 /**
  * One table, as a page (`kind: "table"`) or inside a dashboard widget: a
@@ -24,7 +29,8 @@ import TableFilters from './TableFilters.vue'
  * off) and never requests anything itself: every change is emitted as the
  * next `TableQuery`, and the owner turns it into a request (an Inertia visit
  * for a page, a plain-JSON load for a lazy widget). New `query` props (the
- * effective state of the next answer) replace whatever was typed.
+ * effective state of the next answer) replace the search draft and the
+ * filters whose value changes; other filter inputs keep their typed text.
  *
  * Rapid changes: `query` is the owner's base, the query it sent last while
  * that request is on its way (`pending`), else the server's state. Every
@@ -34,9 +40,16 @@ import TableFilters from './TableFilters.vue'
  * Text typed while a request is pending is newer than its answer: it stays
  * (and its debounced search still runs) when that answer arrives.
  *
- * Action, checkbox and drag-handle columns are left out (row commands,
- * selection and reorder are not built yet). Cells are escaped text, badges,
- * safe links, relation items or media; a masked cell shows its mask only.
+ * Commands (`commands.ts`): global link commands sit in the toolbar, and an
+ * `actions` column shows each row's commands (the ones its `buttons` list,
+ * with checked links and `buttons/{key}` targets). Links with `confirm` ask
+ * first (`useTableCommands`). Row actions are the one
+ * request the view makes itself: `useTableCommands` confirms and sends them
+ * as Inertia visits, the same way for a page and a widget, and emits
+ * `commanded` after a success (a lazy widget then reloads its rows).
+ * Checkbox and drag-handle columns are left out (selection and reorder are
+ * not built yet). Cells are escaped text, badges, safe links, relation items
+ * or media; a masked cell shows its mask only.
  */
 const props = defineProps<{
   table: Table
@@ -48,10 +61,14 @@ const props = defineProps<{
   messages?: readonly string[]
   /** A change the owner sent is on its way; `query` is that change. */
   pending?: boolean
+  /** Hide the table's commands (toolbar links, `actions` column), as in `ReadonlyTable`. */
+  noCommands?: boolean
 }>()
 
 const emit = defineEmits<{
   change: [query: TableQuery]
+  /** A row action succeeded. */
+  commanded: []
 }>()
 
 const { t, locale } = useXitekitI18n()
@@ -190,8 +207,31 @@ function toggleSort(name: string): void {
 
 const SORT_ICONS = { asc: 'i-lucide-arrow-up-narrow-wide', desc: 'i-lucide-arrow-down-wide-narrow' } as const
 
+// ---- commands -------------------------------------------------------------
+const commands = computed(() => (props.noCommands ? { global: [], row: [] } : tableCommands(props.table)))
+const runner = useTableCommands(() => emit('commanded'))
+/** An action of any table is on its way, or one of this table waits for its confirmation. */
+const busy = computed(() => runner.locked.value || runner.confirming.value !== undefined)
+const toolbarLinks = computed(() => commands.value.global.map(globalLink).filter((link): link is LinkCommand => link !== undefined))
+
 // ---- columns --------------------------------------------------------------
 const STACK_DEPTH = 3
+
+/** Columns of the view: checkbox and drag-handle columns left out, `actions` only when a row command exists. */
+function viewColumns(table: Table): Column[] {
+  return table.columns.filter((column) =>
+    column.type === 'actions' ? commands.value.row.length > 0 : column.type !== 'checkbox' && column.type !== 'drag_handle',
+  )
+}
+
+function renderCommands(row: Row): ReturnType<typeof h> {
+  return h(RowCommands, {
+    items: rowCommands(props.table.endpoint, commands.value.row, row),
+    running: runner.running.value,
+    busy: busy.value,
+    onActivate: runner.activate,
+  })
+}
 
 function flagClass(column: Partial<Column>): string | undefined {
   const classes = [
@@ -217,6 +257,9 @@ function renderCell(column: Column, row: Row, depth = 0): ReturnType<typeof h> {
 
 function header(column: Column): string | (() => ReturnType<typeof h>) {
   const title = typeof column.title === 'string' ? column.title : ''
+  if (column.type === 'actions' && title === '') {
+    return () => h('span', { class: 'sr-only' }, t('ui.table.actions'))
+  }
   if (props.controls.sortKeys[column.name] === undefined) {
     return title
   }
@@ -238,12 +281,12 @@ function header(column: Column): string | (() => ReturnType<typeof h>) {
 }
 
 const columns = computed<TableColumn<Row>[]>(() =>
-  readonlyColumns(props.table).map((column) => {
+  viewColumns(props.table).map((column) => {
     const flags = flagClass(column)
     return {
       id: column.name,
       header: header(column),
-      cell: ({ row }) => renderCell(column, row.original),
+      cell: ({ row }) => (column.type === 'actions' ? renderCommands(row.original) : renderCell(column, row.original)),
       meta: flags ? { class: { th: flags, td: flags } } : undefined,
     }
   }),
@@ -302,8 +345,19 @@ function changePerPage(value: unknown): void {
 }
 
 // ---- states ---------------------------------------------------------------
-const hasToolbar = computed(() => props.controls.search || props.controls.filters.length > 0)
+const hasToolbar = computed(() => props.controls.search || props.controls.filters.length > 0 || toolbarLinks.value.length > 0)
 const empty = computed(() => (isNarrowed(props.query) ? t('ui.state.no_results') : t('ui.state.empty')))
+
+// ---- meta.ignored -----------------------------------------------------------
+/**
+ * Query parameters the server dropped (`meta.ignored`, Q13), shown in a
+ * small notice the user can close. Closing hides exactly that list: an
+ * answer with other ignored parameters shows the notice again.
+ */
+const ignored = computed(() => readIgnored(props.data.meta))
+const ignoredKey = computed(() => JSON.stringify(ignored.value))
+const dismissedIgnored = ref<string>()
+const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.value !== ignoredKey.value)
 </script>
 
 <template>
@@ -315,6 +369,43 @@ const empty = computed(() => (isNarrowed(props.query) ? t('ui.state.no_results')
       v-if="hasToolbar"
       class="space-y-3 px-4 pt-4"
     >
+      <div
+        v-if="toolbarLinks.length > 0"
+        class="flex flex-wrap items-center justify-end gap-2"
+        data-xk="table-toolbar"
+      >
+        <template
+          v-for="link in toolbarLinks"
+          :key="link.command.key"
+        >
+          <!-- A link with confirm is a button: nothing can open it without the confirmation. -->
+          <UButton
+            v-if="link.command.confirm"
+            type="button"
+            :label="link.command.title"
+            :icon="link.command.icon"
+            :color="link.command.color ?? 'primary'"
+            :disabled="busy"
+            size="sm"
+            :data-xk-command="link.command.key"
+            data-xk-command-kind="link"
+            @click="runner.activate(link)"
+          />
+          <UButton
+            v-else
+            :to="link.href"
+            :target="link.command.newTab ? '_blank' : undefined"
+            :rel="link.command.newTab ? 'noopener noreferrer' : undefined"
+            :label="link.command.title"
+            :icon="link.command.icon"
+            :color="link.command.color ?? 'primary'"
+            :disabled="busy"
+            size="sm"
+            :data-xk-command="link.command.key"
+            data-xk-command-kind="link"
+          />
+        </template>
+      </div>
       <form
         v-if="controls.search"
         class="flex flex-wrap items-center gap-2"
@@ -368,6 +459,33 @@ const empty = computed(() => (isNarrowed(props.query) ? t('ui.state.no_results')
       />
     </div>
     <div
+      v-if="showIgnored"
+      class="px-4"
+      :class="hasToolbar ? undefined : 'pt-4'"
+    >
+      <UAlert
+        color="neutral"
+        variant="subtle"
+        icon="i-lucide-info"
+        :title="t('ui.table.ignored.title')"
+        :close="{ 'aria-label': t('ui.action.close') }"
+        data-xk="table-ignored"
+        @update:open="(open: boolean) => { if (!open) dismissedIgnored = ignoredKey }"
+      >
+        <template #description>
+          <ul class="list-disc ps-4">
+            <li
+              v-for="(entry, index) in ignored"
+              :key="index"
+              :data-xk-ignored-reason="entry.reason"
+            >
+              {{ t(`ui.table.ignored.${entry.reason}`, { param: entry.label }) }}
+            </li>
+          </ul>
+        </template>
+      </UAlert>
+    </div>
+    <div
       v-if="messages && messages.length > 0"
       class="px-4"
     >
@@ -397,6 +515,11 @@ const empty = computed(() => (isNarrowed(props.query) ? t('ui.state.no_results')
       :empty="empty"
       :loading="loading"
       :data-xk-table="table.id"
+    />
+    <CommandConfirm
+      :confirm="runner.confirming.value?.command.confirm"
+      @confirm="runner.confirm"
+      @cancel="runner.cancel"
     />
     <div
       v-if="controls.pagination && paging"

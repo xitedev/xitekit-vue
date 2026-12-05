@@ -222,9 +222,21 @@ export function tableRoutes(): MockTable[] {
   const page = readFixture<{ props: { schema: JsonObject } }>('page/valid/table.json')
   return [
     { path: '/page/table', fixture: 'page/valid/table.json', schema: page.props.schema, items: pageItems() },
-    { path: '/table/full', fixture: 'table/valid/full.json', schema: readFixture('table/valid/full.json'), items: fullItems(), options: { brand_id: BRANDS } },
+    { path: '/table/full', fixture: 'table/valid/full.json', schema: withOpenLink(readFixture('table/valid/full.json')), items: fullItems(), options: { brand_id: BRANDS } },
     { path: '/table/minimal', fixture: 'table/valid/minimal.json', schema: readFixture('table/valid/minimal.json'), items: tagItems() },
   ]
+}
+
+/**
+ * The full table fixture plus a synthetic row link command `open` (the rows
+ * carry `links.open`), so the playground shows a row link next to the
+ * fixture's `archive` action. The fixture's `edit` (`kind: "modal"`) is
+ * not rendered by the renderer yet.
+ */
+function withOpenLink(schema: JsonObject): JsonObject {
+  const buttons = (schema.buttons ?? {}) as { global?: unknown[]; row?: unknown[] }
+  const open = { key: 'open', scope: 'row', kind: 'link', title: 'Open', icon: 'i-lucide-search' }
+  return { ...schema, buttons: { ...buttons, row: [open, ...(buttons.row ?? [])] } }
 }
 
 const tables = tableRoutes()
@@ -259,7 +271,12 @@ export function tablePageProps(table: MockTable, url: string, locale: string, fl
  * only; a rejected filter value answers 422 with a `validation-error` body
  * (plain JSON, §8.1).
  */
-export function handleTableVisit(url: string, headers: Readonly<Record<string, string | string[] | undefined>>, locale: string): MockResponse | undefined {
+export function handleTableVisit(
+  url: string,
+  headers: Readonly<Record<string, string | string[] | undefined>>,
+  locale: string,
+  flash: MockFlash = {},
+): MockResponse | undefined {
   const table = findTable(url)
   if (!table) {
     return undefined
@@ -270,12 +287,61 @@ export function handleTableVisit(url: string, headers: Readonly<Record<string, s
   }
   const only = typeof headers['x-inertia-partial-data'] === 'string' ? headers['x-inertia-partial-data'].split(',') : []
   const partial = headers['x-inertia-partial-component'] === PAGE_COMPONENT && only.length > 0
-  const props = partial ? (only.includes('data') ? { data: answer.data } : {}) : tablePageProps(table, url, locale)
+  const props = partial ? (only.includes('data') ? { data: answer.data } : {}) : tablePageProps(table, url, locale, flash)
   return {
     status: 200,
     headers: { 'Content-Type': 'application/json', 'X-Inertia': 'true', Vary: 'X-Inertia' },
     body: JSON.stringify(pageObject({ component: PAGE_COMPONENT, props }, url)),
   }
+}
+
+/**
+ * `POST {endpoint}/buttons/{key}` `{rowKey}` (`command.schema.json#/$defs/buttonRequest`)
+ * for the row `action` commands of the table pages. Demo only: nothing
+ * changes. Checks like a backend would: a `rowKey` that is not a key is 422
+ * `{errors: {rowKey: [...]}}`, a row that does not exist or does not list
+ * the command is 404 `{message}`, and every 13th row answers 403 `{message}`
+ * (to show the renderer's error toast). Success: an Inertia visit gets a 303
+ * back to the table page with an `xk.notify` toast; a plain JSON client
+ * (`X-Xitekit: 1`) gets a `buttonResponse` `{redirect, notify}`.
+ */
+export function handleTableButton(
+  method: string,
+  url: string,
+  body: unknown,
+  headers: Readonly<Record<string, string | string[] | undefined>>,
+): MockResponse | undefined {
+  if (method !== 'POST') {
+    return undefined
+  }
+  const path = pathOf(url)
+  for (const table of tables) {
+    const commands = ((table.schema.buttons as { row?: JsonObject[] } | undefined)?.row ?? []).filter((command) => command.kind === 'action')
+    const command = commands.find((entry) => `${String(table.schema.endpoint)}/buttons/${encodeURIComponent(String(entry.key))}` === path)
+    if (!command) {
+      continue
+    }
+    const rowKey = (body as { rowKey?: unknown } | null)?.rowKey
+    const keys = body !== null && typeof body === 'object' ? Object.keys(body) : []
+    if (!(typeof rowKey === 'string' || (typeof rowKey === 'number' && Number.isSafeInteger(rowKey))) || keys.some((key) => key !== 'rowKey')) {
+      return json(422, { message: 'The given data was invalid.', errors: { rowKey: ['The row key is invalid.'] } })
+    }
+    const item = table.items.find((entry) => entry.key === rowKey)
+    const listed = (item?.row.buttons as unknown[] | undefined)?.includes(command.key) === true
+    if (!item || !listed) {
+      return json(404, { message: 'Not Found' })
+    }
+    if (item.key % 13 === 0) {
+      return json(403, { message: 'This action is unauthorized.' })
+    }
+    const name = (item.values.name as string | undefined) ?? String(item.key)
+    const toast: MockToast = { id: toastId(), type: 'info', message: `Demo only: “${name}” was not changed (${String(command.title)}).` }
+    if (headers['x-inertia'] === 'true') {
+      return seeOther(table.path, [flashCookie(FLASH_COOKIE, [toast])])
+    }
+    return json(200, { redirect: table.path, notify: [toast] })
+  }
+  return undefined
 }
 
 /** `GET {endpoint}/options/{name}` of the async filters of the table pages. */
@@ -790,7 +856,10 @@ export function mockHostMiddleware(html: HtmlSource) {
               ? handleLocale(body)
               : path === '/_xk/auth/logout'
                 ? handleLogout(method)
-                : (handleWidget(method, url) ?? handleTableOptions(method, url) ?? handleSave(method, url, body, locale, protocol))
+                : (handleWidget(method, url) ??
+                  handleTableOptions(method, url) ??
+                  handleTableButton(method, url, body, req.headers) ??
+                  handleSave(method, url, body, locale, protocol))
           send(res, response ?? json(404, { message: 'Not Found' }))
         })
         // Never leave a request hanging: an unexpected throw answers 500.
@@ -816,15 +885,17 @@ export function mockHostMiddleware(html: HtmlSource) {
       return
     }
 
+    // What a save or a row command left for this GET (read once).
+    const { flash, clear } = readFlash(url, req.headers.cookie)
+
     if (inertia) {
-      const visit = handleTableVisit(url, req.headers, locale)
+      const visit = handleTableVisit(url, req.headers, locale, flash)
       if (visit) {
-        send(res, visit)
+        send(res, clear.length > 0 ? { ...visit, headers: { ...visit.headers, 'Set-Cookie': clear } } : visit)
         return
       }
     }
 
-    const { flash, clear } = readFlash(url, req.headers.cookie)
     const page = buildPageObject(url, locale, flash)
     const status = page ? 200 : 404
     const resolved = page ?? buildErrorPageObject(url, 404, locale)

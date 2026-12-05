@@ -73,6 +73,8 @@ const refreshing = shallowRef(false)
 /** Table parameters of the rows on screen: the last query that loaded (a lazy widget with `features`). */
 let lastQuery: [string, string][] = []
 let controller: AbortController | undefined
+/** False once the widget is unmounted: nothing loads any more. */
+let alive = true
 
 /** A request sent by a control change, kept for a retry. */
 interface QueryRequest {
@@ -98,8 +100,12 @@ function reset(): void {
   lastQuery = []
 }
 
-/** The first load, a new `url`, or a retry from the error state: with the last query that loaded. */
-async function load(): Promise<void> {
+/**
+ * The first load, a new `url`, or a retry from the error state: with the
+ * last query that loaded. `keepRows`: the rows on screen stay while it loads
+ * (after a row command).
+ */
+async function load(keepRows = false): Promise<void> {
   if (props.view.source !== 'lazy') {
     return
   }
@@ -108,7 +114,7 @@ async function load(): Promise<void> {
   controller = current
   pending.value = undefined
   failure.value = undefined
-  if (state.value.state === 'ready' && lastQuery.length > 0) {
+  if (state.value.state === 'ready' && (keepRows || lastQuery.length > 0)) {
     refreshing.value = true
   } else {
     state.value = { state: 'loading' }
@@ -196,6 +202,7 @@ watch(
 )
 
 onBeforeUnmount(() => {
+  alive = false
   controller?.abort()
 })
 
@@ -219,6 +226,18 @@ function change(next: TableQuery): void {
     return
   }
   void reload({ pairs, query: next })
+}
+
+/**
+ * A row command succeeded. A lazy widget loads its rows again with the query
+ * on screen (the page props carry no rows for it); an embedded widget gets
+ * new rows with the page props.
+ */
+function commanded(): void {
+  // The action's answer may have been another page: an unmounted widget loads nothing.
+  if (alive && props.view.source === 'lazy' && state.value.state === 'ready') {
+    void load(true)
+  }
 }
 
 function retryFailed(): void {
@@ -313,6 +332,7 @@ const canRetry = computed(
         :messages="failure?.messages"
         :pending="pending !== undefined"
         @change="change"
+        @commanded="commanded"
       />
     </template>
     <div
@@ -349,7 +369,7 @@ const canRetry = computed(
             size="sm"
             icon="i-lucide-rotate-cw"
             data-xk="widget-retry"
-            @click="load"
+            @click="load()"
           />
         </template>
       </UAlert>

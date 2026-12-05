@@ -618,8 +618,9 @@ describe('table page rendering', () => {
     expect(text).toContain('+7')
     expect(root().querySelector('a[href="/admin/models/4"]')?.textContent).toBe('A4')
     expect(root().querySelector('img[data-xk="cell-image"]')?.getAttribute('src')).toBe('/media/5/thumb.png')
-    // checkbox and actions columns are left out (selection and row commands are not built yet)
-    expect(root().querySelectorAll('thead th').length).toBe(fullTable.columns.length - 2)
+    // The checkbox column is left out (selection is not built yet); the actions column shows the row commands.
+    expect(root().querySelectorAll('thead th').length).toBe(fullTable.columns.length - 1)
+    expect(root().querySelector('[data-xk="row-commands"] [data-xk-command="archive"]')).not.toBeNull()
   })
 
   it('shows "no results" for an empty narrowed page and "empty" otherwise', async () => {

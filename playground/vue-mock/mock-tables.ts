@@ -115,7 +115,8 @@ export function fullItems(count = 57): MockItem[] {
           phone: { masked: true, v: `•••• •• ${pad((n * 37) % 10000, 4)}` },
           createdAt: { format: 'datetime', text: created.text, v: created.iso },
         },
-        buttons: ['edit', 'archive'],
+        buttons: ['open', 'edit', 'archive'],
+        links: { open: `/table/full?search=${encodeURIComponent(itemName(n))}` },
         selectable: true,
       },
     }

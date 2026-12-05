@@ -28,6 +28,7 @@ export const VENDOR_PATHS = [
   'i18n/uk.json',
   'fixtures/auth', // gitleaks:allow (generic-api-key false positive on "auth")
   'fixtures/column',
+  'fixtures/command',
   'fixtures/common/defs/endpoint',
   'fixtures/common/defs/href',
   'fixtures/common/defs/key',
@@ -35,6 +36,7 @@ export const VENDOR_PATHS = [
   'fixtures/common/defs/navHref',
   'fixtures/dashboard',
   'fixtures/envelope',
+  'fixtures/field',
   'fixtures/filter',
   'fixtures/form',
   'fixtures/i18n',
