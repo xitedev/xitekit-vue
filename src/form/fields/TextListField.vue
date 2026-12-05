@@ -14,8 +14,8 @@ import type { FieldComponentEmits, FieldComponentProps } from '../types'
 /**
  * `type: "text_list"` (D60): an ordered list of short texts, sent as a
  * string array as edited (`[]` when empty; duplicates and order kept, the
- * server trims and drops empty items). One input per item with a remove
- * button, and an add button (`addLabel`, else `ui.form.add_item`) until
+ * server trims and drops empty items). One input per item with move up,
+ * move down (the order is significant) and remove buttons, and an add button (`addLabel`, else `ui.form.add_item`) until
  * `maxItems` (or 1000). An error under `<name>.<index>` shows under that
  * item (its input marked invalid); one under `<name>`, or for an index the
  * list no longer has, on the field. A masked field shows its mask, readonly.
@@ -49,6 +49,16 @@ function set(index: number, value: unknown): void {
 
 function remove(index: number): void {
   emit('update', props.field.name, items.value.filter((_, at) => at !== index))
+}
+
+function move(index: number, by: -1 | 1): void {
+  const to = index + by
+  if (to < 0 || to >= items.value.length) {
+    return
+  }
+  const next = [...items.value]
+  ;[next[index], next[to]] = [next[to], next[index]]
+  emit('update', props.field.name, next)
 }
 
 function add(): void {
@@ -98,6 +108,28 @@ function add(): void {
             class="w-full"
             @update:model-value="set(index, $event)"
           />
+          <template v-if="!locked && items.length > 1">
+            <UButton
+              icon="i-lucide-arrow-up"
+              color="neutral"
+              variant="ghost"
+              size="sm"
+              :disabled="index === 0"
+              :aria-label="`${t('ui.table.move_up')} ${index + 1}`"
+              data-xk="text-list-move-up"
+              @click="move(index, -1)"
+            />
+            <UButton
+              icon="i-lucide-arrow-down"
+              color="neutral"
+              variant="ghost"
+              size="sm"
+              :disabled="index === items.length - 1"
+              :aria-label="`${t('ui.table.move_down')} ${index + 1}`"
+              data-xk="text-list-move-down"
+              @click="move(index, 1)"
+            />
+          </template>
           <UButton
             v-if="!locked"
             icon="i-lucide-x"

@@ -987,6 +987,25 @@ describe('translatable fields', () => {
     })
   })
 
+  it('edits a translatable rich_text and markdown per locale', async () => {
+    const page = await render({
+      schema: {
+        ...schema,
+        fields: [
+          { type: 'rich_text', name: 'body', label: 'Body', translatable: ['uk', 'en'] },
+          { type: 'markdown', name: 'notes', label: 'Notes', translatable: ['uk', 'en'] },
+        ],
+        values: { body: { uk: '<p>Текст</p>', en: '<p>Text</p>' }, notes: { uk: '# Нотатки', en: '' } },
+      } as Form,
+      xk: guest,
+    })
+    expectClean(page)
+    expect(page.root.querySelector('[data-xk="unsupported-field"]')).toBeNull()
+    expect(page.root.querySelector('[data-xk-translatable="body"]')?.textContent).toContain('Body (UK)')
+    expect(page.root.querySelector('[data-xk-field="body.en"]')?.textContent).toContain('Text')
+    expect(page.root.querySelector<HTMLTextAreaElement>('[data-xk-field="notes.uk"] textarea')?.value).toBe('# Нотатки')
+  })
+
   it('keeps locales the field does not list and starts a missing locale empty', async () => {
     const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
     const page = await render({ schema: { ...schema, values: { title: { uk: 'Тільки uk', fr: 'Gardé' }, summary: null, slug: 'x' } } as Form, xk: guest })

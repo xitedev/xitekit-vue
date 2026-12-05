@@ -7,7 +7,7 @@ import { fieldAttrs } from '../../security/attrs'
 import { isMasked } from '../../security/masked'
 import type { Field } from '../../spec'
 import FieldShell from '../FieldShell.vue'
-import { currencyScale, isCurrency, isPartialAmount, maxScale, normalizeAmount, readMoney } from '../money'
+import { amountBound, currencyScale, isCurrency, isPartialAmount, maxScale, normalizeAmount, readMoney } from '../money'
 import type { FieldComponentEmits, FieldComponentProps } from '../types'
 
 /**
@@ -19,7 +19,8 @@ import type { FieldComponentEmits, FieldComponentProps } from '../types'
  * (letters, a second separator, more decimals than `precision` or the
  * currency allows), so nothing invalid is sent and nothing is rounded.
  * `lazy` sends the value when the input is left instead of on each
- * keystroke. `min`, `max` and `step` are left to the server. A field
+ * keystroke. An amount outside `min` / `max`, or off `step`, gets an
+ * announced hint (still sent: the server decides). A field
  * without any currency it could send is disabled. A masked field shows its
  * mask, readonly.
  */
@@ -55,6 +56,24 @@ const currency = computed(() => {
 const scale = computed(() => (currency.value === undefined ? 0 : maxScale(currency.value, props.field.precision)))
 const canonical = computed(() => (currency.value === undefined ? 0 : currencyScale(currency.value)))
 const unusable = computed(() => currency.value === undefined)
+
+// The amount as typed, checked against the bounds (the value may lag with `lazy`).
+const bound = computed(() => {
+  const amount = normalizeAmount(text.value, canonical.value, scale.value)
+  return typeof amount === 'string' ? amountBound(amount, props.field) : undefined
+})
+const boundHint = computed(() => {
+  switch (bound.value) {
+    case 'min':
+      return t('ui.money.min', { min: String(props.field.min) })
+    case 'max':
+      return t('ui.money.max', { max: String(props.field.max) })
+    case 'step':
+      return t('ui.money.step', { step: String(props.field.step) })
+    default:
+      return undefined
+  }
+})
 
 const text = ref('')
 watch(
@@ -204,5 +223,14 @@ function onCurrency(next: unknown): void {
         @update:model-value="onCurrency"
       />
     </div>
+    <!-- Nuxt UI's form field owns the input's aria-invalid / aria-describedby: the hint is announced instead. -->
+    <p
+      v-if="!masked && boundHint"
+      role="status"
+      class="mt-1 text-sm text-warning"
+      data-xk="money-bound"
+    >
+      {{ boundHint }}
+    </p>
   </FieldShell>
 </template>

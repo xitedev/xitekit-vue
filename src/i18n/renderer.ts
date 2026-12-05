@@ -13,6 +13,9 @@ import type { I18NDictionary } from '../../vendor/xitekit-spec/types/index'
 export const rendererDictionaries: Readonly<Record<string, I18NDictionary>> = Object.freeze({
   en: {
     'ui.table.move_up': 'Move up',
+    'ui.money.min': 'At least {min}',
+    'ui.money.max': 'At most {max}',
+    'ui.money.step': 'Use steps of {step}',
     'ui.table.details': 'Details',
     'ui.table.quick_filter': 'Filter by {value}',
     'ui.table.move_down': 'Move down',
@@ -50,6 +53,9 @@ export const rendererDictionaries: Readonly<Record<string, I18NDictionary>> = Ob
   },
   uk: {
     'ui.table.move_up': 'Перемістити вище',
+    'ui.money.min': 'Не менше {min}',
+    'ui.money.max': 'Не більше {max}',
+    'ui.money.step': 'Крок {step}',
     'ui.table.details': 'Деталі',
     'ui.table.quick_filter': 'Фільтрувати за: {value}',
     'ui.table.move_down': 'Перемістити нижче',
@@ -87,6 +93,9 @@ export const rendererDictionaries: Readonly<Record<string, I18NDictionary>> = Ob
   },
   ru: {
     'ui.table.move_up': 'Переместить выше',
+    'ui.money.min': 'Не меньше {min}',
+    'ui.money.max': 'Не больше {max}',
+    'ui.money.step': 'Шаг {step}',
     'ui.table.details': 'Подробнее',
     'ui.table.quick_filter': 'Фильтровать по: {value}',
     'ui.table.move_down': 'Переместить ниже',

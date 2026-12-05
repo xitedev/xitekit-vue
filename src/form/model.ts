@@ -91,11 +91,12 @@ export function translatableLocales(field: Field): string[] {
 
 /**
  * A field the built-in components can edit per locale when it is
- * `translatable`: a plain text input (not a password, number or hidden
- * input, no confirmation) or a textarea.
+ * `translatable` (a `{locale: text}` value): a plain text input (not a
+ * password, number or hidden input, no confirmation), a textarea, or a
+ * `rich_text` or `markdown` editor.
  */
 export function supportsTranslatable(field: Field): boolean {
-  if (field.type === 'textarea') {
+  if (field.type === 'textarea' || field.type === 'rich_text' || field.type === 'markdown') {
     return true
   }
   return (

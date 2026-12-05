@@ -2,7 +2,7 @@
 import { router } from '@inertiajs/vue3'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { XitekitPage, createXitekit, type Form, type SharedProps } from '../src/index.ts'
-import { currencyScale, isPartialAmount, maxScale, normalizeAmount, readMoney } from '../src/form/money.ts'
+import { amountBound, currencyScale, isPartialAmount, maxScale, normalizeAmount, readMoney } from '../src/form/money.ts'
 import { fixture } from './helpers/fixtures.ts'
 import { flush, mount, type Mounted } from './helpers/mount.ts'
 
@@ -90,7 +90,38 @@ async function saved(visit: ReturnType<typeof vi.spyOn>): Promise<Record<string,
   return call?.[1].data.values ?? {}
 }
 
+describe('money bounds', () => {
+  it('compares decimal strings exactly, step counted from min', () => {
+    expect(amountBound('5.00', { min: '10', max: '100' })).toBe('min')
+    expect(amountBound('100.01', { min: '10', max: '100' })).toBe('max')
+    expect(amountBound('100.00', { min: '10', max: '100' })).toBeUndefined()
+    expect(amountBound('-1', { min: '-0.5' })).toBe('min')
+    expect(amountBound('0.30', { step: '0.1' })).toBeUndefined()
+    expect(amountBound('0.35', { step: '0.1' })).toBe('step')
+    expect(amountBound('12.50', { min: '0.50', step: '1' })).toBeUndefined()
+    expect(amountBound('12.00', { min: '0.50', step: '1' })).toBe('step')
+    expect(amountBound('99999999999999999999.99', { max: '99999999999999999999.98' })).toBe('max')
+    expect(amountBound('5', { min: 1, max: 'x', step: '0' })).toBeUndefined()
+  })
+})
+
 describe('money field', () => {
+  it('marks an amount outside min, max or step with a hint and still sends it', async () => {
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
+    await render(form([{ type: 'money', name: 'price', label: 'Price', currency: 'UAH', min: '10.00', max: '100.00', step: '0.50' }], { price: null }))
+    const input = amountInput('price')
+    await type(input, '5')
+    expect(mounted!.root.querySelector('[data-xk="money-bound"]')?.textContent?.trim()).toBe('At least 10.00')
+    expect(mounted!.root.querySelector('[data-xk="money-bound"]')?.getAttribute('role')).toBe('status')
+    await type(input, '10.25')
+    expect(mounted!.root.querySelector('[data-xk="money-bound"]')?.textContent?.trim()).toBe('Use steps of 0.50')
+    await type(input, '10.5')
+    expect(mounted!.root.querySelector('[data-xk="money-bound"]')).toBeNull()
+    await type(input, '250')
+    expect(mounted!.root.querySelector('[data-xk="money-bound"]')?.textContent?.trim()).toBe('At most 100.00')
+    expect(await saved(visit)).toEqual({ price: { amount: '250.00', currency: 'UAH' } })
+  })
+
   it('renders the spec fixture with its amount and fixed currency', async () => {
     const page = await render(form([fixture<Form['fields'][number]>('field/valid/money.json')], { price: { amount: '1250.00', currency: 'UAH' } }))
     expect(page.errors).toEqual([])

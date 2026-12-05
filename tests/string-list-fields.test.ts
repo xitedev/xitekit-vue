@@ -208,6 +208,29 @@ describe('text_list field', () => {
     expect(await saved(visit)).toEqual({ aliases: ['one', ' three '] })
   })
 
+  it('moves items up and down, the order being significant', async () => {
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
+    await render(form([aliases], { aliases: ['a', 'b', 'c'] }))
+    const up = mounted!.root.querySelectorAll<HTMLButtonElement>('[data-xk="text-list-move-up"]')
+    const down = mounted!.root.querySelectorAll<HTMLButtonElement>('[data-xk="text-list-move-down"]')
+    expect(up[0]!.disabled).toBe(true)
+    expect(down[2]!.disabled).toBe(true)
+    up[2]!.click()
+    await flush(3)
+    expect(items().map((input) => input.value)).toEqual(['a', 'c', 'b'])
+    mounted!.root.querySelectorAll<HTMLButtonElement>('[data-xk="text-list-move-down"]')[0]!.click()
+    await flush(3)
+    expect(await saved(visit)).toEqual({ aliases: ['c', 'a', 'b'] })
+  })
+
+  it('offers no moves for one item or a locked list', async () => {
+    await render(form([aliases], { aliases: ['a'] }))
+    expect(mounted!.root.querySelector('[data-xk="text-list-move-up"]')).toBeNull()
+    mounted!.unmount()
+    await render(form([{ ...aliases, readonly: true }], { aliases: ['a', 'b'] }))
+    expect(mounted!.root.querySelector('[data-xk="text-list-move-up"]')).toBeNull()
+  })
+
   it('stops adding at maxItems and shows item errors under their item, announced', async () => {
     await render(form([{ ...aliases, maxItems: 2 }], { aliases: ['a', 'b'] }), { 'aliases.1': 'Too long.', 'aliases.7': 'Gone item.' })
     expect(mounted!.root.querySelector('[data-xk="text-list-add"]')).toBeNull()

@@ -105,3 +105,42 @@ export function readMoney(value: unknown): { amount: string; currency: string } 
     ? { amount: record.amount, currency: record.currency }
     : undefined
 }
+
+/** An amount as an integer of `10^-scale` units. */
+function units(amount: string, scale: number): bigint {
+  const negative = amount.startsWith('-')
+  const [whole, fraction = ''] = amount.replace(/^-/, '').split('.')
+  const value = BigInt(whole + fraction.padEnd(scale, '0'))
+  return negative ? -value : value
+}
+
+function scaleOf(amount: string): number {
+  return amount.split('.')[1]?.length ?? 0
+}
+
+/**
+ * Which `min` / `max` / `step` bound an amount breaks, if any (a courtesy
+ * hint; the server checks). Bounds that are not amounts are ignored; a
+ * `step` counts from `min`, else from 0, as HTML does.
+ */
+export function amountBound(amount: string, bounds: { min?: unknown; max?: unknown; step?: unknown }): 'min' | 'max' | 'step' | undefined {
+  if (!AMOUNT.test(amount)) {
+    return undefined
+  }
+  const bound = (value: unknown): string | undefined => (typeof value === 'string' && AMOUNT.test(value) ? value : undefined)
+  const min = bound(bounds.min)
+  const max = bound(bounds.max)
+  const step = bound(bounds.step)
+  const scale = Math.max(scaleOf(amount), scaleOf(min ?? '0'), scaleOf(max ?? '0'), scaleOf(step ?? '0'))
+  const value = units(amount, scale)
+  if (min !== undefined && value < units(min, scale)) {
+    return 'min'
+  }
+  if (max !== undefined && value > units(max, scale)) {
+    return 'max'
+  }
+  if (step !== undefined && units(step, scale) > 0n && (value - units(min ?? '0', scale)) % units(step, scale) !== 0n) {
+    return 'step'
+  }
+  return undefined
+}
