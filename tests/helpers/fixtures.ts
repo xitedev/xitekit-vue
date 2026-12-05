@@ -20,3 +20,13 @@ export function fixtureDir<T = Record<string, unknown>>(dir: string): [string, T
 export function dictionary(locale: string): Record<string, string> {
   return JSON.parse(readFileSync(join(ROOT, 'i18n', `${locale}.json`), 'utf8')) as Record<string, string>
 }
+
+/**
+ * `shared-props/valid/full.json` without the notifications bell: the bell
+ * loads the inbox on mount, and tests that count `/_xk/` calls are about
+ * something else. `tests/notifications.test.ts` covers the bell.
+ */
+export function appShared<T = Record<string, unknown>>(): T {
+  const shared = fixture<Record<string, unknown>>('shared-props/valid/full.json')
+  return { ...shared, layout: { ...(shared.layout as Record<string, unknown>), showNotifications: false } } as T
+}

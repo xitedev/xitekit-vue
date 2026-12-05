@@ -26,11 +26,11 @@ import {
   widgetQueryTarget,
   type TableQuery,
 } from '../src/table/query.ts'
-import { fixture, fixtureDir } from './helpers/fixtures.ts'
+import { appShared, fixture, fixtureDir } from './helpers/fixtures.ts'
 import { installInertiaServer, type StubRequest, type StubServer } from './helpers/inertia-server.ts'
 import { flush, mount, type Mounted } from './helpers/mount.ts'
 
-const app = fixture<SharedProps>('shared-props/valid/full.json')
+const app = appShared<SharedProps>()
 const pageFixture = fixture<{ props: { schema: Table; data: TableData } }>('page/valid/table.json')
 const fullTable = fixture<Table>('table/valid/full.json')
 const minimalTable = fixture<Table>('table/valid/minimal.json')

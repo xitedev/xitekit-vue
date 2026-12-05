@@ -20,12 +20,12 @@ import {
   type StatWidget,
   type Xitekit,
 } from '../src/index.ts'
-import { dictionary, fixture, fixtureDir } from './helpers/fixtures.ts'
+import { appShared, dictionary, fixture, fixtureDir } from './helpers/fixtures.ts'
 import { installInertiaServer, type StubServer } from './helpers/inertia-server.ts'
 import { flush, mount, type Mounted } from './helpers/mount.ts'
 
 const en = dictionary('en')
-const app = fixture<SharedProps>('shared-props/valid/full.json')
+const app = appShared<SharedProps>()
 const guest: SharedProps = { i18n: {}, locale: 'en', user: null }
 const response = fixture<Record<string, unknown>>('dashboard/defs/tableWidgetResponse/valid/recent-orders.json')
 const LAZY_URL = '/_xk/dashboard/admin.sales/widgets/top-products'

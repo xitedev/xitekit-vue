@@ -19,7 +19,7 @@ import {
   type SharedProps,
 } from '../src/index.ts'
 import { optionsTarget } from '../src/table/query.ts'
-import { fixture, fixtureDir } from './helpers/fixtures.ts'
+import { appShared, fixture, fixtureDir } from './helpers/fixtures.ts'
 import { flush, mount, type Mounted } from './helpers/mount.ts'
 
 /**
@@ -35,7 +35,7 @@ const REFUSED_DATA = new Set(['table-data/invalid/row-key-above-safe.json'])
  * the contract forbids.
  */
 
-const app = fixture<SharedProps>('shared-props/valid/full.json')
+const app = appShared<SharedProps>()
 const response = fixture('dashboard/defs/tableWidgetResponse/valid/recent-orders.json')
 
 let mounted: Mounted | undefined
@@ -239,7 +239,10 @@ describe('invalid Xitekit page fixtures', () => {
     expect(mounted.errors).toEqual([])
     expectSafeDom(mounted.root)
     for (const url of calls) {
-      expect(safeWidgetUrl(url)).toBe(url)
+      // The notifications bell of a page whose layout shows it loads the inbox (§8.9).
+      if (url !== '/_xk/notifications?page=1') {
+        expect(safeWidgetUrl(url)).toBe(url)
+      }
     }
     const schema = page.props.schema as Form | undefined
     if (schema?.kind === 'form') {

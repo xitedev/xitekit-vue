@@ -213,8 +213,8 @@ validation (`src/security/href.ts`, `src/security/attrs.ts`):
   the form shows an error alert, or, after a successful save, the success
   toast and a warning alert (see above). A redirect to another site must be
   a `409` with `X-Inertia-Location` instead. Notification `url` (D21) uses
-  the same rule (`notificationHref`; the renderer has no notifications inbox
-  yet).
+  the same rule (`notificationHref`): an inbox item with any other `url` is
+  still listed, without a link.
 - **Auth links** (`links.forgot`, `links.register`, D21) must be a spec
   `navHref`: a `localHref`, or an absolute `https://` URL with a plain host
   (letters, digits, `-`, `.`), optional port, no userinfo. They are rendered

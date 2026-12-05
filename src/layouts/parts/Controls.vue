@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { usePageContext } from '../../context'
+import NotificationsBell from '../../notifications/NotificationsBell.vue'
 import { layoutFlags } from '../chrome'
 import LocaleSwitcher from './LocaleSwitcher.vue'
 import ThemeToggle from './ThemeToggle.vue'
@@ -27,6 +28,7 @@ const flags = computed(() => layoutFlags(layout.value, shared.value?.locales?.le
       v-if="topbar && layout?.topbar?.length"
       :items="layout.topbar"
     />
+    <NotificationsBell v-if="topbar && layout?.showNotifications === true && shared?.user" />
     <LocaleSwitcher v-if="flags.showLocaleSwitcher" />
     <ThemeToggle v-if="flags.showThemeToggle" />
   </div>
