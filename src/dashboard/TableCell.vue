@@ -3,20 +3,29 @@ import UBadge from '@nuxt/ui/components/Badge.vue'
 import UButton from '@nuxt/ui/components/Button.vue'
 import UIcon from '@nuxt/ui/components/Icon.vue'
 import ULink from '@nuxt/ui/components/Link.vue'
-import type { CellView } from './cells'
+import type { CellFilter, CellView } from './cells'
+import CellDecorations from './CellDecorations.vue'
 
 /**
  * One table cell: escaped text, a badge, a safe display link, relation
- * items, media or a link button. A masked cell renders its mask only.
+ * items, media or a link button, with its decorations (prefix, suffix,
+ * icon, tooltip, a copy button, a popover and a quick filter). A masked
+ * cell renders its mask only (and its server `class`).
+ *
+ * `quickFilter` is given only where the cell's filter can be applied (a
+ * table page with that filter); without it the quick filter is not offered.
  */
 defineProps<{
   view: CellView
+  quickFilter?: (filter: CellFilter) => void
 }>()
+
 </script>
 
 <template>
   <span
     v-if="view.masked"
+    :class="view.className"
     data-xk-masked=""
   >
     <UBadge
@@ -28,7 +37,7 @@ defineProps<{
   </span>
   <span
     v-else
-    class="inline-flex flex-wrap items-center gap-1"
+    :class="['inline-flex flex-wrap items-center gap-1', view.className]"
     :title="view.tooltip"
   >
     <UIcon
@@ -116,6 +125,11 @@ defineProps<{
       v-if="view.icon && view.iconEnd"
       :name="view.icon"
       class="size-4 shrink-0 text-muted"
+    />
+    <CellDecorations
+      v-if="view.copy !== undefined || view.popover || view.filter"
+      :view="view"
+      :quick-filter="quickFilter"
     />
   </span>
 </template>

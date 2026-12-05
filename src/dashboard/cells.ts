@@ -2,6 +2,7 @@ import { safeHref } from '../security/href'
 import { isMasked } from '../security/masked'
 import type { Cell, Column } from '../spec'
 import { formatCellNumber, formatStatValue, isMoneyValue } from './format'
+import { DATE_LETTERS, TIME_LETTERS, formatPattern } from './pattern'
 
 /**
  * What a table cell shows (dashboard widgets and table pages). Every value
@@ -38,6 +39,24 @@ export interface CellView {
   iconEnd?: boolean
   /** `tooltip` decoration: the cell's plain-text `tooltip`. */
   tooltip?: string
+  /** `copy` decoration: the text for the clipboard (`cell.copy`, else the shown text). */
+  copy?: string
+  /** `popover` decoration: the cell's plain-text `popover`. */
+  popover?: CellPopover
+  /** `quick_filter` decoration: `filter[name]=value` from the cell's `filter`. */
+  filter?: CellFilter
+  /** The cell's server `class` (`cssClass`), masked cells included. */
+  className?: string
+}
+
+export interface CellPopover {
+  title?: string
+  text: string
+}
+
+export interface CellFilter {
+  name: string
+  value: string
 }
 
 export interface CellItem {
@@ -119,6 +138,11 @@ function scalarText(value: unknown, locale: string, labels: CellLabels): string 
 }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/
+const TIME = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/
+/** `common.schema.json#/$defs/cssClass`. */
+const CSS_CLASS = /^[^<>"'`]*$/
+/** `common.schema.json#/$defs/name`. */
+const NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
 const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?Z$/
 
 function dateFormat(locale: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
@@ -131,26 +155,29 @@ function dateFormat(locale: string, options: Intl.DateTimeFormatOptions): Intl.D
 
 /**
  * A `date` (`YYYY-MM-DD`) or `datetime` (UTC instant, Q5) value in the
- * display locale. The server's `text` wins when it sends one; a CLDR
- * `formatOptions.pattern` is not applied on the client (Intl has no pattern
- * API), the locale's medium style is used instead. `undefined` for any other
- * value: the caller shows it as text.
+ * display locale. The server's `text` wins when it sends one. A CLDR
+ * `formatOptions.pattern` is applied when it is one `formatPattern` supports,
+ * else the locale's medium style is used. `undefined` for any other value:
+ * the caller shows it as text.
  */
-export function formatDateValue(value: unknown, format: 'date' | 'datetime', locale: string): string | undefined {
+export function formatDateValue(value: unknown, format: 'date' | 'datetime', locale: string, pattern?: unknown): string | undefined {
   if (typeof value !== 'string') {
     return undefined
   }
   try {
     if (DATE.test(value)) {
       const date = new Date(`${value}T00:00:00Z`)
-      return Number.isNaN(date.getTime()) ? undefined : dateFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(date)
+      if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
+        return undefined
+      }
+      return formatPattern(date, pattern, locale, 'UTC', DATE_LETTERS) ?? dateFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(date)
     }
     if (INSTANT.test(value)) {
       const date = new Date(value)
       if (Number.isNaN(date.getTime())) {
         return undefined
       }
-      return dateFormat(locale, format === 'date' ? { dateStyle: 'medium' } : { dateStyle: 'medium', timeStyle: 'short' }).format(date)
+      return formatPattern(date, pattern, locale, undefined, format === 'date' ? DATE_LETTERS : DATE_LETTERS + TIME_LETTERS) ?? dateFormat(locale, format === 'date' ? { dateStyle: 'medium' } : { dateStyle: 'medium', timeStyle: 'short' }).format(date)
     }
   } catch {
     return undefined
@@ -164,8 +191,13 @@ function formattedValue(column: Partial<Column>, cell: Record<string, unknown>, 
   if (format === 'number' || format === 'percent' || format === 'id') {
     return formatCellNumber(v, locale, format) ?? scalarText(v, locale, labels)
   }
+  const pattern = (column as { formatOptions?: { pattern?: unknown } }).formatOptions?.pattern
   if (format === 'date' || format === 'datetime') {
-    return formatDateValue(v, format, locale) ?? scalarText(v, locale, labels)
+    return formatDateValue(v, format, locale, pattern) ?? scalarText(v, locale, labels)
+  }
+  // A wall-clock `time` is shown as sent unless a pattern says otherwise.
+  if (format === 'time' && typeof v === 'string' && TIME.test(v)) {
+    return formatPattern(new Date(`1970-01-01T${v.length === 5 ? `${v}:00` : v}Z`), pattern, locale, 'UTC', TIME_LETTERS) ?? v
   }
   return scalarText(v, locale, labels)
 }
@@ -239,12 +271,51 @@ function applyDecorations(view: CellView, column: Partial<Column>, cell: Record<
           view.tooltip = cell.tooltip
         }
         break
+      case 'copy': {
+        const text = typeof cell.copy === 'string' ? cell.copy : view.text
+        if (text !== '') {
+          view.copy = text
+        }
+        break
+      }
+      case 'popover':
+        view.popover = popoverOf(cell.popover)
+        break
+      case 'quick_filter':
+        view.filter = filterOf(decoration.filter, cell.filter)
+        break
       default:
-        // `copy`, `popover`, `link` (the cell `href` is used anyway) and
-        // `quick_filter` add no display of their own yet.
+        // `link`: the cell `href` is used with or without it.
         break
     }
   }
+}
+
+function popoverOf(value: unknown): CellPopover | undefined {
+  if (typeof value === 'string') {
+    return value === '' ? undefined : { text: value }
+  }
+  if (!isRecord(value) || typeof value.text !== 'string' || value.text === '') {
+    return undefined
+  }
+  return typeof value.title === 'string' && value.title !== '' ? { title: value.title, text: value.text } : { text: value.text }
+}
+
+/** The cell's `filter`, when it names the decoration's filter and has a usable value. */
+function filterOf(name: unknown, value: unknown): CellFilter | undefined {
+  if (typeof name !== 'string' || !NAME.test(name) || !isRecord(value) || value.name !== name) {
+    return undefined
+  }
+  const v = value.value
+  if (typeof v === 'string' && v !== '') {
+    return { name, value: v }
+  }
+  return typeof v === 'number' && Number.isSafeInteger(v) ? { name, value: String(v) } : undefined
+}
+
+/** A server `class` (`cssClass`): no markup or quote characters, at most 512 characters. */
+export function cssClass(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() !== '' && value.length <= 512 && CSS_CLASS.test(value) ? value.trim() : undefined
 }
 
 /**
@@ -274,12 +345,17 @@ export function cellView(
   // carry the raw value: nothing of it is shown.
   const cellMasked = isMasked(cell.masked)
   if (cellMasked || isMasked((column as { masked?: unknown }).masked)) {
-    return {
+    const masked: CellView = {
       text: cellMasked && typeof cell.v === 'string' ? cell.v : '',
       badge,
       color: badgeColor(cell.color),
       masked: true,
     }
+    const className = cssClass(cell.class)
+    if (className !== undefined) {
+      masked.className = className
+    }
+    return masked
   }
   const items = relationItems(cell)
   let text: string
@@ -321,5 +397,9 @@ export function cellView(
     view.srOnly = true
   }
   applyDecorations(view, column, cell)
+  const className = cssClass(cell.class)
+  if (className !== undefined) {
+    view.className = className
+  }
   return view
 }

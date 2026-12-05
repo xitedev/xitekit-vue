@@ -10,7 +10,8 @@ import UTable from '@nuxt/ui/components/Table.vue'
 import { router } from '@inertiajs/vue3'
 import { computed, h, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue'
 import { useXitekit, useXitekitI18n } from '../context'
-import { cellView, type CellLabels } from '../dashboard/cells'
+import { cellView, cssClass, type CellFilter, type CellLabels } from '../dashboard/cells'
+import ComponentCell from '../dashboard/ComponentCell.vue'
 import TableCell from '../dashboard/TableCell.vue'
 import { readonlyColumns } from '../dashboard/model'
 import { resolveField } from '../registry'
@@ -221,6 +222,23 @@ function changeFilter(name: string, value: FilterInput | undefined): void {
     clear(reset)
   }
   emit('change', next({ page: 1, filters, cleared: [...cleared] }))
+}
+
+/** `quick_filter` (a cell's `filter`): sets that filter, when the table offers it as one value or a list. */
+function quickFilter(filter: CellFilter): void {
+  const control = props.controls.filters.find((item) => item.name === filter.name)
+  if (control?.shape === 'scalar') {
+    changeFilter(filter.name, filter.value)
+  } else if (control?.shape === 'list') {
+    // Adds to the values already picked.
+    const current = props.query.filters[filter.name]
+    const picked = Array.isArray(current) ? current : []
+    changeFilter(filter.name, picked.includes(filter.value) ? picked : [...picked, filter.value])
+  }
+}
+
+function canQuickFilter(name: string | undefined): boolean {
+  return props.controls.filters.some((item) => item.name === name && item.shape !== 'range')
 }
 
 function clearFilters(): void {
@@ -551,6 +569,7 @@ function flagClass(column: Partial<Column>): string | undefined {
     column.noWrap === true ? 'whitespace-nowrap' : '',
     column.bold === true ? 'font-semibold' : '',
     column.small === true ? 'text-xs' : '',
+    cssClass(column.class) ?? '',
   ].filter((name) => name !== '')
   return classes.length > 0 ? classes.join(' ') : undefined
 }
@@ -561,7 +580,10 @@ function renderCell(column: Column, row: Row, depth = 0): ReturnType<typeof h> {
     return h(
       'div',
       { class: (column as { asRow?: unknown }).asRow === true ? 'flex flex-wrap items-center gap-2' : 'flex flex-col gap-0.5', 'data-xk': 'cell-stack' },
-      children.map((child) => renderCell(child, row, depth + 1)),
+      children.map((child) => {
+        const className = cssClass(child.class)
+        return className === undefined ? renderCell(child, row, depth + 1) : h('div', { class: className }, [renderCell(child, row, depth + 1)])
+      }),
     )
   }
   const cell = row.cells[column.name]
@@ -569,7 +591,11 @@ function renderCell(column: Column, row: Row, depth = 0): ReturnType<typeof h> {
   if (!props.noCommands && isRevealable(column) && isMasked((cell as { masked?: unknown } | undefined)?.masked) && isSafeKey(row.key)) {
     return renderRevealable(column, row, view)
   }
-  return h(TableCell, { view })
+  const filter = canQuickFilter(view.filter?.name) ? quickFilter : undefined
+  if (column.type === 'component') {
+    return h(ComponentCell, { column, cell, view, quickFilter: filter })
+  }
+  return h(TableCell, { view, quickFilter: filter })
 }
 
 function header(column: Column): string | (() => ReturnType<typeof h>) {
@@ -632,6 +658,9 @@ const columns = computed<TableColumn<Row>[]>(() =>
     }
   }),
 )
+
+// A row's server `class` (`cssClass`) goes on its `<tr>`.
+const tableMeta = { class: { tr: (row: { original: Row }) => cssClass((row.original as { class?: unknown }).class) ?? '' } }
 
 // ---- pagination -----------------------------------------------------------
 function positive(value: unknown): number | undefined {
@@ -871,6 +900,7 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
       :columns="columns"
       :empty="empty"
       :loading="loading"
+      :meta="tableMeta"
       :data-xk-table="table.id"
       @dragover="onDragOver"
       @drop="onDrop"

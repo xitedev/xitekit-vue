@@ -101,7 +101,8 @@ function expectNoMaskedLeak(path: string, data: { rows?: { cells?: Record<string
       // (text, formatted, href, tooltip, copy, a structured `v`) reaches the DOM.
       const mask = typeof cell.v === 'string' ? cell.v : undefined
       const unmasked = Object.entries(cell)
-        .filter(([key]) => key !== 'masked' && key !== 'format' && !(key === 'v' && mask !== undefined))
+        // `class`, `color` and `icon` are allowed on a masked cell (§6a.3) and carry no value.
+        .filter(([key]) => !['masked', 'format', 'class', 'color', 'icon'].includes(key) && !(key === 'v' && mask !== undefined))
         .flatMap(([, value]) => leaves(value))
         .filter((value) => value.length >= 4)
       if (/masked-(with-(text|formatted|href|tooltip|copy)|structured)\.json$/.test(path)) {

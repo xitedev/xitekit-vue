@@ -34,6 +34,13 @@ export interface RegistryInput {
    * `disabled`, and emits `update:modelValue`.
    */
   fieldComponents?: Readonly<Record<string, Component>>
+  /**
+   * Components a `type: "component"` table column names in `component`
+   * (the spec's `registerColumn`). Each gets `props` (the column's JSON
+   * `props`), `cellProps` (the cell's `props`), `column` and `cell`, all
+   * copies; it emits nothing.
+   */
+  columnComponents?: Readonly<Record<string, Component>>
 }
 
 export interface Registry {
@@ -41,6 +48,7 @@ export interface Registry {
   readonly fields: Readonly<Record<string, Component>>
   readonly layouts: Readonly<Partial<Record<LayoutName, Component>>>
   readonly fieldComponents: Readonly<Record<string, Component>>
+  readonly columnComponents: Readonly<Record<string, Component>>
 }
 
 /**
@@ -64,6 +72,7 @@ export function mergeRegistries(...inputs: (RegistryInput | undefined)[]): Regis
   const fields: Record<string, Component> = {}
   const layouts: Partial<Record<LayoutName, Component>> = {}
   const fieldComponents: Record<string, Component> = {}
+  const columnComponents: Record<string, Component> = {}
   for (const input of inputs) {
     if (!input) {
       continue
@@ -71,6 +80,7 @@ export function mergeRegistries(...inputs: (RegistryInput | undefined)[]): Regis
     Object.assign(kinds, input.kinds)
     Object.assign(fields, input.fields)
     Object.assign(fieldComponents, input.fieldComponents)
+    Object.assign(columnComponents, input.columnComponents)
     for (const name of LAYOUT_NAMES) {
       const layout = input.layouts?.[name]
       if (layout) {
@@ -83,6 +93,7 @@ export function mergeRegistries(...inputs: (RegistryInput | undefined)[]): Regis
     fields: Object.freeze(fields),
     layouts: Object.freeze(layouts),
     fieldComponents: Object.freeze(fieldComponents),
+    columnComponents: Object.freeze(columnComponents),
   })
 }
 
@@ -106,4 +117,12 @@ export function resolveFieldComponent(registry: Registry, name: unknown): Compon
     return undefined
   }
   return registry.fieldComponents[name]
+}
+
+/** The component a `type: "component"` column names, if the host registered it. */
+export function resolveColumnComponent(registry: Registry, name: unknown): Component | undefined {
+  if (typeof name !== 'string' || !Object.prototype.hasOwnProperty.call(registry.columnComponents, name)) {
+    return undefined
+  }
+  return registry.columnComponents[name]
 }
