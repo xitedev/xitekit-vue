@@ -261,3 +261,37 @@ describe('failed auth submits (D20, D23)', () => {
     }
   })
 })
+
+describe('remember-me is optional in auth.login (D31)', () => {
+  it('renders auth/valid/login-without-remember without the checkbox and submits without remember', async () => {
+    const schema = fixture<Form>('auth/valid/login-without-remember.json')
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
+    const page = await render({ schema, xk: authXk, errors: {} })
+    expect(page.errors).toEqual([])
+    expect(page.root.querySelector('[data-xk-field="remember"]')).toBeNull()
+    expect(page.root.querySelector('input[type="checkbox"], [role="checkbox"]')).toBeNull()
+    expect(page.root.querySelector('[data-xk-field="email"]')).not.toBeNull()
+    expect(page.root.querySelector('[data-xk-field="password"]')).not.toBeNull()
+    for (const [name, value] of [['email', 'user@example.test'], ['password', 'typed-secret']]) {
+      const input = page.root.querySelector<HTMLInputElement>(`input[name="${name}"]`)!
+      input.value = value!
+      input.dispatchEvent(new Event('input'))
+    }
+    page.root.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    await flush()
+    expect(visit).toHaveBeenCalledTimes(1)
+    const [url, options] = visit.mock.calls[0]!
+    expect(url).toBe('/_xk/auth/login')
+    expect(options?.data).toEqual({ values: { email: 'user@example.test', password: 'typed-secret' } })
+    expect(Object.keys((options?.data as { values: object }).values)).not.toContain('remember')
+  })
+
+  it('still renders and submits remember as a boolean on auth/valid/login', async () => {
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
+    const page = await render({ schema: fixture<Form>('auth/valid/login.json'), xk: authXk, errors: {} })
+    expect(page.root.querySelector('[data-xk-field="remember"]')).not.toBeNull()
+    page.root.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    await flush()
+    expect(typeof (visit.mock.calls[0]?.[1]?.data as { values: { remember?: unknown } }).values.remember).toBe('boolean')
+  })
+})

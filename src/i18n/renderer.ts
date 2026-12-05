@@ -1,7 +1,7 @@
 import type { I18NDictionary } from '../../vendor/xitekit-spec/types/index'
 
 /**
- * Messages the renderer needs that the spec dictionaries (0.3.0-alpha.0) do
+ * Messages the renderer needs that the spec dictionaries (0.3.0-alpha.1) do
  * not have yet. Each key is listed in the questions file for the spec; once
  * the spec dictionaries carry a key, the spec text wins over this one in the
  * same locale (`createPageTranslator` puts this layer below the built-in

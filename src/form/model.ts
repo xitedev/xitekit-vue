@@ -25,6 +25,53 @@ export function isPasswordField(field: Field): boolean {
   return field.inputType === 'password' || ('currentPassword' in field && field.currentPassword === true)
 }
 
+/**
+ * Every entry of `fields` is an object with a string `type` and a non-empty
+ * string `name`. A form without that is not rendered (the form logic keys
+ * everything by name and would throw on `null`).
+ */
+export function hasWellFormedFields(form: { fields?: unknown }): boolean {
+  return (
+    Array.isArray(form.fields) &&
+    form.fields.every(
+      (field: unknown) =>
+        typeof field === 'object' &&
+        field !== null &&
+        !Array.isArray(field) &&
+        typeof (field as { type?: unknown }).type === 'string' &&
+        typeof (field as { name?: unknown }).name === 'string' &&
+        (field as { name: string }).name !== '',
+    )
+  )
+}
+
+/**
+ * Input names of a form that are not unique (D28), in field order, each
+ * once. The input names are every field `name` (rendered or not) plus
+ * `<name>_confirmation` for a `text` field with `confirmation: true`. Values,
+ * errors and the password rule are keyed by name, so a form with a repeated
+ * name cannot be shown safely: two inputs would share one value (a clear
+ * text field named `password_confirmation` would show the confirmation of
+ * the password field) and one error.
+ */
+export function duplicateInputNames(form: Pick<Form, 'fields'>): string[] {
+  const seen = new Set<string>()
+  const duplicates: string[] = []
+  for (const field of form.fields) {
+    const names = hasConfirmation(field) ? [field.name, confirmationName(field.name)] : [field.name]
+    for (const name of names) {
+      if (seen.has(name)) {
+        if (!duplicates.includes(name)) {
+          duplicates.push(name)
+        }
+      } else {
+        seen.add(name)
+      }
+    }
+  }
+  return duplicates
+}
+
 /** A field the client renders: everything except `visible: false` (displayIf). */
 export function isRendered(field: Field): boolean {
   return field.visible !== false
@@ -363,25 +410,29 @@ function humanize(name: string): string {
   return words.length > 0 ? words.charAt(0).toUpperCase() + words.slice(1) : name
 }
 
+/** Where a field label comes from: `label`, a dictionary row (D15), or the humanized field name. */
+export type FieldLabelSource = 'label' | 'dictionary' | 'name'
+
 /**
  * Field label: `label`; for fields without one, first match wins (D15):
  * - a password input with `autocomplete: "new-password"` -> `ui.password.new`;
  * - a current-password input (`currentPassword: true`, or a password input
  *   with `autocomplete: "current-password"` named `currentPassword` or
  *   `current_password`) -> `ui.password.current`;
- * - `auth.field.<name>` when the dictionary has it;
- * - the humanized field name.
+ * - `auth.field.<name>` when the dictionary has it (any layer, `xk.i18n`
+ *   included);
+ * - the humanized field name (`first_name` -> "First name", D29).
  * The confirmation input of a `confirmation: true` field is labelled
  * `ui.password.confirm` by the text field itself.
  */
-export function fieldLabel(field: Field, t: Translator): string {
+export function fieldLabelWithSource(field: Field, t: Translator): { text: string; source: FieldLabelSource } {
   if (field.label) {
-    return field.label
+    return { text: field.label, source: 'label' }
   }
   if (field.type === 'text') {
     const autocomplete = (field as { autocomplete?: unknown }).autocomplete
     if (field.inputType === 'password' && autocomplete === 'new-password') {
-      return t.t('ui.password.new')
+      return { text: t.t('ui.password.new'), source: 'dictionary' }
     }
     const current =
       ('currentPassword' in field && field.currentPassword === true) ||
@@ -389,11 +440,33 @@ export function fieldLabel(field: Field, t: Translator): string {
         autocomplete === 'current-password' &&
         (field.name === 'currentPassword' || field.name === 'current_password'))
     if (current) {
-      return t.t('ui.password.current')
+      return { text: t.t('ui.password.current'), source: 'dictionary' }
     }
   }
   if (t.has(`auth.field.${field.name}`)) {
-    return t.t(`auth.field.${field.name}`)
+    return { text: t.t(`auth.field.${field.name}`), source: 'dictionary' }
   }
-  return humanize(field.name)
+  return { text: humanize(field.name), source: 'name' }
+}
+
+/** The label text of `fieldLabelWithSource`. */
+export function fieldLabel(field: Field, t: Translator): string {
+  return fieldLabelWithSource(field, t).text
+}
+
+/**
+ * Names of the fields of a preset form that show a label and get it from
+ * neither `label` nor a dictionary row (D29): an application field the
+ * server added without the `label` it MUST carry. They are labelled with
+ * the humanized name; development builds warn. Hidden inputs and
+ * `visible: false` fields show no label and are left out. Empty for a form
+ * without a preset.
+ */
+export function unlabelledPresetFields(form: Form, t: Translator): string[] {
+  if (form.preset === undefined) {
+    return []
+  }
+  return form.fields
+    .filter((field) => isRendered(field) && !isHiddenInput(field) && fieldLabelWithSource(field, t).source === 'name')
+    .map((field) => field.name)
 }

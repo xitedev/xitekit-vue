@@ -3,10 +3,11 @@ import { router, usePage } from '@inertiajs/vue3'
 import UAlert from '@nuxt/ui/components/Alert.vue'
 import UButton from '@nuxt/ui/components/Button.vue'
 import UCard from '@nuxt/ui/components/Card.vue'
-import { computed, inject, ref, shallowRef, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { LAYOUT_HEADING_KEY, useXitekit, useXitekitI18n } from '../context'
 import { isTableData, isTableSchema } from '../dashboard/model'
 import { normalizeErrors } from '../spec'
+import { interceptAbsentErrors } from './absentErrors'
 import type { Table } from '../spec'
 import { ALL_FEATURES, emptyQuery, queryFromMeta, queryPairs, tableControls, tableVisitTarget, type TableQuery } from './query'
 import TableView from './TableView.vue'
@@ -36,6 +37,16 @@ import TableView from './TableView.vue'
  * A schema or data that breaks the contract (a row key that is not a spec
  * key, rows that are not objects, no columns) shows `ui.state.error` and no
  * rows at all: no URL is ever built from a bad row key.
+ *
+ * D33: the error area shows only what the latest answer carried. While the
+ * table is mounted, every answer to a partial reload of this page (its own
+ * visits and a host's `router.reload({only: ["data"]})` alike) that leaves
+ * `errors` out gets `errors: {}` before Inertia merges it into the current
+ * props (`interceptAbsentErrors`): the props, the history entry and
+ * Inertia's `onError`/`error` event then see what the server sent, and a bag
+ * the server sends again (equal to the one on the page) is shown again.
+ * Identity cannot tell these apart: after the merge an absent bag and an
+ * equal one are both the old object.
  */
 const props = defineProps<{
   schema: Table
@@ -69,25 +80,21 @@ let lastSent: { target: string; query: TableQuery } | undefined
 /** Number of the latest visit: callbacks of an older (cancelled) one change nothing. */
 let visit = 0
 
-/**
- * The `errors` prop as it was when newer rows arrived without a new bag. A
- * partial reload may answer `data` alone (`page.schema.json#/$defs/partialProps`:
- * "`data` and/or `errors`"), and Inertia then keeps the old `errors` prop
- * (same object). Those messages were about the rows they came with, so they
- * are not shown with the new ones; an answer with its own `errors` (a new
- * object, even `{}`) is shown as it is.
- */
-const staleErrors = shallowRef<unknown>()
+// D33: a partial answer without `errors` counts as `{}` (see above).
+let stopIntercepting: (() => void) | undefined
+onMounted(() => {
+  stopIntercepting = interceptAbsentErrors(() => page.component)
+})
+onBeforeUnmount(() => {
+  stopIntercepting?.()
+  stopIntercepting = undefined
+})
 
 // New rows (a partial reload's answer, back/forward, a full reload) are the
 // server's state: earlier failures, messages and the pending base no longer apply.
 watch(
-  () => [props.data, props.errors] as const,
-  ([data, errors], [oldData, oldErrors]) => {
-    if (data === oldData) {
-      return
-    }
-    staleErrors.value = errors !== undefined && errors === oldErrors ? errors : undefined
+  () => props.data,
+  () => {
     failure.value = undefined
     answerMessages.value = []
     pending.value = undefined
@@ -95,7 +102,7 @@ watch(
 )
 
 const messages = computed(() => {
-  const fromProps = props.errors === undefined || props.errors === staleErrors.value ? [] : Object.values(normalizeErrors(props.errors)).flat()
+  const fromProps = props.errors === undefined ? [] : Object.values(normalizeErrors(props.errors)).flat()
   return [...fromProps, ...answerMessages.value]
 })
 

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { router } from '@inertiajs/vue3'
+import { router, usePage } from '@inertiajs/vue3'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   XitekitPage,
@@ -973,18 +973,154 @@ describe('table page failures', () => {
     await flush(5)
   }
 
-  it('hides props.errors once newer rows arrive in an answer without errors (Inertia keeps the old prop)', async () => {
+  it('hides props.errors once newer rows arrive in an answer without errors (D33: absent counts as {})', async () => {
     await renderWithPropsErrors(() => ({ data: data(['Zeta']) }))
     expect(root().querySelector('[data-xk="table-messages"]')?.textContent).toContain('Status: invalid value.')
     await submitSearch('ze')
     expect(requestUrls()).toEqual(['/items?search=ze'])
     expect(root().textContent).toContain('Zeta')
-    // Inertia merged the old bag into the new page: still a prop, not shown.
+    // The answer had no bag: Inertia did not keep the old one, nothing is shown.
+    expect(JSON.parse(JSON.stringify(usePage().props.errors ?? null))).toEqual({})
     expect(root().querySelector('[data-xk="table-messages"]')).toBeNull()
     expect(state()).toBe('ready')
     // Later answers without errors keep it hidden.
     await submitSearch('zet')
     expect(root().querySelector('[data-xk="table-messages"]')).toBeNull()
+  })
+
+  describe('errors on partial reloads (D33)', () => {
+    const partialWithErrors = fixture<{ props: { data: TableData; errors: Record<string, string> } }>('page/valid/partial-data-with-errors.json')
+    const partialWithout = fixture<{ props: { data: TableData } }>('page/valid/partial-data.json')
+
+    function pageErrors(): unknown {
+      return JSON.parse(JSON.stringify(usePage().props.errors ?? null))
+    }
+
+    it('treats an absent errors as {} on its own visit: props, history and Inertia events (page/valid/partial-data)', async () => {
+      expect(partialWithout.props).not.toHaveProperty('errors')
+      const events: string[] = []
+      const stop = router.on('error', () => {
+        events.push('error')
+      })
+      try {
+        await renderWithPropsErrors(() => ({ data: partialWithout.props.data }))
+        expect(root().querySelector('[data-xk="table-messages"]')?.textContent).toContain('Status: invalid value.')
+        await submitSearch('ze')
+        expect(requestUrls()).toEqual(['/items?search=ze'])
+        expect(root().querySelector('[data-xk="table-messages"]')).toBeNull()
+        // The merged copy of the old bag is not kept: the page, the history
+        // entry and Inertia's error event all see {} (no error for a request that had none).
+        expect(pageErrors()).toEqual({})
+        expect((window.history.state as { page?: { props?: { errors?: unknown } } } | null)?.page?.props?.errors).toEqual({})
+        expect(events).toEqual([])
+        expect(state()).toBe('ready')
+      } finally {
+        stop()
+      }
+    })
+
+    it('clears stale messages with the recommended answer page/valid/partial-data-with-errors (errors: {})', async () => {
+      expect(partialWithErrors.props.errors).toEqual({})
+      await renderWithPropsErrors(() => ({ data: partialWithErrors.props.data, errors: partialWithErrors.props.errors }))
+      await submitSearch('ze')
+      expect(root().textContent).toContain('Alpha Widget')
+      expect(root().querySelector('[data-xk="table-messages"]')).toBeNull()
+      expect(pageErrors()).toEqual({})
+    })
+
+    it('shows the errors a partial answer brings, and only those', async () => {
+      const errors = { 'filter.status': 'Status: still invalid.', 'filter.active': 'Active: invalid value.' }
+      await renderWithPropsErrors(() => ({ data: partialWithErrors.props.data, errors }))
+      await submitSearch('ze')
+      const text = root().querySelector('[data-xk="table-messages"]')?.textContent ?? ''
+      expect(text).toContain('Status: still invalid.')
+      expect(text).toContain('Active: invalid value.')
+      expect(text).not.toContain('Status: invalid value.')
+      expect(pageErrors()).toEqual(errors)
+    })
+
+    it('shows a bag the server sends again unchanged, and keeps it in props and history (equal to the one on the page)', async () => {
+      // The same message for every invalid value of a filter: the second
+      // answer's bag deep-equals the first, and Inertia swaps it for the old
+      // object (preserveEqualProps). It is still the answer's own bag.
+      const errors = { 'filter.status': 'Status: invalid value.' }
+      const events: unknown[] = []
+      const stop = router.on('error', (event) => {
+        events.push(event.detail.errors)
+      })
+      try {
+        await renderWithPropsErrors(() => ({ data: data(['Zeta']), errors: { ...errors } }))
+        expect(root().querySelector('[data-xk="table-messages"]')?.textContent).toContain('Status: invalid value.')
+        await submitSearch('ze')
+        expect(requestUrls()).toEqual(['/items?search=ze'])
+        expect(root().textContent).toContain('Zeta')
+        expect(root().querySelector('[data-xk="table-messages"]')?.textContent).toContain('Status: invalid value.')
+        expect(pageErrors()).toEqual(errors)
+        expect((window.history.state as { page?: { props?: { errors?: unknown } } } | null)?.page?.props?.errors).toEqual(errors)
+        expect(events).toEqual([errors])
+        // And again: an answer of the same rows and the same bag.
+        await submitSearch('zet')
+        expect(root().querySelector('[data-xk="table-messages"]')?.textContent).toContain('Status: invalid value.')
+        expect(pageErrors()).toEqual(errors)
+      } finally {
+        stop()
+      }
+    })
+
+    it('treats an absent errors as {} on a partial reload the renderer did not make (a host router.reload)', async () => {
+      const events: string[] = []
+      const stop = router.on('error', () => {
+        events.push('error')
+      })
+      try {
+        await renderWithPropsErrors(() => ({ data: data(['Zeta']) }))
+        router.reload({ only: ['data'] })
+        await flush(15)
+        expect(root().textContent).toContain('Zeta')
+        expect(root().querySelector('[data-xk="table-messages"]')).toBeNull()
+        expect(pageErrors()).toEqual({})
+        expect((window.history.state as { page?: { props?: { errors?: unknown } } } | null)?.page?.props?.errors).toEqual({})
+        expect(events).toEqual([])
+      } finally {
+        stop()
+      }
+    })
+
+    it('shows a bag a host router.reload brings again unchanged', async () => {
+      await renderWithPropsErrors(() => ({ data: data(['Zeta']), errors: { 'filter.status': 'Status: invalid value.' } }))
+      router.reload({ only: ['data'] })
+      await flush(15)
+      expect(root().textContent).toContain('Zeta')
+      expect(root().querySelector('[data-xk="table-messages"]')?.textContent).toContain('Status: invalid value.')
+      expect(pageErrors()).toEqual({ 'filter.status': 'Status: invalid value.' })
+    })
+
+    it('renders markup in a partial answer\'s bag as text, and shows nothing for errors: null', async () => {
+      const hostile = '<img src=x onerror="window.__xk_pwned=1"><b>Status</b>'
+      let errors: Record<string, string> | null = { 'filter.status': hostile }
+      await renderWithPropsErrors(() => ({ data: data(['Zeta']), errors: errors as Record<string, string> }))
+      await submitSearch('ze')
+      const area = root().querySelector('[data-xk="table-messages"]')
+      expect(area?.textContent).toContain(hostile)
+      expect(area?.querySelector('img, b')).toBeNull()
+      expect((window as { __xk_pwned?: unknown }).__xk_pwned).toBeUndefined()
+      // A bag that is not an object is the answer's own (not absent): it is
+      // left alone and shows nothing.
+      errors = null
+      await submitSearch('zet')
+      expect(root().querySelector('[data-xk="table-messages"]')).toBeNull()
+      expect(state()).toBe('ready')
+    })
+
+    it('stops rewriting answers once the table is gone', async () => {
+      await renderWithPropsErrors(() => ({ data: data(['Zeta']) }))
+      mounted?.unmount()
+      mounted = undefined
+      // With the table unmounted Inertia's own merge applies again: the old bag stays.
+      router.reload({ only: ['data'] })
+      await flush(15)
+      expect(pageErrors()).toEqual({ 'filter.status': 'Status: invalid value.' })
+    })
   })
 
   it('keeps props.errors while the visit is on its way and shows the errors an answer brings', async () => {
@@ -1615,5 +1751,87 @@ describe('lazy table widget with features (D14)', () => {
 describe('feature sets', () => {
   it('ALL_FEATURES switches every control on', () => {
     expect(ALL_FEATURES).toEqual({ search: true, sort: true, filters: true, pagination: true })
+  })
+})
+
+describe('boolean filters (D32)', () => {
+  const booleanFilter = fixture<Record<string, unknown>>('filter/valid/boolean.json')
+  const booleanOptions = fixture<Record<string, unknown>>('filter/valid/boolean-options.json')
+
+  function booleanTable(): Table {
+    return {
+      $v: 1,
+      kind: 'table',
+      id: 'admin.items',
+      title: 'Items',
+      endpoint: '/_xk/table/admin.items',
+      columns: [
+        { type: 'text', name: 'id', title: 'ID', format: 'id' },
+        { type: 'text', name: 'name', title: 'Name' },
+      ],
+      filters: [booleanFilter, booleanOptions],
+    } as unknown as Table
+  }
+
+  async function pick(filter: string, label: string): Promise<void> {
+    root().querySelector<HTMLButtonElement>(`[data-xk-filter="${filter}"] button`)!.click()
+    await flush(10)
+    const option = [...document.body.querySelectorAll<HTMLElement>('[role="option"]')].find((element) => element.textContent?.trim() === label)
+    expect(option, label).toBeDefined()
+    option!.click()
+    await flush(15)
+  }
+
+  it('offers Yes / No (ui.common.yes / no) as 1 / 0 without options, and the option values with options', () => {
+    const controls = tableControls(booleanTable(), ALL_FEATURES, ['Yes', 'No'])
+    expect(controls.filters.map((control) => [control.name, control.type, control.shape, control.choices])).toEqual([
+      ['active', 'boolean', 'scalar', [{ value: '1', label: 'Yes' }, { value: '0', label: 'No' }]],
+      ['archived', 'boolean', 'scalar', [{ value: 'only', label: 'Archived only' }, { value: 'with', label: 'With archived' }]],
+    ])
+  })
+
+  it('sends filter[active]=1 for Yes and filter[active]=0 for No (filter/valid/boolean)', async () => {
+    await renderTable(booleanTable(), data(['A']))
+    await pick('active', 'Yes')
+    await pick('active', 'No')
+    expect(requestUrls()).toEqual(['/items?filter[active]=1', '/items?filter[active]=0'])
+  })
+
+  it('sends the chosen option value of a boolean filter with options (filter/valid/boolean-options)', async () => {
+    await renderTable(booleanTable(), data(['A']))
+    await pick('archived', 'With archived')
+    expect(requestUrls()).toEqual(['/items?filter[archived]=with'])
+  })
+
+  it.each([
+    [true, '1'],
+    ['1', '1'],
+    [false, '0'],
+    ['0', '0'],
+  ])('reads the applied state %j of meta.filters (open question 16) and sends it back as %s', (applied, wire) => {
+    const controls = tableControls(booleanTable(), ALL_FEATURES, ['Yes', 'No'])
+    const state = queryFromMeta(meta({ filters: { active: applied } }), controls)
+    expect(state.filters.active).toBe(wire)
+    expect(encodePairs(queryPairs({ ...state, page: 2 }, controls))).toBe(`page=2&filter[active]=${wire}`)
+  })
+
+  it.each(['true', 'yes', '2', 'on'])('never sends %j for a boolean filter without options', (value) => {
+    const controls = tableControls(booleanTable(), ALL_FEATURES, ['Yes', 'No'])
+    expect(queryPairs(query({ filters: { active: value } }), controls)).toEqual([])
+    expect(queryPairs(query({ filters: { archived: value } }), controls)).toEqual([])
+  })
+
+  it('shows a 422 with the key filter.active in the table error area and keeps the rows', async () => {
+    await renderTable(booleanTable(), data(['Alpha']), () => ({ status: 422, body: { message: 'Invalid.', errors: { 'filter.active': ['Active: invalid value.'] } } }))
+    await pick('active', 'Yes')
+    expect(root().querySelector('[data-xk="table-messages"]')?.textContent).toContain('Active: invalid value.')
+    expect(root().querySelector('[data-xk="table-messages"]')?.textContent).not.toContain('filter.active')
+    expect(root().textContent).toContain('Alpha')
+  })
+
+  it('shows filter.active from props.errors in the table error area', async () => {
+    server = installInertiaServer()
+    mounted = await mount(XitekitPage, { schema: booleanTable(), xk: app, errors: { 'filter.active': 'Active: invalid value.' }, data: data(['A']) }, createXitekit(), '/items')
+    expect(root().querySelector('[data-xk="table-messages"]')?.textContent).toContain('Active: invalid value.')
   })
 })

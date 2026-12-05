@@ -41,6 +41,12 @@ export type MockTable = {
   items: MockItem[]
   /** Choices of async filters, by `source.options` name. */
   options?: Record<string, { value: number; label: string }[]>
+  /**
+   * `false`: partial reloads answer `data` without `errors`, like a server
+   * that does not follow the D33 SHOULD (still valid: `page/valid/partial-data.json`).
+   * Otherwise every answer carries `errors` (`{}` when empty, D33).
+   */
+  partialErrors?: false
 }
 
 export type TableFeatureGates = { search: boolean; sort: boolean; filters: boolean; pagination: boolean }

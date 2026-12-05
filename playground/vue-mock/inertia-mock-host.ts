@@ -30,7 +30,9 @@ import {
  * §8.1 query string over synthetic rows (`mock-tables.ts`): search, sort,
  * filters and pagination, `meta.ignored` for dropped parameters, 422 for a
  * filter value the filter cannot take. A partial reload (`only: ["data"]`)
- * answers `props: {data}` only (D16). Async filter choices answer
+ * answers `props: {data, errors}` (D16; `errors` is `{}` when empty, D33);
+ * `/mock/table-without-errors` answers `props: {data}` alone, like a server
+ * that leaves `errors` out of partial reloads. Async filter choices answer
  * `GET {endpoint}/options/{name}`; the lazy widget URL of the dashboard
  * fixtures answers the query parameters its `features` enable (D14).
  *
@@ -49,7 +51,19 @@ import {
  * 303 to the next page with an `xk.notify` toast on success. Errors and the
  * toast travel to that GET in short-lived cookies. The tolerated plain-JSON
  * answers (422 / 200) are served only on request: `?protocol=json` on the
- * save URL or the form page URL, or the header `X-Xk-Protocol: json`.
+ * save URL or the form page URL, or the header `X-Xk-Protocol: json`; a save
+ * without `X-Inertia: true` is a JSON client and gets them too (D20, D22).
+ *
+ * `POST /_xk/auth/login` is rate limited like a backend (D26): the password
+ * `wrong-password` fails the login (`auth.failed` under `email`); after
+ * `LOGIN_MAX_ATTEMPTS` failures for one email the next submits within
+ * `LOGIN_DECAY_SECONDS` are throttled: an Inertia visit gets a 303 back with
+ * the message in `props.errors.email` (D27), a JSON client a 429 with
+ * `Retry-After` and `{message}`. No password is echoed in either answer.
+ *
+ * Every Inertia `GET` must carry the current asset version (D30):
+ * `X-Inertia-Version: dev`; a missing or different one answers 409 with
+ * `X-Inertia-Location` and no body, so the client does a full page load.
  */
 
 export type JsonObject = Record<string, unknown>
@@ -99,6 +113,51 @@ export type MockFlash = {
 
 export type SaveProtocol = 'inertia' | 'json'
 
+/** The password the mock login rejects (`auth.failed`); every other one signs in. */
+export const MOCK_WRONG_PASSWORD = 'wrong-password'
+/** Failed logins of one email before the next submits are throttled (D26). */
+export const LOGIN_MAX_ATTEMPTS = 3
+/** How long a throttled email waits, in seconds. */
+export const LOGIN_DECAY_SECONDS = 60
+
+/** Failed logins and lock per email (lower-cased), in memory. */
+const loginAttempts = new Map<string, { failures: number; lockedUntil?: number }>()
+
+/** Forgets every failed login and lock (tests, a restarted playground). */
+export function resetLoginThrottle(): void {
+  loginAttempts.clear()
+}
+
+/**
+ * Seconds a throttled email still waits (`Retry-After`: whole seconds,
+ * rounded up, at least 1), or `undefined` when it is not throttled at `now`.
+ */
+export function loginRetryAfter(email: string, now: number): number | undefined {
+  const lockedUntil = loginAttempts.get(email)?.lockedUntil
+  if (lockedUntil === undefined || lockedUntil <= now) {
+    return undefined
+  }
+  return Math.max(1, Math.ceil((lockedUntil - now) / 1000))
+}
+
+function recordLoginFailure(email: string, now: number): void {
+  const entry = loginAttempts.get(email) ?? { failures: 0 }
+  if (entry.lockedUntil !== undefined && entry.lockedUntil <= now) {
+    entry.lockedUntil = undefined
+  }
+  entry.failures += 1
+  if (entry.failures >= LOGIN_MAX_ATTEMPTS) {
+    entry.failures = 0
+    entry.lockedUntil = now + LOGIN_DECAY_SECONDS * 1000
+  }
+  loginAttempts.set(email, entry)
+}
+
+/** The server-localized throttle text (plain text, not part of the contract; synthetic). */
+export function throttleMessage(seconds: number): string {
+  return `Too many login attempts. Please try again in ${seconds} seconds.`
+}
+
 export const MOCK_VERSION = 'dev'
 export const PAGE_COMPONENT = 'Xitekit'
 export const ERROR_COMPONENT = 'XitekitError'
@@ -110,7 +169,17 @@ export const FLASH_COOKIE = 'xk_flash'
 export const FLASH_MAX_AGE = 60
 export const DEFAULT_LOCALE = 'en'
 
-const SPEC_DIR = fileURLToPath(new URL('../../vendor/xitekit-spec/', import.meta.url))
+const SPEC_DIR = specDir()
+
+/**
+ * vendor/xitekit-spec of this repository. Under a DOM test environment
+ * `import.meta.url` is not a `file:` URL; tests run from the repository
+ * root, so the working directory stands in there.
+ */
+function specDir(): string {
+  const url = new URL('../../vendor/xitekit-spec/', import.meta.url)
+  return url.protocol === 'file:' ? fileURLToPath(url) : join(process.cwd(), 'vendor', 'xitekit-spec')
+}
 const FIXTURES_DIR = join(SPEC_DIR, 'fixtures')
 
 /** Fixture directories served as pages, by route prefix. */
@@ -118,6 +187,9 @@ export const PAGE_FIXTURE_DIRS = ['auth/valid', 'dashboard/valid', 'form/valid']
 
 /** Whole Xitekit page fixtures (D16), served as they are; partial reloads are left out. */
 export const XITEKIT_PAGE_DIR = 'page/valid'
+
+/** A table page whose partial reloads leave `errors` out (D33, the absent case). */
+export const TABLE_WITHOUT_ERRORS_PATH = '/mock/table-without-errors'
 
 /** Synthetic dashboard of the playground: one lazy widget per failure state. */
 export const STATES_PATH = '/mock/dashboard-states'
@@ -224,6 +296,7 @@ export function tableRoutes(): MockTable[] {
     { path: '/page/table', fixture: 'page/valid/table.json', schema: page.props.schema, items: pageItems() },
     { path: '/table/full', fixture: 'table/valid/full.json', schema: withOpenLink(readFixture('table/valid/full.json')), items: fullItems(), options: { brand_id: BRANDS } },
     { path: '/table/minimal', fixture: 'table/valid/minimal.json', schema: readFixture('table/valid/minimal.json'), items: tagItems() },
+    { path: TABLE_WITHOUT_ERRORS_PATH, fixture: 'page/valid/table.json', schema: page.props.schema, items: pageItems(), partialErrors: false },
   ]
 }
 
@@ -267,9 +340,10 @@ export function tablePageProps(table: MockTable, url: string, locale: string, fl
 
 /**
  * An Inertia visit of a table page. A partial reload of `data` (the
- * renderer's search, sort, filter and page visits) answers `props: {data}`
- * only; a rejected filter value answers 422 with a `validation-error` body
- * (plain JSON, §8.1).
+ * renderer's search, sort, filter and page visits) answers `props: {data,
+ * errors}` (D33: `errors` in every response, `{}` when empty; a table with
+ * `partialErrors: false` leaves it out); a rejected filter value answers 422
+ * with a `validation-error` body (plain JSON, §8.1).
  */
 export function handleTableVisit(
   url: string,
@@ -287,7 +361,8 @@ export function handleTableVisit(
   }
   const only = typeof headers['x-inertia-partial-data'] === 'string' ? headers['x-inertia-partial-data'].split(',') : []
   const partial = headers['x-inertia-partial-component'] === PAGE_COMPONENT && only.length > 0
-  const props = partial ? (only.includes('data') ? { data: answer.data } : {}) : tablePageProps(table, url, locale, flash)
+  const errors = table.partialErrors === false ? {} : { errors: flash.errors ?? {} }
+  const props = partial ? { ...(only.includes('data') ? { data: answer.data } : {}), ...errors } : tablePageProps(table, url, locale, flash)
   return {
     status: 200,
     headers: { 'Content-Type': 'application/json', 'X-Inertia': 'true', Vary: 'X-Inertia' },
@@ -692,6 +767,7 @@ export function handleSave(
   body: unknown,
   locale: string,
   protocol: SaveProtocol = 'inertia',
+  now: number = Date.now(),
 ): MockResponse | undefined {
   const path = pathOf(url)
   const route = routes.find((entry) => {
@@ -708,6 +784,20 @@ export function handleSave(
   }
   const messages = dictionary(resolveLocale(locale))
   const values = ((body as { values?: unknown } | null)?.values ?? {}) as JsonObject
+  // D26: the login is rate limited per email. A throttled submit is refused
+  // before the credentials are checked.
+  const throttled = route.schema.preset === 'auth.login'
+  const loginKey = typeof values.email === 'string' ? values.email.trim().toLowerCase() : ''
+  const retryAfter = throttled ? loginRetryAfter(loginKey, now) : undefined
+  if (retryAfter !== undefined) {
+    const message = throttleMessage(retryAfter)
+    if (protocol === 'inertia') {
+      // The message under `email` (D27), no Retry-After on the redirect.
+      return seeOther(route.path, [flashCookie(ERRORS_COOKIE, { path: route.path, errors: { email: [message] } })])
+    }
+    // A 429 is not a redirect: no Location (case-protocol/invalid/too-many-requests-with-location).
+    return json(429, { message }, { 'Retry-After': String(retryAfter) })
+  }
   const errors: Record<string, string[]> = {}
   for (const field of route.schema.fields as MockField[]) {
     if (field.visible === false || field.readonly) {
@@ -719,6 +809,15 @@ export function handleSave(
     }
     if (field.confirmation && values[field.name] !== values[`${field.name}_confirmation`]) {
       errors[field.name] = [messages['form.validation.confirmed']!.replace('{attribute}', attribute)]
+    }
+  }
+  if (throttled) {
+    if (Object.keys(errors).length === 0 && values.password === MOCK_WRONG_PASSWORD) {
+      // A failed login is reported under `email` (page/valid/auth-login-errors.json).
+      errors.email = [messages['auth.failed']!]
+      recordLoginFailure(loginKey, now)
+    } else if (Object.keys(errors).length === 0) {
+      loginAttempts.delete(loginKey)
     }
   }
   if (protocol === 'inertia') {
@@ -738,6 +837,27 @@ export function handleSave(
     return json(200, { ...readFixture<JsonObject>('auth/defs/response/valid/redirect.json'), redirect: AUTH_SUCCESS_PATH })
   }
   return json(200, readFixture('form/defs/saveResponse/valid/updated.json'))
+}
+
+/**
+ * D30: an Inertia `GET` visit (`X-Inertia: true`) whose `X-Inertia-Version`
+ * is missing or is not the current asset version (`MOCK_VERSION`) answers
+ * 409 with `X-Inertia-Location` (the requested URL) and no page; the client
+ * then does a full page load of that URL. Only `GET` visits are checked; a
+ * plain request (no `X-Inertia`) is never answered 409 here.
+ */
+export function assetVersionConflict(
+  method: string,
+  url: string,
+  headers: Readonly<Record<string, string | string[] | undefined>>,
+): MockResponse | undefined {
+  if (method !== 'GET' || headers['x-inertia'] !== 'true' || headers['x-inertia-version'] === MOCK_VERSION) {
+    return undefined
+  }
+  // The client loads this URL in full: only an app path of this host, never
+  // `//host` or `/\host` from a crafted request line.
+  const location = /^\/(?![/\\])/.test(url) ? url : '/'
+  return { status: 409, headers: { 'X-Inertia-Location': location } }
 }
 
 /**
@@ -846,10 +966,11 @@ export function mockHostMiddleware(html: HtmlSource) {
       }
       void readBody(req)
         .then((body) => {
-          const protocol = saveProtocol(url, {
-            referer: req.headers.referer,
-            'x-xk-protocol': req.headers['x-xk-protocol'],
-          })
+          // A client without `X-Inertia: true` is a JSON client (D20, D22, D26).
+          const protocol =
+            req.headers['x-inertia'] === 'true'
+              ? saveProtocol(url, { referer: req.headers.referer, 'x-xk-protocol': req.headers['x-xk-protocol'] })
+              : 'json'
           const path = pathOf(url)
           const response =
             path === '/_xk/locale' && method === 'POST'
@@ -879,9 +1000,9 @@ export function mockHostMiddleware(html: HtmlSource) {
     }
 
     const inertia = req.headers['x-inertia'] === 'true'
-    // Asset version mismatch: ask the client for a full reload.
-    if (inertia && req.headers['x-inertia-version'] && req.headers['x-inertia-version'] !== MOCK_VERSION) {
-      send(res, { status: 409, headers: { 'X-Inertia-Location': url } })
+    const conflict = assetVersionConflict(method, url, req.headers)
+    if (conflict) {
+      send(res, conflict)
       return
     }
 

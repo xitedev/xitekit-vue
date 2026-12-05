@@ -1,7 +1,8 @@
 /**
  * Link, redirect and request-URL checks for server-provided URLs.
  *
- * Spec 0.3.0-alpha.0 (`common.schema.json#/$defs`) has four URL shapes:
+ * Spec 0.3.0-alpha.1 (`common.schema.json#/$defs`, unchanged since
+ * 0.3.0-alpha.0) has four URL shapes:
  *
  * | Definition  | Used for                                             | Helper            |
  * | ----------- | ---------------------------------------------------- | ----------------- |
@@ -133,7 +134,7 @@ export function isSafeLocalHref(value: unknown): value is string {
 
 /**
  * Target for a redirect the renderer follows on its own (a JSON save or auth
- * answer, `page.redirectAfterSave`): a spec `localHref` (0.3.0-alpha.0), else
+ * answer, `page.redirectAfterSave`): a spec `localHref` (since 0.3.0-alpha.0), else
  * `undefined`. Absolute URLs are not followed, not even same-origin ones, and
  * neither are bare `?query` or `#fragment` references: the spec only allows
  * an app path. A redirect to another site must be a `409` with

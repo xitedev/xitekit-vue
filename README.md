@@ -7,13 +7,13 @@ Status: pre-alpha. The package is `@xitedev/xitekit` at `0.0.0` and is not publi
 ## Stack
 
 - Vue `3.5.47`
-- `@inertiajs/vue3` `3.11.0`
+- `@inertiajs/vue3` `3.11.0` (and its `@inertiajs/core` `3.11.0`)
 - `@nuxt/ui` `4.13.1` with `ui({ router: 'inertia' })`
 - Tailwind CSS 4
 - TypeScript
 - Vite library build
 
-The JSON contract lives in [xitekit-spec](https://github.com/xitedev/xitekit-spec). This repo pins it in `spec.lock` (currently `0.3.0-alpha.0`, `0ed35ec`) and vendors the parts it uses in `vendor/xitekit-spec` (see [Spec sync](#spec-sync)).
+The JSON contract lives in [xitekit-spec](https://github.com/xitedev/xitekit-spec). This repo pins it in `spec.lock` (currently `0.3.0-alpha.1`, `2e3f09e`) and vendors the parts it uses in `vendor/xitekit-spec` (see [Spec sync](#spec-sync)).
 
 Related repositories:
 
@@ -29,6 +29,7 @@ The package is not on npm yet. Pin it as a git dependency by commit SHA (or by a
 {
   "dependencies": {
     "@xitedev/xitekit": "github:xitedev/xitekit-vue#<commit-sha>",
+    "@inertiajs/core": "3.11.0",
     "@inertiajs/vue3": "3.11.0",
     "@nuxt/ui": "4.13.1",
     "tailwindcss": "4.3.5",
@@ -45,7 +46,7 @@ The package is not on npm yet. Pin it as a git dependency by commit SHA (or by a
 ```
 
 - `dist/` is not committed. On a git install npm clones the repo, installs its dev dependencies and runs the `prepare` script (`vite build`), so the first install takes a while and needs Node 22 or newer. The lockfile records the resolved commit.
-- The peers are pinned exactly: `vue` `3.5.47`, `@inertiajs/vue3` `3.11.0`, `@nuxt/ui` `4.13.1`, `tailwindcss` `4.3.5`. npm installs missing peers on its own, but list them in your `package.json` so the versions stay under your control.
+- The peers are pinned exactly: `vue` `3.5.47`, `@inertiajs/vue3` `3.11.0`, `@inertiajs/core` `3.11.0` (the version `@inertiajs/vue3` 3.11.0 itself depends on; the renderer registers an Inertia visit interceptor, so it must resolve to the same copy the app's router uses), `@nuxt/ui` `4.13.1`, `tailwindcss` `4.3.5`. npm installs missing peers on its own, but list them in your `package.json` so the versions stay under your control.
 - `allowScripts` approves the `prepare` build. npm 11 warns about unreviewed install scripts today and will block them in a later release (try it now with `--strict-allow-scripts`). For git dependencies the key is the repository spec (optionally `#<sha-prefix>`), not the package name, so `npm approve-scripts @xitedev/xitekit` does not cover it. Nuxt UI pulls in `vue-demi`, whose `postinstall` needs the same approval in your project.
 
 ### `git+ssh` in `package-lock.json`
@@ -132,7 +133,7 @@ What the server sends:
 
 `XitekitPage` picks the component for `schema.kind` from the registry (an unknown kind shows a visible error, it does not throw) and a layout: `auth` for forms with an `auth.*` preset, always (D18; development builds warn when the server sends another layout kind for one), otherwise `shared.xk.layout.kind` (`app`, `guest` or `auth`). Texts come from the spec dictionaries (`en`, `uk`, `ru`, `ka`), overridden by `xk.i18n` from the server. Layers, lowest first: built-in `en`, app `en` (`createXitekit({ messages })`), built-in locale, app locale, `xk.i18n`.
 
-Page forms save with an Inertia visit; the canonical answer is a 303 redirect, with `props.errors` (keys relative to `values`: `email`, not `values.email`) when validation fails. Details, the tolerated plain-JSON fallback and what the renderer refuses (unsafe links and redirects, `field.attrs` outside an allowlist) are in [`docs/inertia-compat.md`](docs/inertia-compat.md).
+Page forms save with an Inertia visit; the canonical answer is a 303 redirect, with `props.errors` (keys relative to `values`: `email`, not `values.email`) when validation fails or the submit is over a rate limit (D26; the message under `email` on `auth.*` presets). Details, the tolerated plain-JSON fallback and what the renderer refuses (unsafe links and redirects, `field.attrs` outside an allowlist) are in [`docs/inertia-compat.md`](docs/inertia-compat.md).
 
 Plain-JSON requests the renderer makes itself (lazy widgets, async filter options, the locale switch) carry `Accept: application/json` and `X-Xitekit: 1` (D24). When one answers 401 or 419, `createXitekit({ onSessionExpired })` is called; the default is `router.reload()`, which the backend answers with its login redirect.
 
@@ -146,16 +147,18 @@ Built in today:
 - dashboard table widgets share the table view: a lazy widget turns on the search, sort, filters and pagination its `features` enable (D14) and loads them with `GET {url}?{query}` (plain JSON); a failed query reload keeps the rows and controls and shows the failure above them (422 messages, refusal, or an error with retry); embedded widgets enable no control (row commands and links still work);
 - rapid table changes build on the request still on its way, and a typed but unsent search term goes with any other change, so no input is lost to a cancelled request;
 - the `guest`, `app`, `auth` and `error` layouts; `auth.*` presets always render in `auth` (D18), with the `links.forgot` / `links.register` auth links when present (D21: app path or `https://`, navigation only);
+- spec 0.3.0-alpha.1 (D26–D33): a rate-limited submit's message (the 303 back with `props.errors`) shows on the field with that key or, for a key no rendered field shows (`email` on `auth.twofactor`, a hidden `token`), in the form's error alert (D27); a `429 {message}` answer to a save shows the message in the alert; typed values stay and password inputs are cleared either way. A form whose input names repeat, counting the `<name>_confirmation` input of a `confirmation: true` field, is not rendered (D28, fail closed, a development warning names them). An application field on a preset form without `label` and without a dictionary row is labelled with its humanized name, with a development warning (D29). The asset-version `409` with `X-Inertia-Location` is left to Inertia (a full page load, D30). `auth.login` without `remember` renders and submits without it (D31). Boolean filters send `filter[x]=1` / `0`, or the option value (D32). The table's error area shows only the `errors` of the latest answer (also when it repeats the bag already shown), and an absent `errors` on a partial reload of a table page counts as `{}`, in the page props, the history entry and Inertia's error events too, whoever made the reload (D33; see [`docs/inertia-compat.md`](docs/inertia-compat.md));
 - URL checks for every server URL (`safeHref`, `safeLocalHref`, `safeNavHref`, `safeEndpoint`, `safeWidgetUrl`, `computedTarget` for D25, `notificationHref`, and `tableVisitTarget`, `widgetQueryTarget`, `optionsTarget`, `buttonTarget` for the URLs the table builds, each checked as a whole), see [`docs/inertia-compat.md`](docs/inertia-compat.md).
 
 Field types: `text`, `textarea`, `boolean`, `checkbox`, `radio` and `select` are registered. The other spec field types (`async_select`, `datetime`, `time`, `money`, `phone`, `rich_text`, `markdown`, `key_value`, `file`, `media_gallery`, `tags`, `text_list`, `component`) render a visible "not registered" notice until they land, or until the host registers a component for them (`defineRegistry({ fields })`).
 
 Not built in yet (deferred to later releases):
 
-- Tables: `kind: "modal"` commands (they open a form, B03; not rendered, no dead button), global `action` commands (the spec names no target for them; only global links are rendered), selection and bulk commands (`table.actions`; `checkbox` and `drag_handle` columns are left out), reorder, `reveal`, `component` columns (their props are never rendered), the `copy`, `popover` and `quick_filter` decorations, server `class` strings (on commands too), command `description` (inline text, not shown) and `size` (ignored), CLDR `formatOptions.pattern` (the locale's medium style is used), and loading more async filter options by `cursor`. Embedded dashboard widgets enable no control (row commands and links still work, as the spec says).
+- Tables: `kind: "modal"` commands (they open a form, B03; not rendered, no dead button), global `action` commands (the spec names no target for them; only global links are rendered), selection and bulk commands (`table.actions`; `checkbox` and `drag_handle` columns are left out), reorder (`drag_handle` columns, moveUp/moveDown; the request shape is confirmed by D34, `POST {endpoint}/reorder` with `{op: "up"|"down", key}` or `{op: "order", keys}` and 204 on success, so a later release can build it as specified), `reveal`, `component` columns (their props are never rendered), the `copy`, `popover` and `quick_filter` decorations, server `class` strings (on commands too), command `description` (inline text, not shown) and `size` (ignored), CLDR `formatOptions.pattern` (the locale's medium style is used), and loading more async filter options by `cursor`. Embedded dashboard widgets enable no control (row commands and links still work, as the spec says).
 - Form fields: `async_select`, `datetime`, `time`, `money`, `phone`, `rich_text`, `markdown`, `key_value`, `file`, `media_gallery`, `tags`, `text_list` and `component` (see above).
 - Notifications inbox (`GET /_xk/notifications`, polling): not rendered yet. `notificationHref` already applies the D21 rule (`localHref` only) for it.
 - Widget refresh (polling) and widget types beyond `stat` and `table` are not in the spec yet (open questions 5 and 6).
+- Rate limits (D26): the submit button is not disabled for the `Retry-After` seconds of a `429` and no countdown is shown; the server's message is shown as it is. Other plain-JSON calls (lazy widgets, filter options, the locale switch) treat a `429` like any other failed status (error state with retry); D26 covers submits only.
 
 - `translatable` fields: a field with a non-empty `translatable` list shows a visible "not supported yet" notice, its `{locale: text}` value is sent back unchanged, and its `name.<locale>` errors are shown under the notice. A host component registered for the field type can support it.
 - Dependent fields: `dependsOn`, `disableUntilDependenciesSet` and `POST {endpoint}/resolve` are not implemented. Nothing calls `/resolve`, so a field the server hides (`visible: false`) does not appear when another value changes.
@@ -177,7 +180,7 @@ npm run check:scrub
 npm run dev:playground
 ```
 
-`playground/vue-mock` is a Vite app with a mock Inertia host. It serves the vendored spec fixtures as pages: `fixtures/auth/valid/login.json` is `/auth/login`, `fixtures/dashboard/valid/overview.json` is `/dashboard/overview`, `fixtures/form/valid/create.json` is `/form/create`, `fixtures/page/valid/dashboard.json` is `/page/dashboard`, and `/` lists them all. `fixtures/table/valid/full.json` is `/table/full` with search, sort, filters and pagination over synthetic rows, the fixture's Create link, a row link and the `archive` row action (demo only, every 13th row answers 403), lazy widget URLs answer the spec's `tableWidgetResponse` table with the controls their `features` enable, `/mock/dashboard-states` shows every widget failure state, and plain requests under `/_xk/` without `X-Xitekit: 1` answer 400. A successful sign-in goes to the dashboard. Unknown paths answer 404 with the error page. Saves answer with the canonical Inertia protocol (303, `props.errors` on validation failure); the plain-JSON fallback is served only with `?protocol=json` (see `playground/vue-mock/README.md`).
+`playground/vue-mock` is a Vite app with a mock Inertia host. It serves the vendored spec fixtures as pages: `fixtures/auth/valid/login.json` is `/auth/login`, `fixtures/dashboard/valid/overview.json` is `/dashboard/overview`, `fixtures/form/valid/create.json` is `/form/create`, `fixtures/page/valid/dashboard.json` is `/page/dashboard`, and `/` lists them all. `fixtures/table/valid/full.json` is `/table/full` with search, sort, filters and pagination over synthetic rows, the fixture's Create link, a row link and the `archive` row action (demo only, every 13th row answers 403), lazy widget URLs answer the spec's `tableWidgetResponse` table with the controls their `features` enable, `/mock/dashboard-states` shows every widget failure state, and plain requests under `/_xk/` without `X-Xitekit: 1` answer 400. A successful sign-in goes to the dashboard. Unknown paths answer 404 with the error page. Saves answer with the canonical Inertia protocol (303, `props.errors` on validation failure); a client without `X-Inertia` gets the plain-JSON answers, and the renderer gets them with `?protocol=json` (see `playground/vue-mock/README.md`). The login is rate limited like a backend (D26: the password `wrong-password` fails; after three failures for one email the next submits for 60 s get the 303 with the message under `email`, or `429` with `Retry-After` for a JSON client). Inertia `GET` visits without the asset version `dev` answer `409` with `X-Inertia-Location` (D30). Table partial reloads carry `errors` (`{}` when empty, D33); `/mock/table-without-errors` leaves it out.
 
 ## Spec sync
 

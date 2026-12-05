@@ -1,9 +1,16 @@
 import { readdirSync } from 'node:fs'
 import { createServer, request, type IncomingHttpHeaders, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import {
   ERRORS_COOKIE,
+  LOGIN_DECAY_SECONDS,
+  LOGIN_MAX_ATTEMPTS,
+  MOCK_WRONG_PASSWORD,
+  assetVersionConflict,
+  loginRetryAfter,
+  resetLoginThrottle,
+  throttleMessage,
   ERROR_COMPONENT,
   FLASH_COOKIE,
   INDEX_COMPONENT,
@@ -277,6 +284,86 @@ describe('inertia mock host', () => {
     expect(missingXitekitHeader({ 'x-inertia': 'true' })).toBe(false)
   })
 
+  describe('throttled login (D26, D27)', () => {
+    beforeEach(() => {
+      resetLoginThrottle()
+    })
+
+    const start = Date.UTC(2026, 11, 5, 12, 0, 0)
+    const wrong = { values: { email: 'User@Example.test', password: MOCK_WRONG_PASSWORD } }
+
+    function fail(times: number, now = start): void {
+      for (let i = 0; i < times; i += 1) {
+        const answer = handleSave('POST', '/_xk/auth/login', wrong, 'en', 'inertia', now)!
+        expect(answer.status).toBe(303)
+      }
+    }
+
+    it('reports a wrong password under email, then throttles after LOGIN_MAX_ATTEMPTS failures', () => {
+      const first = handleSave('POST', '/_xk/auth/login', wrong, 'en', 'json', start)!
+      expect(first.status).toBe(422)
+      expect(JSON.parse(first.body!)).toEqual({ errors: { email: ['These credentials do not match our records.'] } })
+      fail(LOGIN_MAX_ATTEMPTS - 1)
+      expect(loginRetryAfter('user@example.test', start)).toBe(LOGIN_DECAY_SECONDS)
+      // Throttled: even the right password is refused before it is checked.
+      const inertia = handleSave('POST', '/_xk/auth/login', { values: { email: 'user@example.test', password: 'right' } }, 'en', 'inertia', start + 17_500)!
+      expect(inertia.status).toBe(303)
+      expect(inertia.headers?.Location).toBe('/auth/login')
+      expect(inertia.headers).not.toHaveProperty('Retry-After')
+      const cookie = (inertia.headers!['Set-Cookie'] as string[])[0]!.split(';')[0]!
+      const { flash } = readFlash('/auth/login', cookie)
+      expect(flash.errors).toEqual({ email: throttleMessage(43) })
+      const json = handleSave('POST', '/_xk/auth/login', { values: { email: 'user@example.test', password: 'right' } }, 'en', 'json', start + 59_001)!
+      expect(json.status).toBe(429)
+      expect(json.headers).toMatchObject({ 'Retry-After': '1' })
+      expect(json.headers).not.toHaveProperty('Location')
+      // Exactly the errorBody shape (common.schema.json#/$defs/errorBody).
+      expect(Object.keys(JSON.parse(json.body!) as object)).toEqual(['message'])
+      expect(JSON.parse(json.body!)).toEqual({ message: throttleMessage(1) })
+      // After the decay the login works again and resets the count.
+      const after = handleSave('POST', '/_xk/auth/login', { values: { email: 'user@example.test', password: 'right' } }, 'en', 'inertia', start + 60_000)!
+      expect(after.headers?.Location).toBe(AUTH_SUCCESS_PATH)
+    })
+
+    it('never echoes the submitted password in a throttled answer', () => {
+      fail(LOGIN_MAX_ATTEMPTS)
+      const secret = 'typed-secret-0000'
+      for (const protocol of ['inertia', 'json'] as const) {
+        const answer = handleSave('POST', '/_xk/auth/login', { values: { email: 'user@example.test', password: secret } }, 'en', protocol, start)!
+        expect(JSON.stringify(answer)).not.toContain(secret)
+        expect(decodeURIComponent(JSON.stringify(answer))).not.toContain(secret)
+      }
+    })
+
+    it('keys the limit on the email and leaves other forms alone', () => {
+      fail(LOGIN_MAX_ATTEMPTS)
+      expect(handleSave('POST', '/_xk/auth/login', { values: { email: 'other@example.test', password: 'right' } }, 'en', 'json', start)!.status).toBe(200)
+      expect(handleSave('POST', '/_xk/auth/register', { values: { name: 'A', email: 'user@example.test', password: 'p', password_confirmation: 'p' } }, 'en', 'json', start)!.status).not.toBe(429)
+    })
+
+    it('does not count validation failures as failed logins', () => {
+      for (let i = 0; i < LOGIN_MAX_ATTEMPTS + 1; i += 1) {
+        handleSave('POST', '/_xk/auth/login', { values: { email: 'user@example.test', password: '' } }, 'en', 'inertia', start)
+      }
+      expect(loginRetryAfter('user@example.test', start)).toBeUndefined()
+    })
+  })
+
+  it('answers an Inertia GET with a missing or other asset version with 409 and X-Inertia-Location (D30)', () => {
+    expect(assetVersionConflict('GET', '/auth/login', { 'x-inertia': 'true', 'x-inertia-version': 'dev' })).toBeUndefined()
+    for (const headers of [{ 'x-inertia': 'true', 'x-inertia-version': 'old' }, { 'x-inertia': 'true' }]) {
+      expect(assetVersionConflict('GET', '/auth/login?next=1', headers)).toEqual({ status: 409, headers: { 'X-Inertia-Location': '/auth/login?next=1' } })
+    }
+    // Never a location off this host, whatever the request line says.
+    for (const url of ['//evil.example/x', '/\\evil.example', 'http://evil.example/']) {
+      expect(assetVersionConflict('GET', url, { 'x-inertia': 'true' })?.headers).toEqual({ 'X-Inertia-Location': '/' })
+    }
+    // Only Inertia GET visits are checked.
+    expect(assetVersionConflict('POST', '/_xk/auth/login', { 'x-inertia': 'true', 'x-inertia-version': 'old' })).toBeUndefined()
+    expect(assetVersionConflict('GET', '/_xk/dashboard/x', { 'x-xitekit': '1' })).toBeUndefined()
+    expect(assetVersionConflict('GET', '/auth/login', {})).toBeUndefined()
+  })
+
   it('logs out with a 303 to the login page', () => {
     expect(handleLogout('POST')).toEqual({ status: 303, headers: { Location: '/auth/login' } })
     expect(handleLogout('GET')).toBeUndefined()
@@ -347,6 +434,45 @@ describe('inertia mock host', () => {
       const get = await send('GET', AUTH_SUCCESS_PATH, { ...inertia, Cookie: cookiesOf(post) })
       const page = JSON.parse(get.body) as { props: { xk: { notify: { message: string }[] } } }
       expect(page.props.xk.notify.map((toast) => toast.message)).toContain('Welcome back.')
+    })
+
+    it('throttles the login over HTTP: 303 + props.errors.email for Inertia, 429 + Retry-After for a JSON client (D26)', async () => {
+      resetLoginThrottle()
+      const wrong = { values: { email: 'http@example.test', password: MOCK_WRONG_PASSWORD } }
+      for (let i = 0; i < LOGIN_MAX_ATTEMPTS; i += 1) {
+        expect((await send('POST', '/_xk/auth/login', inertia, wrong)).status).toBe(303)
+      }
+      const post = await send('POST', '/_xk/auth/login', inertia, { values: { email: 'http@example.test', password: 'typed-secret' } })
+      expect(post.status).toBe(303)
+      expect(post.headers.location).toBe('/auth/login')
+      expect(post.headers['retry-after']).toBeUndefined()
+      const get = await send('GET', '/auth/login', { ...inertia, Cookie: cookiesOf(post) })
+      const page = JSON.parse(get.body) as { props: { errors: Record<string, string> } }
+      expect(Object.keys(page.props.errors)).toEqual(['email'])
+      expect(page.props.errors.email).toMatch(/^Too many login attempts\. Please try again in \d+ seconds\.$/)
+      expect(get.body).not.toContain('typed-secret')
+      // A JSON client (X-Xitekit: 1, no X-Inertia) gets the 429.
+      const plain = await send('POST', '/_xk/auth/login', { Accept: 'application/json', 'X-Xitekit': '1', 'Content-Type': 'application/json' }, { values: { email: 'http@example.test', password: 'typed-secret' } })
+      expect(plain.status).toBe(429)
+      expect(Number(plain.headers['retry-after'])).toBeGreaterThanOrEqual(1)
+      expect(Number.isInteger(Number(plain.headers['retry-after']))).toBe(true)
+      expect(plain.headers.location).toBeUndefined()
+      expect(Object.keys(JSON.parse(plain.body) as object)).toEqual(['message'])
+      expect(plain.body).not.toContain('typed-secret')
+      resetLoginThrottle()
+    })
+
+    it('answers a JSON client of a save (no X-Inertia) with 422, not a 303 (D20, D22)', async () => {
+      const plain = await send('POST', '/_xk/auth/login', { Accept: 'application/json', 'X-Xitekit': '1', 'Content-Type': 'application/json' }, { values: { email: '', password: '' } })
+      expect(plain.status).toBe(422)
+      expect(plain.headers.location).toBeUndefined()
+    })
+
+    it('answers a page GET with a stale asset version with 409 and X-Inertia-Location (D30)', async () => {
+      const answer = await send('GET', '/auth/login', { ...inertia, 'X-Inertia-Version': 'stale' })
+      expect(answer.status).toBe(409)
+      expect(answer.headers['x-inertia-location']).toBe('/auth/login')
+      expect(answer.body).toBe('')
     })
 
     it('answers a save with a malformed Referer with the 303 to the form page instead of hanging', async () => {
