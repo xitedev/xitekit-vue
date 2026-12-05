@@ -19,11 +19,13 @@ Spec: `xitekit-spec` 0.3.0-alpha.1 (`2e3f09e`), decisions D16–D34 in its
 | Schema page props | `schema` (the page payload, told apart by `kind`: `form`, `table`, `dashboard`), `xk` (`shared-props.schema.json`), `errors` (one string per key, D23) and, on table pages only, `data`. Other props are ignored and never reach the DOM. | `src/components/XitekitPage.vue` |
 | Error page props | `status`, optional `message`, `xk` | `src/components/XitekitErrorPage.vue` |
 | Layout | `auth` for a form with an `auth.*` preset, always (D18); otherwise `xk.layout.kind` (`app`, `guest`, `auth`); `guest` without a layout (open question 9) | `src/layouts/chrome.ts` |
-| Save responses | Canonical (D20): Inertia 303 back to the form page, with `props.errors` on validation failure. Tolerated fallback: plain JSON (422 `validation-error`, 409 `conflictResponse`, 2xx auth `response` / `saveResponse`) | `src/form/useSchemaForm.ts`, `src/form/model.ts` |
+| Save responses | Canonical (D20): Inertia 303 back to the form page, with `props.errors` on validation failure, and on a rate-limited submit (D26, the message under one key, `email` on `auth.*`). Tolerated fallback: plain JSON (422 `validation-error`, 409 `conflictResponse`, 429 `{message}`, 2xx auth `response` / `saveResponse`) | `src/form/useSchemaForm.ts`, `src/form/model.ts` |
+| Form payloads | Input names unique (D28): a form that repeats a name, or uses the `<name>_confirmation` of a field with `confirmation: true`, is not rendered. Application fields on preset forms carry `label` (D29); without it the humanized name is shown | `src/form/FormRenderer.vue`, `src/form/FormBody.vue` |
+| Asset version | Every Inertia `GET` visit sends `X-Inertia-Version` (the `version` of the last page; Inertia 3.11 leaves the header out when it is `""`); a 409 with `X-Inertia-Location` is a full page load (D30) | Inertia client |
 | Plain-JSON calls under `/_xk/` | `Accept: application/json`, `X-Xitekit: 1` (D24), the `XSRF-TOKEN` cookie echoed as `X-XSRF-TOKEN`; the server answers 400 without `X-Xitekit` | `src/http.ts` |
 | Locale switch | `POST /_xk/locale {locale}` (plain JSON, D24) answers 204, then a full reload | `src/layouts/locale.ts` |
 | Lazy dashboard widgets | `GET {url}` under `/_xk/` (plain JSON, D24), with `?{query}` when the widget's `features` enable controls, answers the bare `{table, data}`; 403/404 with an empty body or `{message}`; 401/419 go to `onSessionExpired` | `src/dashboard/lazy.ts` |
-| Table pages | Inertia partial reload `GET {page path}?{§8.1 query}` with `only: ["data"]` answers the page with `props.data`; a filter value the filter cannot take answers 422 `{errors: {"filter.x": [...]}}` (or a 303 back with `props.errors`) | `src/table/TableRenderer.vue` |
+| Table pages | Inertia partial reload `GET {page path}?{§8.1 query}` with `only: ["data"]` answers the page with `props.data` and `props.errors` (`{}` when empty; SHOULD, D33); a filter value the filter cannot take answers 422 `{errors: {"filter.x": [...]}}` (or a 303 back with `props.errors`); a boolean filter without `options` is `filter[x]=1` / `0` (D32) | `src/table/TableRenderer.vue` |
 | Async filter options | `GET {endpoint}/options/{name}?search=&limit=25` (plain JSON, `X-Xitekit: 1`) answers `{items, hasMore, cursor?}` | `src/table/options.ts` |
 | Row actions | Inertia visit `POST {endpoint}/buttons/{key}` `{rowKey}` answers `303` to the table page with a flash toast in `xk.notify`; failures as a status (403/404 `{message}`, 422 `{errors}` or a 303 back with `props.errors`); a plain-JSON `buttonResponse` is tolerated | `src/table/useTableCommands.ts` |
 
@@ -84,12 +86,50 @@ endpoints speak Inertia first) and D23 (one string per key in
   joins or splits messages: a list that arrives in `props.errors` anyway
   (a contract violation) is read like the 422 list, the field shows its
   first message.
+- **Rate-limited submits (D26, D27).** An Inertia submit over a rate limit
+  gets the same 303 back as a failed submit, with the message in
+  `props.errors` of the next visit under one key: `email` on `auth.*`
+  presets, a field path of the server's choice elsewhere. Nothing special
+  happens in the renderer: the field with that key shows it, and a key no
+  rendered field shows goes to the form alert (next point), so the message
+  is visible on `auth.twofactor` too. Typed values stay, password inputs are
+  cleared (as after any failure). A plain `429` answer to the visit (a JSON
+  client's answer, or a framework throttle that answers an Inertia request
+  with 429 anyway) goes through the fallback below: its `{message}` is shown
+  in the form's error alert (escaped text), typed values stay, password
+  inputs are cleared, and a `Location` on the 429 is never followed. The
+  submit button is not disabled for `Retry-After` seconds and no countdown
+  is shown (deferred: the server's message already says how long to wait,
+  and a countdown needs dictionary keys the spec does not have).
 - **Errors no field shows go to the form alert.** A key that no rendered
   field shows next to itself (an `inputType: hidden` field such as a reset
   `token`, a field the server hid with `visible: false`, `values.email`, a
   locale a translatable field does not list, an unknown key) is not
   dropped: its messages are listed, as plain text, in the form's error
-  alert. Only the messages are shown, never the key or a value.
+  alert. Only the messages are shown, never the key or a value. This is
+  the D27 renderer rule. One difference in the safe direction: for a
+  built-in field D27 counts a path below the name (`name.uk`,
+  `items.0.name`) as that field's, but the built-in inputs show only the
+  `name` key, so such a message goes to the alert instead of being dropped.
+- **Unique input names (D28).** A form whose input names repeat (two fields
+  with one `name`, also when one is hidden or `visible: false`, or a field
+  named `<name>_confirmation` next to a `text` field `name` with
+  `confirmation: true`) is not rendered: values and errors are keyed by
+  name, and a clear-text field could show the confirmation typed for a
+  password. The page shows the invalid-payload error (`ui.state.error`,
+  `data-xk="form-invalid"`, `data-xk-reason="duplicate-names"`), no input
+  and nothing that could submit; development builds warn with the names.
+  `useSchemaForm` itself does not check: a host that builds its own form
+  around it should call `duplicateInputNames` first.
+- **Labels of application fields (D29).** A field without `label` is
+  labelled from the dictionaries (`ui.password.new`, `ui.password.current`,
+  `auth.field.<name>`, `ui.password.confirm` for the confirmation input),
+  else with its humanized name (`first_name` -> "First name"). On a preset
+  form the last case is a field the server added without the `label` it
+  MUST carry: development builds warn once with its name, and the page
+  renders. Labels are escaped text.
+- **Remember-me is optional (D31).** An `auth.login` without `remember`
+  renders no checkbox and sends no `remember` value.
 - **`translatable` fields are not editable yet.** A `text` or `textarea`
   field (or any other built-in field type) with a non-empty `translatable`
   list renders a visible "not supported yet" notice instead of an input.
@@ -285,8 +325,11 @@ router.get(target, {}, { only: ['data'], preserveState: true, preserveScroll: tr
   (allowlist keys), `strict=1`, `filter[x]`, `filter[x][]` (list filters),
   `filter[x][from]` / `filter[x][to]` (ranges). Defaults are left out (page
   1, the schema's `perPage`, the default sort, an empty term). A select
-  value must be one of the declared choices; a boolean filter sends `1` or
-  `0`. Clearing a sort goes back to the default sort.
+  value must be one of the declared choices; a boolean filter without
+  `options` sends `1` (`ui.common.yes`) or `0` (`ui.common.no`), with
+  `options` the chosen option's value (D32). The applied state in
+  `meta.filters` is read as `true`/`false` or `"1"`/`"0"` (open question 16
+  of the spec). Clearing a sort goes back to the default sort.
 - **State.** The controls show `data.meta` (the state the server applied
   after it cleaned the query), never the client's guess; a new `data` prop
   (the partial reload's answer, back/forward, a full reload) clears earlier
@@ -306,14 +349,31 @@ router.get(target, {}, { only: ['data'], preserveState: true, preserveScroll: tr
   filters whose value it changes. "Clear all" and a filter's
   `resetOnChange` drop the typed text of the filters they clear. The base goes back to
   `data.meta` when the answer arrives or the visit fails.
-- **Answers.** The partial page with `props.data`. A 422 whose body has
-  errors (`filter.status`, `filter.created.from`) shows the messages above
-  the table and keeps the rows; `props.errors` of the page are shown the
-  same way (a 303 back). A partial answer may carry `data` alone
-  (`partialProps`: "`data` and/or `errors`"); Inertia then keeps the old
-  `errors` prop, so the renderer stops showing it once newer rows arrive
-  with the same `errors` object. An answer with its own `errors` (even
-  `{}`) is shown as it is. 401/419 call `onSessionExpired`. An Inertia error
+- **Answers.** The partial page with `props.data` and `props.errors`. A
+  422 whose body has errors (`filter.status`, `filter.created.from`) shows
+  the messages above the table and keeps the rows; `props.errors` of the
+  page are shown the same way (a 303 back). 401/419 call
+  `onSessionExpired`.
+- **`errors` on partial reloads (D33).** A server SHOULD send `errors`
+  (`{}` when empty) in every answer, partial reloads included; the error
+  area above the table shows only what the latest answer carried, and an
+  absent `errors` counts as `{}`. How the client tells absence apart:
+  Inertia 3.11 merges a partial answer into the current props
+  (`{...current, ...answer}`), so an answer without `errors` leaves the
+  *same object* the page already had, while an answer's own bag (even `{}`)
+  is a new object. On its own visits the renderer checks this in
+  `onBeforeUpdate` and replaces the merged copy with `{}` before Inertia
+  stores the page. Without that, the old bag would stay in the page props
+  and in the history entry (`replace: true` writes the merged page; back
+  and forward would bring it back as a new object and show it again), and
+  Inertia, which looks at the merged bag after the swap, would call
+  `onError` instead of `onSuccess` and fire a global `error` event for a
+  request that had no errors. With it, all three see `{}`. Partial reloads
+  the renderer does not make (a host's `router.reload({only: ["data"]})`,
+  polling) are not rewritten: there the renderer still hides the merged
+  bag (new `data` with the same `errors` object), but the stale bag stays
+  in the page props and history and Inertia's `error` event fires; a server
+  that follows the SHOULD avoids all of it. An Inertia error
   page (403, 500, ...) is rendered by Inertia. Any other failure or a
   network error keeps the rows and shows `ui.state.error` with a retry that
   repeats the same visit. A visit URL that fails the check is not sent.
@@ -475,13 +535,24 @@ renderer uses the Nuxt UI default (5 s).
    client reads (`encryptHistory`, `clearHistory`, `flash`, `rescuedProps`,
    `mergeProps`, `deferredProps`). `<` in the embedded JSON is escaped.
    `url` is the request path and query, not an absolute URI.
-2. **Version header.** `X-Inertia-Version` from the client is compared with the
-   asset version; a mismatch on a GET answers `409` with `X-Inertia-Location`
-   and the client does a full reload. An empty version means unversioned.
+2. **Version header (D30).** `X-Inertia-Version` from the client is
+   compared with the asset version on every Inertia `GET` (full visits and
+   partial reloads); a mismatch answers `409` with `X-Inertia-Location` (the
+   requested URL) and no page, and the client does a full page load. Inertia
+   handles that answer before any visit callback, so the renderer's
+   `onHttpException` hooks (table visits, saves) never see it and never
+   show it as a failure or a save conflict (`tests/asset-version.test.ts`).
+   Plain-JSON calls (`X-Xitekit: 1`) are not Inertia visits: they send no
+   `X-Inertia-Version` and are not checked. An empty version means
+   unversioned; note that Inertia 3.11 sends no header at all when the page
+   `version` is `""`, so a backend must treat a missing header as a match
+   when it has no versioned build. The mock host's version is `dev`; a
+   missing or other version answers 409.
 3. **Partial reloads.** `X-Inertia-Partial-Component` with
    `X-Inertia-Partial-Data` / `X-Inertia-Partial-Except` returns only the
    requested props (`only: ["data"]` for tables, D16), shared props included
-   or excluded as Inertia specifies, and `errors` always present.
+   or excluded as Inertia specifies, and `errors` always present (D33,
+   `page/valid/partial-data-with-errors.json`).
 4. **Shared props.** `props.xk` is present on every page, filtered per actor,
    and validates against `shared-props.schema.json` (`i18n`, `locale` required;
    `menu`, `layout`, `page`, `notify`, `locales`, `user` optional). Flash
@@ -515,6 +586,12 @@ then the mock host is the reference, and it shows the **canonical** path:
   `props.errors` of that GET. A real backend uses its session flash;
 - a successful save answers `303` to the next page with a toast in
   `xk.notify` (cookie `xk_flash`);
-- the plain-JSON fallback (422 / 200) is served only when asked for:
-  `?protocol=json` on the save URL or the form page, or the header
-  `X-Xk-Protocol: json`. Do not copy it as the default.
+- a rate-limited login (D26, after three `wrong-password` attempts for one
+  email) answers an Inertia visit with the `303` back and the message in
+  `props.errors.email`, a JSON client with `429`, `Retry-After` and
+  `{message}`;
+- the plain-JSON answers (422 / 429 / 200) go to a client without
+  `X-Inertia: true` (a JSON client, D22); the renderer's Inertia visits get
+  them only when asked for: `?protocol=json` on the save URL or the form
+  page, or the header `X-Xk-Protocol: json`. Do not copy that switch as the
+  default.
