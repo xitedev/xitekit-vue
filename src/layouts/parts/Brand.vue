@@ -11,8 +11,6 @@ const props = defineProps<{
   compact?: boolean
   /** A larger logo and title (auth pages). */
   large?: boolean
-  /** Extra classes on the logo, e.g. to hide it at some widths. */
-  logoClass?: string
 }>()
 
 const href = computed(() => brandHref(props.brand?.href))
@@ -31,7 +29,7 @@ const logo = computed(() => safeHref(props.brand?.logo))
       v-if="logo"
       :src="logo"
       alt=""
-      :class="['shrink-0', large ? 'size-8' : 'size-6', logoClass]"
+      :class="['shrink-0', large ? 'size-8' : 'size-6']"
     >
     <span
       v-if="brand.title && (!compact || !logo)"
