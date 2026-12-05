@@ -3,7 +3,7 @@ import { router, usePage } from '@inertiajs/vue3'
 import UAlert from '@nuxt/ui/components/Alert.vue'
 import UButton from '@nuxt/ui/components/Button.vue'
 import UCard from '@nuxt/ui/components/Card.vue'
-import { computed, inject, ref, shallowRef, watch } from 'vue'
+import { computed, inject, ref, shallowRef, toRaw, watch } from 'vue'
 import { LAYOUT_HEADING_KEY, useXitekit, useXitekitI18n } from '../context'
 import { isTableData, isTableSchema } from '../dashboard/model'
 import { normalizeErrors } from '../spec'
@@ -36,6 +36,12 @@ import TableView from './TableView.vue'
  * A schema or data that breaks the contract (a row key that is not a spec
  * key, rows that are not objects, no columns) shows `ui.state.error` and no
  * rows at all: no URL is ever built from a bad row key.
+ *
+ * D33: the error area shows only what the latest answer carried. On its own
+ * visits the renderer turns an absent `errors` into `{}` before Inertia
+ * stores the page (see `send`); for other partial reloads (a host's
+ * `router.reload({only: ["data"]})`) the merged copy of the old bag is
+ * recognised by identity and not shown (`staleErrors`).
  */
 const props = defineProps<{
   schema: Table
@@ -136,6 +142,19 @@ function send(target: string, next: TableQuery): void {
       onStart: () => {
         if (id === visit) {
           loading.value = true
+        }
+      },
+      // D33: an answer without `errors` means "no errors" for this table.
+      // Inertia merges a partial answer into the current props, so a left
+      // out `errors` arrives here as the very object the page already had
+      // (an answer's own bag, even `{}`, is a new object). Replace that copy
+      // with `{}` before the page is stored: the props, the history entry
+      // and Inertia's own error check (which would call `onError` and fire
+      // an `error` event for the old bag) then see the answer as it is.
+      onBeforeUpdate: (next) => {
+        const current = page.props.errors
+        if (current !== undefined && next.props.errors === toRaw(current)) {
+          next.props.errors = {}
         }
       },
       onSuccess: () => {

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { router } from '@inertiajs/vue3'
+import { router, usePage } from '@inertiajs/vue3'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   XitekitPage,
@@ -985,6 +985,66 @@ describe('table page failures', () => {
     // Later answers without errors keep it hidden.
     await submitSearch('zet')
     expect(root().querySelector('[data-xk="table-messages"]')).toBeNull()
+  })
+
+  describe('errors on partial reloads (D33)', () => {
+    const partialWithErrors = fixture<{ props: { data: TableData; errors: Record<string, string> } }>('page/valid/partial-data-with-errors.json')
+    const partialWithout = fixture<{ props: { data: TableData } }>('page/valid/partial-data.json')
+
+    function pageErrors(): unknown {
+      return JSON.parse(JSON.stringify(usePage().props.errors ?? null))
+    }
+
+    it('treats an absent errors as {} on its own visit: props, history and Inertia events (page/valid/partial-data)', async () => {
+      expect(partialWithout.props).not.toHaveProperty('errors')
+      const events: string[] = []
+      const stop = router.on('error', () => {
+        events.push('error')
+      })
+      try {
+        await renderWithPropsErrors(() => ({ data: partialWithout.props.data }))
+        expect(root().querySelector('[data-xk="table-messages"]')?.textContent).toContain('Status: invalid value.')
+        await submitSearch('ze')
+        expect(requestUrls()).toEqual(['/items?search=ze'])
+        expect(root().querySelector('[data-xk="table-messages"]')).toBeNull()
+        // The merged copy of the old bag is not kept: the page, the history
+        // entry and Inertia's error event all see {} (no error for a request that had none).
+        expect(pageErrors()).toEqual({})
+        expect((window.history.state as { page?: { props?: { errors?: unknown } } } | null)?.page?.props?.errors).toEqual({})
+        expect(events).toEqual([])
+        expect(state()).toBe('ready')
+      } finally {
+        stop()
+      }
+    })
+
+    it('clears stale messages with the recommended answer page/valid/partial-data-with-errors (errors: {})', async () => {
+      expect(partialWithErrors.props.errors).toEqual({})
+      await renderWithPropsErrors(() => ({ data: partialWithErrors.props.data, errors: partialWithErrors.props.errors }))
+      await submitSearch('ze')
+      expect(root().textContent).toContain('Alpha Widget')
+      expect(root().querySelector('[data-xk="table-messages"]')).toBeNull()
+      expect(pageErrors()).toEqual({})
+    })
+
+    it('shows the errors a partial answer brings, and only those', async () => {
+      const errors = { 'filter.status': 'Status: still invalid.', 'filter.active': 'Active: invalid value.' }
+      await renderWithPropsErrors(() => ({ data: partialWithErrors.props.data, errors }))
+      await submitSearch('ze')
+      const text = root().querySelector('[data-xk="table-messages"]')?.textContent ?? ''
+      expect(text).toContain('Status: still invalid.')
+      expect(text).toContain('Active: invalid value.')
+      expect(text).not.toContain('Status: invalid value.')
+      expect(pageErrors()).toEqual(errors)
+    })
+
+    it('still hides a merged bag after a partial reload the renderer did not make (a host router.reload)', async () => {
+      await renderWithPropsErrors(() => ({ data: data(['Zeta']) }))
+      router.reload({ only: ['data'] })
+      await flush(15)
+      expect(root().textContent).toContain('Zeta')
+      expect(root().querySelector('[data-xk="table-messages"]')).toBeNull()
+    })
   })
 
   it('keeps props.errors while the visit is on its way and shows the errors an answer brings', async () => {
