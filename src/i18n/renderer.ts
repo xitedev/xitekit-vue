@@ -14,13 +14,22 @@ export const rendererDictionaries: Readonly<Record<string, I18NDictionary>> = Ob
   en: {
     'ui.table.move_up': 'Move up',
     'ui.table.move_down': 'Move down',
+    'ui.form.markdown_write': 'Write',
+    'ui.form.markdown_preview': 'Preview',
+    'ui.form.markdown_visual': 'Visual editor',
   },
   uk: {
     'ui.table.move_up': 'Перемістити вище',
     'ui.table.move_down': 'Перемістити нижче',
+    'ui.form.markdown_write': 'Редагування',
+    'ui.form.markdown_preview': 'Перегляд',
+    'ui.form.markdown_visual': 'Візуальний редактор',
   },
   ru: {
     'ui.table.move_up': 'Переместить выше',
     'ui.table.move_down': 'Переместить ниже',
+    'ui.form.markdown_write': 'Редактирование',
+    'ui.form.markdown_preview': 'Просмотр',
+    'ui.form.markdown_visual': 'Визуальный редактор',
   },
 })

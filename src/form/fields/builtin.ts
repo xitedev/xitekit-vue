@@ -2,10 +2,14 @@ import type { Component } from 'vue'
 import AsyncSelectField from './AsyncSelectField.vue'
 import BooleanField from './BooleanField.vue'
 import CheckboxField from './CheckboxField.vue'
+import ComponentField from './ComponentField.vue'
 import DateTimeField from './DateTimeField.vue'
+import KeyValueField from './KeyValueField.vue'
+import MarkdownField from './MarkdownField.vue'
 import MoneyField from './MoneyField.vue'
 import PhoneField from './PhoneField.vue'
 import RadioField from './RadioField.vue'
+import RichTextField from './RichTextField.vue'
 import SelectField from './SelectField.vue'
 import TagsField from './TagsField.vue'
 import TextareaField from './TextareaField.vue'
@@ -28,6 +32,10 @@ export const builtInFields = Object.freeze({
   phone: PhoneField,
   tags: TagsField,
   text_list: TextListField,
+  rich_text: RichTextField,
+  markdown: MarkdownField,
+  key_value: KeyValueField,
+  component: ComponentField,
 })
 
 const BUILT_IN = new Set<Component>(Object.values(builtInFields))

@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### Editor and component fields (VUE-3, XIT-120)
+
+#### Added
+
+- `rich_text`: an HTML editor (Nuxt UI `UEditor`, no new dependency). Server HTML is parsed into the editor's schema (no images, no `javascript:` links, no unknown tags), never inserted as markup; an empty editor sends `""`. `toolbar` names the toolbar items (unknown names are skipped), `minHeight` sets the editor height.
+- `markdown`: the source in a textarea with a preview (`previewStyle` `tab` or `vertical`), and a visual editor (`initialEditType: "wysiwyg"`, toolbar from `toolbarItems`). The preview is the read-only editor, so Markdown and HTML in it are parsed, never inserted. `height` sets the editor height.
+- `key_value`: rows of a key and a value input with add and remove; a row without a key is not sent, repeated keys are marked invalid (the last wins), and `<name>.<key>` errors show under their row.
+- `component`: the host component registered under its `component` name with the new `defineRegistry({ fieldComponents })` (`resolveFieldComponent`); it gets `modelValue`, `props` and the field, and emits `update:modelValue`. An unregistered name shows a notice and the value goes back unchanged.
+- Renderer dictionary keys `ui.form.markdown_write`, `ui.form.markdown_preview` and `ui.form.markdown_visual` (en, uk, ru).
+
 ### Spec 0.6.0-alpha.0 (D68, XIT-119) — breaking
 
 #### Changed

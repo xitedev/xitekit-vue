@@ -144,6 +144,11 @@ export function shownErrorKey(
   if (rendering === 'builtin' && isStringListField(field)) {
     return ITEM_KEY.test(key.slice(field.name.length + 1)) && key.startsWith(`${field.name}.`)
   }
+  // A built-in `key_value` shows `<name>.<key>` under its row, or on the
+  // field; a built-in `component` field shows every nested key on the field.
+  if (rendering === 'builtin' && (field.type === 'key_value' || field.type === 'component')) {
+    return key.startsWith(`${field.name}.`)
+  }
   return rendering === 'host' && key.startsWith(`${field.name}.`)
 }
 

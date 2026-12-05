@@ -26,12 +26,21 @@ export interface RegistryInput {
   fields?: Readonly<Partial<Record<FieldType, Component>> & Record<string, Component>>
   /** Layout overrides. */
   layouts?: Readonly<Partial<Record<LayoutName, Component>>>
+  /**
+   * Components a `type: "component"` form field names in `component`
+   * (`common.schema.json#/$defs/componentName`, the spec's `registerField`).
+   * Each gets `modelValue` (the field's value), `field`, `props` (the
+   * field's JSON `props`), `values`, `form`, `invalid`, `readonly` and
+   * `disabled`, and emits `update:modelValue`.
+   */
+  fieldComponents?: Readonly<Record<string, Component>>
 }
 
 export interface Registry {
   readonly kinds: Readonly<Record<string, Component>>
   readonly fields: Readonly<Record<string, Component>>
   readonly layouts: Readonly<Partial<Record<LayoutName, Component>>>
+  readonly fieldComponents: Readonly<Record<string, Component>>
 }
 
 /**
@@ -54,12 +63,14 @@ export function mergeRegistries(...inputs: (RegistryInput | undefined)[]): Regis
   const kinds: Record<string, Component> = {}
   const fields: Record<string, Component> = {}
   const layouts: Partial<Record<LayoutName, Component>> = {}
+  const fieldComponents: Record<string, Component> = {}
   for (const input of inputs) {
     if (!input) {
       continue
     }
     Object.assign(kinds, input.kinds)
     Object.assign(fields, input.fields)
+    Object.assign(fieldComponents, input.fieldComponents)
     for (const name of LAYOUT_NAMES) {
       const layout = input.layouts?.[name]
       if (layout) {
@@ -71,6 +82,7 @@ export function mergeRegistries(...inputs: (RegistryInput | undefined)[]): Regis
     kinds: Object.freeze(kinds),
     fields: Object.freeze(fields),
     layouts: Object.freeze(layouts),
+    fieldComponents: Object.freeze(fieldComponents),
   })
 }
 
@@ -86,4 +98,12 @@ export function resolveField(registry: Registry, type: string | undefined): Comp
     return undefined
   }
   return registry.fields[type]
+}
+
+/** The component a `type: "component"` field names, if the host registered it. */
+export function resolveFieldComponent(registry: Registry, name: unknown): Component | undefined {
+  if (typeof name !== 'string' || !Object.prototype.hasOwnProperty.call(registry.fieldComponents, name)) {
+    return undefined
+  }
+  return registry.fieldComponents[name]
 }
