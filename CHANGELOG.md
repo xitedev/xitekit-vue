@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Theme switch icons inline (XIT-142 follow-up)
+
+#### Fixed
+
+- The theme switch draws its sun and moon as inline SVG, so they show without an icon collection: offline, under SSR and before Iconify loads.
+
 ### Polished auth pages and theme switch (XIT-142)
 
 #### Added

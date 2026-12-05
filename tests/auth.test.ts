@@ -342,6 +342,8 @@ describe('auth brand panel and theme toggle', () => {
     const page = await renderWith({})
     const toggle = page.root.querySelector<HTMLButtonElement>('[data-xk="theme-toggle"]')!
     expect(toggle.getAttribute('role')).toBe('switch')
+    // Inline icons: no icon collection needed.
+    expect([...toggle.querySelectorAll('svg[data-xk-icon]')].map((svg) => svg.getAttribute('data-xk-icon'))).toEqual(['sun', 'moon', 'sun'])
     expect(toggle.getAttribute('aria-checked')).toBe('false')
     const events: unknown[] = []
     const listener = (event: Event) => events.push((event as CustomEvent).detail)
