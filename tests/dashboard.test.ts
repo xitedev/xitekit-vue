@@ -204,13 +204,26 @@ describe('widget model', () => {
     expect(widgetView(widget).type).toBe('unknown')
   })
 
-  it('picks spans: given span clamped to cols, a quarter for stats, the full row for tables', () => {
+  it('defaults a stat to ceil(cols / 4) columns and anything else to the row (D62)', () => {
+    expect([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((cols) => widgetSpan({ type: 'stat' }, cols))).toEqual([1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3])
+    expect(widgetSpan({ type: 'table' }, 12)).toBe(12)
+    expect(widgetSpan({ type: 'table' }, 5)).toBe(5)
+    expect(widgetSpan({ type: 'stat' }, 0)).toBe(1)
+  })
+
+  it('renders default-span.json with stats on a quarter of the row and the table on all of it (D62)', async () => {
+    const page = await render(fixture('dashboard/valid/default-span.json'))
+    const span = (id: string) => page.root.querySelector(`[data-xk-widget="${id}"]`)?.className ?? ''
+    for (const id of ['orders', 'last-order', 'revenue']) {
+      expect(span(id)).toContain('lg:col-span-3')
+    }
+    expect(span('recent-orders')).toContain('lg:col-span-12')
+  })
+
+  it('picks spans: a given span clamped to cols, an invalid one ignored', () => {
     expect(widgetSpan({ type: 'stat', span: 3 }, 12)).toBe(3)
     expect(widgetSpan({ type: 'stat', span: 13 }, 12)).toBe(12)
     expect(widgetSpan({ type: 'stat', span: 2 }, 1)).toBe(1)
-    expect(widgetSpan({ type: 'stat' }, 12)).toBe(3)
-    expect(widgetSpan({ type: 'stat' }, 2)).toBe(1)
-    expect(widgetSpan({ type: 'table' }, 12)).toBe(12)
     expect(widgetSpan({ type: 'stat', span: 0 }, 12)).toBe(3)
   })
 

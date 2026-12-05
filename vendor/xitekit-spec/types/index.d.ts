@@ -1,4 +1,4 @@
-/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.5.0-alpha.3. Do not edit. */
+/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.5.0-alpha.5. Do not edit. */
 
 /**
  * Auth and profile pages (§8.6): an ordinary `kind: "form"` page form with a `preset` (`auth.*` or `profile.*`). This schema is the form schema plus a required `preset`; the preset rules (page mode, no model, `/_xk/auth|profile/*` endpoint, `autocomplete` on password and email inputs) live in form.schema.json and apply to every form that carries a preset.
@@ -1245,7 +1245,7 @@ export type GridSize2 = number;
  */
 export type Identifier2 = string;
 /**
- * Table filter (§2, §8.1). URL form is Spatie style: `filter[name]=v`, `filter[name][]=a&filter[name][]=b`, `filter[name][from]=…&filter[name][to]=…`. Values are validated by filter type; an invalid value is `422` with `errors["filter.<name>"]` for a plain-JSON client, never 500; an Inertia visit or a document request gets the page instead, with the invalid filter dropped and its message in `props.errors` (D48). A `text`, text range or `async_select` value with a control character (U+0000–U+001F, U+007F–U+009F), or an `async_select` value longer than 255 characters, is such a 422 (D41); the control-character test runs after the blank test and the trim of D37, so a value that is only whitespace (a tab, a line feed) is blank, not a 422. Filter `name`s are unique within a table (D41). A `boolean` filter without `options` is sent as `filter[name]=1` (true) or `filter[name]=0` (false), and any other value is such a 422; a `boolean` filter with `options` sends the chosen option's `value` (docs/decisions.md, D32). A `boolean` filter has three states: *any* (a blank parameter, or no parameter when the filter has no `default`: a missing parameter applies the `default`, D36), *yes* (`1`) and *no* (`0`); `0` never matches NULL (D35). A parameter whose every value is blank (empty or whitespace: the value, both range bounds, every list item) means no value: nothing applied, nothing in `meta.ignored`, no 422; text values are trimmed of Unicode White_Space (the set of `search.schema.json`, N3; not an ASCII-only trim), other values are read as sent; a range with one bound is half-open; an all-blank parameter of a shape the filter does not take (`filter[flag][]=` on a scalar filter) is blank too, not a 422; a renderer sends the blank form that matches `state` (D37). Masked or hidden columns have no filter.
+ * Table filter (§2, §8.1). URL form is Spatie style: `filter[name]=v`, `filter[name][]=a&filter[name][]=b`, `filter[name][from]=…&filter[name][to]=…`. Values are validated by filter type; an invalid value is `422` with `errors["filter.<name>"]` for a plain-JSON client, never 500; an Inertia visit or a document request gets the page instead, with the invalid filter dropped and its message in `props.errors` (D48). A `text`, text range or `async_select` value with a control character (U+0000–U+001F, U+007F–U+009F), or an `async_select` value longer than 255 characters, is such a 422 (D41); the control-character test runs after the blank test and the trim of D37, so a value that is only whitespace (a tab, a line feed) is blank, not a 422. Filter `name`s are unique within a table (D41). A `boolean` filter without `options` is sent as `filter[name]=1` (true) or `filter[name]=0` (false), and any other value is such a 422; a `boolean` filter with `options` sends the chosen option's `value` (docs/decisions.md, D32). A `boolean` filter has three states: *any* (a blank parameter, or no parameter when the filter has no `default`: a missing parameter applies the `default`, D36), *yes* (`1`) and *no* (`0`); `0` never matches NULL (D35; `nullable` on every type: D61). A parameter whose every value is blank (empty or whitespace: the value, both range bounds, every list item) means no value: nothing applied, nothing in `meta.ignored`, no 422; text values are trimmed of Unicode White_Space (the set of `search.schema.json`, N3; not an ASCII-only trim), other values are read as sent; a range with one bound is half-open; an all-blank parameter of a shape the filter does not take (`filter[flag][]=` on a scalar filter) is blank too, not a 422; a renderer sends the blank form that matches `state` (D37). Masked or hidden columns have no filter.
  */
 export type Filter = {
   type:
@@ -1272,7 +1272,7 @@ export type Filter = {
   multiple?: boolean;
   searchable?: boolean;
   /**
-   * The underlying value can be NULL. On a `boolean` filter this adds no wire value: `0` matches false only, `1` true only, and NULL matches neither; a "not set" choice needs `options` and `strategy: "custom"` (D35). Not interpreted for other filter types (open question 17).
+   * The underlying value can be NULL (D35, D61). It adds no wire value and no option on any filter type. Under `strategy` `exact`, `prefix`, `in` and `range` no value (a select value, a text term, a number or date, either range bound) matches a NULL row, which appears only when the filter is not applied; under `custom` the server scope decides. A "not set" choice is a declared value (a `select` or `async_select` option) with `strategy: "custom"`; text, number, date and range filters need a separate filter for it. On a `boolean` filter `0` matches false only, and `nullable` rules out a two-state switch (D35).
    */
   nullable?: boolean;
   /**
@@ -2873,7 +2873,7 @@ export interface Detail {
   })[];
   grid?: DashboardGrid;
   /**
-   * Related lists and figures below the sections, as dashboard widgets (D14, D17, D55, D56): table widgets for relations, stats. Same rules as on a dashboard: ids unique, each widget table with an id of its own, `span` within `grid.cols`, a widget the actor may not see absent.
+   * Related lists and figures below the sections, as dashboard widgets (D14, D17, D55, D56): table widgets for relations, stats. Same rules as on a dashboard: ids unique, each widget table with an id of its own, `span` within `grid.cols` (the D62 default without it), a widget the actor may not see absent.
    */
   widgets?: DashboardWidget[];
 }

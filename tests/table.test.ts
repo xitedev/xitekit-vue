@@ -181,6 +181,26 @@ describe('table controls (what the client may send)', () => {
     ])
   })
 
+  it('adds no "not set" choice for nullable filters: only the options the server declares (D61)', () => {
+    const table = richTable()
+    table.filters = [
+      fixture('filter/valid/select-nullable-not-set.json'),
+      fixture('filter/valid/multi-select-nullable.json'),
+      fixture('filter/valid/date-range-nullable.json'),
+    ] as never
+    const controls = tableControls(table)
+    expect(controls.filters.map((filter) => filter.name)).toEqual(['category', 'status', 'createdAt'])
+    expect(controls.filters[0]!.choices).toEqual([
+      { value: 'hardware', label: 'Hardware' },
+      { value: 'software', label: 'Software' },
+      { value: 'none', label: 'Not set' },
+    ])
+    const declared = (fixture<{ options: unknown[] }>('filter/valid/multi-select-nullable.json').options ?? []).length
+    expect(controls.filters[1]!.choices).toHaveLength(declared)
+    expect(controls.filters[2]!.choices ?? []).toEqual([])
+    expect(queryPairs(emptyQuery(), controls).filter(([key]) => key.startsWith('filter['))).toEqual([])
+  })
+
   it('drops sort keys outside sort.allowed, malformed filters and duplicate names', () => {
     const table = richTable()
     table.sort!.allowed = ['name']
