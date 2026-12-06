@@ -288,7 +288,7 @@ describe('tooltips', () => {
     const hostile = '<img src=x onerror=alert(1)>'
     const view = chartView({ type: 'chart', id: 'x', title: 'T', chart: 'bar', data: { labels: [hostile], series: [{ key: 's', label: hostile, values: [1] }] } })
     if (view.source !== 'embedded') throw new Error('expected embedded')
-    const option = chartOption(view.spec, view.data, { locale: 'en', theme: FALLBACK_THEME, still: true, narrow: false })
+    const option = chartOption(view.spec, view.data, { locale: 'en', theme: FALLBACK_THEME, still: true, narrow: false, axisNames: { x: 'X', y: 'Y' } })
     const formatter = (option.tooltip as { formatter: (params: unknown) => HTMLElement }).formatter
     const box = formatter([{ seriesIndex: 0, dataIndex: 0 }])
     expect(box.querySelector('img')).toBeNull()

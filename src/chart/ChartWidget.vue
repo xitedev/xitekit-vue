@@ -295,7 +295,7 @@ function draw(): void {
     chart.clear()
     drawnSpec = specKey
   }
-  chart.setOption(chartOption(spec.value, data.value, { locale: locale.value, theme: theme.value, still: !animate || reducedMotion, narrow: narrow.value }), {
+  chart.setOption(chartOption(spec.value, data.value, { locale: locale.value, theme: theme.value, still: !animate || reducedMotion, narrow: narrow.value, axisNames: { x: t('ui.chart.x'), y: t('ui.chart.y') } }), {
     replaceMerge: ['series'],
   })
 }
@@ -368,16 +368,16 @@ const table = computed<TableView | undefined>(() => {
   }
   const figure = (value: Parameters<typeof formatFigure>[0] | null | undefined) => (value === null || value === undefined ? '—' : formatFigure(value, chartSpec.format, locale.value))
   if (current.group === 'gauge') {
-    return { head: ['', chartSpec.title], rows: [['value', figure(current.value)], ['min', figure(current.min)], ['max', figure(current.max)]] }
+    return { head: ['', chartSpec.title], rows: [[t('ui.chart.value'), figure(current.value)], [t('ui.chart.min'), figure(current.min)], [t('ui.chart.max'), figure(current.max)]] }
   }
   if (current.group === 'scatter') {
     return {
-      head: ['', chartSpec.xLabel ?? 'x', chartSpec.yLabel ?? 'y'],
+      head: ['', chartSpec.xLabel ?? t('ui.chart.x'), chartSpec.yLabel ?? t('ui.chart.y')],
       rows: current.series.flatMap((one) => one.points.map((point) => [one.label, formatPlain(point.x, locale.value), figure(point.y)])),
     }
   }
   return {
-    head: [chartSpec.xLabel ?? '', ...current.series.map((one) => one.label)],
+    head: [chartSpec.xLabel ?? t('ui.chart.label'), ...current.series.map((one) => one.label)],
     rows: current.labels.map((label, index) => [fullLabel(label, chartSpec.xType, chartSpec.xUnit, locale.value), ...current.series.map((one) => figure(one.values[index]))]),
   }
 })
