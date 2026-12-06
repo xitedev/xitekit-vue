@@ -15,7 +15,7 @@ import { router } from '@inertiajs/vue3'
 import { computed, h, inject, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, useId, watch } from 'vue'
 import { TooltipProvider } from 'reka-ui'
 import { PAGE_ACTIONS_KEY, useXitekit, useXitekitI18n } from '../context'
-import { cellView, cssClass, type CellFilter, type CellLabels } from '../dashboard/cells'
+import { cellView, cssClass, isIconToken, type CellFilter, type CellLabels } from '../dashboard/cells'
 import ComponentCell from '../dashboard/ComponentCell.vue'
 import TableCell from '../dashboard/TableCell.vue'
 import { readonlyColumns } from '../dashboard/model'
@@ -743,8 +743,17 @@ function header(column: Column): string | (() => ReturnType<typeof h>) {
   if (column.type === 'drag_handle') {
     return () => h('span', { class: 'sr-only' }, title === '' ? t('ui.table.drag_handle') : title)
   }
+  // An icon only decorates a title: a header without text gets none (it would have no accessible name).
+  const titleIcon = title !== '' && isIconToken((column as { titleIcon?: unknown }).titleIcon) ? ((column as { titleIcon: string }).titleIcon) : undefined
   if (props.controls.sortKeys[column.name] === undefined) {
-    return title
+    if (titleIcon === undefined) {
+      return title
+    }
+    return () =>
+      h('span', { class: 'flex items-center gap-1.5' }, [
+        h(UIcon, { name: titleIcon, class: 'size-4 shrink-0 text-muted', 'aria-hidden': 'true', 'data-xk': 'column-title-icon' }),
+        title,
+      ])
   }
   return () => {
     const current = direction(column.name)
@@ -753,6 +762,7 @@ function header(column: Column): string | (() => ReturnType<typeof h>) {
       variant: 'ghost',
       size: 'xs',
       label: title,
+      ...(titleIcon === undefined ? {} : { leadingIcon: titleIcon }),
       trailingIcon: current ? SORT_ICONS[current] : 'i-lucide-arrow-up-down',
       class: '-mx-2.5',
       'aria-label': `${title}: ${t(current === 'asc' ? 'ui.table.sort_desc' : 'ui.table.sort_asc')}`,

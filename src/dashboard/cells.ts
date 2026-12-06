@@ -1,7 +1,8 @@
 import { safeHref } from '../security/href'
 import { isMasked } from '../security/masked'
 import type { Cell, Column } from '../spec'
-import { formatCellNumber, formatStatValue, isMoneyValue } from './format'
+import { parsePhoneNumberFromString } from 'libphonenumber-js/max'
+import { figureOptions, formatCellNumber, formatFigureWith, formatStatValue, isMoneyValue, isZeroFigure } from './format'
 import { DATE_LETTERS, TIME_LETTERS, formatPattern } from './pattern'
 
 /**
@@ -47,6 +48,12 @@ export interface CellView {
   filter?: CellFilter
   /** The cell's server `class` (`cssClass`), masked cells included. */
   className?: string
+  /** Badge `paintOverText`: a solid badge instead of a subtle one. */
+  solid?: boolean
+  /** `format: uuid`: shown in a monospace face. */
+  mono?: boolean
+  /** Media `innerClass` (`cssClass`) on each picture or file link. */
+  mediaClass?: string
 }
 
 export interface CellPopover {
@@ -200,6 +207,56 @@ function formattedValue(column: Partial<Column>, cell: Record<string, unknown>, 
     return formatPattern(new Date(`1970-01-01T${v.length === 5 ? `${v}:00` : v}Z`), pattern, locale, 'UTC', TIME_LETTERS) ?? v
   }
   return scalarText(v, locale, labels)
+}
+
+const E164 = /^\+[1-9][0-9]{6,14}$/
+// No `%`: mail clients decode it, which would let a value smuggle in headers or recipients.
+const EMAIL_LOCAL = /^[A-Za-z0-9_+-]+(\.[A-Za-z0-9_+-]+)*$/
+const EMAIL_DOMAIN = /^([A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$/
+
+/** A phone value (`{number, country}` or a bare string) parsed as a possible E.164 number. */
+function parsedPhone(value: unknown) {
+  const number = isRecord(value) ? value.number : value
+  if (typeof number !== 'string' || !E164.test(number)) {
+    return undefined
+  }
+  try {
+    const parsed = parsePhoneNumberFromString(number)
+    return parsed?.isPossible() ? parsed : undefined
+  } catch {
+    return undefined
+  }
+}
+
+function plainEmail(value: unknown): value is string {
+  if (typeof value !== 'string' || value.length > 254) {
+    return false
+  }
+  const at = value.indexOf('@')
+  const local = value.slice(0, at)
+  return at > 0 && local.length <= 64 && EMAIL_LOCAL.test(local) && EMAIL_DOMAIN.test(value.slice(at + 1))
+}
+
+/**
+ * `formatOptions.asLink` (column.schema.json): a `tel:` link for a `phone`
+ * value that is a possible E.164 number, a `mailto:` link for one plain
+ * address. Built from `v` after a strict check, never from server text;
+ * anything else stays plain text.
+ */
+export function contactHref(format: unknown, value: unknown): string | undefined {
+  if (format === 'phone') {
+    const phone = parsedPhone(value)
+    return phone === undefined ? undefined : `tel:${phone.number}`
+  }
+  if (format === 'email' && plainEmail(value)) {
+    return `mailto:${value}`
+  }
+  return undefined
+}
+
+/** A phone value shown internationally (`+380 67 123 4567`); `undefined` when it does not parse. */
+function phoneText(value: unknown): string | undefined {
+  return parsedPhone(value)?.formatInternational()
 }
 
 /** A media URL a picture or download may point at: an app path or `http(s)`, never `mailto:`/`tel:`/`?`/`#`. */
@@ -358,20 +415,44 @@ export function cellView(
     return masked
   }
   const items = relationItems(cell)
+  const format = (column as { format?: unknown }).format ?? cell.format
+  const rawOptions = (column as { formatOptions?: unknown }).formatOptions
+  const options = figureOptions(rawOptions)
+  const figure = format === 'number' || format === 'percent' || format === 'money'
+  // With figure options the client formats `v` itself (column.schema.json allows it for these formats).
+  const reformatted =
+    figure && (options.precision !== undefined || options.showSign || options.hideSymbol) ? formatFigureWith(cell.v, format, locale, options) : undefined
+  if (figure && options.hideZero && (reformatted?.zero ?? isZeroFigure(cell.v))) {
+    // A hidden zero is an empty cell: no link, prefix, suffix or copy button either.
+    const empty: CellView = { text: '', badge, color: badgeColor(cell.color), masked: false }
+    const className = cssClass(cell.class)
+    if (className !== undefined) {
+      empty.className = className
+    }
+    return empty
+  }
   let text: string
-  if (typeof cell.formatted === 'string') {
+  if (reformatted !== undefined) {
+    text = reformatted.text
+  } else if (typeof cell.formatted === 'string') {
     text = cell.formatted
   } else if (typeof cell.text === 'string') {
     text = cell.text
   } else if (items.length > 0) {
     text = items.map((item) => item.label).join(', ')
+  } else if (format === 'phone') {
+    text = phoneText(cell.v) ?? formattedValue(column, cell, locale, labels)
   } else {
     text = formattedValue(column, cell, locale, labels)
   }
   const view: CellView = { text, badge, color: badgeColor(cell.color), masked: false }
-  const href = safeHref(cell.href)
+  const asLink = column.type === 'text' && isRecord(rawOptions) && rawOptions.asLink === true
+  const href = safeHref(cell.href) ?? (asLink && text !== '' ? safeHref(contactHref(format, cell.v)) : undefined)
   if (href !== undefined) {
     view.href = href
+  }
+  if (format === 'uuid') {
+    view.mono = true
   }
   if (items.length > 0 && typeof cell.formatted !== 'string' && typeof cell.text !== 'string') {
     view.items = items
@@ -381,6 +462,10 @@ export function cellView(
   }
   if (column.type === 'media') {
     view.media = mediaItems(column, cell)
+    const mediaClass = cssClass((column as { innerClass?: unknown }).innerClass)
+    if (mediaClass !== undefined) {
+      view.mediaClass = mediaClass
+    }
   }
   if (column.type === 'link') {
     if ((column as { appearance?: unknown }).appearance === 'button') {
@@ -395,6 +480,9 @@ export function cellView(
   }
   if (badge && (column as { hideText?: unknown }).hideText === true) {
     view.srOnly = true
+  }
+  if (badge && (column as { paintOverText?: unknown }).paintOverText === true) {
+    view.solid = true
   }
   applyDecorations(view, column, cell)
   const className = cssClass(cell.class)

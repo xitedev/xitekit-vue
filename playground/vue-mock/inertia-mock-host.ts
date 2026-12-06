@@ -1,5 +1,6 @@
 import { DETAIL_ALL_PATH, allBlocksDetail } from './mock-detail'
 import { CHARTS_PATH, chartsDashboard, liveChartAnswer } from './mock-charts'
+import { FORMATS_PATH, formatsTablePage } from './mock-formats'
 import { ALL_FIELDS_PATH, CHILD_PARENT_HANDLES, FORM_OPTIONS, allFieldsForm, childForm } from './mock-forms'
 import { readFileSync, readdirSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
@@ -389,6 +390,7 @@ const routes = [
 ]
 const pageRoutes = xitekitPageRoutes()
 pageRoutes.push({ path: DETAIL_ALL_PATH, fixture: '(synthetic)', page: { props: { ...allBlocksDetail().props, xk: sharedProps('app', 'en') } } })
+pageRoutes.push({ path: FORMATS_PATH, fixture: '(synthetic)', page: { props: { ...formatsTablePage(), xk: sharedProps('app', 'en') } } })
 pageRoutes.push({ path: CHARTS_PATH, fixture: '(synthetic)', page: { props: { schema: chartsDashboard(), xk: sharedProps('app', 'en'), errors: {} } } })
 
 /**

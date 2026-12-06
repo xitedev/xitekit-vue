@@ -65,7 +65,7 @@ defineProps<{
           :src="item.src"
           :alt="item.name"
           loading="lazy"
-          class="size-8 rounded object-cover"
+          :class="['size-8 rounded object-cover', view.mediaClass]"
           data-xk="cell-image"
         >
       </template>
@@ -91,7 +91,7 @@ defineProps<{
     <UBadge
       v-else-if="view.badge && view.text !== ''"
       :color="view.color"
-      variant="subtle"
+      :variant="view.solid ? 'solid' : 'subtle'"
     >
       <span :class="view.srOnly ? 'sr-only' : undefined">{{ view.text }}</span>
     </UBadge>
@@ -110,9 +110,12 @@ defineProps<{
       :to="view.href"
       :target="view.newTab ? '_blank' : undefined"
       :rel="view.newTab ? 'noopener noreferrer' : undefined"
-      class="text-primary hover:underline"
+      :class="['text-primary hover:underline', view.mono ? 'font-mono text-xs' : undefined]"
     >{{ view.text }}</ULink>
-    <span v-else>{{ view.text }}</span>
+    <span
+      v-else
+      :class="view.mono ? 'font-mono text-xs' : undefined"
+    >{{ view.text }}</span>
     <span
       v-if="view.more"
       class="text-muted"
