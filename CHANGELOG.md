@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Main menu design (XIT-157)
+
+#### Changed
+
+- The sidebar menu has a new look, built from theme tokens only: the active entry is a tinted pill with the highlight bar (the theme gradient where one is set), separators are quieter, child items sit on a guide line, icons are a little smaller and dimmer until hover, and badges are soft pills (neutral unless the server gives a colour). The sidebar has a lightly tinted surface.
+- With `layout.collapsibleSidebar`, the collapse button now sits in the sidebar footer ("Collapse menu", an icon in the rail) instead of the page header; the user menu drops its chevron in the rail.
+
 ### Several tables on one page keep their state in the URL (XIT-147)
 
 #### Added

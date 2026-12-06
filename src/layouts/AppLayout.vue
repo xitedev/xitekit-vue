@@ -37,6 +37,23 @@ onUnmounted(router.on('navigate', () => {
 }))
 // Topbar items live in the drawer below `lg`: their badges show as a dot on the menu toggle.
 const drawerHasBadge = computed(() => shared.value?.layout?.topbar?.some((item) => Boolean(item.badge)) ?? false)
+/**
+ * Menu look (generic, theme tokens only): a tinted pill and the highlight
+ * bar (painted with the theme gradient by `themeCss`) on the active entry,
+ * quiet separators, child items on a guide line, larger tap targets below
+ * `lg`.
+ */
+const menuUi = {
+  list: 'space-y-0.5',
+  link: 'gap-2.5 rounded-lg py-2 before:rounded-lg data-active:before:bg-primary/10 data-active:font-semibold max-lg:py-2.5 max-lg:text-base',
+  linkLeadingIcon: 'size-[1.125rem] text-dimmed group-hover:text-default group-data-active:text-primary',
+  linkTrailingBadge: 'rounded-full px-1.5 font-semibold',
+  childList: 'mt-0.5 ms-[1.125rem] space-y-0.5',
+  childItem: 'ps-2',
+  childLink: 'rounded-lg py-1.5 before:rounded-lg data-active:before:bg-primary/10 data-active:text-primary data-active:font-semibold max-lg:py-2.5 max-lg:text-base',
+  separator: 'my-2 bg-border/60',
+}
+
 // A tap on a link or topbar item closes the drawer, also when the visit
 // stays on the same URL (no `navigate`) or a client event opens something.
 function closeOnPick(event: MouseEvent): void {
@@ -61,7 +78,12 @@ provide(PALETTE_KEY, createPaletteRegistry())
       id="xk-sidebar"
       v-model:open="sidebarOpen"
       :collapsible="flags.collapsibleSidebar"
-      :ui="{ footer: 'flex-col items-stretch border-t border-default' }"
+      :ui="{
+        root: 'bg-elevated/30 dark:bg-elevated/20',
+        header: 'border-b border-default/60',
+        body: 'py-3',
+        footer: 'flex-col items-stretch gap-2 border-t border-default/60 py-3',
+      }"
     >
       <template #header="{ collapsed }">
         <Brand
@@ -78,7 +100,9 @@ provide(PALETTE_KEY, createPaletteRegistry())
           orientation="vertical"
           tooltip
           popover
-          :ui="{ link: 'max-lg:py-2.5 max-lg:text-base', childLink: 'max-lg:py-2.5 max-lg:text-base' }"
+          highlight
+          highlight-color="primary"
+          :ui="menuUi"
           data-xk="menu"
           @click="closeOnPick"
         />
@@ -90,6 +114,14 @@ provide(PALETTE_KEY, createPaletteRegistry())
           part="drawer"
           class="lg:hidden"
           @click="closeOnPick"
+        />
+        <UDashboardSidebarCollapse
+          v-if="flags.collapsibleSidebar"
+          :label="collapsed ? undefined : t('ui.menu.collapse')"
+          :square="collapsed"
+          block
+          class="hidden justify-start text-muted lg:flex"
+          data-xk="sidebar-collapse"
         />
         <UserMenu
           v-if="shared?.user"
@@ -113,12 +145,6 @@ provide(PALETTE_KEY, createPaletteRegistry())
                 :aria-description="drawerHasBadge ? t('ui.a11y.menu_has_news') : undefined"
               />
             </UChip>
-          </template>
-          <template
-            v-if="flags.collapsibleSidebar"
-            #leading
-          >
-            <UDashboardSidebarCollapse />
           </template>
           <template #right>
             <CommandPalette :navigation="navigation" />

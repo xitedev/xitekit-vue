@@ -44,7 +44,7 @@ const avatar = computed(() => ({ src: safeHref(props.user.avatar), alt: props.us
       variant="ghost"
       block
       :square="collapsed"
-      trailing-icon="i-lucide-chevrons-up-down"
+      :trailing-icon="collapsed ? undefined : 'i-lucide-chevrons-up-down'"
     />
   </UDropdownMenu>
 </template>
