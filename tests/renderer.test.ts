@@ -132,6 +132,29 @@ describe('layouts', () => {
     expect(root.textContent).toContain('Admin User')
   })
 
+  it('keeps the phone header compact: menu toggle and bell, the other controls in the drawer', async () => {
+    const page = await render({ schema: fixture('auth/valid/profile-password.json'), xk: app })
+    expectClean(page)
+    const root = page.root
+    expect(root.querySelector('[data-xk="menu-toggle"]')?.closest('.lg\\:hidden')).not.toBeNull()
+    const header = root.querySelector('[data-xk="controls"]')!
+    for (const selector of ['[data-xk-topbar="inbox"]', '[data-xk="locale-switcher"]', '[data-xk="theme-toggle"]']) {
+      expect(header.querySelector(selector)?.closest('.hidden.lg\\:flex'), selector).not.toBeNull()
+    }
+    expect(document.querySelector('[data-xk="controls-drawer"]')).toBeNull()
+    root.querySelector<HTMLButtonElement>('[data-xk="menu-toggle"]')!.click()
+    await flush(20)
+    const drawer = document.querySelector('[role="dialog"] [data-xk="controls-drawer"]')!
+    expect(drawer.classList.contains('lg:hidden')).toBe(true)
+    expect(root.querySelector('[data-xk="menu-toggle"]')?.getAttribute('aria-description')).toBe('Has new items')
+    expect(drawer.querySelector('[data-xk-topbar="inbox"]')).not.toBeNull()
+    expect(drawer.querySelector('[data-xk="theme-toggle"]')).not.toBeNull()
+    expect(drawer.querySelector('[data-xk="notifications-bell"]')).toBeNull()
+    ;(drawer.querySelector('[data-xk-topbar="palette"]') as HTMLElement).click()
+    await flush(20)
+    expect(document.querySelector('[data-xk="controls-drawer"]')).toBeNull()
+  })
+
   it('uses the guest layout without a layout in shared props, and the form page chrome', async () => {
     const page = await render({ schema: fixture('form/valid/without-model.json'), xk: guest })
     expectClean(page)

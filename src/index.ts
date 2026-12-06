@@ -41,7 +41,7 @@ export { default as XitekitLocaleSwitcher } from './layouts/parts/LocaleSwitcher
 export { useDarkMode } from './layouts/colorMode'
 export { default as XitekitCommandPalette } from './layouts/parts/CommandPalette.vue'
 export { PALETTE_KEY, createPaletteRegistry, usePaletteCommands, type PaletteCommand, type PalettePage, type PaletteRegistry } from './layouts/palette'
-export { brandHref, breadcrumbItems, clientActionTarget, layoutFlags, navigationItems, pageChrome, pickLayout } from './layouts/chrome'
+export { activeTrail, brandHref, breadcrumbItems, clientActionTarget, compactBreadcrumbItems, layoutFlags, navigationItems, pageChrome, pickLayout } from './layouts/chrome'
 export type { LayoutFlags } from './layouts/chrome'
 export { switchLocale } from './layouts/locale'
 export { SHOWN_TOAST_LIMIT, claimToast, forgetShownToasts, toNuxtToast } from './layouts/toasts'

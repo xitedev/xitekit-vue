@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+### Main menu, phone header and breadcrumbs (XIT-149)
+
+#### Fixed
+
+- On phones the header no longer pushes the menu button and the page title off screen: the app had no way to open the menu there.
+
+#### Added
+
+- The app layout's menu is a drawer below `lg`, opened by the menu button and closed after a visit or a tap on a link or topbar item, with larger tap targets (menu links, topbar buttons, locale select and theme toggle).
+- Below `lg` the header keeps the command palette and the notifications bell; topbar items, the locale switcher and the theme toggle move into the drawer, and the menu button shows a dot (with an accessible description) when a topbar item has a badge.
+- When the server marks no menu entry `active`, the entry whose local link best matches the current URL is shown active (whole path segments, the longest wins, `/` only on itself, external links never), and its groups open. A server `active` anywhere in the menu still decides alone, and the groups around an entry it marks open and highlight too. Every menu item now carries an explicit `active`, so Nuxt UI's own prefix match no longer lights up `/` on every page. `activeTrail` is exported.
+- On phones a long breadcrumb trail shows its last two crumbs after an ellipsis that links to the nearest hidden crumb with a link and is named after it (`compactBreadcrumbItems`); long crumbs are truncated. The back button shows only its icon on phones and keeps its accessible name.
+
 ### Security model, secure defaults audit (XIT-150)
 
 #### Fixed

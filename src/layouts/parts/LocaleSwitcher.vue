@@ -6,6 +6,8 @@ import { computed, ref } from 'vue'
 import { useXitekit, useXitekitI18n, usePageContext } from '../../context'
 import { LocaleSwitchError, switchLocale } from '../locale'
 
+withDefaults(defineProps<{ size?: 'md' | 'xl' }>(), { size: 'md' })
+
 const { options } = useXitekit()
 const { shared } = usePageContext()
 const { t } = useXitekitI18n()
@@ -43,6 +45,7 @@ async function onChange(code: unknown): Promise<void> {
     :aria-label="t('ui.locale.switch')"
     icon="i-lucide-languages"
     variant="ghost"
+    :size="size"
     class="w-36"
     data-xk="locale-switcher"
     @update:model-value="onChange"

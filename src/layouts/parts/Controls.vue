@@ -10,8 +10,15 @@ import Topbar from './Topbar.vue'
 withDefaults(defineProps<{
   /** Render `layout.topbar` items. The auth layout has none (D15). */
   topbar?: boolean
+  /**
+   * Split for the app layout on narrow screens: `header` keeps only the
+   * notifications bell below `lg` (the rest shows from `lg` up), `drawer`
+   * renders the rest without the bell (the app layout shows it below `lg`).
+   */
+  part?: 'all' | 'header' | 'drawer'
 }>(), {
   topbar: true,
+  part: 'all',
 })
 
 const { shared } = usePageContext()
@@ -21,15 +28,31 @@ const flags = computed(() => layoutFlags(layout.value, shared.value?.locales?.le
 
 <template>
   <div
-    class="flex items-center gap-1.5"
-    data-xk="controls"
+    :class="part === 'drawer' ? 'flex flex-wrap items-center gap-1.5' : 'flex items-center gap-1.5'"
+    :data-xk="part === 'drawer' ? 'controls-drawer' : 'controls'"
   >
-    <Topbar
+    <div
       v-if="topbar && layout?.topbar?.length"
-      :items="layout.topbar"
-    />
-    <NotificationsBell v-if="topbar && layout?.showNotifications === true && shared?.user" />
-    <LocaleSwitcher v-if="flags.showLocaleSwitcher" />
-    <ThemeToggle v-if="flags.showThemeToggle" />
+      :class="part === 'header' ? 'hidden items-center gap-1.5 lg:flex' : 'contents'"
+    >
+      <Topbar
+        :items="layout.topbar"
+        :size="part === 'drawer' ? 'xl' : 'md'"
+      />
+    </div>
+    <NotificationsBell v-if="part !== 'drawer' && topbar && layout?.showNotifications === true && shared?.user" />
+    <div
+      v-if="flags.showLocaleSwitcher || flags.showThemeToggle"
+      :class="part === 'header' ? 'hidden items-center gap-1.5 lg:flex' : part === 'drawer' ? 'ms-auto flex items-center gap-1.5' : 'contents'"
+    >
+      <LocaleSwitcher
+        v-if="flags.showLocaleSwitcher"
+        :size="part === 'drawer' ? 'xl' : 'md'"
+      />
+      <ThemeToggle
+        v-if="flags.showThemeToggle"
+        :size="part === 'drawer' ? 'md' : 'sm'"
+      />
+    </div>
   </div>
 </template>

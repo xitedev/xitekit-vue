@@ -161,6 +161,8 @@ They use Nuxt UI's own keyframes and Tailwind's `motion-safe:` / `motion-reduce:
 
 ### Command palette
 
+The app layout renders the server's menu (`shared.xk.menu`, built per project, for example with the xitekit-rs `Menu` builder) in a sidebar. Below `lg` it is a drawer behind the menu button, closed after each visit, with larger tap targets; the header then keeps only the command palette and the notifications bell, and topbar items, the locale switcher and the theme toggle move into the drawer (a dot on the menu button stands for a topbar badge). An entry is active when the server says so; when the server marks no entry, the one whose local link best matches the current URL is active (whole path segments, the longest match, `/` only on itself, never an external link), and its groups open. That is display only: it grants nothing, and the server still checks every route. Breadcrumbs truncate long titles, and on phones a trail longer than two shows the last two after an ellipsis that links one level up.
+
 The app layout has a command palette: the search button in the header, or <kbd>Ctrl</kbd>+<kbd>K</kbd> (<kbd>⌘</kbd>+<kbd>K</kbd> on Apple devices) anywhere, on any keyboard layout. An editor that handles the chord itself keeps it, and the palette does not open over another dialog. It lists:
 - **Recent**: the last five pages opened from the palette, before the user types. Only menu ids are stored (`localStorage['xitekit:palette-recent']`); labels and links always come from the current menu, so an entry the server stopped sending is not offered.
 - **Commands**: the toolbar commands of the tables on the page, with the table title when the command has no description. They run as their buttons do (a confirmation first when the command asks for one, a modal command opens its form) once the palette has closed, and are disabled while the table is busy.
@@ -305,7 +307,7 @@ xitekit pages may serve untrusted users, such as a client cabinet. The renderer 
   - Cookies are only read (`XSRF-TOKEN`).
   - The library logs only development warnings about invalid payloads.
 - **An expired session stops.** A 401 or 419 from a JSON call, a 401 from a page-form save (outside the sign-in presets, where 401 means wrong credentials), a failed locale switch and the notifications poll all go to `onSessionExpired`. The notifications poll stops, and no call is retried with the old session. On a page-form save, a 419 reloads the page props for a fresh CSRF token and keeps the typed values, passwords excepted.
-- **Hidden means absent.** A field, column, command or menu item the server leaves out is not rendered, and nothing is invented in its place. Masked values are rendered as masks, attributes included.
+- **Hidden means absent.** A field, column, command or menu item the server leaves out is not rendered, and nothing is invented in its place (the active menu entry taken from the URL only highlights an entry the server sent). Masked values are rendered as masks, attributes included.
 
 ### What the server must do
 

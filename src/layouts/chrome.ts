@@ -101,7 +101,80 @@ export function breadcrumbItems(crumbs: readonly Breadcrumb[]): BreadcrumbItem[]
   })
 }
 
-function menuEntryItem(entry: Exclude<MenuEntry, { type: 'divider' }>): NavigationMenuItem {
+type MenuNode = Exclude<MenuEntry, { type: 'divider' }>
+
+function pathOf(href: string): string {
+  const cut = href.search(/[?#]/)
+  const path = cut === -1 ? href : href.slice(0, cut)
+  return path.length > 1 ? path.replace(/\/+$/, '') : path
+}
+
+/** Length of `href`'s path when the current path is it or lies under it, else -1. */
+function matchLength(current: string, href: string): number {
+  const path = pathOf(href)
+  if (current === path) {
+    return path.length
+  }
+  return path !== '/' && current.startsWith(`${path}/`) ? path.length : -1
+}
+
+function hasServerActive(entries: readonly MenuEntry[]): boolean {
+  return entries.some((entry) => entry.type !== 'divider' && (entry.active !== undefined || ('children' in entry && hasServerActive(entry.children ?? []))))
+}
+
+function walkMenu(list: readonly MenuEntry[], parents: readonly string[], visit: (entry: MenuNode, parents: readonly string[]) => void): void {
+  for (const entry of list) {
+    if (entry.type === 'divider') {
+      continue
+    }
+    visit(entry, parents)
+    if ('children' in entry && entry.children) {
+      walkMenu(entry.children, [...parents, entry.id], visit)
+    }
+  }
+}
+
+/**
+ * Ids of the active menu entry and of its ancestors, so the groups around
+ * it are highlighted and open. When the server marks any entry `active`, the
+ * server alone decides: the trail leads to the entries it marked `true`.
+ * Otherwise the entry whose local href best matches the current URL wins
+ * (the longest path that equals it or is a parent of it, whole segments
+ * only; `/` only on itself). External items never match. Display only: it
+ * grants nothing.
+ */
+export function activeTrail(menu: Menu | undefined, currentUrl: string | undefined): ReadonlySet<string> {
+  const entries = menu ?? []
+  const trail = new Set<string>()
+  if (hasServerActive(entries)) {
+    walkMenu(entries, [], (entry, parents) => {
+      if (entry.active === true) {
+        for (const id of [...parents, entry.id]) {
+          trail.add(id)
+        }
+      }
+    })
+    return trail
+  }
+  if (currentUrl === undefined) {
+    return trail
+  }
+  const current = pathOf(currentUrl)
+  let best: { length: number; trail: readonly string[] } = { length: -1, trail: [] }
+  walkMenu(entries, [], (entry, parents) => {
+    if (entry.type !== 'item' || entry.external === true) {
+      return
+    }
+    const href = safeLocalHref(entry.href)
+    const length = href ? matchLength(current, href) : -1
+    if (length > best.length) {
+      best = { length, trail: [...parents, entry.id] }
+    }
+  })
+  return new Set(best.trail)
+}
+
+function menuEntryItem(entry: MenuNode, trail: ReadonlySet<string>): NavigationMenuItem {
   const item: NavigationMenuItem = {
     label: entry.title,
     value: entry.id,
@@ -112,9 +185,9 @@ function menuEntryItem(entry: Exclude<MenuEntry, { type: 'divider' }>): Navigati
   if (entry.badge) {
     item.badge = entry.badge.color ? { label: entry.badge.text, color: entry.badge.color as never } : entry.badge.text
   }
-  if (entry.active !== undefined) {
-    item.active = entry.active
-  }
+  // Always explicit: without it Nuxt UI's Inertia link marks every item
+  // whose href prefixes the URL (so `/` everywhere) as active.
+  item.active = trail.has(entry.id)
   if (entry.type === 'item') {
     // D68: an item leaves the app only with `external: true` (any safe
     // display link, as a plain `get` anchor); otherwise its href must be a
@@ -131,12 +204,12 @@ function menuEntryItem(entry: Exclude<MenuEntry, { type: 'divider' }>): Navigati
       }
     }
   } else {
-    item.defaultOpen = !(entry.collapsed ?? false)
+    item.defaultOpen = trail.has(entry.id) || !(entry.collapsed ?? false)
   }
   const children = 'children' in entry ? entry.children : undefined
   if (children && children.length > 0) {
     // Nuxt UI child lists have no separator item: dividers inside a group are dropped.
-    item.children = children.filter((child) => child.type !== 'divider').map((child) => menuEntryItem(child))
+    item.children = children.filter((child) => child.type !== 'divider').map((child) => menuEntryItem(child, trail))
   }
   return item
 }
@@ -144,8 +217,11 @@ function menuEntryItem(entry: Exclude<MenuEntry, { type: 'divider' }>): Navigati
 /**
  * Maps `shared.xk.menu` to UNavigationMenu items. Top-level dividers split
  * the menu into groups (Nuxt UI renders a separator between groups).
+ * With `currentUrl`, an entry the server left without `active` is marked
+ * active from the URL (see `activeTrail`), and its groups open.
  */
-export function navigationItems(menu: Menu | undefined): NavigationMenuItem[][] {
+export function navigationItems(menu: Menu | undefined, currentUrl?: string): NavigationMenuItem[][] {
+  const trail = activeTrail(menu, currentUrl)
   const groups: NavigationMenuItem[][] = [[]]
   for (const entry of menu ?? []) {
     if (entry.type === 'divider') {
@@ -154,7 +230,7 @@ export function navigationItems(menu: Menu | undefined): NavigationMenuItem[][] 
       }
       continue
     }
-    groups[groups.length - 1]!.push(menuEntryItem(entry))
+    groups[groups.length - 1]!.push(menuEntryItem(entry, trail))
   }
   return groups.filter((group) => group.length > 0)
 }
@@ -175,4 +251,25 @@ export function clientActionTarget(action: ClientAction): { to: string } | { eve
 /** Brand link: `brand.href` when a `localHref` (D68), `/` when absent, no link otherwise. */
 export function brandHref(href: string | undefined): string | undefined {
   return href === undefined ? '/' : safeLocalHref(href)
+}
+
+/**
+ * Breadcrumbs for narrow screens: the last two crumbs, after an ellipsis
+ * crumb that links to the nearest hidden ancestor with a link and is named
+ * after it (without one the ellipsis is decorative).
+ */
+export function compactBreadcrumbItems(items: readonly BreadcrumbItem[]): BreadcrumbItem[] {
+  if (items.length <= 2) {
+    return [...items]
+  }
+  const hidden = items.slice(0, -2)
+  const up = [...hidden].reverse().find((item) => item.to !== undefined)
+  const ellipsis: BreadcrumbItem = { label: '…', title: hidden.map((item) => item.label).join(' / ') }
+  if (up) {
+    ellipsis.to = up.to
+    ellipsis['aria-label'] = up.label
+  } else {
+    ellipsis['aria-hidden'] = 'true'
+  }
+  return [ellipsis, ...items.slice(-2)]
 }

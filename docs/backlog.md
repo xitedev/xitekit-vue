@@ -76,8 +76,8 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-7 | Table filters redraw, global search only | P2 | — | Done (XIT-146) |
 | VUE-8 | Several tables on one page, each with its own query in the URL | P1 | Spec decision (namespaced table query) and rs helpers | Planned (XIT-147; spec XIT-151 first) |
 | VUE-9 | Child forms: open, prefill, return the created record, unsaved-changes guard | P1 | Spec decision (`parent` context, created-record answer, page leave guard) and rs helpers | Planned (XIT-148; spec XIT-152 first) |
-| VUE-10 | Main menu redesign on the server menu builder | P2 | rs builder exists (`Menu`, `MenuItem::can`); spec check for live badges | Planned (XIT-149) |
-| VUE-11 | Secure-by-default renderer audit for untrusted users (client cabinet) | P0 | Coordinated with spec and rs | Planned (XIT-150) |
+| VUE-10 | Main menu redesign on the server menu builder | P2 | rs builder exists (`Menu`, `MenuItem::can`); spec check for live badges | Done (XIT-149) |
+| VUE-11 | Secure-by-default renderer audit for untrusted users (client cabinet) | P0 | Coordinated with spec and rs | Done (XIT-150) |
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 
@@ -432,7 +432,9 @@ Owner, 2026-12-06: moving from a form to a child form (creating a related record
 
 ## VUE-10 — Main menu redesign on the server menu builder
 
-> **Status:** Planned (XIT-149).
+> **Status:** Done (XIT-149).
+>
+> Built: a menu button and drawer on phones that closes after a visit; a compact phone header (palette and bell; topbar items, locale and theme move into the drawer, a dot on the menu button when a topbar item has a badge); larger tap targets below `lg`; the active item taken from the URL (longest local path, whole segments, never `/` as a prefix) when the server marks no entry `active`, with its groups opened; compact breadcrumbs on phones (the last two crumbs after an ellipsis that links one level up) and truncated long crumbs (owner, 2026-12-06: standardized breadcrumbs are mandatory; the server registry is an rs task). Not built: section headings (the spec divider has no title), live badge counts (not in the spec), header and footer slots (a project replaces the `app` layout through `defineRegistry({ layouts })` and reuses the exported parts).
 
 - **Priority:** P2
 - **Dependencies:** none in vue; the rs builder already exists (`Menu`, `MenuGroup`, `MenuItem::can`, D68 links). Spec check: live badge counts (poll or lazy) are not defined.
@@ -461,7 +463,7 @@ Owner, 2026-12-06: the main menu should be a xitekit builder component that each
 
 ## VUE-11 — Secure-by-default renderer audit for untrusted users
 
-> **Status:** Planned (XIT-150).
+> **Status:** Done (XIT-150, vue #47).
 
 - **Priority:** P0
 - **Dependencies:** coordinated with spec and rs (secure defaults on the server side).
