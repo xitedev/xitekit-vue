@@ -2,12 +2,14 @@ import './assets/css/main.css'
 import type { DefineComponent } from 'vue'
 import { createInertiaApp } from '@inertiajs/vue3'
 import ui from '@nuxt/ui/vue-plugin'
-import { createXitekit } from '@xitedev/xitekit'
+import { createXitekit, defineRegistry } from '@xitedev/xitekit'
+import ColorPicker from './fields/ColorPicker.vue'
 import { createApp, h } from 'vue'
 
 const pages = import.meta.glob<DefineComponent>('./pages/**/*.vue')
 
 const xitekit = createXitekit({
+  registry: defineRegistry({ fieldComponents: { ColorPicker } }),
   onClientEvent: (name) => console.info(`[playground] client event: ${name}`),
   theme: {
     primaryGradient: 'linear-gradient(135deg, #7c3aed 0%, #a21caf 55%, #db2777 100%)',

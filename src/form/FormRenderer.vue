@@ -3,11 +3,12 @@ import { submitIcon } from '../icons/defaults'
 import UAlert from '@nuxt/ui/components/Alert.vue'
 import UButton from '@nuxt/ui/components/Button.vue'
 import UCard from '@nuxt/ui/components/Card.vue'
-import { computed, ref, toRef, watch } from 'vue'
-import { usePageHeadingTag, useXitekitI18n } from '../context'
+import { computed, inject, ref, toRef, watch } from 'vue'
+import { LAYOUT_HEADING_KEY, usePageContext, usePageHeadingTag, useXitekitI18n } from '../context'
 import { isDevBuild } from '../dev'
 import InlineText from '../components/InlineText.vue'
 import XitekitDialog from '../overlays/XitekitDialog.vue'
+import { pageChrome } from '../layouts/chrome'
 import { isAuthPreset, isFormSchema, type Form } from '../spec'
 import AuthLinks from './AuthLinks.vue'
 import FormBody from './FormBody.vue'
@@ -78,6 +79,15 @@ const openButton = computed(() => {
 })
 // <h1>, or <h2> when the layout already shows the title as the <h1>.
 const headingTag = usePageHeadingTag()
+// A layout that shows the title (the last breadcrumb) is not echoed by the card.
+const layoutShowsTitle = inject(LAYOUT_HEADING_KEY, false)
+const cardTitle = computed(() => (layoutShowsTitle ? undefined : title.value))
+// Cancel goes where the page's back link goes, else to the nearest linked crumb.
+const { shared } = usePageContext()
+const cancelHref = computed(() => {
+  const chrome = pageChrome(props.schema, shared.value)
+  return chrome.back?.href ?? [...chrome.breadcrumbs].reverse().find((crumb) => crumb.href !== undefined)?.href
+})
 </script>
 
 <template>
@@ -130,25 +140,27 @@ const headingTag = usePageHeadingTag()
       class="border-t border-default pt-5"
     />
   </div>
+  <!-- overflow-clip, not hidden: a hidden overflow would trap the sticky action bar. -->
   <UCard
     v-else-if="schema.mode === 'page'"
+    :ui="{ root: 'overflow-clip' }"
     :data-xk-mode="schema.mode"
     :data-xk-preset="schema.preset"
   >
     <template
-      v-if="title || description"
+      v-if="cardTitle || description"
       #header
     >
       <component
         :is="headingTag"
-        v-if="title"
+        v-if="cardTitle"
         class="text-lg font-semibold text-highlighted"
       >
-        {{ title }}
+        {{ cardTitle }}
       </component>
       <p
         v-if="description"
-        class="mt-1 text-sm text-muted"
+        :class="['text-sm text-muted', cardTitle ? 'mt-1' : undefined]"
       >
         <InlineText :text="description" />
       </p>
@@ -160,6 +172,8 @@ const headingTag = usePageHeadingTag()
       :processing="form.processing.value"
       :wait="form.wait.value"
       :alert="form.alert.value"
+      :sticky="schema.preset === undefined"
+      :cancel-href="cancelHref"
       @update="form.update"
       @submit="form.submit"
     />

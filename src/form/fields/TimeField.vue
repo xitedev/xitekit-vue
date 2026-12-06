@@ -98,18 +98,24 @@ function onInput(value: unknown): void {
         :required="field.required"
         :aria-invalid="invalid || invalidText !== undefined || undefined"
         class="w-full"
+        :ui="clearable ? { trailing: 'pe-1' } : undefined"
         @update:model-value="onInput"
-      />
-      <UButton
-        v-if="clearable"
-        icon="i-lucide-x"
-        color="neutral"
-        variant="ghost"
-        size="sm"
-        :aria-label="t('ui.action.clear')"
-        data-xk="time-clear"
-        @click="emit('update', field.name, null)"
-      />
+      >
+        <template
+          v-if="clearable"
+          #trailing
+        >
+          <UButton
+            icon="i-lucide-x"
+            color="neutral"
+            variant="link"
+            size="sm"
+            :aria-label="t('ui.action.clear')"
+            data-xk="time-clear"
+            @click="emit('update', field.name, null)"
+          />
+        </template>
+      </UInput>
     </div>
   </FieldShell>
 </template>

@@ -145,10 +145,16 @@ function onRegion(next: unknown): void {
           :search-input="{ placeholder: t('ui.phone.search_country') }"
           :disabled="field.disabled || field.readonly"
           :aria-label="`${label}: ${t('ui.phone.country')}`"
-          class="w-56"
+          class="w-[7.5rem] shrink-0 sm:w-56"
           data-xk="phone-country"
           @update:model-value="onRegion"
-        />
+        >
+          <!-- On phones the trigger shows the region and calling code only; the list keeps the full names. -->
+          <template #default="{ item }">
+            <span class="truncate sm:hidden">{{ region }} {{ callingCode(region) }}</span>
+            <span class="hidden truncate sm:inline">{{ (item as { label?: string } | undefined)?.label ?? region }}</span>
+          </template>
+        </USelectMenu>
         <UInput
           v-bind="extraAttrs"
           :id="`xk-${form.id}-${field.name}`"

@@ -1,3 +1,4 @@
+import { ALL_FIELDS_PATH, allFieldsForm } from './mock-forms'
 import { readFileSync, readdirSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { basename, join, resolve } from 'node:path'
@@ -379,7 +380,11 @@ export function handleDependent(method: string, url: string, body: unknown): Moc
   return undefined
 }
 
-const routes = [...fixtureRoutes(), { path: DEPENDENT_FORM_PATH, fixture: '(synthetic)', schema: dependentForm() }]
+const routes = [
+  ...fixtureRoutes(),
+  { path: DEPENDENT_FORM_PATH, fixture: '(synthetic)', schema: dependentForm() },
+  { path: ALL_FIELDS_PATH, fixture: '(synthetic)', schema: allFieldsForm() },
+]
 const pageRoutes = xitekitPageRoutes()
 
 /**

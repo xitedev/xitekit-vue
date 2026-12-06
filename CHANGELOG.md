@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+### Forms design pass (XIT-160)
+
+#### Changed
+
+- A page form's actions are a bar stuck to the bottom of the screen while the form scrolls: Save, and Cancel to the page's back link (else the nearest linked breadcrumb). On phones both buttons share the width. Auth and profile forms keep their plain submit row.
+- A page form under a layout that shows the title (the last breadcrumb) no longer repeats it in the card; the description stays.
+- Rich text and Markdown editors: even inner padding on phones too, tighter block spacing, a minimum height of 8rem unless the schema sets one, and the toolbar on a tinted band.
+- Upload fields: a roomier drop zone with an icon, Choose file, and the accepted types and size limit under the button ("PDF · Up to 10.0 MB", read as the button's description).
+- Phone field: on phones the country picker shows the region and calling code ("UA +380") so the number keeps the width.
+- Date, date-time and time fields: the clear button sits inside the field.
+
 ### Table footer (XIT-159)
 
 #### Changed

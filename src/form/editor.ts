@@ -163,7 +163,16 @@ export function editorSizeStyle(input: { minHeight?: unknown; height?: unknown }
 }
 
 /** Classes of the editable element that apply `editorSizeStyle`. */
-export const EDITOR_SIZE_CLASS = 'min-h-(--xk-editor-min-height) h-(--xk-editor-height) overflow-y-auto'
+export const EDITOR_SIZE_CLASS = 'min-h-[var(--xk-editor-min-height,8rem)] h-(--xk-editor-height) overflow-y-auto'
+
+/**
+ * Classes of the editable element of a visual editor: Nuxt UI pads it only
+ * from `sm` up and spaces blocks for long-form pages, too loose in a form.
+ */
+export const EDITOR_BASE_CLASS = `px-3 py-2 sm:px-3 *:my-3 ${EDITOR_SIZE_CLASS}`
+
+/** Classes of the toolbar band above a visual editor. */
+export const EDITOR_TOOLBAR_CLASS = 'rounded-t-md border-b border-default bg-elevated/50 px-1 py-1'
 
 /** A pixel size from the schema (`minHeight`, `height`), or none. */
 export function pixels(value: unknown): string | undefined {

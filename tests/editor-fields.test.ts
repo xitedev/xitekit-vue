@@ -114,7 +114,7 @@ describe('rich_text field', () => {
     expect(page.root.querySelector('[data-xk="unsupported-field"]')).toBeNull()
     const editor = page.root.querySelector<HTMLElement>('[data-xk-rich-text="body"]')!
     expect(editor.getAttribute('contenteditable')).toBe('true')
-    expect(editor.className).toContain('min-h-(--xk-editor-min-height)')
+    expect(editor.className).toContain('min-h-[var(--xk-editor-min-height,8rem)]')
     expect(page.root.querySelector<HTMLElement>('[data-xk-field="body"] [style]')?.getAttribute('style')).toContain('--xk-editor-min-height: 200px')
     expect(editor.querySelector('strong')?.textContent).toBe('there')
     expect(editor.querySelector('img, script')).toBeNull()

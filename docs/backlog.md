@@ -79,7 +79,8 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-10 | Main menu redesign on the server menu builder | P2 | rs builder exists (`Menu`, `MenuItem::can`); spec check for live badges | Done (XIT-149) |
 | VUE-11 | Secure-by-default renderer audit for untrusted users (client cabinet) | P0 | Coordinated with spec and rs | Done (XIT-150) |
 | VUE-12 | Main menu visual design pass | P1 | VUE-10 | Done (XIT-157, vue#50) |
-| VUE-13 | Table footer: pagination, total, page size | P1 | — | In progress (XIT-159) |
+| VUE-13 | Table footer: pagination, total, page size | P1 | — | Done (XIT-159, vue#51) |
+| VUE-14 | Forms design pass: every field type, modal and edit page | P1 | — | In progress (XIT-160) |
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 
@@ -528,7 +529,7 @@ Owner, 2026-12-06: work on the design of the main menu. VUE-10 fixed how the men
 
 ## VUE-13 — Table footer: pagination, total, page size
 
-> **Status:** In progress (XIT-159).
+> **Status:** Done (XIT-159, vue#51).
 
 - **Priority:** P1
 - **Dependencies:** none.
@@ -557,3 +558,39 @@ Not in scope: column totals (a sums row) are not in the spec yet; they need a sp
 
 - Screenshots before and after: light, dark, phone; owner feedback before merging.
 - Tests: locale-formatted total, compact phone pager wired to the same navigation, page size select, `simple` mode.
+
+---
+
+## VUE-14 — Forms design pass: every field type, modal and edit page
+
+> **Status:** In progress (XIT-160).
+
+- **Priority:** P1
+- **Dependencies:** none (child forms stay VUE-9 / XIT-148).
+
+### Context
+
+Owner, 2026-12-06, after the table was approved: check every field type, especially custom (component) fields, and the overall look of the modal form and the full edit page. A playground page with one field of each type (`/mock/form-all`, a registered `ColorPicker` component field) shows the current state.
+
+### Scope (vue)
+
+1. Date and time: the clear button sits inside the field (trailing slot). Native inputs stay (decision, see below). A stored instant with an offset shows empty by design: the spec allows only canonical UTC (`…Z`); the playground value was wrong and is fixed.
+2. Phone: a compact country picker (calling code) so the number keeps most of the width on phones.
+3. Page title once: in a layout whose breadcrumbs carry the title, the form card shows only the description (as tables do).
+4. Actions: a sticky action bar at the bottom of a page form (Save, and Cancel to the page's back link, else the nearest linked breadcrumb); two equal buttons on phones. Auth and profile presets keep their plain submit row. The modal footer already has Cancel and Save and stays.
+5. Rich text and Markdown: no stray indent, a sensible minimum height, a toolbar band.
+6. Upload fields: a clearer drop zone (icon and "Drop files here" from `sm` up, Choose file, then the accepted types and size limit as the button's description).
+7. Spacing: help texts, switches, radios and checkboxes aligned to one rhythm; light, dark and phone.
+
+### Security
+
+- Display only: values, names, upload and save protocols do not change. Date/time conversion keeps the existing validation (an unparsable stored value shows empty and sends what the server sent, never a guessed date). Accepted-type and size hints are text from the schema, escaped as today.
+
+### Acceptance criteria
+
+- Screenshots before and after: page form light/dark/phone, modal; owner feedback before merging.
+- Tests: sticky bar and Cancel target on page forms only, title not repeated under a layout that shows it, upload limits text.
+
+### Decisions
+
+- Native date and time inputs stay. On phones they open the system picker, which beats any in-page calendar for touch, and their text follows the browser's language. A Nuxt UI date field would add a calendar popover and its own parsing for no gain in a client cabinet. The schema's `format` pattern already shows the value in the interface locale under the field.

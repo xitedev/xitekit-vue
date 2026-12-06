@@ -84,6 +84,25 @@ const canAdd = computed(() => !locked.value && !throttled.value && target.value 
 const showDrop = computed(() => !locked.value && target.value !== undefined && (canAdd.value || (!list.value && !throttled.value)))
 // Galleries take any media the server accepts (the schema gives no `accept`).
 const accept = computed(() => (props.field.type === 'file' && Array.isArray(props.field.accept) ? props.field.accept.join(',') : undefined))
+// `.pdf` and `application/pdf` read as PDF; wildcards (`image/*`) stay as given.
+function acceptLabel(entry: string): string {
+  if (entry.startsWith('.')) {
+    return entry.slice(1).toUpperCase()
+  }
+  const subtype = entry.split('/')[1]
+  return subtype && subtype !== '*' ? subtype.toUpperCase() : entry
+}
+
+const limitsText = computed(() => {
+  const parts = props.field.type === 'file' && Array.isArray(props.field.accept)
+    ? [[...new Set(props.field.accept.map(acceptLabel))].join(', ')]
+    : []
+  const maxSize = props.field.type === 'file' ? props.field.maxSize : undefined
+  if (typeof maxSize === 'number' && Number.isSafeInteger(maxSize) && maxSize > 0) {
+    parts.push(t('ui.form.max_file_size', { size: formatBytes(maxSize) }))
+  }
+  return parts.filter((part) => part !== '').join(' · ')
+})
 const maskText = computed(() => {
   const value = props.values[props.field.name]
   return typeof value === 'string' ? value : ''
@@ -473,7 +492,7 @@ onBeforeUnmount(() => {
       </ul>
       <div
         v-if="showDrop"
-        :class="['flex flex-wrap items-center gap-2 rounded-md border border-dashed p-3', dragging ? 'border-primary bg-primary/5' : 'border-default']"
+        :class="['flex flex-col items-center gap-2 rounded-lg border border-dashed px-4 py-5 text-center transition-colors', dragging ? 'border-primary bg-primary/5' : 'border-accented bg-elevated/30']"
         data-xk="file-drop"
         @dragover.prevent="dragging = true"
         @dragleave="onDragLeave"
@@ -491,17 +510,29 @@ onBeforeUnmount(() => {
           data-xk="file-input"
           @change="onPicked"
         >
+        <UIcon
+          name="i-lucide-upload"
+          class="size-6 text-dimmed max-sm:hidden"
+          aria-hidden="true"
+        />
+        <span class="text-sm text-muted max-sm:hidden">{{ t('ui.form.drop_files') }}</span>
         <UButton
           :id="base"
-          icon="i-lucide-upload"
+          icon="i-lucide-folder-open"
           color="neutral"
           variant="outline"
           size="sm"
           :label="t('ui.form.choose_file')"
+          :aria-describedby="limitsText ? `${base}-limits` : undefined"
           data-xk="file-choose"
           @click="choose"
         />
-        <span class="text-sm text-muted">{{ t('ui.form.drop_files') }}</span>
+        <span
+          v-if="limitsText"
+          :id="`${base}-limits`"
+          class="text-xs text-dimmed"
+          data-xk="file-limits"
+        >{{ limitsText }}</span>
       </div>
     </div>
   </FieldShell>
