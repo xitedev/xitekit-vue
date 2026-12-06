@@ -181,6 +181,7 @@
   "ui.table.ignored.not_allowed": "{param}: not allowed for this table",
   "ui.table.ignored.title": "Some parameters in the address were not applied",
   "ui.table.ignored.unknown": "{param}: not a column, filter or search field of this table",
+  "ui.table.quick_filter": "Filter by {value}",
   "ui.table.run_done": "Done",
   "ui.table.run_failed": "Failed: {count}",
   "ui.table.run_progress": "Processed {done} of {total}",

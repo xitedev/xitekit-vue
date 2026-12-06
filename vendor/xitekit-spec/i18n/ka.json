@@ -181,6 +181,7 @@
   "ui.table.ignored.not_allowed": "{param}: ამ ცხრილისთვის დაუშვებელია",
   "ui.table.ignored.title": "მისამართის ზოგიერთი პარამეტრი არ იქნა გამოყენებული",
   "ui.table.ignored.unknown": "{param}: ეს არ არის ამ ცხრილის სვეტი, ფილტრი ან საძიებო ველი",
+  "ui.table.quick_filter": "ფილტრი: {value}",
   "ui.table.run_done": "დასრულდა",
   "ui.table.run_failed": "წარუმატებელი: {count}",
   "ui.table.run_progress": "დამუშავდა {done} / {total}",

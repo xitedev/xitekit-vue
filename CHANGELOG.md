@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Column variants, relations, click to filter (XIT-187)
+
+- Pinned spec 0.6.0-alpha.12 (D90).
+- Badges take `variant` (`soft` default, `solid`, `outline`, `subtle`, `dot`) and `cell.icon`. **Visible change:** a badge without `variant` is now drawn `soft` (was Nuxt UI `subtle`, with a ring).
+- Relations: single label, many as chips or text cut to `limit` with a linked "+N", counters muted at 0 and linked to the related table. Relation links are `localHref` only.
+- Stack children draw without headers; `asRow` keeps them on one line; interactive and nested stack children are skipped.
+- Click to filter: the value is the button (a link keeps a funnel button); `multiple` filters are replaced by the value; boolean and range filters never; a click on the applied value does nothing.
+- The actions column stays pinned on wide tables; `bold`/`small` no longer change the header; empty cells show no prefix, suffix, icon or buttons.
+
 ### Page tabs, user menu, default confirmation, time zone, brand version (XIT-185)
 
 - Pinned spec 0.6.0-alpha.11 (D85–D89).

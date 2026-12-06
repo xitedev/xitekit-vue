@@ -1,4 +1,4 @@
-import { safeHref } from '../security/href'
+import { safeHref, safeLocalHref } from '../security/href'
 import { isMasked } from '../security/masked'
 import type { Cell, Column } from '../spec'
 import { parsePhoneNumberFromString } from 'libphonenumber-js/max'
@@ -49,8 +49,19 @@ export interface CellView {
   filter?: CellFilter
   /** The cell's server `class` (`cssClass`), masked cells included. */
   className?: string
-  /** Badge `paintOverText`: a solid badge instead of a subtle one. */
+  /** Badge `paintOverText`, or `variant: "solid"`. Kept for callers of 0.6.0-alpha.11; read `variant`. */
   solid?: boolean
+  /** D90: how a badge or the many-relation chips are drawn. */
+  variant?: BadgeVariant
+  /** D90: a badge's `cell.icon` (an icon token). */
+  badgeIcon?: string
+  /** D90: many-relation items drawn as chips (`display: "chips"`, the default); else comma-separated text. */
+  chips?: boolean
+  /** D90: a relation counter (`count: true`); `zero` when it is 0 (drawn muted). */
+  counter?: boolean
+  zero?: boolean
+  /** D90: the "+N" of a many relation leads here (`cell.href`, a `localHref`). */
+  moreHref?: string
   /** `format: uuid`: shown in a monospace face. */
   mono?: boolean
   /** Media `innerClass` (`cssClass`) on each picture or file link. */
@@ -87,6 +98,15 @@ export interface CellMedia {
 export interface CellLabels {
   yes: string
   no: string
+}
+
+/** D90 `badgeVariant`. */
+export type BadgeVariant = 'soft' | 'solid' | 'outline' | 'subtle' | 'dot'
+
+const BADGE_VARIANTS: readonly string[] = ['soft', 'solid', 'outline', 'subtle', 'dot']
+
+function badgeVariant(value: unknown): BadgeVariant | undefined {
+  return typeof value === 'string' && BADGE_VARIANTS.includes(value) ? (value as BadgeVariant) : undefined
 }
 
 export type BadgeColor = 'primary' | 'secondary' | 'success' | 'info' | 'warning' | 'error' | 'neutral'
@@ -292,14 +312,18 @@ function mediaItems(column: Partial<Column>, cell: Record<string, unknown>): Cel
   return out
 }
 
-function relationItems(cell: Record<string, unknown>): CellItem[] {
+/** Many-relation items, at most `limit` of them; links only when they are a `localHref` (D90). */
+function relationItems(cell: Record<string, unknown>, limit = Infinity): CellItem[] {
   const out: CellItem[] = []
   for (const item of Array.isArray(cell.items) ? cell.items : []) {
+    if (out.length >= limit) {
+      break
+    }
     if (!isRecord(item) || typeof item.label !== 'string' || item.label === '') {
       continue
     }
     const entry: CellItem = { label: item.label, color: badgeColor(item.color) }
-    const href = safeHref(item.href)
+    const href = safeLocalHref(item.href)
     if (href !== undefined) {
       entry.href = href
     }
@@ -378,6 +402,23 @@ function filterOf(name: unknown, value: unknown): CellFilter | undefined {
   return typeof v === 'number' && Number.isSafeInteger(v) ? { name, value: String(v) } : undefined
 }
 
+type RelationKind = 'single' | 'many' | 'count'
+
+/** D90: `count: true` wins over `many`; a relation without either is a single one. */
+function relationKind(column: Partial<Column>): RelationKind | undefined {
+  if (column.type !== 'relation') {
+    return undefined
+  }
+  const flags = column as { count?: unknown; many?: unknown }
+  return flags.count === true ? 'count' : flags.many === true ? 'many' : 'single'
+}
+
+/** A many relation's `limit` (a server cuts the list; a renderer never shows more). */
+function relationLimit(column: Partial<Column>): number {
+  const limit = (column as { limit?: unknown }).limit
+  return typeof limit === 'number' && Number.isSafeInteger(limit) && limit >= 1 ? limit : Infinity
+}
+
 /** A server `class` (`cssClass`): no markup or quote characters, at most 512 characters. */
 export function cssClass(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() !== '' && value.length <= 512 && CSS_CLASS.test(value) ? value.trim() : undefined
@@ -422,7 +463,8 @@ export function cellView(
     }
     return masked
   }
-  const items = relationItems(cell)
+  const relation = relationKind(column)
+  const items = relation === 'single' || relation === 'count' ? [] : relationItems(cell, relationLimit(column))
   const format = (column as { format?: unknown }).format ?? cell.format
   const rawOptions = (column as { formatOptions?: unknown }).formatOptions
   const options = figureOptions(rawOptions)
@@ -448,6 +490,8 @@ export function cellView(
     text = cell.text
   } else if (items.length > 0) {
     text = items.map((item) => item.label).join(', ')
+  } else if (relation === 'count') {
+    text = typeof cell.v === 'number' && Number.isSafeInteger(cell.v) && cell.v >= 0 ? (formatCellNumber(cell.v, locale, 'number') ?? String(cell.v)) : ''
   } else if (format === 'phone') {
     text = phoneText(cell.v) ?? formattedValue(column, cell, locale, labels)
   } else {
@@ -455,9 +499,21 @@ export function cellView(
   }
   const view: CellView = { text, badge, color: badgeColor(cell.color), masked: false }
   const asLink = column.type === 'text' && isRecord(rawOptions) && rawOptions.asLink === true
-  const href = safeHref(cell.href) ?? (asLink && text !== '' ? safeHref(contactHref(format, cell.v)) : undefined)
+  // D90: every relation link is a `localHref`; a many relation links only its "+N".
+  const href =
+    relation === undefined
+      ? (safeHref(cell.href) ?? (asLink && text !== '' ? safeHref(contactHref(format, cell.v)) : undefined))
+      : relation === 'many'
+        ? undefined
+        : safeLocalHref(cell.href)
   if (href !== undefined) {
     view.href = href
+  }
+  if (relation === 'count') {
+    view.counter = true
+    if (cell.v === 0) {
+      view.zero = true
+    }
   }
   if (format === 'uuid') {
     view.mono = true
@@ -465,8 +521,18 @@ export function cellView(
   if (items.length > 0 && typeof cell.formatted !== 'string' && typeof cell.text !== 'string') {
     view.items = items
   }
-  if (typeof cell.more === 'number' && Number.isSafeInteger(cell.more) && cell.more > 0) {
+  if (relation !== 'single' && relation !== 'count' && typeof cell.more === 'number' && Number.isSafeInteger(cell.more) && cell.more > 0) {
     view.more = cell.more
+    const moreHref = relation === 'many' ? safeLocalHref(cell.href) : undefined
+    if (moreHref !== undefined) {
+      view.moreHref = moreHref
+    }
+  }
+  if (relation === 'many' && view.items !== undefined) {
+    if ((column as { display?: unknown }).display !== 'text') {
+      view.chips = true
+    }
+    view.variant = badgeVariant((column as { variant?: unknown }).variant) ?? 'soft'
   }
   if (column.type === 'media') {
     view.media = mediaItems(column, cell)
@@ -489,10 +555,24 @@ export function cellView(
   if (badge && (column as { hideText?: unknown }).hideText === true) {
     view.srOnly = true
   }
-  if (badge && (column as { paintOverText?: unknown }).paintOverText === true) {
-    view.solid = true
+  if (badge) {
+    view.variant = badgeVariant((column as { variant?: unknown }).variant) ?? ((column as { paintOverText?: unknown }).paintOverText === true ? 'solid' : 'soft')
+    if (view.variant === 'solid') {
+      view.solid = true
+    }
+    if (isIconToken(cell.icon)) {
+      view.badgeIcon = cell.icon
+    }
   }
-  applyDecorations(view, column, cell)
+  // An empty cell (`{v: null}`) shows nothing: no prefix, suffix, icon, copy, popover or filter around a blank.
+  const empty = view.text === '' && view.items === undefined && (view.media === undefined || view.media.length === 0) && view.more === undefined
+  if (!empty) {
+    applyDecorations(view, column, cell)
+  }
+  // Many-relation chips are never quick filters (D90 item 5).
+  if (relation === 'many') {
+    delete view.filter
+  }
   const className = cssClass(cell.class)
   if (className !== undefined) {
     view.className = className

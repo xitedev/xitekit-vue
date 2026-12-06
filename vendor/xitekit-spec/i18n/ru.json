@@ -181,6 +181,7 @@
   "ui.table.ignored.not_allowed": "{param}: не разрешено для этой таблицы",
   "ui.table.ignored.title": "Некоторые параметры адреса не применены",
   "ui.table.ignored.unknown": "{param}: не колонка, фильтр или поле поиска этой таблицы",
+  "ui.table.quick_filter": "Фильтровать по: {value}",
   "ui.table.run_done": "Готово",
   "ui.table.run_failed": "С ошибкой: {count}",
   "ui.table.run_progress": "Обработано {done} из {total}",

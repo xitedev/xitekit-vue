@@ -576,6 +576,36 @@ Not in scope: column totals (a sums row) are not in the spec yet; they need a sp
 
 ---
 
+## VUE-23 — Renderer side of spec D90 (column variants and interactions)
+
+> **Status:** In progress. XIT-187.
+
+- **Priority:** P1 (owner-visible, PriceCore tables)
+- **Dependencies:** spec 0.6.0-alpha.12 (spec #33, XIT-182).
+
+### Context
+
+Everyday admin table patterns: stacks, belongs-to and has-many relations, counters linked to the related table, badge and status styles, and filtering by a click on a value. PriceCore also reported four renderer gaps: the actions column scrolls away on wide tables, `asRow` stacks wrap, a header with `bold` or `small` looks different from sortable headers, and decorations (a prefix) show around empty cells.
+
+### Scope
+
+1. Pin 0.6.0-alpha.12.
+2. Badge `variant` `soft` (default), `solid`, `outline`, `subtle` (text color), `dot` (status); `cell.icon` on badges; `hideText` keeps the text for assistive technology and the tooltip. `paintOverText` stays a solid badge when no `variant` is sent.
+3. Relations: single = label linked by a `localHref`; many = chips (`display: "chips"`, default, in the column's `variant`) or comma text, at most `limit`, "+N" linked by `cell.href`; counter (`count: true` wins over `many`) = the number, muted at 0, linked by `cell.href`. Every relation link is a `localHref`, anything else plain text.
+4. Stack: children's cells without headers, top to bottom or side by side (`asRow`, no wrapping); `text`, `badge`, `relation`, `media`, `link`, `component` children only; a child's `bold`, `small`, `center`, `noWrap` and `class` apply to its part.
+5. Click to filter: the value itself (badge, status, label, text) is a button named `ui.table.quick_filter`; a link keeps its label and gets a funnel button. Scalar filters set the value, `multiple` ones replace the list with it; range and boolean filters never; no-op when exactly applied; page back to 1; an async filter chip shows the cell's text until its options load. Not in embedded widget tables or widgets without `features.filters`; never on masked cells or many-relation chips.
+6. PriceCore gaps: the actions column is pinned right (sticky, opaque background matching the stripe); `bold` and `small` style cells, not headers; an empty cell gets no prefix, suffix, icon, copy, popover or filter.
+
+### Security
+
+- Relation links only as `localHref`; external or protocol-relative values are text.
+- A quick filter only applies a filter the table declared for the actor, never from masked cells; its value travels like any filter value in the URL.
+- No new HTML: every value is escaped text; class maps are fixed literals.
+
+### Acceptance criteria
+
+- Tests against `table/valid/column-variants.json` and `table-data/valid/column-variants.json`, plus variant, relation, counter, stack, quick filter and pinning tests; screenshots (light, dark, phone); owner feedback before merge.
+
 ## VUE-22 — Renderer side of spec D85–D89
 
 > **Status:** In progress. XIT-185.
