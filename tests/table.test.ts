@@ -905,6 +905,24 @@ describe('table page requests (Inertia partial visits of the page URL)', () => {
     expect(root().querySelector('[data-xk="table-range"]')?.textContent).toBe('26–50 of 60')
   })
 
+  it('shows the total locale-formatted with the numbers emphasised, and a phone pager on the same navigation', async () => {
+    await renderTable(
+      richTable(),
+      data(['A'], { total: 12345, lastPage: 494 }),
+      (_request, params) => ({ data: data(['B'], { page: Number(params.get('page') ?? 1), total: 12345, lastPage: 494 }) }),
+    )
+    const range = root().querySelector('[data-xk="table-range"]')!
+    expect(range.textContent).toBe('1–25 of 12,345')
+    expect([...range.querySelectorAll('span')].map((span) => span.textContent)).toEqual(['1', '25', '12,345'])
+    const compact = root().querySelector('[data-xk="table-pager-compact"]')!
+    expect(compact.classList.contains('sm:hidden')).toBe(true)
+    expect(root().querySelector('[data-xk="table-pages"]')?.classList.contains('max-sm:hidden')).toBe(true)
+    expect(compact.querySelector<HTMLButtonElement>('[data-xk="table-prev"]')?.disabled).toBe(true)
+    compact.querySelector<HTMLButtonElement>('[data-xk="table-next"]')!.click()
+    await flush(15)
+    expect(requestUrls()).toEqual(['/items?page=2'])
+  })
+
   it('pages with previous / next in simple mode', async () => {
     const table = richTable()
     table.pagination = { perPage: 25, mode: 'simple' }

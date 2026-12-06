@@ -815,6 +815,11 @@ const paging = computed(() => {
   return { page, lastPage, perPage, total }
 })
 
+/**
+ * "26–50 of 57" as parts, the numbers locale-formatted and marked for
+ * emphasis. The dictionary text is split at stand-in markers, so its wording
+ * and order stay the translation's own.
+ */
 const range = computed(() => {
   const paged = paging.value
   if (!paged || paged.total === 0) {
@@ -822,7 +827,21 @@ const range = computed(() => {
   }
   const from = (paged.page - 1) * paged.perPage + 1
   const to = Math.min(paged.page * paged.perPage, paged.total)
-  return from <= to ? t('ui.pagination.range', { from, to, total: paged.total }) : undefined
+  if (from > to) {
+    return undefined
+  }
+  let format: Intl.NumberFormat
+  try {
+    format = new Intl.NumberFormat(locale.value)
+  } catch {
+    format = new Intl.NumberFormat('en')
+  }
+  const values: Record<string, string> = { '\uE001': format.format(from), '\uE002': format.format(to), '\uE003': format.format(paged.total) }
+  const text = t('ui.pagination.range', { from: '\uE001', to: '\uE002', total: '\uE003' })
+  return text
+    .split(/([\uE001-\uE003])/)
+    .filter((part) => part !== '')
+    .map((part) => (part in values ? { text: values[part]!, strong: true } : { text: part, strong: false }))
 })
 
 function goTo(page: number): void {
@@ -1157,68 +1176,84 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
       />
       <div
         v-if="controls.pagination && paging"
-        class="flex flex-wrap items-center justify-between gap-3 px-4 pb-4"
+        class="-mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-b-[inherit] border-t border-default bg-elevated/40 px-4 py-3"
         data-xk="table-pagination"
         :data-xk-page="paging.page"
         :data-xk-last-page="paging.lastPage"
       >
-        <span
-          class="text-sm text-muted"
-          data-xk="table-range"
-        >{{ range }}</span>
-        <div class="flex flex-wrap items-center gap-3">
+        <div class="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 max-sm:w-full max-sm:justify-between">
+          <span
+            class="text-sm text-muted tabular-nums"
+            data-xk="table-range"
+          ><template
+            v-for="(part, index) in range ?? []"
+            :key="index"
+          ><span
+            v-if="part.strong"
+            class="font-semibold text-highlighted"
+          >{{ part.text }}</span><template v-else>{{ part.text }}</template></template></span>
           <label
             v-if="perPageItems.length > 1"
             class="flex items-center gap-2 text-sm text-muted"
           >
-            {{ t('ui.pagination.per_page') }}
+            <span class="max-sm:sr-only">{{ t('ui.pagination.per_page') }}</span>
             <USelect
               :model-value="paging.perPage"
               :items="perPageItems"
               size="sm"
-              class="w-20"
+              variant="soft"
+              class="w-20 tabular-nums"
               data-xk="table-per-page"
               @update:model-value="changePerPage"
             />
           </label>
-          <div
-            v-if="controls.simple"
-            class="flex items-center gap-2"
-          >
-            <UButton
-              :label="t('ui.pagination.previous')"
-              icon="i-lucide-chevron-left"
-              color="neutral"
-              variant="outline"
-              size="sm"
-              :disabled="paging.page <= 1"
-              data-xk="table-prev"
-              @click="goTo(paging.page - 1)"
-            />
-            <span class="text-sm text-muted">{{ t('ui.pagination.page', { page: paging.page, pages: paging.lastPage }) }}</span>
-            <UButton
-              :label="t('ui.pagination.next')"
-              trailing-icon="i-lucide-chevron-right"
-              color="neutral"
-              variant="outline"
-              size="sm"
-              :disabled="paging.page >= paging.lastPage"
-              data-xk="table-next"
-              @click="goTo(paging.page + 1)"
-            />
-          </div>
-          <UPagination
-            v-else-if="paging.lastPage > 1"
-            :page="paging.page"
-            :total="paging.total"
-            :items-per-page="paging.perPage"
-            :sibling-count="1"
-            show-edges
-            size="sm"
-            data-xk="table-pages"
-            @update:page="goTo"
+        </div>
+        <!-- Previous, "Page 2 of 3", next: the whole pager for `simple` tables, and the phone pager of full ones. -->
+        <div
+          v-if="controls.simple || paging.lastPage > 1"
+          :class="['flex items-center gap-2 max-sm:w-full max-sm:justify-between', controls.simple ? undefined : 'sm:hidden']"
+          data-xk="table-pager-compact"
+        >
+          <UButton
+            :label="t('ui.pagination.previous')"
+            icon="i-lucide-chevron-left"
+            color="neutral"
+            variant="outline"
+            :ui="{ label: 'max-sm:sr-only' }"
+            class="max-sm:size-11 max-sm:justify-center"
+            :disabled="paging.page <= 1"
+            data-xk="table-prev"
+            @click="goTo(paging.page - 1)"
+          />
+          <span class="text-sm text-muted tabular-nums">{{ t('ui.pagination.page', { page: paging.page, pages: paging.lastPage }) }}</span>
+          <UButton
+            :label="t('ui.pagination.next')"
+            trailing-icon="i-lucide-chevron-right"
+            color="neutral"
+            variant="outline"
+            :ui="{ label: 'max-sm:sr-only' }"
+            class="max-sm:size-11 max-sm:justify-center"
+            :disabled="paging.page >= paging.lastPage"
+            data-xk="table-next"
+            @click="goTo(paging.page + 1)"
           />
         </div>
+        <UPagination
+          v-if="!controls.simple && paging.lastPage > 1"
+          :page="paging.page"
+          :total="paging.total"
+          :items-per-page="paging.perPage"
+          :sibling-count="1"
+          show-edges
+          size="sm"
+          variant="ghost"
+          active-variant="solid"
+          active-color="primary"
+          class="max-sm:hidden"
+          :ui="{ list: 'gap-0.5', item: 'tabular-nums min-w-8 justify-center' }"
+          data-xk="table-pages"
+          @update:page="goTo"
+        />
       </div>
     </TooltipProvider>
   </div>
