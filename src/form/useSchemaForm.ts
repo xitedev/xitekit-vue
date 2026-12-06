@@ -645,7 +645,7 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
     }),
   )
 
-  return { schema: view, values, errors, processing, resolving, uploading, dirty, wait, alert, update, submit, apply }
+  return { schema: view, values, errors, processing, resolving, uploading, dirty, wait, alert, update, submit, apply, clearSensitive, throttle }
 }
 
 function parseBody(data: unknown): unknown {

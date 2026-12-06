@@ -33,7 +33,10 @@ const props = withDefaults(defineProps<{
   /** A page form's action bar sticks to the bottom of the viewport, with a Cancel link to `cancelHref`. */
   sticky?: boolean
   cancelHref?: string
+  /** Fields kept in the values but not shown (the D76 code / recovery-code toggle). */
+  hidden?: readonly string[]
 }>(), {
+  hidden: () => [],
   alert: undefined,
   cancelHref: undefined,
   wait: 0,
@@ -67,7 +70,7 @@ const SPANS: Record<number, string> = {
 const readonly = computed(() => props.schema.can?.save === false)
 
 const fields = computed(() =>
-  props.schema.fields.filter(isRendered).map((field: Field) => {
+  props.schema.fields.filter((field) => isRendered(field) && !props.hidden.includes(field.name)).map((field: Field) => {
     const registered = resolveField(registry, field.type)
     const builtIn = isBuiltInField(registered)
     // Built-in components of the D71 types edit a translatable value

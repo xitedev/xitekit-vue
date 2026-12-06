@@ -52,6 +52,10 @@ describe('XitekitPage with spec fixtures', () => {
         if (field.visible === false || ('inputType' in field && field.inputType === 'hidden')) {
           continue
         }
+        // D76: the challenge shows `recovery_code` only after its toggle (tests/auth.test.ts).
+        if (schema.preset === 'auth.twofactor' && field.name === 'recovery_code') {
+          continue
+        }
         expect(document.querySelector(`[data-xk-field="${field.name}"]`), field.name).not.toBeNull()
       }
       page.unmount()

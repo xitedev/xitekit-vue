@@ -569,6 +569,45 @@ Not in scope: column totals (a sums row) are not in the spec yet; they need a sp
 
 ---
 
+## VUE-16 — Two-factor sign-in challenge and settings (D76)
+
+> **Status:** Done. XIT-172.
+
+- **Priority:** P1
+- **Dependencies:** spec D76 (0.6.0-alpha.7, pinned by XIT-170). rs XIT-171 serves the flow; the renderer follows the spec and the fixtures.
+
+### Context
+
+Owner, 2026-12-06: two-factor authentication (TOTP and recovery codes) in the xitekit core, spec, rs and vue, then PriceCore. The UI goes into a client cabinet for ordinary users, so the secrets must never leak.
+
+### Scope
+
+1. **Challenge (`auth.twofactor`).** With both `code` and `recovery_code`, one input at a time, starting with `code`, and a toggle link (`auth.twofactor.use_recovery` / `use_code`). The hidden input is sent as `""`; in recovery mode `remember_device` is hidden and sent as `false`. Focus moves to the shown input. Without `recovery_code`, no toggle.
+2. **Settings (`profile.twofactor`).** The status, the recovery codes left (a warning at 3 or fewer), the form's re-authentication fields, and one button per listed action; no generic submit. Actions are plain-JSON POSTs with `X-Xitekit: 1` and CSRF to `{endpoint}/enable|confirm|recovery-codes|disable`, only to an endpoint under `/_xk/profile/`.
+3. **Enroll.** `enable` answers a setup: the QR code is drawn locally as inline SVG from `otpauthUri` (library `uqr`, owner approved, exact version), the setup key in groups of four with a copy button, the scan hint, a code input and Confirm / Cancel. A setup that fails the D76 checks (URI secret differs, extra or repeated parameters, weak algorithm, non-base32 key) shows an error and no QR code. A wrong code shows under the input; `409` goes back to the first step.
+4. **Recovery codes.** Shown once in a dialog: notice, the codes as text, copy, download as a text file built from a Blob, closed only by its button. After it closes, and after `disable`, the page reloads (a full Inertia visit). `disable` asks first.
+5. Owner, 20:29 Kyiv: the code as six large single-digit boxes (`OtpInput` on Nuxt UI PinInput, `otp`, numeric keyboard, paste fills all); a full code submits. The challenge has no digits hint in the contract, so it shows 6 boxes; the enrollment follows the URI's `digits`. A re-authentication `code` on the settings page stays a text input, because it also takes recovery codes.
+6. Mock pages in the playground, screenshots light, dark and phone.
+
+### Security
+
+- The secret, the URI and the codes live only in component memory: never in props, history, storage, the URL, a toast or the console; dropped when the step or the dialog closes. The leak helper checks history, storage, location and title in the tests.
+- No network request for the QR code: no image URL, no `data:` or `blob:` image (the CSP baseline needs nothing new). The download Blob URL is revoked right after the click.
+- Values (the current password) go only to the form's own endpoint under `/_xk/profile/`, and are cleared after every answer.
+- 401/419 calls `onSessionExpired`; 429 shows the message and counts down `Retry-After` on the buttons.
+- Secret text is marked for session-replay tools (`ph-no-capture`, `rr-block`, `data-private`).
+
+### Decisions
+
+- Recovery codes are shown as escaped text when there are 1 to 16 printable strings of at most 64 characters, without the format and entropy checks of `check:schema`: the server has already replaced the old set, and hiding the new codes would lock the user out. If a `confirm` or `recovery-codes` answer cannot be read at all, an error toast shows and the page reloads to the new state. A setup, by contrast, fails closed (no QR code).
+- The setup key has a copy button: on a phone the authenticator app usually runs on the same device, so the key cannot be scanned.
+- Actions the status does not allow (`enable` while enabled, `disable` or `regenerate` while disabled) get no button: the server refuses them anyway.
+
+### Acceptance criteria
+
+- Tests: the toggle and what each mode sends; enable → QR (inline SVG, no image) → confirm → codes dialog (Escape does not close it) → reload; a mismatching setup shows no QR; 422 under the code and under the password; 409 back to step one; disable asks first; nothing sent outside `/_xk/profile/`; every valid `twoFactorResponse` fixture read, every invalid setup refused.
+- Screenshots light, dark and phone; owner feedback before merge.
+
 ## VUE-15 — Detail page from standard blocks
 
 > **Status:** Done. Part A: XIT-161 (vue#54). Part B: XIT-170 on spec D77 (0.6.0-alpha.8).
