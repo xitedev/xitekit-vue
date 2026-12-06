@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+### Detail blocks and spec 0.6.0-alpha.8 (XIT-170)
+
+#### Added
+
+- Spec pin 0.6.0-alpha.8 (D76, D77). Detail pages built from typed blocks (D77): `fields`, `stat`, `table`, `media`, `activity` and `component` on the page grid, one per row on phones, with the D62 span defaults. The header now shows the `status` badge and the `meta` values (masked meta values reveal like fields). A page with neither or both layouts, or an item name repeated across meta and fields, shows the error state.
+- Media blocks: raster images as a gallery, other files as download links with their size. Activity blocks: a timeline with icons or colored dots, who and when, and "Show all" (`ui.detail.activity_all`).
+- `defineRegistry({ blockComponents })` and `resolveBlockComponent` for app blocks. An unregistered name leaves the whole block out.
+- Exported: `XitekitMediaBlock`, `XitekitActivityBlock`, `XitekitBlockCard`, `XitekitDetailBlocks`, `XitekitDetailValue`, `detailBody`.
+- `profile.twofactor` gets a title and an icon. Its flow comes in XIT-172.
+
+#### Changed
+
+- Page queries written by history widgets are serialized with the WHATWG urlencoded serializer (D74 item 4): brackets are now percent-encoded too (`orders%5Bpage%5D=2`), and every key and value is encoded the same way. The `serialize` vectors pass.
+
 ### Detail page from standard blocks (XIT-161)
 
 #### Added

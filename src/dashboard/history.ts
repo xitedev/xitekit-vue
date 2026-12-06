@@ -101,36 +101,27 @@ export function writeWidgetQuery(
   return kept
 }
 
-function encodeName(name: string): string {
-  return encodeURIComponent(name).replace(/%5B/gi, '[').replace(/%5D/gi, ']')
+/**
+ * The page query as text, by the WHATWG urlencoded serializer (D74 item 4,
+ * `URLSearchParams.toString()`): every key and value is percent-encoded, so
+ * `&`, `=`, `#`, `%`, `+` or a space never splits or injects a parameter.
+ */
+export function serializePageQuery(pairs: readonly (readonly [string, string])[]): string {
+  return new URLSearchParams(pairs.map(([key, value]) => [key, value])).toString()
 }
 
 /**
- * The page URL after a write, as text: the path, the other keys exactly as
- * they were received (raw), then the widget's keys. `undefined` when it is
- * not a `localHref` of at most 2048 characters, or a value cannot be encoded.
+ * The page URL after a write, as text: the path, the other keys in their
+ * order, then the widget's keys, serialized as D74 says. `undefined` when it
+ * is not a `localHref` of at most 2048 characters.
  */
 export function writePageUrl(url: string, id: string, features: TableWidgetFeatures, state: readonly (readonly [string, string])[]): string | undefined {
   const [beforeHash = '', ...hashParts] = url.split('#')
   const hash = hashParts.length > 0 ? `#${hashParts.join('#')}` : ''
   const at = beforeHash.indexOf('?')
   const path = at === -1 ? beforeHash : beforeHash.slice(0, at)
-  const raw = at === -1 ? '' : beforeHash.slice(at + 1)
-  const prefix = `${id}[`
-  const kept = raw.split('&').filter((part) => {
-    if (part === '') {
-      return false
-    }
-    const [key] = [...new URLSearchParams(part).keys()]
-    return key === undefined || !key.startsWith(prefix)
-  })
-  let own: string[]
-  try {
-    own = writeWidgetQuery([], id, features, state).map(([key, value]) => `${encodeName(key)}=${encodeURIComponent(value)}`)
-  } catch {
-    return undefined
-  }
-  const query = [...kept, ...own].join('&')
+  const page = at === -1 ? [] : [...new URLSearchParams(beforeHash.slice(at + 1))]
+  const query = serializePageQuery(writeWidgetQuery(page, id, features, state))
   const next = `${path}${query === '' ? '' : `?${query}`}`
   if (next.length > PAGE_URL_LIMIT || safeLocalHref(next) === undefined) {
     return undefined

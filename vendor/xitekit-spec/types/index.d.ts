@@ -1,4 +1,4 @@
-/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.6.0-alpha.6. Do not edit. */
+/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.6.0-alpha.8. Do not edit. */
 
 /**
  * Auth and profile pages (§8.6): an ordinary `kind: "form"` page form with a `preset` (`auth.*` or `profile.*`). This schema is the form schema plus a required `preset`; the preset rules (page mode, no model, `/_xk/auth|profile/*` endpoint, `autocomplete` on password and email inputs) live in form.schema.json and apply to every form that carries a preset.
@@ -13,6 +13,7 @@ export type Form = FormBody & {
   kind?: "form";
   preset?: FormPreset;
   links?: AuthLinks;
+  twoFactor?: TwoFactorState;
 };
 /**
  * Contract generation marker `$v`. Breaking wire changes move to `$v: 2` with a new fixture branch.
@@ -489,7 +490,7 @@ export type ComponentField = FieldBase & {
   props?: {};
 };
 /**
- * Name of a client component registered in the renderer (`registerColumn`, `registerField`). Never markup.
+ * Name of a client component registered in the renderer (`registerColumn`, `registerField`, `registerBlock`). Never markup.
  *
  * This interface was referenced by `Common`'s JSON-Schema
  * via the `definition` "componentName".
@@ -503,7 +504,7 @@ export type ComponentName = string;
  */
 export type Instant1 = string;
 /**
- * Server-side preset for auth and profile pages (§8.6). It only names the default fields, titles and buttons the server started from; the server may add or replace fields. The wire stays `kind: "form"`.
+ * Server-side preset for auth and profile pages (§8.6). It only names the default fields, titles and buttons the server started from; the server may add or replace fields. The wire stays `kind: "form"`. `auth.twofactor` is the sign-in challenge and `profile.twofactor` the two-factor settings of the signed-in actor (D76).
  *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "preset".
@@ -516,7 +517,8 @@ export type FormPreset =
   | "auth.verify"
   | "auth.twofactor"
   | "profile.edit"
-  | "profile.password";
+  | "profile.password"
+  | "profile.twofactor";
 /**
  * Navigation-only link that may leave the app (D21): a `localHref`, or an absolute `https://` URL such as an external identity provider's sign-up page. The absolute form has a host of letters, digits, `-` and `.`, an optional port, then an optional path, query and fragment; never `http:`, another scheme (`javascript:`, `data:`, `mailto:`), a protocol-relative `//host`, userinfo (`https://user@host`), a backslash, whitespace or a control character anywhere. It is rendered as a link and never used as a submit, load or redirect target. Used by the auth `links`.
  *
@@ -1587,6 +1589,23 @@ export type Cell1 = {
   props?: {};
 };
 /**
+ * D77: one block, discriminated by `type`. `fields`, `media`, `activity` and `component` are detail blocks; `stat` and `table` are the dashboard widgets unchanged (D14, D17, D55, D56, D72). The type `chart` is reserved for the chart widget (XIT-165) and invalid until a decision defines it; any other unknown `type` is invalid.
+ *
+ * This interface was referenced by `Detail`'s JSON-Schema
+ * via the `definition` "block".
+ */
+export type DetailBlock =
+  | DetailFieldsBlock
+  | StatWidget
+  | TableWidget
+  | DetailMediaBlock
+  | DetailActivityBlock
+  | DetailComponentBlock;
+/**
+ * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
+ */
+export type LocalHref8 = string;
+/**
  * `shared.xk.layout` (§8.5). `kind` picks the page chrome: `app` (signed-in shell with sidebar and topbar), `guest` (public pages that are not auth pages) and `auth` (sign-in, registration, password reset, email verification and two-factor pages: a centered card without app navigation). `auth` allows only `brand`, `showLocaleSwitcher` and `showThemeToggle`; `topbar`, `showNotifications` and `collapsibleSidebar` are invalid with it. A form with an `auth.*` preset is always rendered with `kind: "auth"`: the server must send it for those pages, overriding any global layout (docs/decisions.md, D18); without `shared.xk.layout` the client falls back to `auth` for them, and renders every other page in `guest`, never inferring `app` from `user` (D65). A server SHOULD send `layout` on every page. Page-level chrome (breadcrumbs, back) is `$defs/page`. Named slot zones: `brand`, `sidebar`, `headerLeft`, `topbar`, `breadcrumbs`, `actions`, `footer`.
  */
 export type Layout = {
@@ -1603,7 +1622,7 @@ export type Layout = {
 /**
  * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
  */
-export type LocalHref8 = string;
+export type LocalHref9 = string;
 /**
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "slot".
@@ -1643,7 +1662,7 @@ export type Menu = MenuEntry[];
 export type XitekitPage = InertiaPageEnvelope & {
   component: "Xitekit";
   props: XitekitPageProps | XitekitPartialProps;
-  url: LocalHref9;
+  url: LocalHref10;
 };
 /**
  * This interface was referenced by `undefined`'s JSON-Schema
@@ -1681,7 +1700,7 @@ export type Layout1 = {
 /**
  * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
  */
-export type LocalHref9 = string;
+export type LocalHref10 = string;
 /**
  * Opaque handle of a temporary upload (D69): a handle as in D66 item 1 (at least 128 bits from a CSPRNG, or a reference with a MAC of at least 128 bits under a server-only key covering its bindings), bound to the actor and login session, the form id and the field name (D66 item 2 terms), single-use and short-lived. The client sends it back unchanged in the field value only and never parses it, puts it in a URL, persists it beyond the Inertia page object, or logs it.
  *
@@ -2062,7 +2081,27 @@ export interface AuthLinks {
   register?: NavHref;
 }
 /**
- * Rules for a form with a `preset`: a page without a model, posting to `/_xk/auth/*` or `/_xk/profile/*`. A failed submit by an Inertia visit answers 303 See Other back to the form page, and the next visit carries the errors in `props.errors` (D20); a JSON client gets 422 (`validation-error.schema.json`). Success is a redirect (`auth.schema.json#/$defs/response`). Every `password` or `email` text input declares `autocomplete`. No field is required by any preset: an `auth.login` without the `remember` checkbox conforms (D31). A rate-limited submit answers like a failed one: 303 with the message under `email` on `auth.*` presets for an Inertia visit, 429 with `Retry-After` and `{message}` for a JSON client (D26, D27). A field the server adds that no dictionary row labels (docs/dashboard.md, "Field labels") MUST carry `label` (D29).
+ * D76: the actor's two-factor state on a `profile.twofactor` form, and the actions the server offers now (absent, not hidden: an action the policy forbids, such as `disable` for an actor who must use two-factor, is not listed). `disabled` offers only `enable`; `enabled` offers `disable` and `regenerate`, either or both or neither. Each action is a plain-JSON `POST {endpoint}/enable|disable|recovery-codes` with the form's `{values}` (re-authentication); `enable` is followed by `POST {endpoint}/confirm` with `{values: {code}}`. Answers: `auth.schema.json#/$defs/twoFactorResponse`, always `Cache-Control: no-store`. The TOTP secret, a pending setup and recovery codes are never part of this state.
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "twoFactorState".
+ */
+export interface TwoFactorState {
+  status: "disabled" | "enabled";
+  /**
+   * @maxItems 2
+   */
+  actions:
+    | []
+    | ["enable" | "disable" | "regenerate"]
+    | ["enable" | "disable" | "regenerate", "enable" | "disable" | "regenerate"];
+  /**
+   * Unused recovery codes, only when `enabled`. A renderer MAY warn when it is low (`auth.profile.twofactor.recovery_low` at 3 or fewer).
+   */
+  recoveryCodesLeft?: number;
+}
+/**
+ * Rules for a form with a `preset`: a page without a model, posting to `/_xk/auth/*` or `/_xk/profile/*`. A failed submit by an Inertia visit answers 303 See Other back to the form page, and the next visit carries the errors in `props.errors` (D20); a JSON client gets 422 (`validation-error.schema.json`). Success is a redirect (`auth.schema.json#/$defs/response`), except on `profile.twofactor`, whose actions are plain-JSON calls answered by `auth.schema.json#/$defs/twoFactorResponse` (D76). Every `password` or `email` text input declares `autocomplete`. No field is required by any preset except the re-authentication field of `profile.twofactor` (D76): an `auth.login` without the `remember` checkbox conforms (D31). A rate-limited submit answers like a failed one: 303 with the message under `email` on `auth.*` presets for an Inertia visit, 429 with `Retry-After` and `{message}` for a JSON client (D26, D27). A field the server adds that no dictionary row labels (docs/dashboard.md, "Field labels") MUST carry `label` (D29).
  *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "presetRules".
@@ -3031,7 +3070,7 @@ export interface TableData1 {
   meta: TableMeta;
 }
 /**
- * Detail page (`kind: "detail"`, docs/detail.md, D54): one record, read-only. Labelled values in sections (each value in the cell shape of `table-data.schema.json`), the record's commands, and optional dashboard widgets for related lists and figures. Carried by the `Xitekit` Inertia page like every other kind (D16), with no `data` prop. Editing is a form (a `link` or `modal` command), never inline. A value the actor may not see is absent; a masked value is a masked cell (B1, Q3) and is revealed through `POST {endpoint}/reveal` with `{key: model.key, column: item name}`. Section ids are unique, item names are unique across the page, and widget ids, embedded table ids and spans follow the dashboard rules; `check:schema` checks these rules, which JSON Schema cannot express.
+ * Detail page (`kind: "detail"`, docs/detail.md, D54): one record, read-only. Labelled values in sections (each value in the cell shape of `table-data.schema.json`), the record's commands, and optional dashboard widgets for related lists and figures. Carried by the `Xitekit` Inertia page like every other kind (D16), with no `data` prop. Editing is a form (a `link` or `modal` command), never inline. A value the actor may not see is absent; a masked value is a masked cell (B1, Q3) and is revealed through `POST {endpoint}/reveal` with `{key: model.key, column: item name}`. A page is laid out either with `sections` (and optional `widgets`) or, since D77, with `blocks`: typed, reusable blocks in display order on the grid; never both. An optional header `status` badge and `meta` items show under the title in both layouts. Section and block ids are unique, item names are unique across the page, and widget ids, embedded table ids and spans follow the dashboard rules; `check:schema` checks these rules, which JSON Schema cannot express.
  */
 export interface Detail {
   $v: SchemaVersion;
@@ -3054,7 +3093,7 @@ export interface Detail {
   /**
    * Sections in display order, already filtered for the actor. A section of which the actor may see no value is absent. May be empty.
    */
-  sections: DetailSection[];
+  sections?: DetailSection[];
   /**
    * Commands of the record in display order, already filtered for the actor. Every command has `scope: "global"`; `kind` is `link`, `modal` or `action` (D54). Keys are unique in this list (D39; `check:schema` checks it, D68).
    */
@@ -3067,6 +3106,95 @@ export interface Detail {
    * Related lists and figures below the sections, as dashboard widgets (D14, D17, D55, D56): table widgets for relations, stats. Same rules as on a dashboard: ids unique, each widget table with an id of its own, `span` within `grid.cols` (the D62 default without it), a widget the actor may not see absent.
    */
   widgets?: DashboardWidget[];
+  status?: Badge1;
+  /**
+   * D77: up to 6 key facts under the title, as detail items (label and a value in the cell shape). Item names are unique across the page, meta included, so a masked meta value is revealed like any item. A meta item has no `span`. When the actor may see none, `meta` is left out (it is never empty).
+   *
+   * @minItems 1
+   * @maxItems 6
+   */
+  meta?:
+    | [
+        DetailItem & {
+          span?: never;
+        },
+      ]
+    | [
+        DetailItem & {
+          span?: never;
+        },
+        DetailItem & {
+          span?: never;
+        },
+      ]
+    | [
+        DetailItem & {
+          span?: never;
+        },
+        DetailItem & {
+          span?: never;
+        },
+        DetailItem & {
+          span?: never;
+        },
+      ]
+    | [
+        DetailItem & {
+          span?: never;
+        },
+        DetailItem & {
+          span?: never;
+        },
+        DetailItem & {
+          span?: never;
+        },
+        DetailItem & {
+          span?: never;
+        },
+      ]
+    | [
+        DetailItem & {
+          span?: never;
+        },
+        DetailItem & {
+          span?: never;
+        },
+        DetailItem & {
+          span?: never;
+        },
+        DetailItem & {
+          span?: never;
+        },
+        DetailItem & {
+          span?: never;
+        },
+      ]
+    | [
+        DetailItem & {
+          span?: never;
+        },
+        DetailItem & {
+          span?: never;
+        },
+        DetailItem & {
+          span?: never;
+        },
+        DetailItem & {
+          span?: never;
+        },
+        DetailItem & {
+          span?: never;
+        },
+        DetailItem & {
+          span?: never;
+        },
+      ];
+  /**
+   * D77: the page body as typed blocks in display order, already filtered for the actor: a block the actor may not see is absent, and a block with nothing to show is left out. Blocks flow on the grid (`grid.cols`, 12 without it) by `span`; on phones one block per row. Without `span` a `stat` block covers `ceil(cols / 4)` columns (D62) and every other block the full row. Block ids are unique across the page, table ids are unique, every `span` is at most `grid.cols` (`check:schema`). May be empty.
+   *
+   * @maxItems 100
+   */
+  blocks?: DetailBlock[];
 }
 /**
  * The record shown. `key` is the record key used for reveal (`{key, column}`) and by any form opened from the page. `updatedAt` is the record's version when the page was built (`common.schema.json#/$defs/instant`); a form opened from the page carries its own `model.updatedAt` (or `model.version`, D67) as the lock token (Q22); the detail `model` has no `version`.
@@ -3114,9 +3242,129 @@ export interface DetailItem {
   label: PlainText;
   value: Cell1;
   /**
-   * How many of the section's `columns` the item covers; at most `columns` (`check:schema`).
+   * How many of the section's or `fields` block's `columns` the item covers; at most `columns` (`check:schema`). Not on `meta` items.
    */
   span?: number;
+}
+/**
+ * D77: the record's status as a badge under the title (`common.schema.json#/$defs/badge`: short text and a color token).
+ */
+export interface Badge1 {
+  text: string;
+  color?: Color;
+}
+/**
+ * Labelled values, as a section (D54): items in the cell shape, masked values revealed with `{key: model.key, column: item name}`; item names unique across the page; an item `span` at most `columns`.
+ *
+ * This interface was referenced by `Detail`'s JSON-Schema
+ * via the `definition` "fieldsBlock".
+ */
+export interface DetailFieldsBlock {
+  type: "fields";
+  id: Identifier;
+  /**
+   * Server-localized block title, not empty; without it the block has no heading.
+   */
+  title?: PlainText;
+  description?: PlainText;
+  /**
+   * Columns of the grid the block covers, at most `grid.cols` (`check:schema`).
+   */
+  span?: number;
+  /**
+   * Number of label/value columns inside the block on wide screens, 1–4; the renderer picks without it.
+   */
+  columns?: number;
+  /**
+   * @minItems 1
+   */
+  items: [DetailItem, ...DetailItem[]];
+}
+/**
+ * Files and images of the record (`common.schema.json#/$defs/media`, as a media cell and D69). Only raster images are shown inline; every other file is a download link with its name and size. URLs come from the server, served by a session-checked endpoint or signed (`docs/security.md` §4 and §6), from the app's origin or a media host listed in the CSP; the renderer never builds one. Item `id`s are unique within the block (`check:schema`).
+ *
+ * This interface was referenced by `Detail`'s JSON-Schema
+ * via the `definition` "mediaBlock".
+ */
+export interface DetailMediaBlock {
+  type: "media";
+  id: Identifier;
+  /**
+   * Server-localized block title, not empty; without it the block has no heading.
+   */
+  title?: PlainText;
+  description?: PlainText;
+  /**
+   * Columns of the grid the block covers, at most `grid.cols` (`check:schema`).
+   */
+  span?: number;
+  /**
+   * @minItems 1
+   * @maxItems 100
+   */
+  items: [Media, ...Media[]];
+}
+/**
+ * A timeline of the record (changes, comments, events), newest first as the server orders it, at most 100 entries. Entries are filtered for the actor like every value: an entry about something the actor may not see is absent. Paging inside the block is not defined (open question 28); `href` leads to a full page.
+ *
+ * This interface was referenced by `Detail`'s JSON-Schema
+ * via the `definition` "activityBlock".
+ */
+export interface DetailActivityBlock {
+  type: "activity";
+  id: Identifier;
+  /**
+   * Server-localized block title, not empty; without it the block has no heading.
+   */
+  title?: PlainText;
+  description?: PlainText;
+  /**
+   * Columns of the grid the block covers, at most `grid.cols` (`check:schema`).
+   */
+  span?: number;
+  /**
+   * @minItems 1
+   * @maxItems 100
+   */
+  items: [DetailActivityEntry, ...DetailActivityEntry[]];
+  href?: LocalHref8;
+}
+/**
+ * One timeline entry: when (`at`, UTC), what (`text`), optionally who (`actor`, display text only, never an id or email the actor may not see), an icon and a color token. All plain text. An entry's `text` and `actor` never contain a value hidden from or masked for the actor (old or new): such an entry is absent or names the field only.
+ *
+ * This interface was referenced by `Detail`'s JSON-Schema
+ * via the `definition` "activityEntry".
+ */
+export interface DetailActivityEntry {
+  at: Instant1;
+  text: PlainText;
+  actor?: PlainText;
+  icon?: Icon;
+  color?: Color;
+}
+/**
+ * An application block: a component registered in the renderer (`registerBlock`) with JSON props. A renderer that has no component of that name leaves the whole block out (heading and grid cell included) and MAY warn in development.
+ *
+ * This interface was referenced by `Detail`'s JSON-Schema
+ * via the `definition` "componentBlock".
+ */
+export interface DetailComponentBlock {
+  type: "component";
+  id: Identifier;
+  /**
+   * Server-localized block title, not empty; without it the block has no heading.
+   */
+  title?: PlainText;
+  description?: PlainText;
+  /**
+   * Columns of the grid the block covers, at most `grid.cols` (`check:schema`).
+   */
+  span?: number;
+  component: ComponentName;
+  /**
+   * JSON props for the component; never markup, never rendered as HTML. Filtered for the actor like every value: nothing hidden from or masked for the actor, no secret, handle or token (`docs/security.md` §4), every number a safe integer and fractions as decimal strings (D68).
+   */
+  props?: {};
 }
 /**
  * Audit or print diff (§8.8). The server resolves relations and applies masks; the client shows old → new as text without HTML. Values are JSON scalars, money, phone, or lists of scalars.
@@ -3195,7 +3443,7 @@ export interface I18NDictionary {
 export interface LayoutBrand {
   title: PlainText;
   logo?: Href;
-  href?: LocalHref8;
+  href?: LocalHref9;
 }
 /**
  * This interface was referenced by `undefined`'s JSON-Schema

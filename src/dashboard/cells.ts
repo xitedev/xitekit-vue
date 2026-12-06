@@ -203,7 +203,7 @@ function formattedValue(column: Partial<Column>, cell: Record<string, unknown>, 
 }
 
 /** A media URL a picture or download may point at: an app path or `http(s)`, never `mailto:`/`tel:`/`?`/`#`. */
-function mediaUrl(value: unknown): string | undefined {
+export function mediaUrl(value: unknown): string | undefined {
   const href = safeHref(value)
   return href !== undefined && (/^\/(?![/\\])/.test(href) || /^https?:\/\//i.test(href)) ? href : undefined
 }

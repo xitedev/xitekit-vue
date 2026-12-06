@@ -81,7 +81,7 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-12 | Main menu visual design pass | P1 | VUE-10 | Done (XIT-157, vue#50) |
 | VUE-13 | Table footer: pagination, total, page size | P1 | — | Done (XIT-159, vue#51) |
 | VUE-14 | Forms design pass: every field type, modal and edit page | P1 | — | Done (XIT-160, vue#52) |
-| VUE-15 | Detail page from standard blocks | P1 | Part B: spec D77 (XIT-168), rs (XIT-169) | Part A done (XIT-161, vue#54); Part B = XIT-170 |
+| VUE-15 | Detail page from standard blocks | P1 | Part B: spec D77 (XIT-168), rs (XIT-169) | Done: part A (XIT-161, vue#54), part B (XIT-170) |
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 
@@ -571,7 +571,7 @@ Not in scope: column totals (a sums row) are not in the spec yet; they need a sp
 
 ## VUE-15 — Detail page from standard blocks
 
-> **Status:** Part A done (XIT-161, vue#54). Part B (XIT-170) waits spec D77 (XIT-168) and rs builders (XIT-169).
+> **Status:** Done. Part A: XIT-161 (vue#54). Part B: XIT-170 on spec D77 (0.6.0-alpha.8).
 
 - **Priority:** P1
 - **Dependencies:** Part A none. Part B: spec D77 detail blocks (XIT-168), rs builder helpers (XIT-169).

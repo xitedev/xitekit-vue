@@ -17,7 +17,8 @@ import { useTableCommands } from '../table/useTableCommands'
 import { useReveal } from '../table/useReveal'
 import DetailHeader from './DetailHeader.vue'
 import FieldsBlock from './FieldsBlock.vue'
-import { detailSections, type DetailItemView, type FieldsReveal } from './model'
+import DetailBlocks from './DetailBlocks.vue'
+import { detailBody, type DetailItemView, type FieldsReveal } from './model'
 
 /**
  * Page component for `kind: "detail"` (D54): one record, read-only, composed
@@ -41,9 +42,11 @@ import { detailSections, type DetailItemView, type FieldsReveal } from './model'
  * - Widgets (stats and table widgets) below the sections, on the dashboard
  *   grid with every dashboard rule.
  *
- * A payload without a `sections` list, or with two items of the same name
- * (the reveal column would be ambiguous), shows `ui.state.error` and no
- * value.
+ * The body is either sections with widgets below them (D54) or typed
+ * blocks on the grid (D77); the header also shows the status badge and the
+ * meta values. A payload with neither or both layouts, or with two items of
+ * the same name (the reveal column would be ambiguous), shows
+ * `ui.state.error` and no value.
  */
 const props = defineProps<{
   schema: Detail
@@ -55,7 +58,8 @@ const labels = computed<CellLabels>(() => ({ yes: t('ui.common.yes'), no: t('ui.
 
 const title = computed(() => (typeof props.schema.title === 'string' ? props.schema.title : ''))
 const description = computed(() => (typeof props.schema.description === 'string' && props.schema.description !== '' ? props.schema.description : undefined))
-const sections = computed(() => detailSections(props.schema))
+const body = computed(() => detailBody(props.schema))
+const sections = computed(() => body.value?.sections)
 const recordKey = computed(() => (isSafeKey(props.schema.model?.key) ? props.schema.model.key : undefined))
 const messages = computed(() => (props.errors === undefined ? [] : Object.values(normalizeErrors(props.errors)).flat()))
 
@@ -117,7 +121,10 @@ const commandsDisabled = computed(() => runner.locked.value || runner.opened.val
       page
       :title="title"
       :description="description"
-      :commands="sections ? commands : []"
+      :commands="body ? commands : []"
+      :status="body?.status"
+      :meta="body?.meta"
+      :reveal="fieldsReveal"
       :disabled="commandsDisabled"
       :running="runner.running.value"
       @activate="runner.activate"
@@ -142,13 +149,19 @@ const commandsDisabled = computed(() => runner.locked.value || runner.opened.val
       </template>
     </UAlert>
     <UAlert
-      v-if="!sections"
+      v-if="!body"
       color="error"
       variant="subtle"
       icon="i-lucide-triangle-alert"
       :title="t('ui.state.error')"
       role="alert"
       data-xk="detail-invalid"
+    />
+    <DetailBlocks
+      v-else-if="body.blocks"
+      :blocks="body.blocks"
+      :cols="cols"
+      :reveal="fieldsReveal"
     />
     <template v-else>
       <FieldsBlock
