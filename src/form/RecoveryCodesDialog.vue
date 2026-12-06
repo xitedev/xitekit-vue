@@ -24,12 +24,14 @@ const emit = defineEmits<{
 const { t } = useXitekitI18n()
 const open = ref(props.codes !== undefined)
 const copied = ref(false)
+const copyFailed = ref(false)
 
 watch(
   () => props.codes,
   (codes) => {
     open.value = codes !== undefined
     copied.value = false
+    copyFailed.value = false
   },
 )
 
@@ -58,8 +60,10 @@ async function copy(): Promise<void> {
   try {
     await navigator.clipboard.writeText(recoveryCodesText(props.codes))
     copied.value = true
+    copyFailed.value = false
   } catch {
     copied.value = false
+    copyFailed.value = true
   }
 }
 
@@ -75,7 +79,8 @@ function download(): void {
   document.body.append(link)
   link.click()
   link.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 0)
+  // Safari may cancel a download whose URL is revoked at once.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
 </script>
 
@@ -105,12 +110,19 @@ function download(): void {
         data-xk="recovery-codes-list"
       >
         <li
-          v-for="code in codes"
-          :key="code"
+          v-for="(code, index) in codes"
+          :key="index"
         >
           {{ code }}
         </li>
       </ul>
+      <p
+        class="text-sm text-error"
+        role="status"
+        data-xk="recovery-codes-copy-failed"
+      >
+        {{ copyFailed ? t('ui.state.error') : '' }}
+      </p>
       <div class="flex flex-wrap justify-end gap-2">
         <UButton
           color="neutral"

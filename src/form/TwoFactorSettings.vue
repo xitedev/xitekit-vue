@@ -12,6 +12,7 @@ import { computedTarget } from '../security/href'
 import { normalizeErrors, type Form, type NormalizedErrors } from '../spec'
 import CommandConfirm from '../table/CommandConfirm.vue'
 import { useCallFeedback } from '../table/callFeedback'
+import { passVisit } from './leaveGuard'
 import type { FormAlert } from './useSchemaForm'
 import { saveRequest } from './model'
 import RecoveryCodesDialog from './RecoveryCodesDialog.vue'
@@ -48,6 +49,7 @@ const codeError = ref<string>()
 const codes = shallowRef<string[]>()
 const confirmDisable = ref(false)
 const copied = ref(false)
+const copyFailed = ref(false)
 const codeId = useId()
 
 const BUTTONS: Record<TwoFactorAction, { color: 'primary' | 'neutral' | 'error'; variant: 'solid' | 'outline' | 'soft'; icon: string }> = {
@@ -62,11 +64,15 @@ function target(path: string): string | undefined {
   return typeof endpoint === 'string' && endpoint.startsWith('/_xk/profile/') ? computedTarget(endpoint, path) : undefined
 }
 
+// A full visit to the same page; the form's own navigation, so the leave guard lets it pass.
 function reload(): void {
-  router.visit(window.location.href, { preserveScroll: true, preserveState: false, replace: true })
+  passVisit(() => router.visit(window.location.href, { preserveScroll: true, preserveState: false, replace: true }))
 }
 
 function run(action: TwoFactorAction): void {
+  if (props.wait > 0 || busy.value !== undefined) {
+    return
+  }
   if (action === 'disable') {
     confirmDisable.value = true
     return
@@ -147,8 +153,15 @@ async function call(action: TwoFactorAction | 'confirm'): Promise<void> {
       reload()
       return
     }
-    // Answered, but not what the action answers (or a setup that fails the
-    // D76 checks): no QR code, no codes. The state may have changed.
+    if (action === 'confirm' || action === 'regenerate') {
+      // The server may have turned two-factor on or replaced the codes already:
+      // show the error where it survives the reload, and show the new state.
+      closeSetup()
+      feedback.failGeneric()
+      reload()
+      return
+    }
+    // A setup that fails the D76 checks, or not what the action answers: no QR code.
     closeSetup()
     props.setAlert({ color: 'error', title: t('ui.state.error') })
   } finally {
@@ -156,11 +169,19 @@ async function call(action: TwoFactorAction | 'confirm'): Promise<void> {
   }
 }
 
+const root = ref<HTMLElement>()
+
 function closeSetup(): void {
+  const shown = setup.value !== undefined
   setup.value = undefined
   code.value = ''
   codeError.value = undefined
   copied.value = false
+  copyFailed.value = false
+  if (shown) {
+    // The focused control is gone with the step: move to the first action.
+    void nextTick(() => root.value?.querySelector<HTMLElement>('[data-xk-action]')?.focus())
+  }
 }
 
 async function copyKey(): Promise<void> {
@@ -170,8 +191,10 @@ async function copyKey(): Promise<void> {
   try {
     await navigator.clipboard.writeText(setup.value.secret)
     copied.value = true
+    copyFailed.value = false
   } catch {
     copied.value = false
+    copyFailed.value = true
   }
 }
 
@@ -189,6 +212,7 @@ function disableConfirmed(): void {
 <template>
   <div
     v-if="view"
+    ref="root"
     class="space-y-4"
     data-xk="twofactor"
     :data-xk-status="view.status"
@@ -251,8 +275,7 @@ function disableConfirmed(): void {
           :viewBox="`0 0 ${setup.qr.size} ${setup.qr.size}`"
           class="size-44 shrink-0 self-center rounded-md bg-white sm:self-start"
           shape-rendering="crispEdges"
-          role="img"
-          :aria-label="t('auth.profile.twofactor.scan')"
+          aria-hidden="true"
           data-xk="twofactor-qr"
         >
           <path
@@ -282,6 +305,12 @@ function disableConfirmed(): void {
                 @click="copyKey"
               />
             </div>
+            <p
+              class="text-sm text-error"
+              role="status"
+            >
+              {{ copyFailed ? t('ui.state.error') : '' }}
+            </p>
           </div>
           <form
             class="space-y-3"
@@ -309,8 +338,9 @@ function disableConfirmed(): void {
               <UButton
                 type="submit"
                 icon="i-lucide-check"
-                :label="t('auth.profile.twofactor.confirm')"
+                :label="wait > 0 ? t('ui.form.retry_in', { seconds: wait }) : t('auth.profile.twofactor.confirm')"
                 :loading="busy === 'confirm'"
+                :aria-disabled="wait > 0 || undefined"
                 :disabled="code.trim() === ''"
                 class="max-sm:min-h-11"
                 data-xk="twofactor-confirm-submit"

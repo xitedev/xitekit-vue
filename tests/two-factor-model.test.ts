@@ -8,9 +8,14 @@ describe('twoFactorResponse (D76)', () => {
     expect(readTwoFactorAnswer(body)).toBeDefined()
   })
 
-  // Only the setup and shape rules are the renderer's: entropy rules of
-  // recovery codes are the server's (`check:schema`), and the codes are shown.
-  it.each(fixtureDir<unknown>('auth/defs/twoFactorResponse/invalid').filter(([path]) => !path.includes('recovery-code')))(
+  // Recovery codes the server already issued are shown even when they break
+  // its own format rules (`check:schema`): hiding them would lock the user out.
+  const shownAnyway = ['digits-only', 'low-entropy', 'repeated-character', 'short', 'duplicate', 'normalized-duplicate', 'too-few'].map((name) => `recovery-code${name.includes('dupl') || name === 'too-few' ? 's' : ''}-${name}.json`)
+  it.each(shownAnyway)('shows the codes of %s', (name) => {
+    expect(readTwoFactorAnswer(fixture(`auth/defs/twoFactorResponse/invalid/${name}`))?.type).toBe('codes')
+  })
+
+  it.each(fixtureDir<unknown>('auth/defs/twoFactorResponse/invalid').filter(([path]) => !shownAnyway.some((name) => path.endsWith(name))))(
     'refuses %s',
     (_path, body) => {
       expect(readTwoFactorAnswer(body)).toBeUndefined()
@@ -20,7 +25,9 @@ describe('twoFactorResponse (D76)', () => {
   it('reads the answers by type', () => {
     expect(readTwoFactorAnswer({ status: 'disabled' })).toEqual({ type: 'disabled' })
     expect(readTwoFactorAnswer({ recoveryCodes: ['k7m2q-x9p4t'] })).toEqual({ type: 'codes', codes: ['k7m2q-x9p4t'] })
-    expect(readTwoFactorAnswer({ recoveryCodes: ['<b>x</b>-1234'] })).toBeUndefined()
+    expect(readTwoFactorAnswer({ recoveryCodes: ['a\u0000b'] })).toBeUndefined()
+    expect(readTwoFactorAnswer({ recoveryCodes: [' padded'] })).toBeUndefined()
+    expect(readTwoFactorAnswer({ recoveryCodes: ['x'.repeat(65)] })).toBeUndefined()
     expect(readTwoFactorAnswer({ recoveryCodes: [] })).toBeUndefined()
     expect(readTwoFactorAnswer(null)).toBeUndefined()
   })

@@ -598,7 +598,8 @@ Owner, 2026-12-06: two-factor authentication (TOTP and recovery codes) in the xi
 
 ### Decisions
 
-- Recovery codes are shown when they are plain hyphen-grouped codes (1 to 16, at most 64 characters each), without the entropy checks of `check:schema`: the server has already replaced the old set, and hiding the new codes would lock the user out. A setup, by contrast, fails closed (no QR code).
+- Recovery codes are shown as escaped text when there are 1 to 16 printable strings of at most 64 characters, without the format and entropy checks of `check:schema`: the server has already replaced the old set, and hiding the new codes would lock the user out. If a `confirm` or `recovery-codes` answer cannot be read at all, an error toast shows and the page reloads to the new state. A setup, by contrast, fails closed (no QR code).
+- The setup key has a copy button: on a phone the authenticator app usually runs on the same device, so the key cannot be scanned.
 - Actions the status does not allow (`enable` while enabled, `disable` or `regenerate` while disabled) get no button: the server refuses them anyway.
 
 ### Acceptance criteria

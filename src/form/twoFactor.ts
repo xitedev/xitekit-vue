@@ -62,7 +62,8 @@ const OTPAUTH_PARAMS = new Map<string, RegExp | null>([
 const BASE32_TAILS = new Set([0, 2, 4, 5, 7])
 const SECRET = /^[A-Z2-7]{32,128}$/
 const OTPAUTH = /^otpauth:\/\/totp\/[^\s?#/]+\?[^\s#]*$/
-const RECOVERY_CODE = /^[A-Za-z0-9]{4,}(-[A-Za-z0-9]{4,})*$/
+// Shown as escaped text: any printable code without spaces at the ends or control characters.
+const RECOVERY_CODE = /^[^\s\p{C}](?:[^\p{C}]*[^\s\p{C}])?$/u
 
 function decoded(text: string): string | undefined {
   try {
@@ -110,10 +111,11 @@ export function isSafeSetup(secret: unknown, otpauthUri: unknown): boolean {
 /**
  * Reads a `twoFactorResponse`: exactly one of `setup`, `recoveryCodes` or
  * `status: "disabled"`, closed objects. A setup that fails `isSafeSetup` is
- * refused (an error, no QR code). Recovery codes are taken when each is a
- * plain hyphen-grouped code of at most 64 characters, 1 to 16 of them: the
- * server has already replaced the old set, so the entropy rules it alone
- * can enforce (`check:schema`) do not hide codes the user needs.
+ * refused (an error, no QR code). Recovery codes are taken when there are 1
+ * to 16 strings of at most 64 printable characters: the server has already
+ * replaced the old set, so the format and entropy rules it alone must keep
+ * (`check:schema`: 8 to 16, unique, letters and digits) do not hide codes
+ * the user needs. They are shown as escaped text.
  */
 export function readTwoFactorAnswer(body: unknown): TwoFactorAnswer | undefined {
   if (!isRecord(body)) {

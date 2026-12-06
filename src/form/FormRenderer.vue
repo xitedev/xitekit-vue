@@ -84,6 +84,15 @@ function toggleRecovery(): void {
 }
 // D76 settings: no generic submit; the actions post their own JSON calls.
 const twoFactorSettings = computed(() => props.schema.preset === 'profile.twofactor')
+// After every settings call: passwords, and a one-time code typed for re-authentication.
+function clearTwoFactorInputs(): void {
+  form.clearSensitive()
+  for (const field of form.schema.value.fields) {
+    if (field.name === 'code' || (field as { autocomplete?: string }).autocomplete === 'one-time-code') {
+      form.update(field.name, '')
+    }
+  }
+}
 const open = ref(true)
 const canSave = computed(() => props.schema.can?.save !== false)
 const formId = computed(() => `xk-form-${props.schema.id}`)
@@ -162,7 +171,7 @@ const cancelHref = computed(() => {
       type="button"
       variant="link"
       color="primary"
-      class="px-0"
+      class="px-0 max-sm:min-h-11"
       :label="t(useRecovery ? 'auth.twofactor.use_code' : 'auth.twofactor.use_recovery')"
       data-xk="twofactor-toggle"
       @click="toggleRecovery"
@@ -204,7 +213,7 @@ const cancelHref = computed(() => {
       :wait="form.wait.value"
       :set-errors="(errors) => (form.errors.value = errors)"
       :set-alert="(alert) => (form.alert.value = alert)"
-      :clear-sensitive="form.clearSensitive"
+      :clear-sensitive="clearTwoFactorInputs"
       :throttle="form.throttle"
     >
       <FormBody
