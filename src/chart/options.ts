@@ -27,7 +27,8 @@ export interface ChartOptionContext {
   /** Narrow container: fewer ticks, no outside pie labels. */
   narrow: boolean
   /** Translated stand-in names for unnamed scatter axes (`ui.chart.x` / `ui.chart.y`). */
-  axisNames: { x: string; y: string }
+  /** Tooltip names of scatter values without `xLabel`/`yLabel` (D83); default `x`/`y`. */
+  axisNames?: { x: string; y: string }
 }
 
 // Shapes, dashes and fill patterns tell series apart without color (D78).
@@ -372,8 +373,8 @@ function scatterOption(spec: ChartSpec, data: { series: ScatterSeries[] }, conte
         }
         const color = seriesColor(one.color, param!.seriesIndex!, theme)
         return tooltipBox(one.label, [
-          { color, name: spec.xLabel ?? context.axisNames.x, value: formatPlain(point.x, locale) },
-          { color, name: spec.yLabel ?? context.axisNames.y, value: formatFigure(point.y, spec.format, locale) },
+          { color, name: spec.xLabel ?? context.axisNames?.x ?? 'x', value: formatPlain(point.x, locale) },
+          { color, name: spec.yLabel ?? context.axisNames?.y ?? 'y', value: formatFigure(point.y, spec.format, locale) },
         ])
       },
     },

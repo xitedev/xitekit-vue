@@ -1,7 +1,7 @@
 import { getJson, retryNotBefore, throttleMessage } from '../http'
 import { isSafeKey, safeEndpoint } from '../security/href'
 import { isFormSchema, type Form, type ModalOptions } from '../spec'
-import { bracketPairs, withQuery } from '../table/query'
+import { bracketPairs, isName, withQuery } from '../table/query'
 import { duplicateInputNames, hasWellFormedFields, isLockVersion } from './model'
 
 /**
@@ -21,7 +21,7 @@ export interface FormRef {
   parent?: string
 }
 
-/** A `fill` value computed by the client (`fillFrom`, D73): a scalar or a list, in the D58 encoding. */
+/** A `fill` value computed by the client (`fillFrom`, D73; `fillOnCreate`, D80): a scalar or a list, in the D58 encoding. */
 export type FillValue = string | number | boolean | null | readonly (string | number | boolean)[]
 
 /** A modal command ready to open: the form reference, the record it edits, and the search text for `$q`. */
@@ -33,7 +33,7 @@ export interface ModalRequest {
   search?: string
   /** The command's title, shown while the form loads. */
   title: string
-  /** `fillFrom` values of the opening form (D73); on the same name they win over `ref.fill`. */
+  /** Client-computed fill: `fillFrom` values of the opening form (D73) or applied `fillOnCreate` filters (D80); on the same name they win over `ref.fill`. */
   fill?: Readonly<Record<string, FillValue>>
 }
 
@@ -144,18 +144,24 @@ export function modalLoadTarget(request: Pick<ModalRequest, 'ref' | 'key' | 'sea
 /**
  * D80: the `fill` of a `global` `modal` command from the table's filters
  * with `fillOnCreate`, read from the applied state of the latest data answer
- * (`meta.filters`, defaults included). Scalars and lists only: a range, an
- * object or `null` is not sent.
+ * (`meta.filters`, defaults included). Strings, safe integers, booleans and
+ * non-empty lists of them only: a range, `null` or any value without a D58
+ * wire form is not sent (and leaves `formRef.fill` alone). Filters over a
+ * masked column (`masked`) are never filled (D74).
  */
-export function fillOnCreate(filters: readonly { name: string; fillOnCreate?: boolean }[] | undefined, applied: Readonly<Record<string, unknown>> | undefined): Record<string, FillValue> {
+export function fillOnCreate(filters: unknown, meta: unknown, masked: ReadonlySet<string> = new Set()): Record<string, FillValue> {
   const fill: Record<string, FillValue> = {}
-  const scalar = (value: unknown): value is string | number | boolean => typeof value === 'string' || typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value))
-  for (const filter of filters ?? []) {
-    if (filter.fillOnCreate !== true || !NAME.test(filter.name) || applied === undefined || !Object.hasOwn(applied, filter.name)) {
+  const applied = isRecord(meta) && isRecord(meta.filters) ? meta.filters : undefined
+  if (!Array.isArray(filters) || applied === undefined) {
+    return fill
+  }
+  const scalar = (value: unknown): value is string | number | boolean => typeof value === 'string' || typeof value === 'boolean' || (typeof value === 'number' && Number.isSafeInteger(value))
+  for (const filter of filters as unknown[]) {
+    if (!isRecord(filter) || filter.fillOnCreate !== true || !isName(filter.name) || masked.has(filter.name) || !Object.hasOwn(applied, filter.name)) {
       continue
     }
     const value = applied[filter.name]
-    if (scalar(value) || (Array.isArray(value) && value.every(scalar))) {
+    if (scalar(value) || (Array.isArray(value) && value.length > 0 && value.every(scalar))) {
       fill[filter.name] = value
     }
   }

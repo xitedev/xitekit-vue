@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { router } from '@inertiajs/vue3'
 import { useToast } from '@nuxt/ui/composables/useToast'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { XitekitPage, createXitekit, type Detail, type Form, type SharedProps, type Table, type TableData } from '../src/index.ts'
@@ -351,11 +352,27 @@ describe('fillOnCreate filters (D80)', () => {
     { name: 'status' },
   ]
 
-  it('takes scalars and lists of applied fillOnCreate filters, never ranges, nulls or other filters', () => {
-    const applied = { brand_id: '12', tags: ['a', 'b'], active: false, price: { from: 1, to: 2 }, blank: null, status: 'open' }
-    expect(fillOnCreate(filters, applied)).toEqual({ brand_id: '12', tags: ['a', 'b'], active: false })
+  it('takes strings, safe integers, booleans and lists of applied fillOnCreate filters, nothing else', () => {
+    const meta = { filters: { brand_id: '12', tags: ['a', 'b'], active: false, price: { from: 1, to: 2 }, blank: null, status: 'open' } }
+    expect(fillOnCreate(filters, meta)).toEqual({ brand_id: '12', tags: ['a', 'b'], active: false })
+    expect(fillOnCreate(filters, { filters: { brand_id: 1.5, tags: [], active: 7 } })).toEqual({ active: 7 })
+    expect(fillOnCreate(filters, { filters: { tags: ['a', { x: 1 }] } })).toEqual({})
+  })
+
+  it('reads malformed schemas and answers without throwing', () => {
+    const meta = { filters: { brand: 'x' } }
+    expect(fillOnCreate({}, meta)).toEqual({})
+    expect(fillOnCreate([null, { name: ['brand'], fillOnCreate: true }, { name: 'brand', fillOnCreate: 'yes' }], meta)).toEqual({})
     expect(fillOnCreate(filters, undefined)).toEqual({})
-    expect(fillOnCreate(undefined, applied)).toEqual({})
+    expect(fillOnCreate(filters, { filters: [] })).toEqual({})
+  })
+
+  it('never fills a filter over a masked column (D74)', () => {
+    expect(fillOnCreate(filters, { filters: { brand_id: '12' } }, new Set(['brand_id']))).toEqual({})
+  })
+
+  it('sends a list as fill[name][] and keeps formRef.fill when the value has no wire form', () => {
+    expect(modalLoadTarget({ ref: { form: 'f', fill: { brand_id: 5 } }, fill: fillOnCreate(filters, { filters: { brand_id: 1.5, tags: ['a', 'b'] } }) })).toBe('/_xk/form/f?fill[brand_id]=5&fill[tags][]=a&fill[tags][]=b')
   })
 
   it('fills a global modal form from the applied filter, over formRef.fill, and never a row form', async () => {
@@ -374,6 +391,27 @@ describe('fillOnCreate filters (D80)', () => {
     rowButton('edit').click()
     await flush(10)
     expect(formCalls().at(-1)).toEqual({ method: 'GET', url: `${FORM_ENDPOINT}?key=1` })
+  })
+
+  it('stops filling once the answer shows the filter cleared', async () => {
+    const fixtureTable = fixture('table/valid/fill-on-create-modal.json') as unknown as Table
+    const schema = { ...itemsTable(), filters: fixtureTable.filters, buttons: { ...itemsTable().buttons, global: [{ ...fixtureTable.buttons!.global![0]!, modal: { form: 'admin.items.edit-form' } }] } } as unknown as Table
+    const data = itemsData()
+    ;(data.meta as unknown as { filters: Record<string, unknown> }).filters = { brand_id: '7' }
+    const calls = stubFetch((call) => (call.url.includes('/options/') ? json(200, { options: [] }) : json(200, editForm(undefined, { values: { name: '' } }))))
+    await renderTable(schema, data)
+    const create = (): void => root().querySelector<HTMLButtonElement>('[data-xk="table-toolbar"] [data-xk-command="create"]')!.click()
+    create()
+    await flush(10)
+    dialog()!.querySelector<HTMLButtonElement>('[data-xk="modal-cancel"]')!.click()
+    await flush(10)
+    // The reload answers without the filter.
+    router.reload({ only: ['data'] })
+    await flush(10)
+    create()
+    await flush(10)
+    const formCalls = calls.filter((call) => call.url.startsWith('/_xk/form/'))
+    expect(formCalls.map((call) => call.url)).toEqual(['/_xk/form/admin.items.edit-form?fill[brand_id]=7', '/_xk/form/admin.items.edit-form'])
   })
 })
 

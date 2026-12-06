@@ -30,7 +30,7 @@ import { fillOnCreate, type FillValue, type ModalRequest } from '../form/modal'
 import { globalCommands, rowCommands, tableCommands } from './commands'
 import { usePaletteCommands } from '../layouts/palette'
 import { readIgnored } from './ignored'
-import { isNarrowed, type FilterInput, type TableControls, type TableQuery } from './query'
+import { isNarrowed, maskedNames, type FilterInput, type TableControls, type TableQuery } from './query'
 import { bulkCommands, isRevealable, isSelectableRow, keyId, revealedText, type BulkCommand } from './protocol'
 import RowCommands from './RowCommands.vue'
 import SelectionBar from './SelectionBar.vue'
@@ -335,16 +335,13 @@ const busy = computed(() => runner.locked.value || runner.confirming.value !== u
 /** The open modal command as a load request: the row key (none in the toolbar), and the search text for `$q`. */
 // The search text as it was when the command was clicked: rows reloading under the dialog do not reload the form.
 const openedSearch = ref('')
-function readAppliedFilters(meta: unknown): Readonly<Record<string, unknown>> | undefined {
-  const filters = typeof meta === 'object' && meta !== null ? (meta as { filters?: unknown }).filters : undefined
-  return typeof filters === 'object' && filters !== null && !Array.isArray(filters) ? (filters as Record<string, unknown>) : undefined
-}
 // D80: the applied `fillOnCreate` filters of the latest data answer when the command was clicked.
 const openedFill = ref<Record<string, FillValue>>({})
 watch(runner.opened, (item) => {
   if (item !== undefined) {
     openedSearch.value = props.query.search
-    openedFill.value = item.rowKey === undefined ? fillOnCreate(props.table.filters, readAppliedFilters(props.data.meta)) : {}
+    openedFill.value = {}
+    openedFill.value = item.rowKey === undefined ? fillOnCreate(props.table.filters, props.data.meta, maskedNames(props.table)) : {}
   }
 }, { flush: 'sync' })
 const modalRequest = computed<ModalRequest | undefined>(() => {

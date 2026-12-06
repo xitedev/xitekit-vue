@@ -275,6 +275,7 @@ watch(
 const plot = ref<HTMLElement | null>(null)
 const theme = shallowRef<ChartTheme>(FALLBACK_THEME)
 const narrow = ref(false)
+const axisNames = computed(() => ({ x: t('ui.chart.x'), y: t('ui.chart.y') }))
 let chart: ECharts | undefined
 let resizer: ResizeObserver | undefined
 let modeWatcher: MutationObserver | undefined
@@ -295,7 +296,7 @@ function draw(): void {
     chart.clear()
     drawnSpec = specKey
   }
-  chart.setOption(chartOption(spec.value, data.value, { locale: locale.value, theme: theme.value, still: !animate || reducedMotion, narrow: narrow.value, axisNames: { x: t('ui.chart.x'), y: t('ui.chart.y') } }), {
+  chart.setOption(chartOption(spec.value, data.value, { locale: locale.value, theme: theme.value, still: !animate || reducedMotion, narrow: narrow.value, axisNames: axisNames.value }), {
     replaceMerge: ['series'],
   })
 }
@@ -341,7 +342,7 @@ watch(
   },
   { flush: 'post' },
 )
-watch([data, theme, narrow, locale, spec], draw, { flush: 'post' })
+watch([data, theme, narrow, locale, spec, axisNames], draw, { flush: 'post' })
 
 onBeforeUnmount(() => {
   mounted = false
