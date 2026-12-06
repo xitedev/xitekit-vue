@@ -764,7 +764,8 @@ function header(column: Column): string | (() => ReturnType<typeof h>) {
       label: title,
       ...(titleIcon === undefined ? {} : { leadingIcon: titleIcon }),
       trailingIcon: current ? SORT_ICONS[current] : 'i-lucide-arrow-up-down',
-      class: '-mx-2.5',
+      // The header cell's own type (size, weight, colour): a sortable title looks like any other, the arrow aside.
+      class: '-mx-2.5 text-sm font-semibold text-highlighted',
       'aria-label': `${title}: ${t(current === 'asc' ? 'ui.table.sort_desc' : 'ui.table.sort_asc')}`,
       'data-xk-sort': column.name,
       'data-xk-sort-dir': current ?? '',

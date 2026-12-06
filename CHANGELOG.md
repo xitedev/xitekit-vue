@@ -10,6 +10,7 @@
 
 #### Changed
 
+- Sortable column titles use the header cell's type (size, weight, colour), like the other titles; only the sort arrow differs.
 - The page Back button sits on the right of the page header, after the page commands ("Add new"), instead of before the breadcrumbs.
 - A page form whose fields are all full width keeps a reading width (`max-w-2xl`, left-aligned); forms with column spans keep the full width.
 - Only `auth.*` forms have a full-width submit button; `profile.*` forms use a normal one, on the right.
