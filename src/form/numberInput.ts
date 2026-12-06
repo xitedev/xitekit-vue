@@ -1,3 +1,4 @@
+import { onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 import { canonicalNumberText } from '../number'
 
 /**
@@ -56,7 +57,7 @@ export function typedFractionDigits(text: string, locale: string): number {
  * spells the value back exactly, `undefined` when it cannot (a long integer,
  * too many digits, not a number): the field then stays a plain text input.
  */
-export function displayNumber(value: unknown): number | null | undefined {
+export function displayNumber(value: unknown, maxFraction = 10): number | null | undefined {
   if (value === null || value === undefined || value === '') {
     return null
   }
@@ -65,8 +66,35 @@ export function displayNumber(value: unknown): number | null | undefined {
   if (canonical === undefined) {
     return undefined
   }
+  // More decimals than the input shows would be rounded away on the next blur.
+  if ((canonical.split('.')[1] ?? '').length > maxFraction) {
+    return undefined
+  }
   const float = Number(canonical)
   return canonicalNumberText(String(float)) === canonical ? float : undefined
+}
+
+/**
+ * `displayNumber` of a field's value, decided again only while the field
+ * (element `id`) does not have focus: the input is never swapped between
+ * the number and the text input under the user's fingers.
+ */
+export function useShownNumber(value: () => unknown, maxFraction: () => number, id: () => string): Ref<number | null | undefined> {
+  const shown = ref<number | null | undefined>(displayNumber(value(), maxFraction()))
+  function update(): void {
+    if (typeof document === 'undefined' || document.activeElement?.id !== id()) {
+      shown.value = displayNumber(value(), maxFraction())
+    }
+  }
+  watch([value, maxFraction], update)
+  function onFocusOut(event: FocusEvent): void {
+    if (event.target instanceof HTMLElement && event.target.id === id()) {
+      setTimeout(update)
+    }
+  }
+  onMounted(() => document.addEventListener('focusout', onFocusOut))
+  onBeforeUnmount(() => document.removeEventListener('focusout', onFocusOut))
+  return shown
 }
 
 /**
@@ -83,5 +111,8 @@ export function exactNumberText(float: number | null | undefined, typed: string,
   if (text !== undefined && Number(text) === float) {
     return text
   }
-  return canonicalNumberText(String(float)) ?? null
+  // Only a float short enough to be exact is spelled out; anything longer
+  // would carry binary rounding to the server.
+  const spelled = canonicalNumberText(String(float))
+  return spelled !== undefined && spelled.replace(/^-|\./g, '').replace(/^0+/, '').length <= 15 ? spelled : null
 }

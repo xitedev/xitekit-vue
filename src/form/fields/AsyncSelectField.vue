@@ -112,10 +112,12 @@ const items = computed(() => {
   return list
 })
 
-// A `multiple` value reads as tags with a remove button each, searched in
-// the field itself; a single value keeps the select with its search box.
+// A searchable `multiple` value reads as tags with a remove button each,
+// searched in the field itself; otherwise the select (with its search box
+// when searchable).
+const tags = computed(() => multiple.value && searchable.value)
 const menuProps = computed(() =>
-  multiple.value
+  tags.value
     ? { openOnClick: true, 'data-xk': 'async-select-tags' }
     : { searchInput: searchable.value ? { placeholder: t('ui.search.placeholder') } : false },
 )
@@ -303,7 +305,7 @@ onBeforeUnmount(() => {
       class="flex w-full items-center gap-1"
     >
       <component
-        :is="multiple ? UInputMenu : USelectMenu"
+        :is="tags ? UInputMenu : USelectMenu"
         v-bind="{ ...selectAttrs(field), ...menuProps }"
         :id="`xk-${form.id}-${field.name}`"
         :model-value="current as never"

@@ -11,7 +11,7 @@ import { numberInputValue } from '../../number'
 import { isMasked } from '../../security/masked'
 import FieldShell from '../FieldShell.vue'
 import NumberInput from '../NumberInput.vue'
-import { displayNumber } from '../numberInput'
+import { useShownNumber } from '../numberInput'
 import { confirmationName, hasConfirmation, inputAutocomplete, isPasswordField } from '../model'
 import type { FieldComponentEmits, FieldComponentProps } from '../types'
 
@@ -32,7 +32,6 @@ const readonly = computed(() => props.field.readonly === true || isMasked(props.
 
 // A number the float spells back exactly goes in Nuxt UI's number input;
 // anything else (a long integer, a masked value) stays a decimal text input.
-const shownNumber = computed(() => (inputType.value === 'number' && !readonly.value ? displayNumber(props.values[props.field.name]) : undefined))
 const stepNumber = computed(() => {
   const step = Number(props.field.step)
   return Number.isFinite(step) && step > 0 ? step : undefined
@@ -40,9 +39,20 @@ const stepNumber = computed(() => {
 const stepDecimals = computed(() => {
   const step = props.field.step
   const text = typeof step === 'number' || typeof step === 'string' ? String(step) : ''
+  if (/^[0-9]+$/.test(text)) {
+    return 0
+  }
   return /^[0-9]*\.([0-9]+)$/.exec(text)?.[1]?.length
 })
 
+// Not shown as a number: other input types and readonly or masked fields.
+const NOT_A_NUMBER = Symbol('not a number')
+const numberId = computed(() => `xk-${props.form.id}-${props.field.name}`)
+const shownNumber = useShownNumber(
+  () => (inputType.value === 'number' && !readonly.value ? props.values[props.field.name] : NOT_A_NUMBER),
+  () => stepDecimals.value ?? 10,
+  () => numberId.value,
+)
 function onNumber(text: string | null): void {
   emit('update', props.field.name, text === null ? null : numberInputValue(text))
 }
@@ -92,7 +102,6 @@ function onInput(name: string, value: unknown): void {
           v-bind="extraAttrs"
           :id="`xk-${form.id}-${field.name}`"
           :value="shownNumber"
-          :name="field.name"
           :step="stepNumber"
           :max-fraction="stepDecimals ?? 10"
           steppers

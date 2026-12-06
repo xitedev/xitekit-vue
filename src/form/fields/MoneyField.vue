@@ -10,7 +10,7 @@ import { isMasked } from '../../security/masked'
 import type { Field } from '../../spec'
 import FieldShell from '../FieldShell.vue'
 import NumberInput from '../NumberInput.vue'
-import { displayNumber } from '../numberInput'
+import { useShownNumber } from '../numberInput'
 import { amountBound, currencyScale, isCurrency, isPartialAmount, maxScale, normalizeAmount, readMoney } from '../money'
 import type { FieldComponentEmits, FieldComponentProps } from '../types'
 
@@ -134,7 +134,11 @@ const fixedCurrency = computed(() => {
 
 // The amount in Nuxt UI's number input when the float spells it back exactly
 // (amounts up to about 15 digits); a longer one stays a decimal text input.
-const shownAmount = computed(() => (value.value === undefined ? null : displayNumber(value.value.amount)))
+const shownAmount = useShownNumber(
+  () => (value.value === undefined ? null : value.value.amount),
+  () => scale.value,
+  () => `xk-${props.form.id}-${props.field.name}`,
+)
 
 function onAmount(next: string | null): void {
   text.value = next ?? ''
@@ -216,7 +220,6 @@ function onCurrency(next: unknown): void {
         v-bind="extraAttrs"
         :id="`xk-${form.id}-${field.name}`"
         :value="shownAmount"
-        :name="`${field.name}[amount]`"
         :min-fraction="canonical"
         :max-fraction="scale"
         :lazy="field.lazy === true"

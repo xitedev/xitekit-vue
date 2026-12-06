@@ -70,6 +70,8 @@ watch(
     }
     const parsed = parsePhone(text.value, region.value)
     if (!parsed.ok || parsed.value.number !== next.number) {
+      // A new number from outside: its own region wins over an earlier pick.
+      picked.value = undefined
       text.value = localNumber(next.number, region.value)
     }
     invalid.value = false
@@ -77,8 +79,9 @@ watch(
   { immediate: true },
 )
 
-const valid = computed(() => text.value.trim() !== '' && parsePhone(text.value, region.value).ok)
-const prefix = computed(() => (regions.value.length > 1 || region.value === undefined ? undefined : callingCode(region.value)))
+const valid = computed(() => props.field.disabled !== true && props.field.readonly !== true && text.value.trim() !== '' && parsePhone(text.value, region.value).ok)
+// A number of another calling code is shown in full, so the fixed prefix would mislead.
+const prefix = computed(() => (regions.value.length > 1 || region.value === undefined || text.value.trim().startsWith('+') ? undefined : callingCode(region.value)))
 
 // Once the input is left, a valid number moves the picker to its own region
 // (when offered) and drops the calling code the group shows.

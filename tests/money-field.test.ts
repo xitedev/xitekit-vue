@@ -150,6 +150,48 @@ describe('money field', () => {
     expect(await saved(visit)).toEqual({ price: { amount: '12345678901234567.89', currency: 'UAH' } })
   })
 
+  it('leaves an amount with more decimals than the input shows untouched when tabbed through', async () => {
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
+    await render(form([{ type: 'money', name: 'price', label: 'Price', currency: 'UAH' }], { price: { amount: '12.345', currency: 'UAH' } }))
+    expect(mounted!.root.querySelector('[data-xk="money-amount"]')).toBeNull()
+    const input = amountInput('price')
+    input.focus()
+    input.blur()
+    await flush(3)
+    expect(await saved(visit)).toEqual({ price: { amount: '12.345', currency: 'UAH' } })
+  })
+
+  it.each([
+    ['en', ','],
+    ['uk', '.'],
+  ])('in %s, typing %j gives the decimal symbol', async (locale, key) => {
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
+    mounted = await mount(XitekitPage, { schema: form([{ type: 'money', name: 'price', label: 'Price', currency: 'UAH' }], { price: null }), xk: { ...guest, locale }, errors: {} }, createXitekit())
+    await flush()
+    const input = amountInput('price')
+    input.focus()
+    await type(input, '12')
+    input.setSelectionRange(2, 2)
+    const event = new InputEvent('beforeinput', { data: key, inputType: 'insertText', cancelable: true, bubbles: true })
+    input.dispatchEvent(event)
+    expect(event.defaultPrevented).toBe(true)
+    await flush(3)
+    expect(input.value).toBe(locale === 'en' ? '12.' : '12,')
+    await type(input, `${input.value}5`)
+    expect(await saved(visit)).toEqual({ price: { amount: '12.50', currency: 'UAH' } })
+  })
+
+  it('arrow keys and the wheel do not change an amount', async () => {
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
+    await render(form([{ type: 'money', name: 'price', label: 'Price', currency: 'UAH' }], { price: { amount: '5.00', currency: 'UAH' } }))
+    const input = amountInput('price')
+    input.focus()
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }))
+    input.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, bubbles: true, cancelable: true }))
+    await flush(3)
+    expect(await saved(visit)).toEqual({ price: { amount: '5.00', currency: 'UAH' } })
+  })
+
   it('lazy: sends the canonical amount once the input is left', async () => {
     const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
     await render(form([fixture<Form['fields'][number]>('field/valid/money.json')], { price: null }))

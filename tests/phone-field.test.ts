@@ -80,6 +80,12 @@ describe('phone field', () => {
     expect(input().value).toBe('50 123 4567')
   })
 
+  it('a fixed region shows no prefix next to a number of another calling code', async () => {
+    await render(form([{ type: 'phone', name: 'phone', label: 'Phone', country: 'UA' } as Form['fields'][number]], { phone: { number: '+12025550143', country: 'US' } }))
+    expect(mounted!.root.querySelector('[data-xk="phone-prefix"]')).toBeNull()
+    expect(input().value).toBe('+1 202 555 0143')
+  })
+
   it('national input uses the default region; the value carries the region of the number', async () => {
     const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
     await render(form([PHONE], { phone: null }))

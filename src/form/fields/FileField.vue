@@ -84,13 +84,17 @@ const canAdd = computed(() => !locked.value && !throttled.value && target.value 
 const showDrop = computed(() => !locked.value && target.value !== undefined && (canAdd.value || (!list.value && !throttled.value)))
 // Galleries take any media the server accepts (the schema gives no `accept`).
 const accept = computed(() => (props.field.type === 'file' && Array.isArray(props.field.accept) ? props.field.accept.join(',') : undefined))
-// `.pdf` and `application/pdf` read as PDF; wildcards (`image/*`) stay as given.
+// `.pdf` and `application/pdf` read as PDF, `image/svg+xml` as SVG; wildcards
+// and vendor types stay as given.
 function acceptLabel(entry: string): string {
   if (entry.startsWith('.')) {
     return entry.slice(1).toUpperCase()
   }
-  const subtype = entry.split('/')[1]
-  return subtype && subtype !== '*' ? subtype.toUpperCase() : entry
+  const subtype = entry.split('/')[1]?.split('+')[0]
+  if (!subtype || subtype === '*' || subtype.startsWith('vnd.') || subtype.startsWith('x-')) {
+    return entry
+  }
+  return subtype.toUpperCase()
 }
 
 const limitsText = computed(() => {

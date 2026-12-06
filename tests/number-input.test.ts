@@ -61,7 +61,11 @@ describe('number inputs (D68)', () => {
     input.focus()
     input.value = '9007199254740993'
     input.dispatchEvent(new Event('input'))
-    input.dispatchEvent(new Event('blur'))
+    await flush()
+    // Still the number input while focused: never swapped under the user's fingers.
+    expect(mounted.root.querySelector('[data-xk-field="price"] input')).toBe(input)
+    input.blur()
+    await new Promise((resolve) => setTimeout(resolve, 0))
     await flush()
     // The float input could only show ...992: the exact text input takes over.
     const shown = mounted.root.querySelector<HTMLInputElement>('[data-xk-field="price"] input')!

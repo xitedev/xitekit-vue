@@ -271,6 +271,7 @@ const motion = useMotion()
         color="neutral"
         variant="ghost"
         :label="t('ui.action.cancel')"
+        :disabled="processing"
         data-xk="form-cancel"
       />
       <UButton

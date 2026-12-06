@@ -211,6 +211,12 @@ describe('async select field', () => {
     expect(await saved(visit)).toEqual({ brand_id: [2] })
   })
 
+  it('multiple without search keeps the select: no text input sends searches', async () => {
+    stubFetch(() => answer({ items: [], hasMore: false }))
+    await render(form([{ ...BRAND, multiple: true, searchable: false, selected: [] } as Form['fields'][number]], { brand_id: [] }))
+    expect(mounted!.root.querySelector('[data-xk-field="brand_id"] input[role="combobox"]')).toBeNull()
+  })
+
   it('tree: indents by depth with a connector, roots emphasised', async () => {
     stubFetch(() => answer({ items: [{ value: 1, label: 'Brakes', depth: 0 }, { value: 2, label: 'Pads', depth: 1 }, { value: 3, label: 'Front', depth: 2 }], hasMore: false }))
     await render(form([{ ...BRAND, tree: true } as Form['fields'][number]], {}))
