@@ -51,7 +51,6 @@ function applyFilter(): void {
       v-if="view.badge && view.text !== ''"
       :text="view.text"
       :color="view.color"
-      :variant="view.variant === 'dot' || view.variant === 'subtle' ? 'soft' : view.variant"
     />
     <template v-else>{{ view.text }}</template>
   </span>

@@ -103,7 +103,7 @@ function isColumn(value: unknown): value is Column {
   return isRecord(value) && typeof value.name === 'string' && value.name.length > 0 && typeof value.type === 'string'
 }
 
-/** Columns without interaction: every column except actions, checkboxes and drag handles (the columns of a `stack`). */
+/** Columns without interaction: every column except actions, checkboxes and drag handles. */
 export function readonlyColumns(table: Table): Column[] {
   return table.columns.filter((column) => !INTERACTIVE_COLUMNS.has(column.type))
 }

@@ -741,7 +741,7 @@ function renderCell(column: Column, row: Row): ReturnType<typeof h> {
       { class: asRow ? 'flex items-center gap-x-3 gap-y-1' : 'flex flex-col items-start gap-0.5', 'data-xk': 'cell-stack', 'data-xk-stack': asRow ? 'row' : 'column' },
       stackChildren(column).map((child) => {
         const flags = flagClass(child, 'td')
-        return h('div', { class: ['min-w-0', flags].filter(Boolean).join(' '), 'data-xk-stack-child': child.name }, [renderCell(child, row)])
+        return h('div', { class: ['min-w-0', child.center === true ? 'self-center' : '', flags].filter(Boolean).join(' '), 'data-xk-stack-child': child.name }, [renderCell(child, row)])
       }),
     )
   }
@@ -831,7 +831,7 @@ const columns = computed<TableColumn<Row>[]>(() =>
         }
       },
       meta:
-        column.type === 'actions'
+        pinning.value.right.includes(column.name)
           ? { class: { th: [th, PINNED_TH].filter(Boolean).join(' '), td: (cell: { row: { original: Row; index: number } }) => [td, pinnedCellClass(cell.row)].filter(Boolean).join(' ') } }
           : th || td
             ? { class: { th: th ?? '', td: td ?? '' } }
@@ -845,14 +845,20 @@ const columns = computed<TableColumn<Row>[]>(() =>
  * A sticky cell needs an opaque background: the row's stripe, mixed in.
  */
 const pinning = computed(() => {
-  const actions = viewColumns(props.table).find((column) => column.type === 'actions')
-  return { left: [], right: actions ? [actions.name] : [] }
+  // Only a trailing actions column: pinning moves a column to the end, which must not reorder the table.
+  const last = viewColumns(props.table).at(-1)
+  return { left: [], right: last?.type === 'actions' ? [last.name] : [] }
 })
 const PINNED_TH = 'bg-default shadow-[inset_1px_0_0_var(--ui-border)]'
 
 function pinnedCellClass(row: { original: Row; index: number }): string {
-  const striped = cssClass((row.original as { class?: unknown }).class) === undefined && row.index % 2 === 0
-  return [striped ? 'bg-[color-mix(in_oklab,var(--ui-bg-elevated)_70%,var(--ui-bg))]' : 'bg-default', 'shadow-[inset_1px_0_0_var(--ui-border)]'].join(' ')
+  const border = 'shadow-[inset_1px_0_0_var(--ui-border)]'
+  if (cssClass((row.original as { class?: unknown }).class) !== undefined) {
+    // A row the server colours keeps its own background (Nuxt UI's translucent pinned cell).
+    return border
+  }
+  const base = row.index % 2 === 0 ? 'bg-[color-mix(in_oklab,var(--ui-bg-elevated)_70%,var(--ui-bg))]' : 'bg-default'
+  return [base, 'in-data-[selected=true]:bg-[color-mix(in_oklab,var(--ui-bg-elevated)_50%,var(--ui-bg))]', border].join(' ')
 }
 
 // A row's server `class` (`cssClass`) goes on its `<tr>`.

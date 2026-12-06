@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { router } from '@inertiajs/vue3'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { XitekitPage, cellView, createXitekit, type Column, type SharedProps, type Table } from '../src/index.ts'
+import TableFilters from '../src/table/TableFilters.vue'
 import { appShared } from './helpers/fixtures.ts'
 import { flush, mount, type Mounted } from './helpers/mount.ts'
 
@@ -167,6 +168,14 @@ describe('D90 tables', () => {
     expect(url).not.toContain('page=2')
   })
 
+  it('labels an applied async value with the cell text until its options load', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise<Response>(() => undefined))
+    const control = { name: 'brand_id', type: 'async_select', shape: 'scalar', label: 'Brand', choices: [], source: 'brand_id', resetOnChange: [], hasDefault: false }
+    mounted = await mount(TableFilters, { filters: [control], values: { brand_id: '3' }, endpoint: '/_xk/table/admin.models', open: false, hints: { brand_id: { 3: 'Acme' } } })
+    await flush(5)
+    expect(mounted.root.textContent).toContain('Brand: Acme')
+  })
+
   it('does nothing when the filter already holds exactly that value', async () => {
     const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
     const { schema, data } = variants({ status: 'active' })
@@ -228,7 +237,7 @@ describe('D90 tables', () => {
         },
         { type: 'actions', name: 'actions' },
       ],
-      actions: [{ name: 'open', title: 'Open', type: 'link', url: '/items/{key}' }],
+      buttons: { row: [{ key: 'open', scope: 'row', kind: 'link', title: 'Open' }] },
     } as unknown as Table
     const data = {
       rows: [{ key: 1, cells: { sku: { v: 'A-1' }, first: { v: 'Ann' }, deep: { v: 'no' }, role: { v: 'admin' } } }],
@@ -243,9 +252,67 @@ describe('D90 tables', () => {
     expect(stack.getAttribute('data-xk-stack')).toBe('row')
     expect(stack.className).not.toContain('flex-wrap')
     expect([...stack.querySelectorAll('[data-xk-stack-child]')].map((child) => child.getAttribute('data-xk-stack-child'))).toEqual(['first', 'role'])
-    const pinned = page.root.querySelectorAll('[data-pinned="right"]')
-    if (pinned.length > 0) {
-      expect(pinned[0]!.tagName).toBe('TH')
+    const ths = page.root.querySelectorAll('thead th')
+    expect(ths[ths.length - 1]!.getAttribute('data-pinned')).toBe('right')
+    expect(ths[0]!.getAttribute('data-pinned')).toBe('false')
+    const tds = page.root.querySelectorAll('tbody td')
+    expect(tds[tds.length - 1]!.className).toContain('shadow-[inset_1px_0_0_var(--ui-border)]')
+  })
+
+  function items(columns: unknown[], cells: Record<string, unknown>, filters: unknown[], applied: Record<string, unknown> = {}) {
+    return {
+      schema: { $v: 1, kind: 'table', id: 'admin.items', endpoint: '/_xk/table/admin.items', columns, filters } as unknown as Table,
+      data: { rows: [{ key: 1, cells }], meta: { page: 1, perPage: 25, total: 1, lastPage: 1, sort: '', search: { term: '', fields: {}, strict: false }, filters: applied, ignored: [] } },
     }
+  }
+
+  it('offers no quick filter on a masked cell or a range filter, and none again for an applied one-value list', async () => {
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
+    const { schema, data } = items(
+      [
+        { type: 'text', name: 'secret', title: 'Secret', masked: true, decorations: [{ kind: 'quick_filter', filter: 'tag' }] },
+        { type: 'text', name: 'price', title: 'Price', decorations: [{ kind: 'quick_filter', filter: 'price' }] },
+        { type: 'badge', name: 'tag', title: 'Tag', decorations: [{ kind: 'quick_filter', filter: 'tag' }] },
+      ],
+      { secret: { v: '•••', masked: true, filter: { name: 'tag', value: 'a' } }, price: { v: '10', filter: { name: 'price', value: '10' } }, tag: { v: 'a', text: 'A', filter: { name: 'tag', value: 'a' } } },
+      [
+        { type: 'select', name: 'tag', title: 'Tag', multiple: true, state: 'list', options: [{ value: 'a', label: 'A' }] },
+        { type: 'number_range', name: 'price', title: 'Price' },
+      ],
+      { tag: ['a'] },
+    )
+    const page = await render(schema, data)
+    const buttons = page.root.querySelectorAll<HTMLButtonElement>('[data-xk="cell-quick-filter-value"], [data-xk="cell-quick-filter"]')
+    expect(buttons).toHaveLength(1)
+    expect(buttons[0]!.closest('td')?.textContent).toContain('A')
+    buttons[0]!.click()
+    await flush()
+    expect(visit).not.toHaveBeenCalled()
+  })
+
+  it('names a hidden-text badge button by its text, with the text as tooltip', async () => {
+    const { schema, data } = items(
+      [{ type: 'badge', name: 'status', title: 'Status', hideText: true, variant: 'dot', decorations: [{ kind: 'quick_filter', filter: 'status' }] }],
+      { status: { v: 'draft', text: 'Draft', color: 'warning', filter: { name: 'status', value: 'draft' } } },
+      [{ type: 'select', name: 'status', title: 'Status', options: [{ value: 'draft', label: 'Draft' }] }],
+    )
+    const page = await render(schema, data)
+    const button = page.root.querySelector('[data-xk="cell-quick-filter-value"]')!
+    expect(button.getAttribute('aria-label')).toBe('Filter by Draft')
+    expect(button.getAttribute('title')).toBe('Draft')
+    expect(button.querySelector('.sr-only')?.textContent).toBe('Draft')
+  })
+
+  it('draws a non-local chip link as text', async () => {
+    const { schema, data } = items(
+      [{ type: 'relation', name: 'parts', title: 'Parts', many: true }],
+      { parts: { v: null, items: [{ label: 'Out', href: 'https://evil.example/' }, { label: 'In', href: '/parts/1' }] } },
+      [],
+    )
+    const page = await render(schema, data)
+    expect([...page.root.querySelectorAll('[data-xk="cell-item"]')].map((item) => [item.tagName, item.getAttribute('href')])).toEqual([
+      ['SPAN', null],
+      ['A', '/parts/1'],
+    ])
   })
 })

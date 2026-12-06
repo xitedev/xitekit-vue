@@ -482,7 +482,10 @@ export function cellView(
     return empty
   }
   let text: string
-  if (reformatted !== undefined) {
+  if (relation === 'count') {
+    // D90: a counter shows the number `v` (a safe integer), whatever text came with it.
+    text = typeof cell.v === 'number' && Number.isSafeInteger(cell.v) && cell.v >= 0 ? (formatCellNumber(cell.v, locale, 'number') ?? String(cell.v)) : ''
+  } else if (reformatted !== undefined) {
     text = reformatted.text
   } else if (typeof cell.formatted === 'string') {
     text = cell.formatted
@@ -490,8 +493,6 @@ export function cellView(
     text = cell.text
   } else if (items.length > 0) {
     text = items.map((item) => item.label).join(', ')
-  } else if (relation === 'count') {
-    text = typeof cell.v === 'number' && Number.isSafeInteger(cell.v) && cell.v >= 0 ? (formatCellNumber(cell.v, locale, 'number') ?? String(cell.v)) : ''
   } else if (format === 'phone') {
     text = phoneText(cell.v) ?? formattedValue(column, cell, locale, labels)
   } else {
@@ -505,7 +506,9 @@ export function cellView(
       ? (safeHref(cell.href) ?? (asLink && text !== '' ? safeHref(contactHref(format, cell.v)) : undefined))
       : relation === 'many'
         ? undefined
-        : safeLocalHref(cell.href)
+        : relation === 'count' && text === ''
+          ? undefined
+          : safeLocalHref(cell.href)
   if (href !== undefined) {
     view.href = href
   }
@@ -564,10 +567,15 @@ export function cellView(
       view.badgeIcon = cell.icon
     }
   }
-  // An empty cell (`{v: null}`) shows nothing: no prefix, suffix, icon, copy, popover or filter around a blank.
-  const empty = view.text === '' && view.items === undefined && (view.media === undefined || view.media.length === 0) && view.more === undefined
-  if (!empty) {
-    applyDecorations(view, column, cell)
+  applyDecorations(view, column, cell)
+  // An empty cell (`{v: null}`) gets nothing drawn around a blank: no prefix, suffix, icon, copy button or filter.
+  if (view.text === '' && view.items === undefined && (view.media === undefined || view.media.length === 0) && view.more === undefined) {
+    delete view.prefix
+    delete view.suffix
+    delete view.icon
+    delete view.iconEnd
+    delete view.copy
+    delete view.filter
   }
   // Many-relation chips are never quick filters (D90 item 5).
   if (relation === 'many') {
