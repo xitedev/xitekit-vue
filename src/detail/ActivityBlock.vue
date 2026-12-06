@@ -99,6 +99,7 @@ function when(at: string): string {
       <ULink
         :to="href"
         class="text-sm font-medium text-primary hover:underline"
+        :aria-label="title ? `${t('ui.detail.activity_all')}: ${title}` : undefined"
         data-xk="detail-activity-all"
       >
         {{ t('ui.detail.activity_all') }}

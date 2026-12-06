@@ -20,8 +20,9 @@ const props = defineProps<{
 
 const { t, locale } = useXitekitI18n()
 const images = computed(() => props.items.filter((item) => item.kind === 'image'))
-const files = computed(() => props.items.filter((item) => item.kind === 'file'))
+const files = computed(() => props.items.filter((item) => item.kind === 'file').map((item) => ({ item, size: fileSize(item.size) })))
 
+// SI units with a base of 1000, so the label matches the number.
 const UNITS = ['byte', 'kilobyte', 'megabyte', 'gigabyte'] as const
 
 function fileSize(bytes: number | undefined): string | undefined {
@@ -30,15 +31,15 @@ function fileSize(bytes: number | undefined): string | undefined {
   }
   let value = bytes
   let unit = 0
-  while (value >= 1024 && unit < UNITS.length - 1) {
-    value /= 1024
+  while (value >= 1000 && unit < UNITS.length - 1) {
+    value /= 1000
     unit += 1
   }
   return new Intl.NumberFormat(locale.value, { style: 'unit', unit: UNITS[unit], unitDisplay: 'short', maximumFractionDigits: unit === 0 ? 0 : 1 }).format(value)
 }
 
 function fileName(item: DetailMediaView): string {
-  return item.name !== '' ? item.name : (item.url.split(/[?#]/)[0]?.split('/').pop() ?? item.url)
+  return item.name || item.url.split(/[?#]/)[0]?.split('/').pop() || item.url
 }
 </script>
 
@@ -52,40 +53,44 @@ function fileName(item: DetailMediaView): string {
       class="space-y-4"
       data-xk="detail-media-block"
     >
-      <div
+      <ul
         v-if="images.length > 0"
         class="grid grid-cols-3 gap-2 sm:grid-cols-4"
       >
-        <a
+        <li
           v-for="(item, index) in images"
           :key="`${index}:${item.url}`"
-          :href="item.url"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="block aspect-[4/3] overflow-hidden rounded-lg ring ring-default focus-visible:outline-2 focus-visible:outline-primary"
-          :aria-label="item.name ? `${item.name}: ${t('ui.a11y.open_image', { index: index + 1 })}` : t('ui.a11y.open_image', { index: index + 1 })"
-          data-xk="detail-media-image"
         >
-          <img
-            :src="item.src"
-            :alt="item.name"
-            loading="lazy"
-            class="size-full object-cover"
+          <a
+            :href="item.url"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="block aspect-[4/3] overflow-hidden rounded-lg ring ring-default focus-visible:outline-2 focus-visible:outline-primary"
+            :aria-label="item.name ? `${item.name}: ${t('ui.a11y.open_image', { index: index + 1 })}` : t('ui.a11y.open_image', { index: index + 1 })"
+            data-xk="detail-media-image"
           >
-        </a>
-      </div>
+            <img
+              :src="item.src"
+              :alt="item.name"
+              loading="lazy"
+              class="size-full object-cover"
+            >
+          </a>
+        </li>
+      </ul>
       <ul
         v-if="files.length > 0"
         class="divide-y divide-default"
       >
         <li
-          v-for="(item, index) in files"
+          v-for="({ item, size }, index) in files"
           :key="`${index}:${item.url}`"
           class="flex items-center gap-3 py-2 first:pt-0 last:pb-0"
         >
           <UIcon
             name="i-lucide-file"
             class="size-5 shrink-0 text-muted"
+            aria-hidden="true"
           />
           <a
             :href="item.url"
@@ -95,9 +100,9 @@ function fileName(item: DetailMediaView): string {
             data-xk="detail-media-file"
           >{{ fileName(item) }}</a>
           <span
-            v-if="fileSize(item.size)"
+            v-if="size"
             class="shrink-0 text-xs text-muted tabular-nums"
-          >{{ fileSize(item.size) }}</span>
+          >{{ size }}</span>
         </li>
       </ul>
     </div>

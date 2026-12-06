@@ -2,7 +2,7 @@
 import { useToast } from '@nuxt/ui/composables/useToast'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
-import { XitekitPage, createXitekit, defineRegistry, detailSections, type Detail, type SharedProps } from '../src/index.ts'
+import { XitekitPage, createXitekit, defineRegistry, detailBody, detailSections, type Detail, type SharedProps } from '../src/index.ts'
 import { pageChrome } from '../src/layouts/chrome.ts'
 import { dictionary, fixture, fixtureDir } from './helpers/fixtures.ts'
 import { installInertiaServer, type StubRequest, type StubServer } from './helpers/inertia-server.ts'
@@ -319,5 +319,16 @@ describe('detail page blocks (D77)', () => {
     repeated.meta[0]!.name = 'name'
     await render(blocksPage, repeated)
     expect(mounted!.root.querySelector('[data-xk="detail-invalid"]')).not.toBeNull()
+  })
+
+  it('refuses a repeated block id; a media item without mime is a file link, not an inline image', () => {
+    const twice = structuredClone(blocksPage.props.schema) as Detail & { blocks: { id: string }[] }
+    twice.blocks[1]!.id = 'main'
+    expect(detailBody(twice)).toBeUndefined()
+    const noMime = structuredClone(blocksPage.props.schema)
+    const photos = (noMime.blocks as unknown as { id: string; items?: { mime?: string }[] }[]).find((block) => block.id === 'photos')!
+    delete photos.items![0]!.mime
+    const media = detailBody(noMime)!.blocks!.find((block) => block.id === 'photos')
+    expect(media?.type === 'media' ? media.items.map((item) => item.kind) : []).toEqual(['file', 'file'])
   })
 })

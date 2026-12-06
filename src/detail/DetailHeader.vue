@@ -106,7 +106,7 @@ const hasHeader = computed(() => shownTitle.value !== undefined || props.descrip
         </UBadge>
         <dl
           v-if="facts.length > 0"
-          class="contents"
+          class="flex flex-wrap items-center gap-x-6 gap-y-2"
         >
           <div
             v-for="item in facts"

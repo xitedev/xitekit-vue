@@ -112,7 +112,9 @@ export function serializePageQuery(pairs: readonly (readonly [string, string])[]
 
 /**
  * The page URL after a write, as text: the path, the other keys in their
- * order, then the widget's keys, serialized as D74 says. `undefined` when it
+ * order, then the widget's keys, serialized as D74 says. Other keys keep
+ * their names and values but are re-encoded (`refunds[page]` becomes
+ * `refunds%5Bpage%5D`), so the first write may rewrite them once. `undefined` when it
  * is not a `localHref` of at most 2048 characters.
  */
 export function writePageUrl(url: string, id: string, features: TableWidgetFeatures, state: readonly (readonly [string, string])[]): string | undefined {

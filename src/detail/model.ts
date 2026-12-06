@@ -1,5 +1,5 @@
 import { badgeColor, isIconToken, mediaUrl, type BadgeColor, type CellView } from '../dashboard/cells'
-import { gridCols, widgetSpan, widgetView, type WidgetView } from '../dashboard/model'
+import { gridCols, isIdentifier, widgetSpan, widgetView, type WidgetView } from '../dashboard/model'
 import { safeLocalHref } from '../security/href'
 import type { Cell, Column, Detail } from '../spec'
 
@@ -211,7 +211,9 @@ export interface DetailBody {
 
 // Shown inline: the raster types the server may serve inline (docs/security.md §4).
 const RASTER_MIME = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif'])
-const RASTER_EXT = /\.(png|jpe?g|gif|webp|avif)$/i
+// The lists' bounds (D77): longer lists are cut, not refused.
+const MAX_ITEMS = 100
+const MAX_META = 6
 
 function mediaView(item: unknown): DetailMediaView | undefined {
   if (!isRecord(item)) {
@@ -222,7 +224,8 @@ function mediaView(item: unknown): DetailMediaView | undefined {
     return undefined
   }
   const name = typeof item.name === 'string' ? item.name : ''
-  const raster = typeof item.mime === 'string' ? RASTER_MIME.has(item.mime) : RASTER_EXT.test(url.split(/[?#]/)[0] ?? '')
+  // Only a declared raster type shows inline; without `mime` the item is a file link.
+  const raster = typeof item.mime === 'string' && RASTER_MIME.has(item.mime)
   const size = typeof item.size === 'number' && Number.isSafeInteger(item.size) && item.size >= 0 ? item.size : undefined
   return { kind: raster ? 'image' : 'file', url, src: (raster ? mediaUrl(item.thumbnail) : undefined) ?? url, name, ...(size === undefined ? {} : { size }) }
 }
@@ -246,7 +249,7 @@ function jsonCopy(value: unknown): Record<string, unknown> {
 
 /** One block as a view; `null` when skipped (malformed or empty), `undefined` on a repeated item name. */
 function blockView(block: unknown, cols: number, names: Names): DetailBlockView | null | undefined {
-  if (!isRecord(block) || plainText(block.id) === undefined) {
+  if (!isRecord(block) || !isIdentifier(block.id)) {
     return null
   }
   const id = block.id as string
@@ -261,11 +264,11 @@ function blockView(block: unknown, cols: number, names: Names): DetailBlockView 
     case 'table':
       return { type: 'widget', id, span, widget: widgetView(block), title: plainText(block.title) }
     case 'media': {
-      const items = (Array.isArray(block.items) ? block.items : []).map(mediaView).filter((item) => item !== undefined)
+      const items = (Array.isArray(block.items) ? block.items.slice(0, MAX_ITEMS) : []).map(mediaView).filter((item) => item !== undefined)
       return items.length > 0 ? { ...head, type: 'media', items } : null
     }
     case 'activity': {
-      const items = (Array.isArray(block.items) ? block.items : []).map(activityView).filter((item) => item !== undefined)
+      const items = (Array.isArray(block.items) ? block.items.slice(0, MAX_ITEMS) : []).map(activityView).filter((item) => item !== undefined)
       const href = safeLocalHref(block.href)
       return items.length > 0 ? { ...head, type: 'activity', items, ...(href === undefined ? {} : { href }) } : null
     }
@@ -280,8 +283,8 @@ function blockView(block: unknown, cols: number, names: Names): DetailBlockView 
 /**
  * The page body: header status and meta, then either the sections (D54) or
  * the blocks (D77). `undefined` when the page breaks a rule the renderer
- * depends on: neither or both layouts, or an item name repeated across the
- * meta, sections and fields blocks (the name is the reveal `column`).
+ * depends on: neither or both layouts, a repeated block id, or an item name
+ * repeated across the meta, sections and fields blocks (the reveal `column`).
  */
 export function detailBody(schema: Detail): DetailBody | undefined {
   const raw = schema as unknown as Record<string, unknown>
@@ -291,7 +294,7 @@ export function detailBody(schema: Detail): DetailBody | undefined {
     return undefined
   }
   const names: Names = new Set()
-  const meta = Array.isArray(raw.meta) ? readItems(raw.meta, 1, names, false) : []
+  const meta = Array.isArray(raw.meta) ? readItems(raw.meta.slice(0, MAX_META), 1, names, false) : []
   if (meta === undefined) {
     return undefined
   }
@@ -304,10 +307,15 @@ export function detailBody(schema: Detail): DetailBody | undefined {
   }
   const cols = gridCols(schema as never)
   const blocks: DetailBlockView[] = []
-  for (const block of raw.blocks as unknown[]) {
+  const ids = new Set<string>()
+  for (const block of (raw.blocks as unknown[]).slice(0, MAX_ITEMS)) {
     const view = blockView(block, cols, names)
-    if (view === undefined) {
+    // A repeated block id would share a DOM id and a history namespace (D72): refuse the page.
+    if (view === undefined || (view !== null && ids.has(view.id))) {
       return undefined
+    }
+    if (view !== null) {
+      ids.add(view.id)
     }
     if (view !== null) {
       blocks.push(view)

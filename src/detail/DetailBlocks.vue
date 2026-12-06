@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import UAlert from '@nuxt/ui/components/Alert.vue'
 import { computed } from 'vue'
 import { useXitekit } from '../context'
 import { gridClass, spanClass } from '../dashboard/model'
@@ -68,14 +67,6 @@ const entries = computed(() =>
           :id="block.id"
           :view="block.widget"
           :title="block.title"
-        />
-        <UAlert
-          v-else
-          color="warning"
-          variant="subtle"
-          icon="i-lucide-triangle-alert"
-          title="xitekit: unsupported block"
-          data-xk="unknown-widget"
         />
       </template>
       <MediaBlock

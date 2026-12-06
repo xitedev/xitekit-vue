@@ -48,8 +48,11 @@ describe('page URL writes', () => {
     expect(writePageUrl('/a?orders[page]=2', 'orders', on, [])).toBe('/a')
   })
 
-  it('refuses a page URL over 2048 characters', () => {
+  it('refuses a page URL over 2048 characters, counting encoded brackets', () => {
     expect(writePageUrl('/a', 'orders', on, [['search', 'x'.repeat(2048)]])).toBeUndefined()
+    // `orders%5Bsearch%5D=` is 19 characters: 2048 fits only without the encoding of the brackets.
+    expect(writePageUrl('/a', 'orders', on, [['search', 'x'.repeat(2048 - 3 - 15)]])).toBeUndefined()
+    expect(writePageUrl('/a', 'orders', on, [['search', 'x'.repeat(2048 - 3 - 19)]])).toHaveLength(2048)
   })
 
   it('reads a decoded query', () => {
