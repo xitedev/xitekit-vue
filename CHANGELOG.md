@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Row reorder in lazy table widgets (XIT-177)
+
+- Pinned spec 0.6.0-alpha.14 (D91, D92).
+- **D92:** a lazy table widget with `features.reorder: true` and a `sortableRows` table offers move up, move down and drag in its `drag_handle` column, only in the default order (else disabled with a hint). Moves send `{op: "order", keys}` of rows on screen; a failure rolls back and shows the server's message; the widget re-requests its rows after each call except 401/419 and 429. Embedded widgets never reorder.
+
 ### Column variants, relations, click to filter (XIT-187)
 
 - Pinned spec 0.6.0-alpha.12 (D90).
