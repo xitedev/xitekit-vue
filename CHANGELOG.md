@@ -8,16 +8,16 @@
 
 - A "Skip to content" link first in the app, auth and guest layouts. It focuses the page heading (app) or the `<main>` (auth, guest) without touching the URL.
 - A "You are offline" notice while the browser reports no network.
-- Screen reader words for masked fields and cells (`ui.a11y.masked_value`).
+- Screen reader words for masked fields and cells (`ui.a11y.masked_value`) and for required editors, lists, uploads and custom fields that have no native required control (`ui.form.required`).
 - A Caps Lock warning under focused password inputs (`ui.password.caps_lock`).
-- Characters left (`ui.form.characters_left`), counted in code points: always for textareas with `maxLength`, for text inputs (not passwords) within the last fifth.
+- Characters left (`ui.form.characters_left`), counted in UTF-16 units like the input's `maxlength`: always for textareas with `maxLength`, for text inputs (not passwords) within the last fifth.
 - "Saving…" (`ui.state.saving`) in a live region while a form saves.
 - "Remove sorting" (`ui.table.sort_clear`) as the next step after a chosen descending sort, unless the table default sorts that column.
 - Accessible names for money amount (`ui.money.amount`) and phone number (`ui.phone.number`) inputs.
 
 #### Changed
 
-- The theme toggle is a switch named "Dark" (`ui.theme.dark`).
+- The theme toggle is a switch named "Toggle theme: Dark" (checked while dark); its tooltip names the current theme (`ui.theme.light` / `ui.theme.dark`).
 
 ### Spec 0.6.0-alpha.10, chart keys and fillOnCreate (XIT-180, part 1)
 

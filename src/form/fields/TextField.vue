@@ -13,7 +13,7 @@ import FieldShell from '../FieldShell.vue'
 import NumberInput from '../NumberInput.vue'
 import OtpInput from '../OtpInput.vue'
 import { useShownNumber } from '../numberInput'
-import { codePoints, confirmationName, hasConfirmation, inputAutocomplete, isPasswordField } from '../model'
+import { confirmationName, hasConfirmation, inputAutocomplete, isPasswordField } from '../model'
 import type { FieldComponentEmits, FieldComponentProps } from '../types'
 
 type TextFieldSpec = Extract<Field, { type: 'text' }>
@@ -88,7 +88,8 @@ const charactersLeft = computed(() => {
   if (typeof max !== 'number' || max <= 0 || readonly.value || otp.value || isPassword.value || inputType.value === 'number' || inputType.value === 'hidden') {
     return undefined
   }
-  const left = Math.max(0, max - codePoints(props.values[props.field.name]))
+  // UTF-16 units, as the input's own `maxlength` counts them.
+  const left = Math.max(0, max - stringValue(props.values[props.field.name]).length)
   return left <= Math.max(1, Math.floor(max / 5)) ? t('ui.form.characters_left', { count: left }) : undefined
 })
 

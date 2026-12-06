@@ -87,7 +87,7 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-18 | Column format options and header icons | P1 | — | Done (XIT-175, vue#58) |
 | VUE-19 | Accessibility and form helper strings | P1 | — | In progress (XIT-176) |
 | VUE-20 | Reorder in dashboard widget tables (D34) | P2 | — | Planned (XIT-177) |
-| VUE-21 | Renderer side of spec D79–D84 (palette search, fillOnCreate, generate, realtime, chart keys, rule vocabulary) | P1 | spec 0.6.0-alpha.10 (XIT-178) | In progress (XIT-180) |
+| VUE-21 | Renderer side of spec D79–D84 (palette search, fillOnCreate, generate, realtime, chart keys, rule vocabulary) | P1 | spec 0.6.0-alpha.10 (XIT-178) | In progress (XIT-180): part 1 done (vue#60) |
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 
@@ -577,7 +577,7 @@ Not in scope: column totals (a sums row) are not in the spec yet; they need a sp
 
 ## VUE-21 — Renderer side of spec D79–D84
 
-> **Status:** In progress. XIT-180. Part 1: pin 0.6.0-alpha.10, D83, D80.
+> **Status:** In progress. XIT-180. Part 1 (pin 0.6.0-alpha.10, D83, D80) done in vue#60.
 
 - **Priority:** P1
 - **Dependencies:** spec 0.6.0-alpha.10 (spec #31, XIT-178).

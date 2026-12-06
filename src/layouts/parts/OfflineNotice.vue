@@ -35,7 +35,7 @@ onBeforeUnmount(() => {
   >
     <p
       v-if="offline"
-      class="pointer-events-auto inline-flex items-center gap-2 rounded-full bg-inverted px-3 py-1.5 text-sm font-medium text-inverted shadow-lg"
+      class="inline-flex items-center gap-2 rounded-full bg-inverted px-3 py-1.5 text-sm font-medium text-inverted shadow-lg"
     >
       <UIcon
         name="i-lucide-wifi-off"

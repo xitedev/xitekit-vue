@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { XitekitPage, createXitekit, type Form, type SharedProps, type Table } from '../src/index.ts'
 import FormBody from '../src/form/FormBody.vue'
 import ThemeToggle from '../src/layouts/parts/ThemeToggle.vue'
-import { codePoints } from '../src/form/model.ts'
 import { appShared, fixture } from './helpers/fixtures.ts'
 import { flush, mount, type Mounted } from './helpers/mount.ts'
 
@@ -80,10 +79,14 @@ describe('form helper strings', () => {
     expect($('[data-xk-field="name"] [data-xk="field-spoken"]')).toBeNull()
     expect($<HTMLInputElement>('[data-xk-field="name"] input')?.required).toBe(true)
     expect($('[data-xk-field="token"] [data-xk="field-spoken"]')?.textContent).toBe(' (Hidden value)')
-    expect(codePoints('a😀b')).toBe(3)
   })
 
-  it('counts the characters left in code points, textareas always and text inputs near the limit', async () => {
+  it('says Required in the label of a field without a native required control', async () => {
+    await render(form([{ type: 'key_value', name: 'attrs', label: 'Attributes', required: true }], { attrs: {} }))
+    expect($('[data-xk-field="attrs"] [data-xk="field-spoken"]')?.textContent).toBe(' (Required)')
+  })
+
+  it('counts the characters left in UTF-16 units like maxlength, textareas always and text inputs near the limit', async () => {
     await render(form(
       [
         { type: 'textarea', name: 'bio', label: 'Bio', maxLength: 10 },
@@ -94,7 +97,7 @@ describe('form helper strings', () => {
       // rulesClient is not read here (D84 validation is its own task): no counter from it.
       { rulesClient: { title: ['max:6'] } },
     ))
-    expect($('[data-xk-field="bio"] [data-slot="hint"]')?.textContent?.trim()).toBe('Characters left: 7')
+    expect($('[data-xk-field="bio"] [data-slot="hint"]')?.textContent?.trim()).toBe('Characters left: 6')
     // 2 left is within a fifth of 10.
     expect($('[data-xk-field="code"] [data-slot="hint"]')?.textContent?.trim()).toBe('Characters left: 2')
     expect($('[data-xk-field="code"] input')?.getAttribute('aria-describedby')).toContain('-hint')
@@ -146,6 +149,6 @@ describe('theme toggle', () => {
     await flush()
     const toggle = $('[data-xk="theme-toggle"]')!
     expect(toggle.getAttribute('role')).toBe('switch')
-    expect(toggle.getAttribute('aria-label')).toBe('Dark')
+    expect(toggle.getAttribute('aria-label')).toBe('Toggle theme: Dark')
   })
 })

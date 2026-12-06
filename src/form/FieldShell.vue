@@ -27,9 +27,15 @@ const props = defineProps<{
   hint?: string
 }>()
 const { t } = useXitekitI18n()
-// A masked value is a mask: said in words to screen readers. (Required is
-// announced by the input's own `required`.)
-const spoken = computed(() => (isMasked(props.field.masked) ? [t('ui.a11y.masked_value')] : []))
+// Field types without a native control that carries `required` (editors,
+// lists, uploads, custom components): screen readers hear it from the label.
+const NO_NATIVE_REQUIRED = new Set(['file', 'media_gallery', 'rich_text', 'markdown', 'key_value', 'text_list', 'component'])
+// A masked value is a mask: said in words to screen readers. Required is
+// announced by the input's own `required` where it has one.
+const spoken = computed(() => [
+  ...(props.field.required === true && NO_NATIVE_REQUIRED.has(props.field.type) ? [t('ui.form.required')] : []),
+  ...(isMasked(props.field.masked) ? [t('ui.a11y.masked_value')] : []),
+])
 
 const error = computed(() => {
   const messages: string[] = []

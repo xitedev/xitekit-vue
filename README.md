@@ -177,14 +177,14 @@ Labels are dictionary keys or text. Links must be same-origin paths (`createXite
 
 - Every layout starts with a "Skip to content" link (visible on focus) that moves focus past the header and menu.
 - A "You are offline" notice shows while the browser reports no network (read from `navigator.onLine`; nothing is sent).
-- Masked field labels tell screen readers "Hidden value"; masked table and detail cells say it before the mask.
+- Masked field labels tell screen readers "Hidden value"; masked table and detail cells say it before the mask. Required editors, lists, uploads and custom fields (no native required control) say "Required".
 - Password inputs say "Caps Lock is on" under the input while it has focus (from key events; nothing leaves the page).
-- Textareas with `maxLength` show the characters left; text inputs (not passwords) show them within the last fifth. Lengths count code points, as JSON Schema does.
+- Textareas with `maxLength` show the characters left; text inputs (not passwords) show them within the last fifth. Lengths count UTF-16 units, as the input's own `maxlength` does.
 - A form says "Saving…" in a live region while it saves.
 - A chosen descending sort offers "Remove sorting" (back to the table default) as its next step, unless the default sorts the same column.
 - "Skip to content" focuses the page heading (or the `<main>` of the auth and guest layouts).
 - Money amount and phone number inputs are named with their field label ("Price: Amount").
-- The theme toggle is a switch named "Dark" (on while the dark theme is on), with "Toggle theme" as its tooltip.
+- The theme toggle is a switch named "Toggle theme: Dark" (on while the dark theme is on); its tooltip names the current theme.
 
 ### Command palette
 

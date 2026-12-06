@@ -6,7 +6,6 @@ import type { Field } from '../../spec'
 import { fieldAttrs } from '../../security/attrs'
 import { isMasked } from '../../security/masked'
 import FieldShell from '../FieldShell.vue'
-import { codePoints } from '../model'
 import type { FieldComponentEmits, FieldComponentProps } from '../types'
 
 type TextareaFieldSpec = Extract<Field, { type: 'textarea' }>
@@ -18,14 +17,17 @@ const emit = defineEmits<FieldComponentEmits>()
 // a masked field. Bound before the explicit bindings so those win.
 const extraAttrs = computed(() => fieldAttrs(props.field))
 const { t } = useXitekitI18n()
-// A textarea with `maxLength` always shows what is left (code points, as JSON Schema counts).
+// A textarea with `maxLength` always shows what is left, in UTF-16 units as its `maxlength` counts.
 const charactersLeft = computed(() => {
   const max = props.field.maxLength
   if (typeof max !== 'number' || max <= 0 || props.field.readonly || isMasked(props.field.masked)) {
     return undefined
   }
-  return t('ui.form.characters_left', { count: Math.max(0, max - codePoints(props.values[props.field.name])) })
+  return t('ui.form.characters_left', { count: Math.max(0, max - textOf(props.values[props.field.name]).length) })
 })
+function textOf(value: unknown): string {
+  return typeof value === 'string' ? value : typeof value === 'number' ? String(value) : ''
+}
 </script>
 
 <template>
