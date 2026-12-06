@@ -1,4 +1,4 @@
-/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.6.0-alpha.9. Do not edit. */
+/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.6.0-alpha.10. Do not edit. */
 
 /**
  * Auth and profile pages (§8.6): an ordinary `kind: "form"` page form with a `preset` (`auth.*` or `profile.*`). This schema is the form schema plus a required `preset`; the preset rules (page mode, no model, `/_xk/auth|profile/*` endpoint, `autocomplete` on password and email inputs) live in form.schema.json and apply to every form that carries a preset.
@@ -44,7 +44,7 @@ export type PlainText = string;
  */
 export type InlineText = string;
 /**
- * Same-origin, app-relative endpoint path for protocol calls (submit, load, resolve, validate, options, upload, selection, actions, reveal, reorder), e.g. `/_xk/table/admin.items`. One or more `/`-separated segments of unreserved characters (`A-Z a-z 0-9 . _ ~ -`); a segment is never empty (`//`), `.` or `..`. Schemes, absolute and protocol-relative URLs, percent-escapes, `\`, whitespace, control characters, query and fragment are rejected, so no encoding or URL-parser normalization can move the path elsewhere. An endpoint never ends with `/` and is never `/`. Computed targets (D25): `{endpoint}/{suffix}` is exactly `endpoint + "/" + suffix`. A fixed suffix (`resolve`, `validate`, `selection`, `reveal`, `reorder`) is appended as is; a path parameter (`{key}`, `{runId}`, `{name}`) is one segment `encodeURIComponent(String(param))` after its fixed prefix (`buttons/`, `actions/`, `actions/runs/`, `options/`, `upload/`). The client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `#/$defs/localHref`.
+ * Same-origin, app-relative endpoint path for protocol calls (submit, load, resolve, validate, generate, options, upload, selection, actions, reveal, reorder), e.g. `/_xk/table/admin.items`. One or more `/`-separated segments of unreserved characters (`A-Z a-z 0-9 . _ ~ -`); a segment is never empty (`//`), `.` or `..`. Schemes, absolute and protocol-relative URLs, percent-escapes, `\`, whitespace, control characters, query and fragment are rejected, so no encoding or URL-parser normalization can move the path elsewhere. An endpoint never ends with `/` and is never `/`. Computed targets (D25): `{endpoint}/{suffix}` is exactly `endpoint + "/" + suffix`. A fixed suffix (`resolve`, `validate`, `selection`, `reveal`, `reorder`) is appended as is; a path parameter (`{key}`, `{runId}`, `{name}`) is one segment `encodeURIComponent(String(param))` after its fixed prefix (`buttons/`, `actions/`, `actions/runs/`, `options/`, `upload/`, `generate/`). The client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `#/$defs/localHref`.
  *
  * This interface was referenced by `Common`'s JSON-Schema
  * via the `definition` "endpoint".
@@ -130,7 +130,7 @@ export type TextField = FieldBase & {
   minLength?: number;
   maxLength?: number;
   /**
-   * Name of a server-side value generator (e.g. slug, random password).
+   * D81: name of a server-side value generator for this input (a slug from the title, a random password, a code). The renderer offers a button (`ui.form.generate`) that calls `POST {endpoint}/generate/{name}` with `form.schema.json#/$defs/generateRequest` and puts the answer's `value` into the input (and its `_confirmation` twin) without saving. Ignored in bulk command fields, on `auth.*` presets and on hidden, readonly or disabled inputs.
    */
   generator?: string;
   trim?: boolean;
@@ -173,7 +173,7 @@ export type FieldBase = {
   class?: CssClass;
   attrs?: Attrs;
   /**
-   * Client-side validation hints only; the server is the source of truth.
+   * Client-side validation hints only; the server is the source of truth. Same vocabulary and rules as the form's `rulesClient` (D84); a renderer applies the union of both.
    */
   rules?: string[];
   /**
@@ -306,7 +306,7 @@ export type AsyncSelectField = FieldBase & {
  */
 export type Path = string;
 /**
- * Same-origin, app-relative endpoint path for protocol calls (submit, load, resolve, validate, options, upload, selection, actions, reveal, reorder), e.g. `/_xk/table/admin.items`. One or more `/`-separated segments of unreserved characters (`A-Z a-z 0-9 . _ ~ -`); a segment is never empty (`//`), `.` or `..`. Schemes, absolute and protocol-relative URLs, percent-escapes, `\`, whitespace, control characters, query and fragment are rejected, so no encoding or URL-parser normalization can move the path elsewhere. An endpoint never ends with `/` and is never `/`. Computed targets (D25): `{endpoint}/{suffix}` is exactly `endpoint + "/" + suffix`. A fixed suffix (`resolve`, `validate`, `selection`, `reveal`, `reorder`) is appended as is; a path parameter (`{key}`, `{runId}`, `{name}`) is one segment `encodeURIComponent(String(param))` after its fixed prefix (`buttons/`, `actions/`, `actions/runs/`, `options/`, `upload/`). The client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `#/$defs/localHref`.
+ * Same-origin, app-relative endpoint path for protocol calls (submit, load, resolve, validate, generate, options, upload, selection, actions, reveal, reorder), e.g. `/_xk/table/admin.items`. One or more `/`-separated segments of unreserved characters (`A-Z a-z 0-9 . _ ~ -`); a segment is never empty (`//`), `.` or `..`. Schemes, absolute and protocol-relative URLs, percent-escapes, `\`, whitespace, control characters, query and fragment are rejected, so no encoding or URL-parser normalization can move the path elsewhere. An endpoint never ends with `/` and is never `/`. Computed targets (D25): `{endpoint}/{suffix}` is exactly `endpoint + "/" + suffix`. A fixed suffix (`resolve`, `validate`, `selection`, `reveal`, `reorder`) is appended as is; a path parameter (`{key}`, `{runId}`, `{name}`) is one segment `encodeURIComponent(String(param))` after its fixed prefix (`buttons/`, `actions/`, `actions/runs/`, `options/`, `upload/`, `generate/`). The client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `#/$defs/localHref`.
  */
 export type Endpoint1 = string;
 /**
@@ -544,7 +544,7 @@ export type Name2 = string;
  */
 export type Name3 = string;
 /**
- * Same-origin, app-relative endpoint path for protocol calls (submit, load, resolve, validate, options, upload, selection, actions, reveal, reorder), e.g. `/_xk/table/admin.items`. One or more `/`-separated segments of unreserved characters (`A-Z a-z 0-9 . _ ~ -`); a segment is never empty (`//`), `.` or `..`. Schemes, absolute and protocol-relative URLs, percent-escapes, `\`, whitespace, control characters, query and fragment are rejected, so no encoding or URL-parser normalization can move the path elsewhere. An endpoint never ends with `/` and is never `/`. Computed targets (D25): `{endpoint}/{suffix}` is exactly `endpoint + "/" + suffix`. A fixed suffix (`resolve`, `validate`, `selection`, `reveal`, `reorder`) is appended as is; a path parameter (`{key}`, `{runId}`, `{name}`) is one segment `encodeURIComponent(String(param))` after its fixed prefix (`buttons/`, `actions/`, `actions/runs/`, `options/`, `upload/`). The client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `#/$defs/localHref`.
+ * Same-origin, app-relative endpoint path for protocol calls (submit, load, resolve, validate, generate, options, upload, selection, actions, reveal, reorder), e.g. `/_xk/table/admin.items`. One or more `/`-separated segments of unreserved characters (`A-Z a-z 0-9 . _ ~ -`); a segment is never empty (`//`), `.` or `..`. Schemes, absolute and protocol-relative URLs, percent-escapes, `\`, whitespace, control characters, query and fragment are rejected, so no encoding or URL-parser normalization can move the path elsewhere. An endpoint never ends with `/` and is never `/`. Computed targets (D25): `{endpoint}/{suffix}` is exactly `endpoint + "/" + suffix`. A fixed suffix (`resolve`, `validate`, `selection`, `reveal`, `reorder`) is appended as is; a path parameter (`{key}`, `{runId}`, `{name}`) is one segment `encodeURIComponent(String(param))` after its fixed prefix (`buttons/`, `actions/`, `actions/runs/`, `options/`, `upload/`, `generate/`). The client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `#/$defs/localHref`.
  */
 export type Endpoint2 = string;
 /**
@@ -630,7 +630,7 @@ export type Ability3 = string;
  */
 export type Ability4 = string;
 /**
- * Same-origin, app-relative endpoint path for protocol calls (submit, load, resolve, validate, options, upload, selection, actions, reveal, reorder), e.g. `/_xk/table/admin.items`. One or more `/`-separated segments of unreserved characters (`A-Z a-z 0-9 . _ ~ -`); a segment is never empty (`//`), `.` or `..`. Schemes, absolute and protocol-relative URLs, percent-escapes, `\`, whitespace, control characters, query and fragment are rejected, so no encoding or URL-parser normalization can move the path elsewhere. An endpoint never ends with `/` and is never `/`. Computed targets (D25): `{endpoint}/{suffix}` is exactly `endpoint + "/" + suffix`. A fixed suffix (`resolve`, `validate`, `selection`, `reveal`, `reorder`) is appended as is; a path parameter (`{key}`, `{runId}`, `{name}`) is one segment `encodeURIComponent(String(param))` after its fixed prefix (`buttons/`, `actions/`, `actions/runs/`, `options/`, `upload/`). The client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `#/$defs/localHref`.
+ * Same-origin, app-relative endpoint path for protocol calls (submit, load, resolve, validate, generate, options, upload, selection, actions, reveal, reorder), e.g. `/_xk/table/admin.items`. One or more `/`-separated segments of unreserved characters (`A-Z a-z 0-9 . _ ~ -`); a segment is never empty (`//`), `.` or `..`. Schemes, absolute and protocol-relative URLs, percent-escapes, `\`, whitespace, control characters, query and fragment are rejected, so no encoding or URL-parser normalization can move the path elsewhere. An endpoint never ends with `/` and is never `/`. Computed targets (D25): `{endpoint}/{suffix}` is exactly `endpoint + "/" + suffix`. A fixed suffix (`resolve`, `validate`, `selection`, `reveal`, `reorder`) is appended as is; a path parameter (`{key}`, `{runId}`, `{name}`) is one segment `encodeURIComponent(String(param))` after its fixed prefix (`buttons/`, `actions/`, `actions/runs/`, `options/`, `upload/`, `generate/`). The client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `#/$defs/localHref`.
  */
 export type Endpoint3 = string;
 /**
@@ -1122,7 +1122,7 @@ export type Command = {
   size?: GridSize;
   backgroundOnly?: boolean;
   /**
-   * Progress is pushed on `private-xk.run.{runId}` in addition to polling.
+   * D82: progress is also pushed on the private channel `private-xk.run.{runId}` as event `xk.run.progress` with a `runProgress` payload. Polling stays the authority; a renderer without a realtime client only polls.
    */
   realtime?: boolean;
 };
@@ -1360,7 +1360,7 @@ export type Filter = {
    */
   nullable?: boolean;
   /**
-   * Prefill the create form with this filter value.
+   * D80: while this filter is applied (it is in `meta.filters` of the latest data answer), every `global` `modal` command of the same table loads its form with `fill[<filter name>]` set to the applied value (D58 encoding; a range or `null` is not sent), replacing a `formRef.fill` entry of the same name. The server's fill allowlist still applies. Never on a filter over a masked, `sensitive` or secret value (D74).
    */
   fillOnCreate?: boolean;
   options?: Option[];
@@ -2101,7 +2101,7 @@ export type ChartData1 = {
  */
 export type Identifier3 = string;
 /**
- * Same-origin, app-relative endpoint path for protocol calls (submit, load, resolve, validate, options, upload, selection, actions, reveal, reorder), e.g. `/_xk/table/admin.items`. One or more `/`-separated segments of unreserved characters (`A-Z a-z 0-9 . _ ~ -`); a segment is never empty (`//`), `.` or `..`. Schemes, absolute and protocol-relative URLs, percent-escapes, `\`, whitespace, control characters, query and fragment are rejected, so no encoding or URL-parser normalization can move the path elsewhere. An endpoint never ends with `/` and is never `/`. Computed targets (D25): `{endpoint}/{suffix}` is exactly `endpoint + "/" + suffix`. A fixed suffix (`resolve`, `validate`, `selection`, `reveal`, `reorder`) is appended as is; a path parameter (`{key}`, `{runId}`, `{name}`) is one segment `encodeURIComponent(String(param))` after its fixed prefix (`buttons/`, `actions/`, `actions/runs/`, `options/`, `upload/`). The client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `#/$defs/localHref`.
+ * Same-origin, app-relative endpoint path for protocol calls (submit, load, resolve, validate, generate, options, upload, selection, actions, reveal, reorder), e.g. `/_xk/table/admin.items`. One or more `/`-separated segments of unreserved characters (`A-Z a-z 0-9 . _ ~ -`); a segment is never empty (`//`), `.` or `..`. Schemes, absolute and protocol-relative URLs, percent-escapes, `\`, whitespace, control characters, query and fragment are rejected, so no encoding or URL-parser normalization can move the path elsewhere. An endpoint never ends with `/` and is never `/`. Computed targets (D25): `{endpoint}/{suffix}` is exactly `endpoint + "/" + suffix`. A fixed suffix (`resolve`, `validate`, `selection`, `reveal`, `reorder`) is appended as is; a path parameter (`{key}`, `{runId}`, `{name}`) is one segment `encodeURIComponent(String(param))` after its fixed prefix (`buttons/`, `actions/`, `actions/runs/`, `options/`, `upload/`, `generate/`). The client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `#/$defs/localHref`.
  */
 export type Endpoint4 = string;
 /**
@@ -2277,6 +2277,13 @@ export type Layout1 = {
   topbar?: TopbarItem[];
 };
 /**
+ * Opaque continuation token of one palette module (D79). The server re-runs the scoped query for every page; the cursor never widens the scope.
+ *
+ * This interface was referenced by `SharedProps`'s JSON-Schema
+ * via the `definition` "paletteCursor".
+ */
+export type PaletteCursor = string;
+/**
  * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
  */
 export type LocalHref10 = string;
@@ -2372,7 +2379,7 @@ export interface FormBody {
    */
   fields: Field[];
   /**
-   * UX hints per field; the server is the source of truth.
+   * D84: UX hints per field; the server is the source of truth. Vocabulary (also for a field's own `rules`): `required`, `min:<n>`, `max:<n>`, `between:<n>,<m>` (`n`, `m` safe integers or canonical decimals, `n <= m`; a length in code points for a text input, the value for a number input, the item count for a list value), `email`, `url`, `integer`, `numeric`, with the grammar and the meaning of an empty value in D84. Only `required` may block a submit; other rules only show messages. A renderer ignores an unknown rule, a rule with a malformed parameter and a name that is no visible input of the form (rules of a field hidden by `displayIf` or `visible: false` never apply). A server sends only rules its own validation enforces for that input (never stricter), and never a rule that reveals data (no `in:`, `regex:`, `unique`, `exists`).
    */
   rulesClient?: {
     [k: string]: string[] | undefined;
@@ -2789,6 +2796,25 @@ export interface ErrorBag {
    * @minItems 1
    */
   [k: string]: [string, ...string[]] | undefined;
+}
+/**
+ * D81: `POST {endpoint}/generate/{name}` (exactly `endpoint + "/generate/" + encodeURIComponent(name)`, D25) for a field with `generator`. `values`: the current form values without password inputs and their `_confirmation` twins, masked values, `sensitive` fields, hidden inputs and values held by a D66 `locked` state. `key` (D70): the form's `model.key` when it edits a stored record; without it the server generates as for a new record. Plain JSON with `X-Xitekit: 1` (D24) and CSRF, plus `X-Xitekit-Parent` in a child form (D73); never an Inertia visit.
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "generateRequest".
+ */
+export interface FormGenerateRequest {
+  values: {};
+  key?: Key;
+}
+/**
+ * D81: answer of `POST {endpoint}/generate/{name}`: `200` with `Cache-Control: no-store` and the generated `value` (plain text, at most the field's `maxLength`; a renderer drops a longer one). Failures: 400 without `X-Xitekit`, 404 when the field or its generator is unknown to this actor and form or the save would not write the field (D70 item 3) or a child-form handle is unresolvable (D73), 403 without the form's save ability, 422 `validation-error` when the generator needs an input it cannot get (keyed by that input, as a save would key it), 429 with `Retry-After` and `errorBody`, 401/419 session.
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "generateResponse".
+ */
+export interface FormGenerateResponse {
+  value: string;
 }
 /**
  * Query parameters of the modal load `GET {endpoint}?key=&fill[...]` (D59), as the server decodes them. `key`: the record to edit (a row key, a detail page's `model.key`); absent for a form that creates. `fill`: prefill values from `formRef.fill` (D58 encoding), filtered by the server's fill allowlist (§6a.6) and never written to masked or read-only fields. The server loads the record through the actor's scope (404 outside it, 403 without the form's ability) and answers 200 with a bare `form.schema.json` (with `model` when `key` was given), 403/404 with an empty body or `errorBody`, 429 with `Retry-After`. An unknown `key` is 404; an unknown fill name is ignored.
@@ -3375,7 +3401,7 @@ export interface BulkRunStarted {
   progress?: BulkRunProgress;
 }
 /**
- * `GET {endpoint}/actions/runs/{runId}` (exactly `endpoint + "/actions/runs/" + encodeURIComponent(String(runId))`; the client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `common.schema.json#/$defs/localHref`; D25). `failed` counts rows refused by the per-row policy or failing in the handler.
+ * `GET {endpoint}/actions/runs/{runId}` (exactly `endpoint + "/actions/runs/" + encodeURIComponent(String(runId))`; the client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `common.schema.json#/$defs/localHref`; D25). `failed` counts rows refused by the per-row policy or failing in the handler. D82: the same object is the payload of event `xk.run.progress` on `private-xk.run.{runId}`.
  *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "runProgress".
@@ -3474,8 +3500,8 @@ export interface Table {
   title?: PlainText;
   endpoint: Endpoint;
   can?: Can;
-  createForm?: FormRef;
-  editForm?: FormRef;
+  createForm?: FormRef1;
+  editForm?: FormRef2;
   /**
    * @minItems 1
    */
@@ -3511,6 +3537,54 @@ export interface Table {
   sortableRows?: boolean;
   breadcrumbs?: Breadcrumb[];
   i18n?: string;
+}
+/**
+ * Reference to a form opened by a `modal` command (D59), with an optional presentation override. The client loads the form with a plain JSON `GET` of its endpoint: `endpoint` when present, otherwise `/_xk/form/` + `encodeURIComponent(form)` (D25, the path of every fixture). The query carries `key` (the row key of a row command, `model.key` of a detail page; none for a global command, which creates) and `fill[<name>]` for each entry of `fill` (`form.schema.json#/$defs/loadRequest`). The answer is a bare form (`form.schema.json`), never an Inertia page. On the `create` and `edit` refs of a form field it may also carry `fillFrom` and the `parent` handle of a child form (D73).
+ */
+export interface FormRef1 {
+  form: Identifier;
+  endpoint?: Endpoint1;
+  /**
+   * Presentation override of the loaded form: `modal` (dialog) or `slideover` (drawer). `page` is not loaded as a modal: a renderer shows it as `modal`; a command that opens a form page is a `link` (D59).
+   */
+  mode?: "modal" | "slideover" | "page";
+  /**
+   * Prefill map, sent as `fill[<name>]=<v>` on the load request with the encoding of D58 (booleans `1`/`0`, `null` empty). `$q` is replaced by the current search text. The server still applies its fill allowlist (§6a.6): names the form does not have, read-only, hidden and masked fields are ignored.
+   */
+  fill?: {
+    [k: string]: string | boolean | null | SafeInteger | undefined;
+  };
+  /**
+   * D73: prefill from the opening form's current values: child field name → field name of the opening form. The client sends each as `fill[<child name>]` with the D58 encoding of the parent field's current value (an object is not sent); on the same child name `fillFrom` wins over `fill`. Only on the `create` and `edit` refs of an `async_select` field (`check:schema`). The fill goes into the load query, so a source is key-like: `select`, `async_select`, `radio`, `checkbox`, `boolean`, `datetime`, `time` or a number `text`, never masked, `sensitive` or `visible: false` (`check:schema`). The values are untrusted fill: the server applies its fill allowlist (§6a.6).
+   */
+  fillFrom?: {
+    [k: string]: Name | undefined;
+  };
+  parent?: ParentHandle;
+}
+/**
+ * Reference to a form opened by a `modal` command (D59), with an optional presentation override. The client loads the form with a plain JSON `GET` of its endpoint: `endpoint` when present, otherwise `/_xk/form/` + `encodeURIComponent(form)` (D25, the path of every fixture). The query carries `key` (the row key of a row command, `model.key` of a detail page; none for a global command, which creates) and `fill[<name>]` for each entry of `fill` (`form.schema.json#/$defs/loadRequest`). The answer is a bare form (`form.schema.json`), never an Inertia page. On the `create` and `edit` refs of a form field it may also carry `fillFrom` and the `parent` handle of a child form (D73).
+ */
+export interface FormRef2 {
+  form: Identifier;
+  endpoint?: Endpoint1;
+  /**
+   * Presentation override of the loaded form: `modal` (dialog) or `slideover` (drawer). `page` is not loaded as a modal: a renderer shows it as `modal`; a command that opens a form page is a `link` (D59).
+   */
+  mode?: "modal" | "slideover" | "page";
+  /**
+   * Prefill map, sent as `fill[<name>]=<v>` on the load request with the encoding of D58 (booleans `1`/`0`, `null` empty). `$q` is replaced by the current search text. The server still applies its fill allowlist (§6a.6): names the form does not have, read-only, hidden and masked fields are ignored.
+   */
+  fill?: {
+    [k: string]: string | boolean | null | SafeInteger | undefined;
+  };
+  /**
+   * D73: prefill from the opening form's current values: child field name → field name of the opening form. The client sends each as `fill[<child name>]` with the D58 encoding of the parent field's current value (an object is not sent); on the same child name `fillFrom` wins over `fill`. Only on the `create` and `edit` refs of an `async_select` field (`check:schema`). The fill goes into the load query, so a source is key-like: `select`, `async_select`, `radio`, `checkbox`, `boolean`, `datetime`, `time` or a number `text`, never masked, `sensitive` or `visible: false` (`check:schema`). The values are untrusted fill: the server applies its fill allowlist (§6a.6).
+   */
+  fillFrom?: {
+    [k: string]: Name | undefined;
+  };
+  parent?: ParentHandle;
 }
 /**
  * This interface was referenced by `Table`'s JSON-Schema
@@ -4116,7 +4190,7 @@ export interface MenuDivider {
   id: Identifier;
 }
 /**
- * `GET /_xk/notifications?page=` (§8.9). `POST /_xk/notifications/{id}/read` and `POST /_xk/notifications/read-all` answer 204. Updates arrive by polling every `pollMs` or over Reverb. The answer MAY carry `menuBadges` (D75), live badge counts for the menu.
+ * `GET /_xk/notifications?page=` (§8.9). `POST /_xk/notifications/{id}/read` and `POST /_xk/notifications/read-all` answer 204. Updates arrive by polling every `pollMs`, or by refetching page 1 when event `xk.notifications.changed` arrives on `settings.channel` (D82). The answer MAY carry `menuBadges` (D75), live badge counts for the menu.
  */
 export interface NotificationsPage {
   items: Notification[];
@@ -4150,8 +4224,18 @@ export interface Notification {
  */
 export interface NotificationSettings {
   pollMs?: number;
+  /**
+   * D82: private channel of this actor's notifications (Pusher protocol: Reverb, Soketi, Pusher). Its only event is `xk.notifications.changed` with payload `changedEvent` (`{}`); the renderer then refetches page 1. Authorized only for this actor and login session.
+   */
   channel?: string;
 }
+/**
+ * D82: payload of event `xk.notifications.changed` on `settings.channel`: always `{}`. It carries no notification, count or badge; the renderer refetches page 1 of `GET /_xk/notifications`, whose answer is scoped like every poll.
+ *
+ * This interface was referenced by `NotificationsPage`'s JSON-Schema
+ * via the `definition` "changedEvent".
+ */
+export type NotificationsChangedEvent = Record<string, never>;
 /**
  * Response of `GET {endpoint}/options/{name}` (exactly `endpoint + "/options/" + encodeURIComponent(String(name))`; the client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `common.schema.json#/$defs/localHref`; D25) for async filters and fields. Items are already scoped and authorized for the actor.
  */
@@ -4201,6 +4285,7 @@ export interface SharedProps {
     label: PlainText;
   }[];
   user?: SharedUser | null;
+  palette?: PaletteSettings;
 }
 /**
  * This interface was referenced by `SharedProps`'s JSON-Schema
@@ -4213,6 +4298,16 @@ export interface SharedUser {
   avatar?: Href;
 }
 /**
+ * D79: `xk.palette`, sent on `app` layout pages only. `search: true` turns on the server search `GET /_xk/palette`; without `xk.palette` (or with `search: false`) a renderer never calls it. `minLength` (default 2) is the least number of code points of the trimmed term before the renderer asks.
+ *
+ * This interface was referenced by `SharedProps`'s JSON-Schema
+ * via the `definition` "paletteSettings".
+ */
+export interface PaletteSettings {
+  search: boolean;
+  minLength?: number;
+}
+/**
  * `POST /_xk/locale` → 204 with cookie/session; core middleware applies the stored locale on every request (§8.11).
  *
  * This interface was referenced by `SharedProps`'s JSON-Schema
@@ -4222,7 +4317,7 @@ export interface LocaleRequest {
   locale: Locale;
 }
 /**
- * One result of `GET /_xk/palette?q=&module=` (§6).
+ * One result of the palette search `GET /_xk/palette` (D79), inside a `paletteModule`. `id` is unique within its module. `title` and `subtitle` are plain text built from values the actor sees unmasked; `action.url` is a `localHref` the target page re-authorizes; `action.event` is a named client event the renderer hands to the host (an unhandled event does nothing).
  *
  * This interface was referenced by `SharedProps`'s JSON-Schema
  * via the `definition` "paletteResult".
@@ -4233,6 +4328,269 @@ export interface PaletteResult {
   subtitle?: PlainText;
   icon?: Icon;
   action: ClientAction;
+}
+/**
+ * Query of `GET /_xk/palette?q=&module=&cursor=` (D79), as the server decodes it: each value `encodeURIComponent`-encoded, no other parameter (unknown ones are ignored). `q` is the trimmed term, 1 to 200 code points, never shorter than `xk.palette.minLength`. `module` and `cursor` come together: they ask for the next page of one module, with the `cursor` that module returned for the same `q`. Plain JSON with `X-Xitekit: 1` (D24).
+ *
+ * This interface was referenced by `SharedProps`'s JSON-Schema
+ * via the `definition` "paletteRequest".
+ */
+export interface PaletteRequest {
+  q: string;
+  module?: Identifier;
+  cursor?: PaletteCursor;
+}
+/**
+ * One group of palette results (D79), for example the matching orders. `id` names the module (unique in the answer, the `module` of a next-page request); `title` is its heading. `items` in the server's order, at most 50. `cursor` (absent or `null` on the last page) asks for more.
+ *
+ * This interface was referenced by `SharedProps`'s JSON-Schema
+ * via the `definition` "paletteModule".
+ */
+export interface PaletteModule {
+  id: Identifier;
+  title: PlainText;
+  icon?: Icon;
+  /**
+   * @maxItems 50
+   */
+  items: PaletteResult[];
+  cursor?: PaletteCursor | null;
+}
+/**
+ * Answer of `GET /_xk/palette` (D79): `200` with `Cache-Control: no-store`. Modules in display order, at most 20, ids unique, result ids unique within a module (`check:schema`, `paletteProblems`). A next-page request (`module` + `cursor`) is answered with that one module or with `modules: []`. A blank or too short term, an unknown module and an unusable cursor are `{modules: []}`, never a 4xx. Failures: 400 without `X-Xitekit` (D24), 401/419 session, 403 when the actor may not use the palette, 429 with `Retry-After` and `errorBody` (D26).
+ *
+ * This interface was referenced by `SharedProps`'s JSON-Schema
+ * via the `definition` "paletteResponse".
+ */
+export interface PaletteResponse {
+  /**
+   * @maxItems 20
+   */
+  modules:
+    | []
+    | [PaletteModule]
+    | [PaletteModule, PaletteModule]
+    | [PaletteModule, PaletteModule, PaletteModule]
+    | [PaletteModule, PaletteModule, PaletteModule, PaletteModule]
+    | [PaletteModule, PaletteModule, PaletteModule, PaletteModule, PaletteModule]
+    | [PaletteModule, PaletteModule, PaletteModule, PaletteModule, PaletteModule, PaletteModule]
+    | [
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+      ]
+    | [
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+      ]
+    | [
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+      ]
+    | [
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+      ]
+    | [
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+      ]
+    | [
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+      ]
+    | [
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+      ]
+    | [
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+      ]
+    | [
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+      ]
+    | [
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+      ]
+    | [
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+      ]
+    | [
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+      ]
+    | [
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+      ]
+    | [
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+        PaletteModule,
+      ];
 }
 /**
  * Inertia error bag of the page, `{}` when there are no errors. Always flat: a xitekit page never uses a named error bag, renderers do not send `X-Inertia-Error-Bag`, and a server ignores it and never nests `errors` under a bag name (D51). After a failed submit of a page-mode form the server answers 303 See Other to the form page, and this visit carries the errors (docs/decisions.md, D20); a rate-limited Inertia submit is answered the same way, with the message under one key (`email` on `auth.*` presets; D26, D27). Keys are the dotted paths of `validation-error.schema.json`. After a row or global `action` command refused for a reason the user must read (a 422, 409 or 429), the server answers the Inertia visit 303 to the table page and this visit carries the message under the command `key` (D40); the renderer shows it in the table's error area. An Inertia visit of a table page (full or partial) that carries an invalid filter value is answered 200 with that filter dropped and its message here under the Q7 key (`filter.x`, `filter.x.from`, `filter.x.to`), for this response only (D48). Each value is ONE non-empty message string, the Inertia convention (D23): when a key has several messages, the server joins them with a single space (`" "`) before sending; the client never joins or splits. This differs on purpose from the 422 body (`validation-error.schema.json`), which keeps a list of messages per key. A message never quotes a submitted password, and there is no `old` or `values` prop: re-sent input travels only in the form's `values`, never for password inputs.
