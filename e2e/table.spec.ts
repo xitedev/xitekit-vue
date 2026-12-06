@@ -8,8 +8,9 @@ test.describe('table page /table/full', () => {
 
   test('search: an Inertia partial reload with ?search=, the rows and the address follow', async ({ page }) => {
     const url = await reloadingData(page, async () => {
-      await page.locator('[data-xk="table-search"] input, input[data-xk="table-search"]').first().fill('Gamma Gadget 57')
-      await page.locator('[data-xk="table-search-submit"]').click()
+      const search = page.locator('[data-xk="table-search"] input, input[data-xk="table-search"]').first()
+      await search.fill('Gamma Gadget 57')
+      await search.press('Enter')
     })
     expect(url.searchParams.get('search')).toBe('Gamma Gadget 57')
     await expect(rows(page)).toHaveCount(1)
@@ -28,6 +29,7 @@ test.describe('table page /table/full', () => {
   })
 
   test('boolean filter: "No" keeps only inactive rows', async ({ page }) => {
+    await page.locator('[data-xk="table-filters-toggle"]').click()
     const filter = page.locator('[data-xk-filter="active"]')
     await filter.locator('button').first().click()
     const url = await reloadingData(page, () => page.getByRole('option', { name: 'No' }).click())
@@ -36,6 +38,7 @@ test.describe('table page /table/full', () => {
   })
 
   test('async select filter: options load by plain JSON, picking one filters the rows', async ({ page }) => {
+    await page.locator('[data-xk="table-filters-toggle"]').click()
     const filter = page.locator('[data-xk-filter="brand_id"]')
     const options = page.waitForRequest((request) => request.url().includes('/_xk/table/admin.items/options/brand_id'))
     await filter.locator('button').first().click()
@@ -126,6 +129,7 @@ test.describe('table page /table/full', () => {
 test.describe('table page /page/table', () => {
   test('select filter: picking a status filters the rows', async ({ page }) => {
     await page.goto('/page/table')
+    await page.locator('[data-xk="table-filters-toggle"]').click()
     await page.locator('[data-xk-filter="status"] button').first().click()
     const url = await reloadingData(page, () => page.getByRole('option', { name: 'Draft' }).click())
     expect(url.searchParams.get('filter[status]')).toBe('draft')

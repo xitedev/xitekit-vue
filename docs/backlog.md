@@ -72,7 +72,8 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-3 | Remaining form field types | P2 | — | Partly done: `datetime`, `time`, `money`, `async_select` (XIT-082), `phone` (XIT-085), `tags` / `text_list` (XIT-110, D60), `rich_text`, `markdown`, `key_value`, `component` (XIT-120), `file`, `media_gallery` (XIT-122, spec D69); translatable editors, `text_list` order, money bounds (XIT-125), `async_select` `create` / `edit` (XIT-126). Done |
 | VUE-4 | Browser E2E of the table and dashboard screens | P2 | — | Done (XIT-083) |
 | VUE-5 | Notifications inbox, translatable fields, dependent fields, `kind: "modal"` commands, decorations | P2 | Widget polling is still open (spec still-open item 5) | Done: translatable and dependent fields (XIT-090), inbox and modal commands (XIT-093), `component` columns, decorations, row/column/cell `class` and CLDR patterns (XIT-123). command `class`, `description` and `size`, inline help text (XIT-128); async filter `cursor` (XIT-129); opt-in live `/validate` (XIT-132, record key XIT-138); translatable for every D71 type (XIT-137); datetime display patterns (XIT-136); gradient primary theme (XIT-139); polished auth pages and theme switch (XIT-142); default icons, offline icon set (XIT-143); motion for base interactions (XIT-140) |
-| VUE-6 | Bulk actions in a right aside | P2 | — | In progress (XIT-145) |
+| VUE-6 | Bulk actions in a right aside | P2 | — | Done (XIT-145, vue#43) |
+| VUE-7 | Table filters redraw, global search only | P2 | — | Done (XIT-146) |
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 
@@ -82,9 +83,41 @@ Global `action` commands, 429 handling, `meta.ignored` dictionary keys, and sele
 
 ---
 
+## VUE-7 — Table filters redraw, global search only
+
+> **Status:** Done (XIT-146).
+
+- **Priority:** P2
+- **Dependencies:** none.
+- **Can start:** Now.
+
+### Context and motivation
+
+Owner, 2026-12-06: redraw the table filters; keep only the global search for now; put "exact match" into the search field itself as an input group. Today the toolbar shows the global search, one input per `search[key]` field, an "Exact match" checkbox and a Search button in one row, and every filter control inline under it.
+
+### Scope
+
+1. Search: one field group, the global search input plus an "exact match" toggle button (`aria-pressed`) when the table has `strict`. No Search button: typing applies after a pause, Enter at once. Per-column `search[key]` inputs are not rendered for now; a value that arrives in the URL still applies and shows as a removable chip.
+2. Filters: a "Filters" button with the number of active filters toggles a panel (a card under the toolbar, responsive grid, label above each control). The panel starts closed.
+3. Active filters show as chips under the toolbar ("Label: value", × clears that one filter; choice labels, ranges "from – to", lists joined), whether the panel is open or not. "Clear all" sits at the end of the chips.
+4. The protocol does not change: same query keys, `resetOnChange`, async options, 429 handling.
+5. Embedded dashboard widgets get the same look.
+
+### Acceptance criteria
+
+- Existing table tests pass (selectors updated where the controls moved); new tests for the exact toggle, the panel, chips (clear one, clear all, hidden `search[key]` chip).
+- Screenshots (light, dark, mobile) in `/mnt/project-files/brand/xitekit-filters/`.
+- README, CHANGELOG updated; Fable review fixed or answered.
+
+### Files and modules to start from
+
+- `src/table/TableView.vue` (search form), `src/table/TableFilters.vue`, `src/table/query.ts`, `tests/table.test.ts`, `e2e/table.spec.ts`.
+
+---
+
 ## VUE-6 — Bulk actions in a right aside
 
-> **Status:** In progress (XIT-145).
+> **Status:** Done (XIT-145, vue#43).
 
 - **Priority:** P2
 - **Dependencies:** none (selection and bulk runs exist since XIT-081).

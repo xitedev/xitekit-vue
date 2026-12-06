@@ -2,15 +2,17 @@
 import { MOTION, useMotion } from '../motion'
 import type { TableColumn } from '@nuxt/ui'
 import UAlert from '@nuxt/ui/components/Alert.vue'
+import UBadge from '@nuxt/ui/components/Badge.vue'
 import UButton from '@nuxt/ui/components/Button.vue'
 import UCheckbox from '@nuxt/ui/components/Checkbox.vue'
 import UIcon from '@nuxt/ui/components/Icon.vue'
+import UFieldGroup from '@nuxt/ui/components/FieldGroup.vue'
 import UInput from '@nuxt/ui/components/Input.vue'
 import UPagination from '@nuxt/ui/components/Pagination.vue'
 import USelect from '@nuxt/ui/components/Select.vue'
 import UTable from '@nuxt/ui/components/Table.vue'
 import { router } from '@inertiajs/vue3'
-import { computed, h, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue'
+import { computed, h, onBeforeUnmount, reactive, ref, shallowRef, useId, watch } from 'vue'
 import { useXitekit, useXitekitI18n } from '../context'
 import { cellView, cssClass, type CellFilter, type CellLabels } from '../dashboard/cells'
 import ComponentCell from '../dashboard/ComponentCell.vue'
@@ -179,6 +181,49 @@ function searchDraft(): Pick<TableQuery, 'search' | 'fields' | 'strict'> {
     }
   }
   return { search: term.value, fields: nextFields, strict: strict.value }
+}
+
+const toolbarEl = ref<HTMLElement | null>(null)
+const filtersPanelId = `xk-filters-${useId()}`
+
+/** Focus back on the toolbar once the last chip has gone. */
+function focusToolbar(): void {
+  const root = toolbarEl.value
+  const toggle = root?.querySelector<HTMLElement>('[data-xk="table-filters-toggle"]')
+  const search = root?.querySelector<HTMLElement>('[data-xk="table-search"]')
+  ;(toggle ?? (search instanceof HTMLInputElement ? search : search?.querySelector('input')))?.focus()
+}
+
+function toggleStrict(): void {
+  strict.value = !strict.value
+  applySearch()
+}
+
+/** The filter panel; it starts closed, active filters show as chips. */
+const filtersOpen = ref(false)
+const activeFilterCount = computed(() => props.controls.filters.filter((control) => props.query.filters[control.name] !== undefined).length)
+
+/**
+ * `search[key]` values the URL carries: their inputs are not shown for now
+ * (owner: global search only), so each shows as a chip that removes it.
+ */
+const searchChips = computed(() =>
+  props.controls.searchFields
+    .filter((field) => (props.query.fields[field.key] ?? '').trim() !== '')
+    .map((field) => ({ id: field.key, label: field.label, value: props.query.fields[field.key]! })),
+)
+
+function removeSearchField(key: string): void {
+  fields[key] = ''
+  applySearch()
+}
+
+/** "Clear all" under the filters also drops hidden `search[key]` values (`next` picks up the changed search draft). */
+function clearAllNarrowing(): void {
+  for (const chip of searchChips.value) {
+    fields[chip.id] = ''
+  }
+  clearFilters()
 }
 
 function applySearch(): void {
@@ -841,57 +886,82 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
         :open="asideOpen"
         @open="asideOpen = true"
       />
-      <form
-        v-if="controls.search"
+      <div
+        v-if="controls.search || controls.filters.length > 0"
+        ref="toolbarEl"
         class="flex flex-wrap items-center gap-2"
-        role="search"
-        data-xk="table-search-form"
-        @submit.prevent="applySearch"
       >
-        <UInput
-          v-model="term"
-          type="search"
-          name="search"
-          icon="i-lucide-search"
-          :placeholder="controls.searchPlaceholder ?? t('ui.search.placeholder')"
-          :aria-label="t('ui.action.search')"
+        <form
+          v-if="controls.search"
           class="min-w-56 flex-1"
-          data-xk="table-search"
-          @update:model-value="scheduleSearch"
-        />
-        <UInput
-          v-for="field in controls.searchFields"
-          :key="field.key"
-          v-model="fields[field.key]"
-          type="search"
-          :placeholder="field.label"
-          :aria-label="`${t('ui.action.search')}: ${field.label}`"
-          :data-xk-search-field="field.key"
-          @update:model-value="scheduleSearch"
-        />
-        <UCheckbox
-          v-if="controls.strict"
-          v-model="strict"
-          :label="t('ui.search.strict')"
-          data-xk="table-strict"
-          @update:model-value="applySearch"
-        />
+          role="search"
+          data-xk="table-search-form"
+          @submit.prevent="applySearch"
+        >
+          <UFieldGroup class="w-full">
+            <UInput
+              v-model="term"
+              type="search"
+              name="search"
+              icon="i-lucide-search"
+              :placeholder="controls.searchPlaceholder ?? t('ui.search.placeholder')"
+              :aria-label="t('ui.action.search')"
+              class="flex-1"
+              data-xk="table-search"
+              @update:model-value="scheduleSearch"
+            />
+            <UButton
+              v-if="controls.strict"
+              type="button"
+              icon="i-lucide-whole-word"
+              :label="t('ui.search.strict')"
+              :color="strict ? 'primary' : 'neutral'"
+              :variant="strict ? 'soft' : 'outline'"
+              :aria-pressed="strict"
+              :title="t('ui.search.strict')"
+              :aria-label="t('ui.search.strict')"
+              :ui="{ label: 'hidden sm:inline' }"
+              data-xk="table-strict"
+              @click="toggleStrict"
+            />
+          </UFieldGroup>
+        </form>
         <UButton
-          type="submit"
-          :label="t('ui.action.search')"
-          icon="i-lucide-search"
+          v-if="controls.filters.length > 0"
+          type="button"
+          icon="i-lucide-sliders-horizontal"
+          :label="t('ui.action.filters')"
           color="neutral"
-          variant="outline"
-          data-xk="table-search-submit"
-        />
-      </form>
+          :variant="filtersOpen ? 'soft' : 'outline'"
+          :aria-expanded="filtersOpen"
+          :aria-controls="filtersPanelId"
+          data-xk="table-filters-toggle"
+          @click="filtersOpen = !filtersOpen"
+        >
+          <template
+            v-if="activeFilterCount > 0"
+            #trailing
+          >
+            <UBadge
+              :label="String(activeFilterCount)"
+              size="sm"
+              data-xk="table-filters-count"
+            />
+          </template>
+        </UButton>
+      </div>
       <TableFilters
-        v-if="controls.filters.length > 0"
+        v-if="controls.filters.length > 0 || searchChips.length > 0"
         :filters="controls.filters"
         :values="query.filters"
         :endpoint="table.endpoint"
+        :open="filtersOpen"
+        :extra="searchChips"
+        :panel-id="filtersPanelId"
+        @emptied="focusToolbar"
         @change="changeFilter"
-        @clear="clearFilters"
+        @clear="clearAllNarrowing"
+        @remove-extra="removeSearchField"
       />
     </div>
     <div

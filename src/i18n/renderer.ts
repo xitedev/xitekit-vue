@@ -12,6 +12,8 @@ import type { I18NDictionary } from '../../vendor/xitekit-spec/types/index'
  */
 export const rendererDictionaries: Readonly<Record<string, I18NDictionary>> = Object.freeze({
   en: {
+    'ui.filter.active': 'Active filters',
+    'ui.filter.remove': 'Remove filter: {label}',
     'ui.table.bulk_selection': 'Selection',
     'ui.table.bulk_hint': 'Select rows in the table to run an action.',
     'ui.palette.open': 'Search and commands',
@@ -60,6 +62,8 @@ export const rendererDictionaries: Readonly<Record<string, I18NDictionary>> = Ob
     'ui.form.markdown_partial': 'Tables, task lists, images and HTML are kept in the source but not shown here, and the visual editor is off for this text.',
   },
   uk: {
+    'ui.filter.active': 'Активні фільтри',
+    'ui.filter.remove': 'Прибрати фільтр: {label}',
     'ui.table.bulk_selection': 'Виділення',
     'ui.table.bulk_hint': 'Виділіть рядки в таблиці, щоб запустити дію.',
     'ui.palette.open': 'Пошук і команди',
@@ -108,6 +112,8 @@ export const rendererDictionaries: Readonly<Record<string, I18NDictionary>> = Ob
     'ui.form.markdown_partial': 'Таблиці, списки завдань, зображення й HTML зберігаються в джерелі, але тут не показані, а візуальний редактор для цього тексту вимкнено.',
   },
   ru: {
+    'ui.filter.active': 'Активные фильтры',
+    'ui.filter.remove': 'Убрать фильтр: {label}',
     'ui.table.bulk_selection': 'Выделение',
     'ui.table.bulk_hint': 'Выделите строки в таблице, чтобы запустить действие.',
     'ui.palette.open': 'Поиск и команды',
