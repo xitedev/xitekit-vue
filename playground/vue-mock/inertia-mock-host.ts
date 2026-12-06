@@ -459,7 +459,7 @@ function withActiveFilter(schema: JsonObject): JsonObject {
 /** `/table/full` also gets the spec's global action fixture (`recalculate`, D39). */
 function withGlobalAction(schema: JsonObject): JsonObject {
   const buttons = (schema.buttons ?? {}) as { global?: unknown[]; row?: unknown[] }
-  return { ...schema, buttons: { ...buttons, global: [...(buttons.global ?? []), readFixture('command/valid/global-action.json')] } }
+  return { ...schema, buttons: { ...buttons, global: [...(buttons.global ?? []), readFixture('command/valid/global-action.json'), { key: 'refresh-prices', scope: 'global', kind: 'action', title: 'Refresh prices', icon: 'i-lucide-refresh-cw' }] } }
 }
 
 function withOpenLink(schema: JsonObject): JsonObject {
@@ -825,17 +825,47 @@ export function sharedProps(kind: 'app' | 'guest' | 'auth', locale: string): Jso
   const resolved = resolveLocale(locale)
   return {
     ...base,
-    ...(kind === 'app' ? { palette: { search: true } } : {}),
+    ...(kind === 'app'
+      ? {
+          palette: { search: true },
+          // D86, D88, D89: server user menu, Kyiv time with a 24-hour clock, the app version.
+          userMenu: [
+            { type: 'item', id: 'profile', title: 'Profile', href: '/auth/profile', icon: 'i-lucide-user' },
+            { type: 'item', id: 'api-keys', title: 'API keys', href: '/auth/api-keys', icon: 'i-lucide-key-round', badge: { text: '2' } },
+            { type: 'divider', id: 'd1' },
+            { type: 'item', id: 'help', title: 'Help', href: '/docs', icon: 'i-lucide-info' },
+          ],
+          datetime: { timeZone: 'Europe/Kyiv', hourCycle: 'h23' },
+          layout: { ...(base.layout as JsonObject), brand: { ...((base.layout as JsonObject).brand as JsonObject), version: '0.7.0+4c1f18b' } },
+        }
+      : {}),
     i18n: dictionary(resolved),
     locale: resolved,
     locales: LOCALES,
   }
 }
 
+/** D85: the record pages of the playground share one tab bar. */
+const RECORD_TABS = [
+  { id: 'details', title: 'Details', href: DETAIL_ALL_PATH, icon: 'i-lucide-file' },
+  { id: 'edit', title: 'Edit', href: ALL_FIELDS_PATH, icon: 'i-lucide-pencil' },
+  { id: 'charts', title: 'Charts', href: CHARTS_PATH, icon: 'i-lucide-chart-line', badge: { text: '3', color: 'primary' } },
+  { id: 'formats', title: 'Price history', href: FORMATS_PATH, icon: 'i-lucide-table' },
+]
+
+export function lookupPage(url: string, locale: string = DEFAULT_LOCALE, flash: MockFlash = {}): MockPage | undefined {
+  const page = lookupPageBase(url, locale, flash)
+  const xk = page?.props.xk as JsonObject | undefined
+  if (page && xk && RECORD_TABS.some((tab) => tab.href === pathOf(url))) {
+    page.props = { ...page.props, xk: { ...xk, page: { ...((xk.page as JsonObject | undefined) ?? { breadcrumbs: [], back: null }), tabs: RECORD_TABS } } }
+  }
+  return page
+}
+
 /** `/admin` is the menu fixture's dashboard link; it shows the index page. */
 const INDEX_PATHS = new Set(['/', '/admin'])
 
-export function lookupPage(url: string, locale: string = DEFAULT_LOCALE, flash: MockFlash = {}): MockPage | undefined {
+function lookupPageBase(url: string, locale: string = DEFAULT_LOCALE, flash: MockFlash = {}): MockPage | undefined {
   const path = pathOf(url)
   if (INDEX_PATHS.has(path)) {
     return {

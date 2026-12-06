@@ -244,21 +244,15 @@ function onClear(): void {
         :readonly="field.readonly || undefined"
         :required="field.required"
         :aria-invalid="invalid || invalidText.single !== undefined || undefined"
-        class="w-full"
-        :ui="clearable || zoneName ? { trailing: 'pe-1' } : undefined"
+        class="min-w-0 flex-1"
+        :ui="clearable ? { trailing: 'pe-1' } : undefined"
         @update:model-value="onSingle"
       >
         <template
-          v-if="clearable || zoneName"
+          v-if="clearable"
           #trailing
         >
-          <span
-            v-if="zoneName"
-            class="px-1 text-xs text-muted"
-            data-xk="datetime-zone"
-          >{{ zoneName }}</span>
           <UButton
-            v-if="clearable"
             icon="i-lucide-x"
             color="neutral"
             variant="link"
@@ -270,8 +264,8 @@ function onClear(): void {
         </template>
       </UInput>
       <span
-        v-if="zoneName && range"
-        class="text-xs text-muted"
+        v-if="zoneName"
+        class="shrink-0 text-xs text-muted"
         data-xk="datetime-zone"
       >{{ zoneName }}</span>
       <UButton

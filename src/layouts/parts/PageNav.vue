@@ -146,7 +146,7 @@ watch(
     v-if="tabLinks.length > 0"
     ref="tabBar"
     :aria-label="t('ui.a11y.page_tabs')"
-    class="-mx-4 flex overflow-x-auto border-b border-default px-4 [scrollbar-width:none] sm:mx-0 sm:px-0"
+    class="-mx-4 flex shrink-0 overflow-x-auto border-b border-default px-4 [scrollbar-width:none] sm:mx-0 sm:px-0"
     data-xk="page-tabs"
   >
     <ULink
