@@ -72,12 +72,48 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-3 | Remaining form field types | P2 | — | Partly done: `datetime`, `time`, `money`, `async_select` (XIT-082), `phone` (XIT-085), `tags` / `text_list` (XIT-110, D60), `rich_text`, `markdown`, `key_value`, `component` (XIT-120), `file`, `media_gallery` (XIT-122, spec D69); translatable editors, `text_list` order, money bounds (XIT-125), `async_select` `create` / `edit` (XIT-126). Done |
 | VUE-4 | Browser E2E of the table and dashboard screens | P2 | — | Done (XIT-083) |
 | VUE-5 | Notifications inbox, translatable fields, dependent fields, `kind: "modal"` commands, decorations | P2 | Widget polling is still open (spec still-open item 5) | Done: translatable and dependent fields (XIT-090), inbox and modal commands (XIT-093), `component` columns, decorations, row/column/cell `class` and CLDR patterns (XIT-123). command `class`, `description` and `size`, inline help text (XIT-128); async filter `cursor` (XIT-129); opt-in live `/validate` (XIT-132, record key XIT-138); translatable for every D71 type (XIT-137); datetime display patterns (XIT-136); gradient primary theme (XIT-139); polished auth pages and theme switch (XIT-142); default icons, offline icon set (XIT-143); motion for base interactions (XIT-140) |
+| VUE-6 | Bulk actions in a right aside | P2 | — | In progress (XIT-145) |
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 
 `git+ssh` in a consumer `package-lock.json` is already documented in this README (`Install from git`). Not a code task.
 
 Global `action` commands, 429 handling, `meta.ignored` dictionary keys, and select-edge cases are **not** separate tasks: they are in VUE-1, because they depend on D35+.
+
+---
+
+## VUE-6 — Bulk actions in a right aside
+
+> **Status:** In progress (XIT-145).
+
+- **Priority:** P2
+- **Dependencies:** none (selection and bulk runs exist since XIT-081).
+- **Can start:** Now.
+
+### Context and motivation
+
+Owner, 2026-12-06: the selection toolbar puts everything in one row (count, select all, clear, show selected only, every bulk command, run progress), so it is crowded. Move bulk work into a right-side panel (aside) with room for each part.
+
+### Scope
+
+1. The toolbar keeps a compact line: the selected count, a "Bulk actions" button with the count as a badge, and the run progress while a run is on its way.
+2. The button opens a right slideover (Nuxt UI `USlideover`, `side: right`):
+   - a selection section: the count, "select all matching rows", "clear selection", "show selected only";
+   - an actions section: each bulk command as a full-width row with its icon, title and description (`description` / tooltip as text), danger colour kept, disabled with a hint while nothing is selected;
+   - the run progress as a bar with done / total.
+3. A command with `fields` asks them inside the aside (a step with a back button) instead of a separate modal; a 422 answer keeps the step open with its errors. `confirm` stays a confirmation dialog.
+4. Same protocol, same one-at-a-time lock, same guards (no run with an empty selection, upload fields still left out). Motion: Nuxt UI's slideover transition, off with `createXitekit({ motion: false })` and reduced motion.
+5. Embedded dashboard widgets get the same aside.
+
+### Acceptance criteria
+
+- Existing bulk tests pass through the aside (open it, then act); new tests for the compact bar, the fields step (back, 422), and the disabled state.
+- Screenshots of the toolbar and the aside (light, dark, mobile) in `/mnt/project-files/brand/xitekit-bulk/`.
+- README, CHANGELOG updated. Fable review fixed or answered.
+
+### Files and modules to start from
+
+- `src/table/SelectionBar.vue`, `src/table/BulkFieldsDialog.vue` (now `BulkFieldsForm.vue`), `src/table/TableView.vue`, `tests/table-bulk.test.ts`, `e2e/table.spec.ts`.
 
 ---
 

@@ -12,6 +12,8 @@ import type { I18NDictionary } from '../../vendor/xitekit-spec/types/index'
  */
 export const rendererDictionaries: Readonly<Record<string, I18NDictionary>> = Object.freeze({
   en: {
+    'ui.table.bulk_selection': 'Selection',
+    'ui.table.bulk_hint': 'Select rows in the table to run an action.',
     'ui.palette.open': 'Search and commands',
     'ui.palette.placeholder': 'Search pages and commands…',
     'ui.palette.pages': 'Pages',
@@ -58,6 +60,8 @@ export const rendererDictionaries: Readonly<Record<string, I18NDictionary>> = Ob
     'ui.form.markdown_partial': 'Tables, task lists, images and HTML are kept in the source but not shown here, and the visual editor is off for this text.',
   },
   uk: {
+    'ui.table.bulk_selection': 'Виділення',
+    'ui.table.bulk_hint': 'Виділіть рядки в таблиці, щоб запустити дію.',
     'ui.palette.open': 'Пошук і команди',
     'ui.palette.placeholder': 'Шукати сторінки й команди…',
     'ui.palette.pages': 'Сторінки',
@@ -104,6 +108,8 @@ export const rendererDictionaries: Readonly<Record<string, I18NDictionary>> = Ob
     'ui.form.markdown_partial': 'Таблиці, списки завдань, зображення й HTML зберігаються в джерелі, але тут не показані, а візуальний редактор для цього тексту вимкнено.',
   },
   ru: {
+    'ui.table.bulk_selection': 'Выделение',
+    'ui.table.bulk_hint': 'Выделите строки в таблице, чтобы запустить действие.',
     'ui.palette.open': 'Поиск и команды',
     'ui.palette.placeholder': 'Искать страницы и команды…',
     'ui.palette.pages': 'Страницы',
