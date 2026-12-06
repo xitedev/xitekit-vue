@@ -143,6 +143,8 @@ export interface BulkCommand {
   fields: Field[]
   /** `backgroundOnly`: the run is always sent with `background: true`. */
   background: boolean
+  /** D82: progress is also pushed on `private-xk.run.{runId}`. */
+  realtime?: boolean
   /** Inline text (§8.2) shown above the fields. */
   description?: string
   /** `description` as plain text, for the button's `title`. */
@@ -230,6 +232,9 @@ export function readBulkCommand(value: unknown): BulkCommand | undefined {
     return undefined
   }
   const command: BulkCommand = { key: value.key, title: value.title, fields, background: value.backgroundOnly === true }
+  if (value.realtime === true) {
+    command.realtime = true
+  }
   const icon = typeof value.icon === 'string' ? value.icon : commandIcon(value.key)
   if (icon !== undefined) {
     command.icon = icon

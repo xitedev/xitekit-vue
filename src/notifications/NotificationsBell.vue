@@ -7,6 +7,7 @@ import UPopover from '@nuxt/ui/components/Popover.vue'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { usePageContext, useXitekit, useXitekitI18n } from '../context'
 import { useCallFeedback } from '../table/callFeedback'
+import { notificationsChannel, subscribeRealtime } from '../realtime'
 import { loadInbox, markInbox, type InboxItem } from './inbox'
 import { applyMenuBadges, clearMenuBadges, menuBadgesStamp, onAbortInboxPoll } from './menuBadges'
 
@@ -19,7 +20,9 @@ import { applyMenuBadges, clearMenuBadges, menuBadgesStamp, onAbortInboxPoll } f
  * Loading: page 1 when the bell mounts and each time the list opens; with
  * `shared.xk.notifications.pollMs`, page 1 again every `pollMs` while the
  * document is visible (never faster than 1 s, never before a 429's
- * `Retry-After`). The Reverb `channel` is not used. A notification with a
+ * `Retry-After`). With a realtime client (D82), event `xk.notifications.changed`
+ * on `settings.channel` refetches page 1 (one in flight, one queued, at most
+ * once a second); polling stays as the safety net. A notification with a
  * `url` (a `localHref`, D21) is marked read, then visited; one without is
  * only marked read. Texts are escaped. A failed load keeps what is shown;
  * a failed read mark shows an error toast and changes nothing.
@@ -82,6 +85,8 @@ async function load(more = false): Promise<void> {
     } else if (result.state === 'expired') {
       // The session is gone: stop polling, so the old cookie is not sent again and again.
       expired = true
+      leaveChannel?.()
+      leaveChannel = undefined
       clearInterval(timer)
       timer = undefined
       options.onSessionExpired(result.status)
@@ -108,10 +113,46 @@ function startPolling(): void {
   timer = expired ? undefined : pollMs.value === undefined ? undefined : setInterval(poll, pollMs.value)
 }
 
+// ---- D82 realtime -----------------------------------------------------------
+let leaveChannel: (() => void) | undefined
+let signalTimer: ReturnType<typeof setTimeout> | undefined
+let lastSignalLoad = 0
+
+/** A change signal: page 1 again, at most once a second, with at most one refetch waiting. */
+function changed(): void {
+  if (signalTimer !== undefined || expired) {
+    return
+  }
+  signalTimer = setTimeout(() => {
+    signalTimer = undefined
+    if (loading.value) {
+      changed()
+      return
+    }
+    lastSignalLoad = Date.now()
+    void load()
+  }, Math.max(0, lastSignalLoad + 1000 - Date.now()))
+}
+
+function subscribe(): void {
+  leaveChannel?.()
+  leaveChannel = undefined
+  clearTimeout(signalTimer)
+  signalTimer = undefined
+  const channel = notificationsChannel(shared.value?.notifications?.channel)
+  if (channel === undefined || expired || shared.value?.user == null) {
+    return
+  }
+  leaveChannel = subscribeRealtime(options.realtime, channel, 'xk.notifications.changed', changed)
+}
+
 onMounted(() => {
   void load()
   startPolling()
+  subscribe()
 })
+// A change of user or channel leaves the old channel.
+watch(() => [shared.value?.notifications?.channel, JSON.stringify(shared.value?.user ?? null)], subscribe)
 watch(pollMs, startPolling)
 watch(open, (isOpen) => {
   if (isOpen) {
@@ -131,6 +172,8 @@ watch(
   },
 )
 onBeforeUnmount(() => {
+  leaveChannel?.()
+  clearTimeout(signalTimer)
   offAbort()
   clearInterval(timer)
   controller?.abort()

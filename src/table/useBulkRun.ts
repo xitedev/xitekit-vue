@@ -1,5 +1,6 @@
 import { onBeforeUnmount, shallowRef } from 'vue'
-import { useXitekitI18n } from '../context'
+import { useXitekit, useXitekitI18n } from '../context'
+import { subscribeRealtime } from '../realtime'
 import { getJson, postJson } from '../http'
 import { safeLocalHref } from '../security/href'
 import { normalizeErrors, type NormalizedErrors } from '../spec'
@@ -11,6 +12,8 @@ import { bulkTarget, readRunProgress, readRunStarted, runTarget, type BulkComman
 export const RUN_POLL_INTERVAL = 1000
 /** Polls before the renderer stops watching a run (about ten minutes). */
 export const RUN_POLL_LIMIT = 600
+/** Milliseconds between two polls while the run's channel pushes progress (D82). */
+export const RUN_POLL_REALTIME_INTERVAL = 5000
 
 /**
  * Bulk commands (`table.actions`, §3, §8.3.1): `POST {endpoint}/actions/{key}`
@@ -29,6 +32,7 @@ export const RUN_POLL_LIMIT = 600
  */
 export function useBulkRun(options: { endpoint: () => unknown; onEnd: () => void }) {
   const { t } = useXitekitI18n()
+  const { options: xitekitOptions } = useXitekit()
   const { failAnswer, failGeneric, notify } = useCallFeedback()
   const lock = useCommandLock()
   const owner = Symbol('bulk-run')
@@ -39,12 +43,38 @@ export function useBulkRun(options: { endpoint: () => unknown; onEnd: () => void
   let timer: ReturnType<typeof setTimeout> | undefined
   let controller: AbortController | undefined
   let alive = true
+  /** Leaves the run's channel (D82); set while subscribed. */
+  let leave: (() => void) | undefined
+  let pollTarget: string | undefined
+  let pollsLeft = 0
 
   function stop(): void {
     clearTimeout(timer)
     timer = undefined
     controller?.abort()
     controller = undefined
+    leave?.()
+    leave = undefined
+  }
+
+  /**
+   * D82: a pushed `runProgress` shows at once when it moves forward; a
+   * `finished` one is confirmed by one `GET` before the result shows (HTTP
+   * is the authority). Payloads that break `runProgress` or go backwards are
+   * ignored.
+   */
+  function pushed(payload: unknown): void {
+    const next = readRunProgress(payload)
+    const current = progress.value
+    if (!alive || pollTarget === undefined || next === undefined || (current !== undefined && (next.done < current.done || next.failed < current.failed))) {
+      return
+    }
+    if (next.finished) {
+      clearTimeout(timer)
+      poll(pollTarget, pollsLeft, 0)
+      return
+    }
+    progress.value = { ...next, finished: false }
   }
 
   function end(final?: RunProgress): void {
@@ -63,7 +93,9 @@ export function useBulkRun(options: { endpoint: () => unknown; onEnd: () => void
     }
   }
 
-  function poll(target: string, left: number): void {
+  function poll(target: string, left: number, delay = leave === undefined ? RUN_POLL_INTERVAL : RUN_POLL_REALTIME_INTERVAL): void {
+    pollTarget = target
+    pollsLeft = left
     timer = setTimeout(async () => {
       if (!alive) {
         return
@@ -97,7 +129,7 @@ export function useBulkRun(options: { endpoint: () => unknown; onEnd: () => void
       } catch {
         // Aborted: the table unmounted.
       }
-    }, RUN_POLL_INTERVAL)
+    }, delay)
   }
 
   /**
@@ -154,6 +186,20 @@ export function useBulkRun(options: { endpoint: () => unknown; onEnd: () => void
       if (started.progress?.finished === true) {
         end(started.progress)
       } else {
+        if (command.realtime === true) {
+          // A refused subscription falls back to polling every second.
+          let refused = false
+          const stopChannel = subscribeRealtime(xitekitOptions.realtime, `xk.run.${started.runId}`, 'xk.run.progress', pushed, () => {
+            refused = true
+            leave?.()
+            leave = undefined
+          })
+          if (refused) {
+            stopChannel?.()
+          } else {
+            leave = stopChannel
+          }
+        }
         poll(target_!, RUN_POLL_LIMIT)
       }
       return undefined

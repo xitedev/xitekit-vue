@@ -216,3 +216,48 @@ describe('notifications bell', () => {
     }
   })
 })
+
+describe('notifications realtime (D82)', () => {
+  function withChannel(channel: unknown): SharedProps {
+    return { ...full, notifications: { ...(full.notifications as object), channel } } as SharedProps
+  }
+
+  it('refetches page 1 on xk.notifications.changed, at most once a second, and leaves on unmount', async () => {
+    const calls = stubFetch(() => json(200, inbox))
+    const listeners: ((payload: unknown) => void)[] = []
+    const subscribed: string[] = []
+    const left = vi.fn()
+    const realtime = {
+      subscribe: (channel: string, event: string, listener: (payload: unknown) => void) => {
+        subscribed.push(`${channel} ${event}`)
+        listeners.push(listener)
+        return left
+      },
+    }
+    await render(withChannel('private-xk.notifications.1'), { realtime })
+    expect(subscribed).toEqual(['xk.notifications.1 xk.notifications.changed'])
+    const before = calls.length
+    listeners[0]!({})
+    await flush(10)
+    expect(calls.length).toBe(before + 1)
+    expect(calls.at(-1)!.url).toBe('/_xk/notifications?page=1')
+    listeners[0]!({})
+    listeners[0]!({})
+    listeners[0]!({})
+    await flush(10)
+    expect(calls.length).toBe(before + 1)
+    await new Promise((resolve) => setTimeout(resolve, 1050))
+    await flush(10)
+    expect(calls.length).toBe(before + 2)
+    mounted!.unmount()
+    mounted = undefined
+    expect(left).toHaveBeenCalledTimes(1)
+  })
+
+  it('subscribes to nothing without a client or with a channel name lacking private-', async () => {
+    stubFetch(() => json(200, inbox))
+    const subscribe = vi.fn<(channel: string, event: string, listener: (payload: unknown) => void) => () => void>(() => () => undefined)
+    await render(withChannel('xk.notifications.1'), { realtime: { subscribe } })
+    expect(subscribe).not.toHaveBeenCalled()
+  })
+})

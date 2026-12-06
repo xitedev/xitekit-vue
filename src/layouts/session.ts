@@ -3,6 +3,7 @@ import { forgetRecent } from './palette'
 import { forgetShownToasts } from './toasts'
 import { abortInboxPolls } from '../notifications/menuBadges'
 import { stopChartRefreshes } from '../chart/refresh'
+import { stopRealtime } from '../realtime'
 
 /**
  * Signs out: forgets what this browser kept for the person (recent palette
@@ -15,5 +16,6 @@ export function signOut(endpoint: string): void {
   forgetShownToasts()
   abortInboxPolls()
   stopChartRefreshes()
+  stopRealtime()
   router.post(endpoint, {}, { onSuccess: () => router.clearHistory() })
 }
