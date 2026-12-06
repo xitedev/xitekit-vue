@@ -16,6 +16,8 @@ export interface FormGenerate {
   busy: Ref<ReadonlySet<string>>
   /** Epoch ms before which the generate button of a field stays disabled (429). */
   waitUntil: Ref<Readonly<Record<string, number>>>
+  /** Bumped per field each time a generated value is put into it. */
+  applied: Ref<Readonly<Record<string, number>>>
   generate: (name: string) => void
 }
 

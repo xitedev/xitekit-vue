@@ -88,6 +88,11 @@ describe('rulesClient vocabulary (D84)', () => {
     expect(fail({ name: 'n', type: 'datetime' } as never, rules('max:1'), '2026-12-06')).toBeUndefined()
   })
 
+  it('counts nothing on a translatable value, and treats U+FEFF as text', () => {
+    expect(fail({ name: 'n', translatable: ['uk', 'en'] } as never, rules('min:3'), { uk: 'a', en: '' })).toBeUndefined()
+    expect(isEmptyValue('\ufeff', true)).toBe(false)
+  })
+
   it('checks email and url grammars on the whole value', () => {
     expect(fail({ name: 'n' }, rules('email'), 'a@b')).toBeUndefined()
     expect(fail({ name: 'n' }, rules('email'), 'a b@c')).toBe('form.validation.email')
@@ -150,6 +155,16 @@ describe('rulesClient in a page form (D84)', () => {
     slug.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: null }))
     await flush()
     expect(errorOf('slug')).toBeUndefined()
+  })
+
+  it('never blocks on a field the user cannot change', async () => {
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
+    const schema = form()
+    schema.fields = schema.fields.map((field) => (field.name === 'title' ? { ...field, readonly: true } : field)) as Form['fields']
+    await render(schema)
+    submit()
+    await flush()
+    expect(visit).toHaveBeenCalledTimes(1)
   })
 
   it('never applies rules of a field that is not shown', async () => {

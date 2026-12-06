@@ -57,16 +57,29 @@ watch(
   },
 )
 onBeforeUnmount(() => clearTimeout(waitTimer))
-let generatedFrom: unknown
 function generate(): void {
-  generatedFrom = props.values[props.field.name]
   generator?.generate(props.field.name)
 }
-watch(generatingNow, (busy, was) => {
-  if (was && !busy && isPassword.value && props.values[props.field.name] !== generatedFrom) {
-    revealed.value = true
-  }
-})
+// Shown only for a value the generator put in, and hidden again once the field is emptied (a save clears passwords).
+let revealedByGenerator = false
+watch(
+  () => generator?.applied.value[props.field.name],
+  (count) => {
+    if (count !== undefined && isPassword.value) {
+      revealed.value = true
+      revealedByGenerator = true
+    }
+  },
+)
+watch(
+  () => props.values[props.field.name],
+  (value) => {
+    if (revealedByGenerator && (value === '' || value === null || value === undefined)) {
+      revealed.value = false
+      revealedByGenerator = false
+    }
+  },
+)
 
 // A number the float spells back exactly goes in Nuxt UI's number input;
 // anything else (a long integer, a masked value) stays a decimal text input.

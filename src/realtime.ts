@@ -57,7 +57,7 @@ export function stopRealtime(): void {
   }
 }
 
-const NOTIFICATIONS_CHANNEL = /^private-([A-Za-z0-9_.=@-]{1,200})$/
+const NOTIFICATIONS_CHANNEL = /^private-([a-z0-9_.-]{1,200})$/
 
 /** `notifications.settings.channel` without its `private-` prefix; `undefined` for a name without it. */
 export function notificationsChannel(value: unknown): string | undefined {

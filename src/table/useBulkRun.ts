@@ -1,5 +1,5 @@
-import { onBeforeUnmount, shallowRef } from 'vue'
-import { useXitekit, useXitekitI18n } from '../context'
+import { onBeforeUnmount, shallowRef, watch } from 'vue'
+import { usePageContext, useXitekit, useXitekitI18n } from '../context'
 import { subscribeRealtime } from '../realtime'
 import { getJson, postJson } from '../http'
 import { safeLocalHref } from '../security/href'
@@ -33,6 +33,7 @@ export const RUN_POLL_REALTIME_INTERVAL = 5000
 export function useBulkRun(options: { endpoint: () => unknown; onEnd: () => void }) {
   const { t } = useXitekitI18n()
   const { options: xitekitOptions } = useXitekit()
+  const { shared } = usePageContext()
   const { failAnswer, failGeneric, notify } = useCallFeedback()
   const lock = useCommandLock()
   const owner = Symbol('bulk-run')
@@ -47,31 +48,44 @@ export function useBulkRun(options: { endpoint: () => unknown; onEnd: () => void
   let leave: (() => void) | undefined
   let pollTarget: string | undefined
   let pollsLeft = 0
+  /** Bumped by `stop()`: a poll of an older chain drops its answer. */
+  let chain = 0
+  let pollInFlight = false
+  /** A pushed `finished` came while a poll was on its way: poll again right after it. */
+  let confirmAfter = false
 
   function stop(): void {
+    chain += 1
     clearTimeout(timer)
     timer = undefined
     controller?.abort()
     controller = undefined
     leave?.()
     leave = undefined
+    pollTarget = undefined
+    pollInFlight = false
+    confirmAfter = false
   }
 
   /**
    * D82: a pushed `runProgress` shows at once when it moves forward; a
    * `finished` one is confirmed by one `GET` before the result shows (HTTP
    * is the authority). Payloads that break `runProgress` or go backwards are
-   * ignored.
+   * ignored, and so is anything once the run has ended.
    */
   function pushed(payload: unknown): void {
     const next = readRunProgress(payload)
     const current = progress.value
-    if (!alive || pollTarget === undefined || next === undefined || (current !== undefined && (next.done < current.done || next.failed < current.failed))) {
+    if (!alive || running.value === undefined || pollTarget === undefined || next === undefined || (current !== undefined && (next.done < current.done || next.failed < current.failed))) {
       return
     }
     if (next.finished) {
-      clearTimeout(timer)
-      poll(pollTarget, pollsLeft, 0)
+      if (pollInFlight) {
+        confirmAfter = true
+      } else {
+        clearTimeout(timer)
+        poll(pollTarget, pollsLeft, 0)
+      }
       return
     }
     progress.value = { ...next, finished: false }
@@ -96,16 +110,20 @@ export function useBulkRun(options: { endpoint: () => unknown; onEnd: () => void
   function poll(target: string, left: number, delay = leave === undefined ? RUN_POLL_INTERVAL : RUN_POLL_REALTIME_INTERVAL): void {
     pollTarget = target
     pollsLeft = left
+    const mine = chain
     timer = setTimeout(async () => {
-      if (!alive) {
+      if (!alive || mine !== chain) {
         return
       }
-      controller = new AbortController()
+      const current = new AbortController()
+      controller = current
+      pollInFlight = true
       try {
-        const answer = await getJson(target, { signal: controller.signal })
-        if (!alive) {
+        const answer = await getJson(target, { signal: current.signal })
+        if (!alive || mine !== chain) {
           return
         }
+        pollInFlight = false
         if (answer === 'network' || answer.status !== 200) {
           failAnswer(answer)
           end()
@@ -117,17 +135,26 @@ export function useBulkRun(options: { endpoint: () => unknown; onEnd: () => void
           end()
           return
         }
-        progress.value = next
+        const shown = progress.value
+        // Counts never step back on screen (a push may be ahead of the poll).
+        progress.value = shown !== undefined && !next.finished && (next.done < shown.done || next.failed < shown.failed) ? shown : next
         if (next.finished) {
           end(next)
         } else if (left <= 1) {
           notify(t('ui.table.run_progress', { done: next.done, total: next.total }), 'info')
           end()
+        } else if (confirmAfter) {
+          confirmAfter = false
+          poll(target, left - 1, 0)
         } else {
           poll(target, left - 1)
         }
       } catch {
-        // Aborted: the table unmounted.
+        // Aborted: the run ended or the table unmounted.
+      } finally {
+        if (mine === chain && controller === current) {
+          pollInFlight = false
+        }
       }
     }, delay)
   }
@@ -189,10 +216,14 @@ export function useBulkRun(options: { endpoint: () => unknown; onEnd: () => void
         if (command.realtime === true) {
           // A refused subscription falls back to polling every second.
           let refused = false
-          const stopChannel = subscribeRealtime(xitekitOptions.realtime, `xk.run.${started.runId}`, 'xk.run.progress', pushed, () => {
+          let stopChannel: (() => void) | undefined = undefined
+          stopChannel = subscribeRealtime(xitekitOptions.realtime, `xk.run.${started.runId}`, 'xk.run.progress', pushed, () => {
             refused = true
-            leave?.()
-            leave = undefined
+            // Only this run's channel: a late refusal never touches a later run.
+            if (leave !== undefined && leave === stopChannel) {
+              leave()
+              leave = undefined
+            }
           })
           if (refused) {
             stopChannel?.()
@@ -212,6 +243,15 @@ export function useBulkRun(options: { endpoint: () => unknown; onEnd: () => void
       }
     }
   }
+
+  // D82: a change of user leaves the run's channel; polling (HTTP, scoped to the new user) carries on.
+  watch(
+    () => JSON.stringify(shared.value?.user ?? null),
+    () => {
+      leave?.()
+      leave = undefined
+    },
+  )
 
   onBeforeUnmount(() => {
     alive = false

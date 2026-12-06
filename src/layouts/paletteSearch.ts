@@ -29,11 +29,13 @@ export interface PaletteSearchModule {
 }
 
 const CURSOR = /^[A-Za-z0-9._~-]{1,512}$/
-const EVENT = /^[a-z0-9][a-z0-9_.:-]*$/
+const EVENT = /^[a-z][a-z0-9_.:-]*$/
 // C0, DEL and C1 controls (D41): a term with one is never sent.
 // eslint-disable-next-line no-control-regex -- control characters are what it refuses
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/
-const TRIM = /^[\s\u0085]+|[\s\u0085]+$/gu
+// Unicode White_Space (JS `\s` also matches U+FEFF, which is not).
+const WS = '[\\t\\n\\v\\f\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]'
+const TRIM = new RegExp(`^${WS}+|${WS}+$`, 'gu')
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -46,8 +48,9 @@ function closed(value: Record<string, unknown>, keys: ReadonlySet<string>): bool
   return Object.keys(value).every((key) => keys.has(key))
 }
 
+/** `plainText`: a string of at most 4000 characters. */
 function plain(value: unknown): value is string {
-  return typeof value === 'string' && value !== '' && value.length <= 1000
+  return typeof value === 'string' && value.length <= 4000
 }
 
 /** `xk.palette` (`paletteSettings`): the least term length when the search is on, `undefined` otherwise. */
@@ -100,8 +103,13 @@ function readResult(value: unknown): PaletteSearchResult | undefined {
     return undefined
   }
   const result: PaletteSearchResult = { id: value.id, title: value.title, action: read }
-  if (plain(value.subtitle)) {
-    result.subtitle = value.subtitle
+  if (value.subtitle !== undefined) {
+    if (!plain(value.subtitle)) {
+      return undefined
+    }
+    if (value.subtitle !== '') {
+      result.subtitle = value.subtitle
+    }
   }
   if (isIconToken(value.icon)) {
     result.icon = value.icon
@@ -139,7 +147,10 @@ export function readPaletteResponse(body: unknown): PaletteSearchModule[] | unde
         return undefined
       }
       seen.add(item.id)
-      items.push(item)
+      // A result without a title has nothing to show.
+      if (item.title.trim() !== '') {
+        items.push(item)
+      }
     }
     if (items.length === 0) {
       continue

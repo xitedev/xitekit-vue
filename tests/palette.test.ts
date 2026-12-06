@@ -336,6 +336,17 @@ describe('palette server search (D79)', () => {
     expect(onClientEvent).toHaveBeenCalledWith('export.open')
   })
 
+  it('keeps Load more after a full page of 50 results', async () => {
+    const full = { modules: [{ id: 'orders', title: 'Orders', cursor: 'next', items: Array.from({ length: 50 }, (_, index) => ({ id: `o${index}`, title: `Order ${index}`, action: { url: `/admin/orders/${index}` } })) }] }
+    stubPalette(() => json(200, full))
+    await render(searchable)
+    await press({ key: 'k', ctrlKey: true })
+    await search('order')
+    await settle()
+    expect(palette()!.textContent).toContain('Order 49')
+    expect(palette()!.textContent).toContain('Load more')
+  })
+
   it('pauses after a 429 without a message, and hides results after a 403', async () => {
     let status = 429
     const urls = stubPalette(() => (status === 200 ? json(200, modulesAnswer) : json(status, { message: 'Slow down.' }, { 'Retry-After': '60' })))

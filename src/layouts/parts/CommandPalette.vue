@@ -11,6 +11,8 @@ import { useMotion, useMotionEnabled } from '../../motion'
 import { usePaletteSearch, type PaletteSearchResult } from '../paletteSearch'
 import { PALETTE_KEY, paletteCommands, palettePages, readRecent, rememberRecent, type PalettePage } from '../palette'
 
+/** Results per group (`fuse.resultLimit`); Nuxt UI cuts every group there. */
+const PALETTE_RESULT_LIMIT = 50
 /** Pages listed before a search starts, recent ones included. */
 const OPEN_PAGES = 5
 
@@ -127,8 +129,17 @@ const groups = computed<CommandPaletteGroup[]>(() => {
       }
       return item
     })
+    // The server already matched the term: its results are not filtered again. Nuxt UI cuts every
+    // group at `resultLimit` (50), so pages that grew past it continue in groups without a label.
+    for (let start = 0; start < items.length; start += PALETTE_RESULT_LIMIT) {
+      const chunk: CommandPaletteGroup = { id: `server:${module.id}:${start}`, items: items.slice(start, start + PALETTE_RESULT_LIMIT), ignoreFilter: true }
+      if (start === 0) {
+        chunk.label = module.title
+      }
+      out.push(chunk)
+    }
     if (module.cursor !== undefined) {
-      items.push({
+      out.push({ id: `server-more:${module.id}`, ignoreFilter: true, items: [{
         id: `server:${module.id}:more`,
         label: t('ui.form.load_more'),
         icon: 'i-lucide-chevron-down',
@@ -137,10 +148,8 @@ const groups = computed<CommandPaletteGroup[]>(() => {
           event.preventDefault()
           search.loadMore(module.id)
         },
-      })
+      }] })
     }
-    // The server already matched the term: its results are not filtered again.
-    out.push({ id: `server:${module.id}`, label: module.title, items, ignoreFilter: true })
   }
   return out
 })
@@ -262,7 +271,7 @@ const paletteUi = computed(() => ({
           :placeholder="t('ui.palette.placeholder')"
           :loading="search.loading.value"
           :ui="paletteUi"
-          :fuse="{ resultLimit: 50, fuseOptions: { useTokenSearch: true } }"
+          :fuse="{ resultLimit: PALETTE_RESULT_LIMIT, fuseOptions: { useTokenSearch: true } }"
           close
           class="min-h-0 flex-1"
           data-xk="palette"

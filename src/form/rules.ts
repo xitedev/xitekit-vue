@@ -1,5 +1,5 @@
 import type { Field, Form } from '../spec'
-import { isRendered } from './model'
+import { isSubmitted } from './model'
 
 /**
  * Client rules (D84): the vocabulary of `form.rulesClient` and `field.rules`,
@@ -26,7 +26,10 @@ const CANONICAL_DECIMAL = /^-?(0|[1-9][0-9]*)\.[0-9]*[1-9]$/
 const EMAIL = /^[^\s@]+@[^\s@]+$/
 const INTEGER = /^[+-]?[0-9]+$/
 const NUMERIC = /^[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)$/
-const WHITE_SPACE = /^[\s\u0085]*$/u
+// Unicode White_Space (JS `\s` also matches U+FEFF, which is not).
+const WS = '[\\t\\n\\v\\f\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]'
+const WHITE_SPACE = new RegExp(`^${WS}*$`, 'u')
+const EDGE_SPACE = new RegExp(`^${WS}+|${WS}+$`, 'gu')
 
 function isParam(text: string): boolean {
   if (SAFE_INTEGER.test(text)) {
@@ -155,7 +158,7 @@ function textOf(value: unknown, trimming: boolean): string | undefined {
   if (typeof value !== 'string') {
     return undefined
   }
-  return trimming ? value.replace(/^[\s\u0085]+|[\s\u0085]+$/gu, '') : value
+  return trimming ? value.replace(EDGE_SPACE, '') : value
 }
 
 /** The number a number input holds, as a plain decimal string (the money amount; locale parsing is the input's). */
@@ -226,6 +229,10 @@ export function ruleFailure(field: Field, rules: readonly Rule[], value: unknown
       above = max !== undefined && compareDecimal(text, max) > 0
       suffix = 'value'
     } else if (kind === 'text' || kind === 'list') {
+      // A translatable value (`{locale: text}`) is no text to count.
+      if (kind === 'text' && text === undefined) {
+        continue
+      }
       const count = kind === 'text' ? [...(text ?? '')].length : Array.isArray(value) ? value.length : typeof FileList !== 'undefined' && value instanceof FileList ? value.length : undefined
       if (count === undefined) {
         continue
@@ -246,7 +253,12 @@ export function ruleFailure(field: Field, rules: readonly Rule[], value: unknown
   return undefined
 }
 
-/** Fields whose rules apply: rendered (not `visible: false`) and not hidden by the caller. */
+/**
+ * Fields whose rules apply: inputs the user can change and the save sends
+ * (not `visible: false`, readonly, masked or disabled, no hidden input) and
+ * not hidden by the caller. A rule on anything else could block a save the
+ * user cannot fix.
+ */
 export function ruleFields(form: Form, hidden: readonly string[] = []): Field[] {
-  return form.fields.filter((field) => isRendered(field) && !hidden.includes(field.name) && (field as { inputType?: unknown }).inputType !== 'hidden')
+  return form.fields.filter((field) => isSubmitted(field) && field.disabled !== true && !hidden.includes(field.name) && (field as { inputType?: unknown }).inputType !== 'hidden')
 }

@@ -401,6 +401,7 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
   // ---- D81 generators ------------------------------------------------------
   const generating = shallowRef<ReadonlySet<string>>(new Set())
   const generateWait = shallowRef<Readonly<Record<string, number>>>({})
+  const generateApplied = shallowRef<Readonly<Record<string, number>>>({})
   const generateControllers = new Map<string, AbortController>()
   function setGenerating(name: string, on: boolean): void {
     const next = new Set(generating.value)
@@ -444,7 +445,8 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
         return
       }
       if (answer !== 'network' && answer.status === 429) {
-        const until = retryNotBefore(answer) ?? now
+        // Capped like the save throttle: a broken Retry-After never locks the button for good.
+        const until = Math.min(retryNotBefore(answer) ?? now, now + 3_600_000)
         generateWait.value = { ...generateWait.value, [name]: until }
         const message = throttleMessage(answer)
         toast.add({ title: t('ui.state.error'), description: message, color: 'error', icon: TOAST_ICONS.error })
@@ -470,6 +472,7 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
       if (hasConfirmation(field)) {
         setValue(confirmationName(name), value)
       }
+      generateApplied.value = { ...generateApplied.value, [name]: (generateApplied.value[name] ?? 0) + 1 }
     } catch {
       // Aborted: a schema change or unmount.
     } finally {
@@ -479,7 +482,7 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
       }
     }
   }
-  provide(FORM_GENERATE, { busy: generating, waitUntil: generateWait, generate: (name: string) => void generate(name) })
+  provide(FORM_GENERATE, { busy: generating, waitUntil: generateWait, applied: generateApplied, generate: (name: string) => void generate(name) })
 
   /** Messages the client rules put under a field (D84), so a passing check removes only its own. */
   const ruleMessages = new Map<string, string>()
@@ -671,8 +674,9 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
     // URL actually sent, after the model key is appended (D25): `endpoint: "/"`
     // plus key `evil.example` would be `//evil.example`.
     const { method, url } = saveTarget(form)
-    // A check sent before the save must not overwrite what the save answers.
+    // A check or a generated value sent before the save must not overwrite what the save answers.
     dropChecks()
+    dropGenerates()
     const version = form.model?.version
     if (url === undefined || (version !== undefined && !isLockVersion(version))) {
       clearSensitive()

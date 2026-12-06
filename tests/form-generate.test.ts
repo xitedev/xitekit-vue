@@ -155,6 +155,21 @@ describe('field generators in a form (D81)', () => {
     expect(input('slug').value).toBe('mine')
   })
 
+  it('never reveals a password the user typed while the call was on its way', async () => {
+    let release: (response: Response) => void = () => undefined
+    stubFetch(() => new Promise<Response>((resolve) => (release = resolve)))
+    await render(withFields(base(), [{ type: 'text', name: 'password', label: 'Password', inputType: 'password', generator: 'password' }], { password: '' }))
+    button('password')!.click()
+    await flush(2)
+    input('password').value = 'typed-secret'
+    input('password').dispatchEvent(new Event('input', { bubbles: true }))
+    await flush(2)
+    release(json(200, { value: 'S3cret-generated' }))
+    await flush(5)
+    expect(input('password').value).toBe('typed-secret')
+    expect(input('password').type).toBe('password')
+  })
+
   it('shows a generated password and fills its confirmation', async () => {
     stubFetch(() => json(200, { value: 'S3cret-generated' }))
     await render(withFields(base(), [{ type: 'text', name: 'password', label: 'Password', inputType: 'password', confirmation: true, generator: 'password' }], { password: '', password_confirmation: '' }))

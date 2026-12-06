@@ -118,19 +118,31 @@ let leaveChannel: (() => void) | undefined
 let signalTimer: ReturnType<typeof setTimeout> | undefined
 let lastSignalLoad = 0
 
-/** A change signal: page 1 again, at most once a second, with at most one refetch waiting. */
+let signalInFlight = false
+let signalQueued = false
+
+/** A change signal: page 1 again, one refetch in flight, at most one waiting, at most once a second. */
 function changed(): void {
-  if (signalTimer !== undefined || expired) {
+  if (expired) {
     return
   }
-  signalTimer = setTimeout(() => {
+  if (signalTimer !== undefined || signalInFlight) {
+    signalQueued = true
+    return
+  }
+  signalTimer = setTimeout(async () => {
     signalTimer = undefined
-    if (loading.value) {
-      changed()
-      return
-    }
+    signalInFlight = true
     lastSignalLoad = Date.now()
-    void load()
+    try {
+      await load()
+    } finally {
+      signalInFlight = false
+      if (signalQueued) {
+        signalQueued = false
+        changed()
+      }
+    }
   }, Math.max(0, lastSignalLoad + 1000 - Date.now()))
 }
 
@@ -139,6 +151,7 @@ function subscribe(): void {
   leaveChannel = undefined
   clearTimeout(signalTimer)
   signalTimer = undefined
+  signalQueued = false
   const channel = notificationsChannel(shared.value?.notifications?.channel)
   if (channel === undefined || expired || shared.value?.user == null) {
     return
@@ -152,7 +165,7 @@ onMounted(() => {
   subscribe()
 })
 // A change of user or channel leaves the old channel.
-watch(() => [shared.value?.notifications?.channel, JSON.stringify(shared.value?.user ?? null)], subscribe)
+watch(() => `${String(shared.value?.notifications?.channel)}\n${JSON.stringify(shared.value?.user ?? null)}`, subscribe)
 watch(pollMs, startPolling)
 watch(open, (isOpen) => {
   if (isOpen) {
