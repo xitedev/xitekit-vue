@@ -231,3 +231,72 @@ export function formatDelta(delta: unknown, stat: StatValue | unknown, locale: s
   return { direction, tone, text, labelKey: `ui.dashboard.delta_${direction}`, ...period }
 }
 
+
+/** `column.schema.json#/$defs/formatOptions` without `pattern` (dates) and `asLink` (links). */
+export interface FigureOptions {
+  precision?: number
+  hideZero?: boolean
+  showSign?: boolean
+  hideSymbol?: boolean
+}
+
+/** Reads the figure keys of a column's `formatOptions`; anything malformed is left out. */
+export function figureOptions(value: unknown): FigureOptions {
+  if (!isRecord(value)) {
+    return {}
+  }
+  const out: FigureOptions = {}
+  if (typeof value.precision === 'number' && Number.isInteger(value.precision) && value.precision >= 0 && value.precision <= 8) {
+    out.precision = value.precision
+  }
+  for (const key of ['hideZero', 'showSign', 'hideSymbol'] as const) {
+    if (value[key] === true) {
+      out[key] = true
+    }
+  }
+  return out
+}
+
+/** A figure or money amount that is zero (`0`, `"0.00"`, `{amount: "0"}`). */
+export function isZeroFigure(value: unknown): boolean {
+  const amount = isMoneyValue(value) ? value.amount : value
+  if (typeof amount === 'number') {
+    return amount === 0
+  }
+  return typeof amount === 'string' && /^-?0(\.0+)?$/.test(amount)
+}
+
+/**
+ * A number, percent or money cell value formatted with the column's
+ * `formatOptions` (`precision`, `showSign`, `hideSymbol`) in the display
+ * locale, digits kept as strings (D19). `undefined` when the value does not
+ * fit the format (the caller falls back to the server text).
+ */
+export function formatFigureWith(value: unknown, format: 'number' | 'percent' | 'money', locale: string, options: FigureOptions): string | undefined {
+  const sign = options.showSign ? { signDisplay: 'exceptZero' } : {}
+  const digits = (scale: number) => ({ minimumFractionDigits: scale, maximumFractionDigits: scale, roundingMode: 'halfExpand' })
+  try {
+    if (format === 'money') {
+      if (!isMoneyValue(value)) {
+        return undefined
+      }
+      const currencyDigits = numberFormat(locale, { style: 'currency', currency: value.currency }).resolvedOptions().maximumFractionDigits ?? 2
+      const scale = options.precision ?? currencyDigits
+      const intl = numberFormat(locale, {
+        ...(options.hideSymbol ? {} : { style: 'currency', currency: value.currency }),
+        ...digits(scale),
+        ...sign,
+      } as Intl.NumberFormatOptions)
+      return formatString(intl, value.amount)
+    }
+    if (!((typeof value === 'number' && Number.isSafeInteger(value)) || isDecimalString(value))) {
+      return undefined
+    }
+    const base: Intl.NumberFormatOptions = format === 'percent' ? { style: 'unit', unit: 'percent' } : {}
+    const scale = options.precision ?? (typeof value === 'string' ? fractionDigits(value) : 0)
+    const intl = numberFormat(locale, { ...base, ...digits(scale), ...sign } as Intl.NumberFormatOptions)
+    return typeof value === 'number' ? intl.format(value) : formatString(intl, value)
+  } catch {
+    return undefined
+  }
+}

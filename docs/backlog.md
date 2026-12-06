@@ -569,6 +569,80 @@ Not in scope: column totals (a sums row) are not in the spec yet; they need a sp
 
 ---
 
+## VUE-18 — Column format options and header icons
+
+> **Status:** In progress. XIT-175.
+
+- **Priority:** P1
+- **Dependencies:** none (spec `column.schema.json`, already pinned).
+
+### Context
+
+Coverage audit against spec 0.6.0-alpha.9 (coordinator, 2026-12-06 22:05 Kyiv): column keys the renderer ignores today.
+
+### Scope
+
+1. `text` columns, `formatOptions`: `precision` (fraction digits for `number`, `percent`, `money`), `hideZero` (a zero shows as empty), `showSign` (`+` on positive figures), `hideSymbol` (money without the currency symbol, digits at the currency's scale).
+2. `format: phone` shows the number internationally formatted (libphonenumber, already a dependency), `email` as text; with `asLink` they become `tel:` and `mailto:` links built from the value (never from server markup).
+3. `format: uuid`, `boolean`, `enum`, `plain`: shown as the value (uuid in monospace, boolean through the boolean cell).
+4. Badge `paintOverText` (solid instead of subtle), `hideText` kept; media `innerClass` on each thumbnail; base `titleIcon` before the header title.
+
+### Security
+
+- `tel:` and `mailto:` links are built from the cell value after a strict check (digits and `+` only for phone, one address without spaces or `?` for email); a value that fails is plain text. No server string becomes markup; `innerClass` goes through `cssClass` like every class.
+
+### Acceptance criteria
+
+- Tests for every option on number, percent, money, phone and email cells, the link checks, badge and header icon.
+- Screenshots of a table with the options (light, dark, phone); owner feedback before merge.
+
+## VUE-19 — Accessibility and form helper strings
+
+> **Status:** Planned. XIT-176.
+
+- **Priority:** P1
+- **Dependencies:** none (spec dictionary keys already pinned).
+
+### Context
+
+The spec dictionary has renderer strings that nothing uses yet: `ui.a11y.skip_to_content`, `ui.a11y.masked_value`, `ui.password.caps_lock`, `ui.form.characters_left`, `ui.form.required`, `ui.form.optional`, `ui.state.saving`, `ui.state.offline`, `ui.table.sort_clear`, `ui.money.amount`, `ui.phone.number`, `ui.theme.light` / `dark`.
+
+### Scope
+
+1. A skip link to the main content in every layout.
+2. Masked values (cells, detail values, masked fields) carry `ui.a11y.masked_value` for screen readers.
+3. Password inputs warn about Caps Lock while focused.
+4. Text inputs with `maxLength` show the characters left; `rulesClient` `max:N` and `required` hints feed the same counter and the required marker (the server stays the judge).
+5. Required fields announce `ui.form.required`; the submit button says `ui.state.saving` while it saves; an offline notice while the browser reports no network.
+6. Sort menus offer `ui.table.sort_clear`; money and phone sub-inputs get their accessible names; the theme toggle names light and dark.
+
+### Security
+
+- Nothing new is sent; Caps Lock and online state are read locally and never leave the page.
+
+### Acceptance criteria
+
+- Tests per item, an axe-style check of the playground pages where practical, screenshots of the visible ones.
+
+## VUE-20 — Reorder in dashboard widget tables (D34)
+
+> **Status:** Planned. XIT-177.
+
+- **Priority:** P2
+- **Dependencies:** none.
+
+### Scope
+
+1. A lazy widget table with `sortableRows` gets the same handle column, move up/down and drag as a page table, posting `{endpoint}/reorder` as plain JSON (D52 answers), and reloads its rows after each call. Only while the rows are in the default order.
+
+### Security
+
+- Same as page reorder: keys only from the rows shown, at most 500 keys (D68), refused moves rolled back.
+
+### Acceptance criteria
+
+- Tests for up, down, drag, failure rollback and the default-order rule in a widget.
+
 ## VUE-17 — Chart widget (D78)
 
 > **Status:** Done. XIT-167.
