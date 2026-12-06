@@ -730,16 +730,16 @@ The spec dictionary has renderer strings that nothing uses yet: `ui.a11y.skip_to
 
 - Tests per item, an axe-style check of the playground pages where practical, screenshots of the visible ones.
 
-## VUE-20 — Reorder in dashboard widget tables (D92)
+## VUE-20 — Reorder in widget and page tables (D92, D93)
 
 > **Status:** In progress. XIT-177.
 
 - **Priority:** P2
-- **Dependencies:** spec 0.6.0-alpha.14 (spec #35, D92, XIT-189).
+- **Dependencies:** spec 0.6.0-alpha.15 (spec #35 D92, XIT-189; spec #36 D93, XIT-191).
 
 ### Scope
 
-1. Pin 0.6.0-alpha.14 (D91 needs nothing from a renderer).
+1. Pin 0.6.0-alpha.15 (D91 needs nothing from a renderer). D93 applies the same rules to page tables: no synthetic handle column, no `up`/`down` across pages, tracked partial reload, query changes wait for a move, refusal held until the next full visit.
 2. A lazy widget with `features.reorder: true` whose table has `sortableRows` shows move up, move down and drag in its own `drag_handle` column; without that column, without the flag or on an embedded widget nothing is offered (the column is not rendered).
 3. Active only when the widget's last answer is in the default order: `meta.sort` equal to `sort.default` (a descending default fails closed), no `meta.filters`, empty search term and fields; otherwise disabled with `ui.table.reorder_default_order`. Disabled while a widget request or a reorder call is in flight.
 4. Every move is `POST {table.endpoint}/reorder` `{op: "order", keys}`: the two adjacent rows on screen for a button (never past the first or last row on screen), every row on screen for a drag.

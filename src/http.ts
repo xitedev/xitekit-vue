@@ -160,7 +160,7 @@ export async function getJson(target: string, options: GetJsonOptions = {}): Pro
 export interface PostJsonOptions extends GetJsonOptions {
   /** `POST` by default; a modal form saves an existing record with `PUT` (or its `submit.method`, D59). */
   method?: 'POST' | 'PUT'
-  /** More statuses whose body is read (a widget reorder shows the `{message}` of a 400, 403 or 404, D92). */
+  /** More statuses whose body is read (a reorder shows the `{message}` of a 400, 403 or 404, D92, D93). */
   readStatuses?: readonly number[]
 }
 

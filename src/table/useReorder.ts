@@ -23,7 +23,7 @@ const MESSAGE_STATUSES = [400, 403, 404] as const
  * 404 the controls stay off (`refused`) until the owner resets it (the next
  * full answer). The call holds the app's command lock: one at a time.
  */
-export function useReorder(options: { endpoint: () => unknown; data: () => TableData; onEnd: (reload: boolean) => void }) {
+export function useReorder(options: { endpoint: () => unknown; data: () => TableData; onEnd: (reload: boolean, expired: boolean) => void }) {
   const { fail, failAnswer, failGeneric } = useCallFeedback()
   const { t } = useXitekitI18n()
   const lock = useCommandLock()
@@ -66,6 +66,7 @@ export function useReorder(options: { endpoint: () => unknown; data: () => Table
     rows.value = optimistic
     controller = new AbortController()
     let reload = true
+    let expired = false
     try {
       const answer = await postJson(target, request, { signal: controller.signal, readStatuses: MESSAGE_STATUSES })
       if (answer === 'network' || answer.status < 200 || answer.status >= 300) {
@@ -78,6 +79,7 @@ export function useReorder(options: { endpoint: () => unknown; data: () => Table
         }
         if (answer !== 'network' && (answer.status === 401 || answer.status === 419)) {
           reload = false
+          expired = true
         }
         const notBefore = retryNotBefore(answer)
         if (notBefore !== undefined) {
@@ -97,7 +99,7 @@ export function useReorder(options: { endpoint: () => unknown; data: () => Table
         lock.current.value = undefined
       }
     }
-    options.onEnd(reload)
+    options.onEnd(reload, expired)
   }
 
   function current(): Row[] {

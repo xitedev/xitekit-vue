@@ -75,8 +75,7 @@ import { commandId, useTableCommands, type CommandTransport } from './useTableCo
  * when the owner allows it (`reorder`) and the table has `sortableRows`: a
  * handle column (the schema's `drag_handle` column, or one in front) with
  * move up / move down buttons and native drag and drop, enabled only while
- * the rows are in the default order (no search, filter, other sort, or
- * "show selected only"). Reveal (`useReveal`) on masked cells of
+ * the rows are in the default order. Reveal (`useReveal`) on masked cells of
  * `revealable` columns. These calls are plain JSON; after a bulk run, a
  * reorder or `toggleShowSelected`, `refresh` asks the owner to load the
  * rows again. `noCommands` switches all of them off.
@@ -115,6 +114,12 @@ const emit = defineEmits<{
   refresh: []
 }>()
 
+/** A query change made while a move is on its way waits for it (D93 item 4); further changes build on it. */
+const queuedChange = shallowRef<TableQuery>()
+/** The query the controls show and build on: a waiting change, else the owner's. */
+const shownQuery = computed<TableQuery>(() => queuedChange.value ?? props.query)
+
+
 const { t, locale } = useXitekitI18n()
 const { registry } = useXitekit()
 const labels = computed<CellLabels>(() => ({ yes: t('ui.common.yes'), no: t('ui.common.no') }))
@@ -125,7 +130,7 @@ const labels = computed<CellLabels>(() => ({ yes: t('ui.common.yes'), no: t('ui.
  * change), then `patch`.
  */
 function next(patch: Partial<TableQuery>): TableQuery {
-  const base: TableQuery = { ...props.query, fields: { ...props.query.fields }, filters: { ...props.query.filters }, cleared: [...props.query.cleared] }
+  const base: TableQuery = { ...shownQuery.value, fields: { ...shownQuery.value.fields }, filters: { ...shownQuery.value.filters }, cleared: [...shownQuery.value.cleared] }
   if (searchChanged()) {
     clearTimeout(searchTimer)
     typedWhilePending = false
@@ -166,7 +171,7 @@ watch(
   { immediate: true },
 )
 
-function searchChanged(against: TableQuery = props.query): boolean {
+function searchChanged(against: TableQuery = shownQuery.value): boolean {
   if (term.value !== against.search || strict.value !== against.strict) {
     return true
   }
@@ -207,7 +212,7 @@ function toggleStrict(): void {
 
 /** The filter panel; it starts closed, active filters show as chips. */
 const filtersOpen = ref(false)
-const activeFilterCount = computed(() => props.controls.filters.filter((control) => props.query.filters[control.name] !== undefined).length)
+const activeFilterCount = computed(() => props.controls.filters.filter((control) => shownQuery.value.filters[control.name] !== undefined).length)
 
 /**
  * `search[key]` values the URL carries: their inputs are not shown for now
@@ -215,8 +220,8 @@ const activeFilterCount = computed(() => props.controls.filters.filter((control)
  */
 const searchChips = computed(() =>
   props.controls.searchFields
-    .filter((field) => (props.query.fields[field.key] ?? '').trim() !== '')
-    .map((field) => ({ id: field.key, label: field.label, value: props.query.fields[field.key]! })),
+    .filter((field) => (shownQuery.value.fields[field.key] ?? '').trim() !== '')
+    .map((field) => ({ id: field.key, label: field.label, value: shownQuery.value.fields[field.key]! })),
 )
 
 function removeSearchField(key: string): void {
@@ -257,8 +262,8 @@ function changeFilter(name: string, value: FilterInput | undefined): void {
   if (!control) {
     return
   }
-  const filters = { ...props.query.filters }
-  const cleared = new Set(props.query.cleared)
+  const filters = { ...shownQuery.value.filters }
+  const cleared = new Set(shownQuery.value.cleared)
   /** A filter without a value: one with a `default` sends its blank form from now on (D36). */
   const clear = (filter: string): void => {
     delete filters[filter]
@@ -290,7 +295,7 @@ function quickFilter(filter: CellFilter, label?: string): void {
   if (control === undefined || !canQuickFilter(control.name)) {
     return
   }
-  const current = props.query.filters[filter.name]
+  const current = shownQuery.value.filters[filter.name]
   const applied = control.shape === 'list' ? Array.isArray(current) && current.length === 1 && current[0] === filter.value : current === filter.value
   if (applied) {
     return
@@ -319,7 +324,7 @@ type Direction = 'asc' | 'desc' | undefined
 
 function direction(name: string): Direction {
   const key = props.controls.sortKeys[name]
-  const first = (props.query.sort || props.controls.sortDefault).split(',')[0] ?? ''
+  const first = (shownQuery.value.sort || props.controls.sortDefault).split(',')[0] ?? ''
   if (key === undefined || first === '') {
     return undefined
   }
@@ -352,7 +357,7 @@ const openedSearch = ref('')
 const openedFill = ref<Record<string, FillValue>>({})
 watch(runner.opened, (item) => {
   if (item !== undefined) {
-    openedSearch.value = props.query.search
+    openedSearch.value = shownQuery.value.search
     openedFill.value = {}
     openedFill.value = item.rowKey === undefined ? fillOnCreate(props.table.filters, props.data.meta, maskedNames(props.table)) : {}
   }
@@ -503,15 +508,20 @@ function confirmRun(): void {
 
 // ---- reorder --------------------------------------------------------------
 const reorderOn = computed(() => !props.noCommands && props.reorder === true && props.table.sortableRows === true)
-/** Rows are in the default order: no search, filter, other sort, or "show selected only". */
 /** D92/D93: the rows on screen are in the table's default order (from the last answer's `meta`). */
 const defaultOrder = computed(() => defaultOrderOf(props.data.meta, props.controls.sortDefault))
+/** Why the reorder controls are off, for every user (once per table, `aria-describedby` of the move buttons). */
+const reorderHintId = `xk-reorder-hint-${useId()}`
+const reorderHint = computed(() =>
+  reorderOn.value && (!defaultOrder.value || selection.state.value.showSelected) ? t('ui.table.reorder_default_order') : undefined,
+)
 /** Moves are possible now: default order, nothing in flight, no refusal or throttle pending. */
 const reorderActive = computed(
   () =>
     reorderOn.value &&
     defaultOrder.value &&
     !selection.state.value.showSelected &&
+    !selection.busy.value &&
     !props.loading &&
     props.pending !== true &&
     !reorder.busy.value &&
@@ -533,12 +543,9 @@ function defaultOrderOf(meta: unknown, sortDefault: string): boolean {
   return sort === sortDefault && empty(filters) && term !== undefined && term.term === '' && empty(term.fields)
 }
 
-/** A query change made while a move is on its way waits for it (D93 item 4), then replaces the reload. */
-let queuedChange: TableQuery | undefined
-
 function emitChange(query: TableQuery): void {
   if (reorder.busy.value) {
-    queuedChange = query
+    queuedChange.value = query
     return
   }
   emit('change', query)
@@ -547,9 +554,12 @@ function emitChange(query: TableQuery): void {
 const reorder = useReorder({
   endpoint: () => props.table.endpoint,
   data: () => props.data,
-  onEnd: (reload) => {
-    const queued = queuedChange
-    queuedChange = undefined
+  onEnd: (reload, expired) => {
+    const queued = queuedChange.value
+    queuedChange.value = undefined
+    if (expired) {
+      return
+    }
     if (queued !== undefined) {
       emit('change', queued)
     } else if (reload) {
@@ -643,9 +653,9 @@ const SELECT_COLUMN = '_xk_select'
 
 /**
  * Columns of the view: `actions` only when a row command exists; the first
- * `checkbox` column with selection on, the first `drag_handle` column with
- * reorder on (each added in front when the schema has none), every other
- * checkbox and drag-handle column left out.
+ * `checkbox` column with selection on (added in front when the schema has
+ * none), the first `drag_handle` column with reorder on (never added), every
+ * other checkbox and drag-handle column left out.
  */
 function viewColumns(table: Table): Column[] {
   const out: Column[] = []
@@ -694,7 +704,7 @@ function renderHandle(index: number): ReturnType<typeof h> {
   // A row moves only within the rows on screen (D92 item 4, D93 item 3).
   const first = index === 0
   const last = index === rows.value.length - 1
-  const hint = defaultOrder.value ? undefined : t('ui.table.reorder_default_order')
+  const hint = reorderHint.value
   return h('div', { class: 'flex items-center gap-0.5', 'data-xk': 'row-reorder', 'data-xk-row-index': index, title: hint }, [
     h(
       'span',
@@ -718,7 +728,7 @@ function renderHandle(index: number): ReturnType<typeof h> {
       disabled: disabled || first,
       'aria-label': t('ui.table.move_up'),
       'data-xk': 'row-move-up',
-      'aria-description': hint,
+      'aria-describedby': hint === undefined ? undefined : reorderHintId,
       onClick: () => reorder.move(index, 'up'),
     }),
     h(UButton, {
@@ -730,7 +740,7 @@ function renderHandle(index: number): ReturnType<typeof h> {
       disabled: disabled || last,
       'aria-label': t('ui.table.move_down'),
       'data-xk': 'row-move-down',
-      'aria-description': hint,
+      'aria-describedby': hint === undefined ? undefined : reorderHintId,
       onClick: () => reorder.move(index, 'down'),
     }),
   ])
@@ -997,7 +1007,7 @@ function goToNeighbour(page: number): void {
 function goTo(page: number): void {
   const paged = paging.value
   // Compared with the base, not `meta`: while page 2 is on its way, page 1 is a change.
-  if (!paged || !Number.isSafeInteger(page) || page < 1 || page > paged.lastPage || page === props.query.page) {
+  if (!paged || !Number.isSafeInteger(page) || page < 1 || page > paged.lastPage || page === shownQuery.value.page) {
     return
   }
   emitChange(next({ page }))
@@ -1022,7 +1032,7 @@ function changePerPage(value: unknown): void {
 const hasFilterBar = computed(() => props.controls.search || props.controls.filters.length > 0 || bulkButtonShown.value)
 /** Anything above the table inside the card (the table then needs no top padding of its own). */
 const hasToolbar = computed(() => hasFilterBar.value || (toolbarCommands.value.length > 0 && !commandsInPageNav.value))
-const empty = computed(() => (isNarrowed(props.query) ? t('ui.state.no_results') : t('ui.state.empty')))
+const empty = computed(() => (isNarrowed(shownQuery.value) ? t('ui.state.no_results') : t('ui.state.empty')))
 
 // ---- meta.ignored -----------------------------------------------------------
 /**
@@ -1199,7 +1209,7 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
         <TableFilters
           v-if="controls.filters.length > 0 || searchChips.length > 0"
           :filters="controls.filters"
-          :values="query.filters"
+          :values="shownQuery.filters"
           :endpoint="table.endpoint"
           :open="filtersOpen"
           :extra="searchChips"
@@ -1262,6 +1272,12 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
           </template>
         </UAlert>
       </div>
+      <span
+        v-if="reorderHint"
+        :id="reorderHintId"
+        class="sr-only"
+        data-xk="reorder-hint"
+      >{{ reorderHint }}</span>
       <UTable
         :data="rows"
         :columns="columns"
@@ -1280,7 +1296,7 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
             data-xk="table-empty"
           >
             <UIcon
-              :name="isNarrowed(query) ? 'i-lucide-search-x' : 'i-lucide-inbox'"
+              :name="isNarrowed(shownQuery) ? 'i-lucide-search-x' : 'i-lucide-inbox'"
               class="size-8 text-dimmed"
               aria-hidden="true"
             />

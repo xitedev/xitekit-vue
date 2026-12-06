@@ -3,7 +3,7 @@ import { useToast } from '@nuxt/ui/composables/useToast'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { XitekitPage, createXitekit, type SharedProps, type Table, type TableData } from '../src/index.ts'
 import { keptAnywhere, recordConsole } from './helpers/leaks.ts'
-import { appShared } from './helpers/fixtures.ts'
+import { appShared, dictionary } from './helpers/fixtures.ts'
 import { installInertiaServer, type StubServer } from './helpers/inertia-server.ts'
 import { flush, mount, type Mounted } from './helpers/mount.ts'
 
@@ -625,6 +625,30 @@ describe('reorder (POST {endpoint}/reorder, D34, D93)', () => {
     await settle(25)
     expect(reloads).toBe(1)
     expect(root().querySelectorAll<HTMLButtonElement>('[data-xk="row-move-up"]')[2]!.disabled).toBe(true)
+  })
+
+  it('a sort change during a move waits for it and replaces the reload; the refusal lifts on a full visit', async () => {
+    const answer = deferred()
+    stubFetch(() => answer.promise)
+    await render()
+    root().querySelectorAll<HTMLButtonElement>('[data-xk="row-move-down"]')[0]!.click()
+    await settle()
+    root().querySelector<HTMLButtonElement>('[data-xk-sort="name"]')!.click()
+    await settle()
+    expect(server!.sent.filter((request) => request.method === 'GET')).toHaveLength(0)
+    answer.resolve(new Response(null, { status: 204 }))
+    await settle(25)
+    const gets = server!.sent.filter((request) => request.method === 'GET')
+    expect(gets).toHaveLength(1)
+    expect(decodeURIComponent(gets[0]!.url)).toContain('sort=name')
+  })
+
+  it('describes the disabled controls for assistive tech outside the default order for assistive tech when not in default order', async () => {
+    await render(table(), data(['Alpha', 'Beta', 'Gamma'], { sort: 'name' }))
+    const up = root().querySelectorAll<HTMLButtonElement>('[data-xk="row-move-up"]')[1]!
+    const hint = root().querySelector('[data-xk="reorder-hint"]')!
+    expect(hint.textContent).toBe(dictionary('en')['ui.table.reorder_default_order'])
+    expect(up.getAttribute('aria-describedby')).toBe(hint.id)
   })
 
   it('moves only within the rows on screen, on any page', async () => {

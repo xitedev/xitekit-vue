@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { safeLocalHref } from '../security/href'
 import { router, usePage } from '@inertiajs/vue3'
 import UAlert from '@nuxt/ui/components/Alert.vue'
 import UButton from '@nuxt/ui/components/Button.vue'
@@ -203,10 +204,19 @@ function change(next: TableQuery): void {
   send(target, next)
 }
 
-/** Rows changed on the server (a bulk run, a reorder, "show selected only"): load them again. */
+/**
+ * Rows changed on the server (a bulk run, a reorder, "show selected only"):
+ * load them again with a partial visit of the current URL and its query
+ * (D93 item 4), tracked like a table visit, so the controls wait for it and
+ * a failure shows as any failed table visit.
+ */
 function refresh(): void {
-  // D93 item 4: a partial visit of the current URL with its query, replacing the history entry (a reload keeps state and scroll).
-  router.reload({ only: ['data'], replace: true })
+  const target = safeLocalHref(page.url)
+  if (target === undefined) {
+    router.reload({ only: ['data'] })
+    return
+  }
+  send(target, serverQuery.value)
 }
 
 function retry(): void {
