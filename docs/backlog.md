@@ -78,7 +78,8 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-9 | Child forms: open, prefill, return the created record, unsaved-changes guard | P1 | Spec decision (`parent` context, created-record answer, page leave guard) and rs helpers | Planned (XIT-148; spec XIT-152 first) |
 | VUE-10 | Main menu redesign on the server menu builder | P2 | rs builder exists (`Menu`, `MenuItem::can`); spec check for live badges | Done (XIT-149) |
 | VUE-11 | Secure-by-default renderer audit for untrusted users (client cabinet) | P0 | Coordinated with spec and rs | Done (XIT-150) |
-| VUE-12 | Main menu visual design pass | P1 | VUE-10 | In progress (XIT-157) |
+| VUE-12 | Main menu visual design pass | P1 | VUE-10 | Done (XIT-157, vue#50) |
+| VUE-13 | Table footer: pagination, total, page size | P1 | — | In progress (XIT-159) |
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 
@@ -493,7 +494,7 @@ Owner, 2026-12-06: this UI goes into a client cabinet used by ordinary, untruste
 
 ## VUE-12 — Main menu visual design pass
 
-> **Status:** In progress (XIT-157).
+> **Status:** Done (XIT-157, vue#50).
 
 - **Priority:** P1
 - **Dependencies:** VUE-10 (behaviour: drawer, active entry, breadcrumbs).
@@ -522,3 +523,37 @@ Owner, 2026-12-06: work on the design of the main menu. VUE-10 fixed how the men
 
 - Screenshots before and after: light, dark, mobile, collapsed; the owner's feedback before merging.
 - Existing menu tests stay green; class hooks for the active state tested.
+
+---
+
+## VUE-13 — Table footer: pagination, total, page size
+
+> **Status:** In progress (XIT-159).
+
+- **Priority:** P1
+- **Dependencies:** none.
+
+### Context
+
+Owner, 2026-12-06, after the menu pass: polish the table's pagination, total and the rest of the footer, then the table design is considered final. Today the footer is a plain row inside the card: a range text, "Per page" with a select, and a full pager with first/last edges; on phones the three stack on top of each other.
+
+### Scope (vue)
+
+1. The footer is its own band at the bottom of the card (hairline on top, a lightly tinted surface), the same in page tables and embedded widgets.
+2. Total: "26–50 of 57" with the numbers emphasised and formatted in the display locale (thousands separators); "Nothing found"/empty states keep no range.
+3. Page size: a compact select next to the range ("25 per page"), only when the table offers more than one size.
+4. Pager: quiet ghost buttons, the current page as the primary pill; first/last edges only from `sm` up.
+5. Phones: one compact row: previous, "2 / 3", next with large tap targets; the range and page size above it on one line.
+6. `simple` pagination (no total pages) keeps previous/next with the page label.
+7. Same protocol: page and page size keys, `meta` checks and URL history (D72) unchanged.
+
+Not in scope: column totals (a sums row) are not in the spec yet; they need a spec decision first.
+
+### Security
+
+- Display only: the numbers come from `meta` after the existing safe-integer checks; nothing new is requested or stored. Page buttons still go through the same `goTo` bounds check, so a crafted `meta` cannot request a page outside 1..lastPage.
+
+### Acceptance criteria
+
+- Screenshots before and after: light, dark, phone; owner feedback before merging.
+- Tests: locale-formatted total, compact phone pager wired to the same navigation, page size select, `simple` mode.

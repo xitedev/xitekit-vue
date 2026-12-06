@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Table footer (XIT-159)
+
+#### Changed
+
+- The table footer is its own band at the bottom of the card (hairline, lightly tinted). The range reads "26–50 of 57" with the numbers emphasised and formatted in the display locale ("12,345"); the page-size select sits next to it.
+- The pager is quieter: ghost page buttons with the current page as the primary pill. On phones (and for `simple` tables) the footer is one row: the range on the left, and on the right the current page as a primary button between its neighbouring page numbers ("1 [2] 3"); the page-size select is desktop only.
+
 ### Main menu design (XIT-157)
 
 #### Changed

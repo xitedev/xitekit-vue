@@ -895,21 +895,58 @@ describe('table page requests (Inertia partial visits of the page URL)', () => {
       data(['A'], { total: 60, lastPage: 3, search: { term: 'x', fields: {}, strict: false } }),
       (_request, params) => ({ data: data(['B'], { page: Number(params.get('page') ?? 1), total: 60, lastPage: 3, search: { term: 'x', fields: {}, strict: false } }) }),
     )
-    expect(root().querySelector('[data-xk="table-range"]')?.textContent).toBe('1–25 of 60')
+    expect(root().querySelector('[data-xk="table-range"] .sr-only')?.textContent).toBe('1–25 of 60')
     const two = [...root().querySelectorAll<HTMLButtonElement>('[data-xk="table-pages"] button')].find((button) => button.textContent?.trim() === '2')
     expect(two).toBeDefined()
     two!.click()
     await flush(15)
     expect(requestUrls()).toEqual(['/items?page=2&search=x'])
     expect(root().querySelector('[data-xk="table-pagination"]')?.getAttribute('data-xk-page')).toBe('2')
-    expect(root().querySelector('[data-xk="table-range"]')?.textContent).toBe('26–50 of 60')
+    expect(root().querySelector('[data-xk="table-range"] .sr-only')?.textContent).toBe('26–50 of 60')
+  })
+
+  it('shows the total locale-formatted with the numbers emphasised, and a phone pager on the same navigation', async () => {
+    await renderTable(
+      richTable(),
+      data(['A'], { total: 12345, lastPage: 494 }),
+      (_request, params) => ({ data: data(['B'], { page: Number(params.get('page') ?? 1), total: 12345, lastPage: 494 }) }),
+    )
+    const range = root().querySelector('[data-xk="table-range"]')!
+    expect(range.querySelector('.sr-only')?.textContent).toBe('1–25 of 12,345')
+    expect([...range.querySelectorAll('bdi')].map((part) => part.textContent)).toEqual(['1', '25', '12,345'])
+    const compact = root().querySelector('[data-xk="table-pager-compact"]')!
+    expect(compact.classList.contains('sm:hidden')).toBe(true)
+    expect(root().querySelector('[data-xk="table-pages"]')?.classList.contains('max-sm:hidden')).toBe(true)
+    // Page 1: no previous page; the current page between its neighbours.
+    expect(compact.querySelector('[data-xk="table-prev"]')).toBeNull()
+    expect(compact.querySelector('[data-xk="table-page"]')?.getAttribute('aria-current')).toBe('page')
+    expect(compact.querySelector('[data-xk="table-next"]')?.textContent?.trim()).toBe('2')
+    expect(compact.querySelector('[data-xk="table-next"]')?.getAttribute('aria-label')).toBe('Go to page 2')
+    compact.querySelector<HTMLButtonElement>('[data-xk="table-next"]')!.click()
+    await flush(15)
+    expect(requestUrls()).toEqual(['/items?page=2'])
+  })
+
+  it('ends the phone pager at the last page and keeps the focus on the current page', async () => {
+    await renderTable(
+      richTable(),
+      data(['A'], { page: 2, total: 60, lastPage: 3 }),
+      (_request, params) => ({ data: data(['B'], { page: Number(params.get('page') ?? 1), total: 60, lastPage: 3 }) }),
+    )
+    const compact = () => root().querySelector('[data-xk="table-pager-compact"]')!
+    expect(compact().getAttribute('aria-label')).toBe('Pagination')
+    expect(compact().querySelector('[data-xk="table-prev"]')?.textContent?.trim()).toBe('1')
+    compact().querySelector<HTMLButtonElement>('[data-xk="table-next"]')!.click()
+    await flush(15)
+    expect(compact().querySelector('[data-xk="table-next"]')).toBeNull()
+    expect(document.activeElement?.getAttribute('data-xk')).toBe('table-page')
   })
 
   it('pages with previous / next in simple mode', async () => {
     const table = richTable()
     table.pagination = { perPage: 25, mode: 'simple' }
     await renderTable(table, data(['A'], { total: 60, lastPage: 3 }))
-    expect(root().querySelector<HTMLButtonElement>('[data-xk="table-prev"]')?.disabled).toBe(true)
+    expect(root().querySelector('[data-xk="table-prev"]')).toBeNull()
     root().querySelector<HTMLButtonElement>('[data-xk="table-next"]')!.click()
     await flush(15)
     expect(requestUrls()).toEqual(['/items?page=2'])
