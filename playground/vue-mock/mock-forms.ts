@@ -61,9 +61,10 @@ export function allFieldsForm(mode: 'page' | 'modal' = 'page'): JsonObject {
     model: { key: 42, label: 'Brake pad set BP-204', updatedAt: '2026-12-01T10:00:00Z' },
     page: { redirectAfterSave: ALL_FIELDS_PATH, breadcrumbs: [{ title: 'Catalog', href: '/admin' }, { title: 'Products', href: '/table/full' }] },
     can: { save: true },
+    rulesClient: { name: ['min:3'], email: ['email'], stock: ['integer', 'between:0,9999'] },
     fields: [
       { type: 'text', name: 'name', label: 'Name', required: true, maxLength: 120, help: 'Shown in lists and search.', size: 8 },
-      { type: 'text', name: 'sku', label: 'SKU', required: true, placeholder: 'BP-000', size: 4 },
+      { type: 'text', name: 'sku', label: 'SKU', required: true, placeholder: 'BP-000', generator: 'sku', maxLength: 12, size: 4 },
       { type: 'async_select', name: 'brand_id', label: 'Brand', required: true, nullable: false, searchable: true, source: { options: 'brand_id' }, selected: [{ label: 'Bolt', value: 3 }], size: 6, create: { form: 'mock.brands.create-form', fill: { name: '$q' }, parent: CHILD_PARENT_HANDLES.brand } },
       { type: 'async_select', name: 'category_id', label: 'Category (tree)', required: true, searchable: true, tree: true, source: { options: 'category_id' }, selected: [{ label: 'Brake pads', value: 12, depth: 2 }], size: 6 },
       { type: 'async_select', name: 'model_ids', label: 'Fits models (multiple)', multiple: true, searchable: true, source: { options: 'model_ids' }, selected: [{ label: 'Skoda Octavia A7', value: 101 }, { label: 'VW Golf VII', value: 104 }], size: 6, create: { form: 'mock.models.create-form', fillFrom: { brand_id: 'brand_id' }, parent: CHILD_PARENT_HANDLES.model } },
@@ -142,4 +143,11 @@ export const FORM_OPTIONS: Record<string, { value: number; label: string; depth?
     { value: 105, label: 'Audi A3 8V' },
     { value: 106, label: 'Seat Leon III' },
   ],
+}
+
+/** D81: `POST {endpoint}/generate/sku` answers a fresh SKU. */
+let skuCounter = 300
+export function generatedSku(): { value: string } {
+  skuCounter += 7
+  return { value: `BP-${skuCounter}` }
 }
