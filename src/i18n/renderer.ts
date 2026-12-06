@@ -13,6 +13,7 @@ import type { I18NDictionary } from '../../vendor/xitekit-spec/types/index'
 export const rendererDictionaries: Readonly<Record<string, I18NDictionary>> = Object.freeze({
   en: {
     'ui.table.more_actions': 'More actions',
+    'ui.a11y.menu_has_news': 'Has new items',
     'ui.filter.active': 'Active filters',
     'ui.filter.remove': 'Remove filter: {label}',
     'ui.table.bulk_selection': 'Selection',
@@ -66,6 +67,7 @@ export const rendererDictionaries: Readonly<Record<string, I18NDictionary>> = Ob
     'ui.filter.active': 'Активні фільтри',
     'ui.filter.remove': 'Прибрати фільтр: {label}',
     'ui.table.more_actions': 'Інші дії',
+    'ui.a11y.menu_has_news': 'Є нові записи',
     'ui.table.bulk_selection': 'Виділення',
     'ui.table.bulk_hint': 'Виділіть рядки в таблиці, щоб запустити дію.',
     'ui.palette.open': 'Пошук і команди',
@@ -117,6 +119,7 @@ export const rendererDictionaries: Readonly<Record<string, I18NDictionary>> = Ob
     'ui.filter.active': 'Активные фильтры',
     'ui.filter.remove': 'Убрать фильтр: {label}',
     'ui.table.more_actions': 'Другие действия',
+    'ui.a11y.menu_has_news': 'Есть новые записи',
     'ui.table.bulk_selection': 'Выделение',
     'ui.table.bulk_hint': 'Выделите строки в таблице, чтобы запустить действие.',
     'ui.palette.open': 'Поиск и команды',

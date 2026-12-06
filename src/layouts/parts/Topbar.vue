@@ -5,9 +5,10 @@ import { useXitekit } from '../../context'
 import type { TopbarItem } from '../../spec'
 import { clientActionTarget } from '../chrome'
 
-defineProps<{
+withDefaults(defineProps<{
   items: readonly TopbarItem[]
-}>()
+  size?: 'md' | 'xl'
+}>(), { size: 'md' })
 
 const { options } = useXitekit()
 
@@ -43,6 +44,7 @@ function target(item: TopbarItem): { to?: string; onClick?: () => void; disabled
         :aria-label="item.title ?? item.id"
         color="neutral"
         variant="ghost"
+        :size="size"
         :data-xk-topbar="item.id"
         v-bind="target(item)"
       />
@@ -54,6 +56,7 @@ function target(item: TopbarItem): { to?: string; onClick?: () => void; disabled
       :aria-label="item.title ?? item.id"
       color="neutral"
       variant="ghost"
+      :size="size"
       :data-xk-topbar="item.id"
       v-bind="target(item)"
     />

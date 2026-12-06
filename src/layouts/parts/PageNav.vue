@@ -31,10 +31,11 @@ const crumbUi = { item: 'max-w-48 sm:max-w-64' }
       size="sm"
       :aria-label="t('ui.action.back')"
       :ui="{ label: 'hidden sm:inline' }"
+      class="max-sm:p-2.5"
       :label="t('ui.action.back')"
       data-xk="back"
     />
-    <!-- UBreadcrumb renders the <nav> landmark itself; only one of the two is displayed. -->
+    <!-- UBreadcrumb renders the <nav> landmark itself; with a compact trail only one of the two is displayed. -->
     <UBreadcrumb
       v-if="items.length > 0"
       :items="items"

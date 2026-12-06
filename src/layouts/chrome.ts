@@ -122,37 +122,55 @@ function hasServerActive(entries: readonly MenuEntry[]): boolean {
   return entries.some((entry) => entry.type !== 'divider' && (entry.active !== undefined || ('children' in entry && hasServerActive(entry.children ?? []))))
 }
 
+function walkMenu(list: readonly MenuEntry[], parents: readonly string[], visit: (entry: MenuNode, parents: readonly string[]) => void): void {
+  for (const entry of list) {
+    if (entry.type === 'divider') {
+      continue
+    }
+    visit(entry, parents)
+    if ('children' in entry && entry.children) {
+      walkMenu(entry.children, [...parents, entry.id], visit)
+    }
+  }
+}
+
 /**
- * Ids of the menu entry whose local href best matches the current URL (the
- * longest path that equals it or is a parent of it), and of its ancestors.
- * Empty when the server marks any entry `active` itself: then the server
- * alone decides. External items never match. Display only: it grants nothing.
+ * Ids of the active menu entry and of its ancestors, so the groups around
+ * it are highlighted and open. When the server marks any entry `active`, the
+ * server alone decides: the trail leads to the entries it marked `true`.
+ * Otherwise the entry whose local href best matches the current URL wins
+ * (the longest path that equals it or is a parent of it, whole segments
+ * only; `/` only on itself). External items never match. Display only: it
+ * grants nothing.
  */
 export function activeTrail(menu: Menu | undefined, currentUrl: string | undefined): ReadonlySet<string> {
   const entries = menu ?? []
-  if (currentUrl === undefined || hasServerActive(entries)) {
-    return new Set()
-  }
-  const current = pathOf(currentUrl)
-  let best: { length: number; trail: string[] } = { length: -1, trail: [] }
-  const walk = (list: readonly MenuEntry[], parents: string[]): void => {
-    for (const entry of list) {
-      if (entry.type === 'divider') {
-        continue
-      }
-      if (entry.type === 'item' && entry.external !== true) {
-        const href = safeLocalHref(entry.href)
-        const length = href ? matchLength(current, href) : -1
-        if (length > best.length) {
-          best = { length, trail: [...parents, entry.id] }
+  const trail = new Set<string>()
+  if (hasServerActive(entries)) {
+    walkMenu(entries, [], (entry, parents) => {
+      if (entry.active === true) {
+        for (const id of [...parents, entry.id]) {
+          trail.add(id)
         }
       }
-      if ('children' in entry && entry.children) {
-        walk(entry.children, [...parents, entry.id])
-      }
-    }
+    })
+    return trail
   }
-  walk(entries, [])
+  if (currentUrl === undefined) {
+    return trail
+  }
+  const current = pathOf(currentUrl)
+  let best: { length: number; trail: readonly string[] } = { length: -1, trail: [] }
+  walkMenu(entries, [], (entry, parents) => {
+    if (entry.type !== 'item' || entry.external === true) {
+      return
+    }
+    const href = safeLocalHref(entry.href)
+    const length = href ? matchLength(current, href) : -1
+    if (length > best.length) {
+      best = { length, trail: [...parents, entry.id] }
+    }
+  })
   return new Set(best.trail)
 }
 
@@ -167,11 +185,9 @@ function menuEntryItem(entry: MenuNode, trail: ReadonlySet<string>): NavigationM
   if (entry.badge) {
     item.badge = entry.badge.color ? { label: entry.badge.text, color: entry.badge.color as never } : entry.badge.text
   }
-  if (entry.active !== undefined) {
-    item.active = entry.active
-  } else if (trail.has(entry.id)) {
-    item.active = true
-  }
+  // Always explicit: without it Nuxt UI's Inertia link marks every item
+  // whose href prefixes the URL (so `/` everywhere) as active.
+  item.active = trail.has(entry.id)
   if (entry.type === 'item') {
     // D68: an item leaves the app only with `external: true` (any safe
     // display link, as a plain `get` anchor); otherwise its href must be a
@@ -239,16 +255,21 @@ export function brandHref(href: string | undefined): string | undefined {
 
 /**
  * Breadcrumbs for narrow screens: the last two crumbs, after an ellipsis
- * crumb that links to the nearest hidden ancestor (when it has a link).
+ * crumb that links to the nearest hidden ancestor with a link and is named
+ * after it (without one the ellipsis is decorative).
  */
 export function compactBreadcrumbItems(items: readonly BreadcrumbItem[]): BreadcrumbItem[] {
   if (items.length <= 2) {
     return [...items]
   }
-  const hidden = items[items.length - 3]!
-  const ellipsis: BreadcrumbItem = { label: '…' }
-  if (hidden.to !== undefined) {
-    ellipsis.to = hidden.to
+  const hidden = items.slice(0, -2)
+  const up = [...hidden].reverse().find((item) => item.to !== undefined)
+  const ellipsis: BreadcrumbItem = { label: '…', title: hidden.map((item) => item.label).join(' / ') }
+  if (up) {
+    ellipsis.to = up.to
+    ellipsis['aria-label'] = up.label
+  } else {
+    ellipsis['aria-hidden'] = 'true'
   }
   return [ellipsis, ...items.slice(-2)]
 }

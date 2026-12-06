@@ -35,15 +35,24 @@ const flags = computed(() => layoutFlags(layout.value, shared.value?.locales?.le
       v-if="topbar && layout?.topbar?.length"
       :class="part === 'header' ? 'hidden items-center gap-1.5 lg:flex' : 'contents'"
     >
-      <Topbar :items="layout.topbar" />
+      <Topbar
+        :items="layout.topbar"
+        :size="part === 'drawer' ? 'xl' : 'md'"
+      />
     </div>
     <NotificationsBell v-if="part !== 'drawer' && topbar && layout?.showNotifications === true && shared?.user" />
     <div
       v-if="flags.showLocaleSwitcher || flags.showThemeToggle"
       :class="part === 'header' ? 'hidden items-center gap-1.5 lg:flex' : part === 'drawer' ? 'ms-auto flex items-center gap-1.5' : 'contents'"
     >
-      <LocaleSwitcher v-if="flags.showLocaleSwitcher" />
-      <ThemeToggle v-if="flags.showThemeToggle" />
+      <LocaleSwitcher
+        v-if="flags.showLocaleSwitcher"
+        :size="part === 'drawer' ? 'xl' : 'md'"
+      />
+      <ThemeToggle
+        v-if="flags.showThemeToggle"
+        :size="part === 'drawer' ? 'md' : 'sm'"
+      />
     </div>
   </div>
 </template>

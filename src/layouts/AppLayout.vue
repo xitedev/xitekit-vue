@@ -36,7 +36,14 @@ onUnmounted(router.on('navigate', () => {
   sidebarOpen.value = false
 }))
 // Topbar items live in the drawer below `lg`: their badges show as a dot on the menu toggle.
-const drawerHasBadge = computed(() => shared.value?.layout?.topbar?.some((item) => item.badge !== undefined) ?? false)
+const drawerHasBadge = computed(() => shared.value?.layout?.topbar?.some((item) => Boolean(item.badge)) ?? false)
+// A tap on a link or topbar item closes the drawer, also when the visit
+// stays on the same URL (no `navigate`) or a client event opens something.
+function closeOnPick(event: MouseEvent): void {
+  if (sidebarOpen.value && event.target instanceof Element && event.target.closest('a[href], [data-xk-topbar]')) {
+    sidebarOpen.value = false
+  }
+}
 // The navbar title is the page's <h1>; page content headings start at <h2>.
 provide(LAYOUT_HEADING_KEY, true)
 // Pages in this layout offer their commands to the command palette.
@@ -73,12 +80,16 @@ provide(PALETTE_KEY, createPaletteRegistry())
           popover
           :ui="{ link: 'max-lg:py-2.5 max-lg:text-base', childLink: 'max-lg:py-2.5 max-lg:text-base' }"
           data-xk="menu"
+          @click="closeOnPick"
         />
       </template>
       <template #footer="{ collapsed }">
+        <!-- Only while the drawer is open, so the desktop sidebar holds no hidden copy. -->
         <Controls
+          v-if="sidebarOpen"
           part="drawer"
           class="lg:hidden"
+          @click="closeOnPick"
         />
         <UserMenu
           v-if="shared?.user"
@@ -97,7 +108,10 @@ provide(PALETTE_KEY, createPaletteRegistry())
               inset
               class="lg:hidden"
             >
-              <UDashboardSidebarToggle data-xk="menu-toggle" />
+              <UDashboardSidebarToggle
+                data-xk="menu-toggle"
+                :aria-description="drawerHasBadge ? t('ui.a11y.menu_has_news') : undefined"
+              />
             </UChip>
           </template>
           <template

@@ -117,11 +117,12 @@ describe('navigationItems', () => {
         {
           label: 'Catalog',
           value: 'catalog',
+          active: false,
           icon: 'i-heroicons-tag',
           defaultOpen: true,
           children: [
             { label: 'Items', value: 'catalog.items', badge: { label: '3', color: 'primary' }, active: false, to: '/admin/items' },
-            { label: 'Docs', value: 'catalog.docs', to: 'https://example.com/docs', external: true, target: '_blank' },
+            { label: 'Docs', value: 'catalog.docs', active: false, to: 'https://example.com/docs', external: true, target: '_blank' },
           ],
         },
       ],
@@ -144,7 +145,7 @@ describe('unsafe server links', () => {
   const unsafe = ['javascript:x', '//evil.example', '/\\evil.example', 'data:text/html,x', ' /admin']
 
   it('renders the js-href menu fixture item without a link', () => {
-    expect(navigationItems(fixture<Menu>('menu/invalid/js-href.json'))).toEqual([[{ label: 'A', value: 'a' }]])
+    expect(navigationItems(fixture<Menu>('menu/invalid/js-href.json'))).toEqual([[{ label: 'A', value: 'a', active: false }]])
   })
 
   it.each(unsafe)('drops %j from menu items, nested items, crumbs, back links and client actions', (href) => {
@@ -154,8 +155,8 @@ describe('unsafe server links', () => {
     ] as Menu
     expect(navigationItems(menu)).toEqual([
       [
-        { label: 'A', value: 'a' },
-        { label: 'G', value: 'g', defaultOpen: true, children: [{ label: 'B', value: 'b' }] },
+        { label: 'A', value: 'a', active: false },
+        { label: 'G', value: 'g', active: false, defaultOpen: true, children: [{ label: 'B', value: 'b', active: false }] },
       ],
     ])
     const chrome = pageChrome(undefined, { ...guest, page: { breadcrumbs: [{ title: 'X', href }], back: { href } } })
@@ -175,7 +176,7 @@ describe('unsafe server links', () => {
   it('keeps safe links, external ones marked external', () => {
     expect(clientActionTarget({ url: '/admin/help?x=1' })).toEqual({ to: '/admin/help?x=1' })
     expect(navigationItems([{ type: 'item', id: 'm', title: 'M', href: 'mailto:help@example.com', external: true }] as Menu)).toEqual([
-      [{ label: 'M', value: 'm', to: 'mailto:help@example.com', external: true }],
+      [{ label: 'M', value: 'm', active: false, to: 'mailto:help@example.com', external: true }],
     ])
   })
 
@@ -184,10 +185,10 @@ describe('unsafe server links', () => {
     expect(navigationItems(external).flat().some((item) => item.external === true)).toBe(true)
     // Without `external: true` an outside URL, mailto: or a placeholder # is not a link.
     for (const href of ['https://example.com/', 'mailto:help@example.com', '#', '?tab=1']) {
-      expect(navigationItems([{ type: 'item', id: 'm', title: 'M', href }] as Menu), href).toEqual([[{ label: 'M', value: 'm' }]])
+      expect(navigationItems([{ type: 'item', id: 'm', title: 'M', href }] as Menu), href).toEqual([[{ label: 'M', value: 'm', active: false }]])
     }
     // An external item is a plain get anchor.
-    expect(navigationItems([{ type: 'item', id: 'm', title: 'M', href: 'https://example.com/', external: true, method: 'post' }] as unknown as Menu)).toEqual([[{ label: 'M', value: 'm' }]])
+    expect(navigationItems([{ type: 'item', id: 'm', title: 'M', href: 'https://example.com/', external: true, method: 'post' }] as unknown as Menu)).toEqual([[{ label: 'M', value: 'm', active: false }]])
     expect(breadcrumbItems([{ title: 'Ext', href: 'https://example.com/' }, { title: 'Home', href: '/admin' }])).toEqual([{ label: 'Ext' }, { label: 'Home', to: '/admin' }])
     expect(pageChrome({ ...fixture<PageSchema>('form/valid/create.json'), page: { back: { href: 'https://example.com/' } } } as PageSchema, undefined).back).toBeNull()
     expect(brandHref('https://example.com/')).toBeUndefined()
@@ -355,7 +356,13 @@ describe('active menu entry from the URL', () => {
   it('leaves the choice to the server when it marks any entry', () => {
     const marked = [...menu.slice(0, 2), { ...(menu[2] as object), children: [{ type: 'item', id: 'b', title: 'B', href: '/catalog/brands', active: false }] }] as Menu
     expect([...activeTrail(marked, '/items')]).toEqual([])
-    expect(navigationItems(marked, '/items').flat().find((item) => item.value === 'items')!.active).toBeUndefined()
+    expect(navigationItems(marked, '/items').flat().find((item) => item.value === 'items')!.active).toBe(false)
+  })
+
+  it('opens and highlights the groups around an entry the server marked', () => {
+    const marked = [{ ...(menu[2] as object), children: [{ type: 'item', id: 'b', title: 'B', href: '/catalog/brands', active: true }] }] as Menu
+    const [catalog] = navigationItems(marked, '/elsewhere')[0]!
+    expect(catalog).toMatchObject({ active: true, defaultOpen: true, children: [{ active: true }] })
   })
 
   it('marks the item and opens its collapsed group', () => {
@@ -363,19 +370,20 @@ describe('active menu entry from the URL', () => {
     const catalog = group!.find((item) => item.value === 'catalog')!
     expect(catalog.active).toBe(true)
     expect(catalog.defaultOpen).toBe(true)
-    expect(catalog.children!.map((child) => child.active)).toEqual([true, undefined])
+    expect(catalog.children!.map((child) => child.active)).toEqual([true, false])
     expect(navigationItems(menu, '/items')[0]!.find((item) => item.value === 'catalog')!.defaultOpen).toBe(false)
   })
 })
 
 describe('compactBreadcrumbItems', () => {
-  it('keeps short trails and links the ellipsis to the nearest hidden crumb', () => {
+  it('keeps short trails and links the ellipsis to the nearest hidden crumb with a link', () => {
     expect(compactBreadcrumbItems([{ label: 'A', to: '/a' }, { label: 'B' }])).toEqual([{ label: 'A', to: '/a' }, { label: 'B' }])
     expect(compactBreadcrumbItems([{ label: 'A', to: '/a' }, { label: 'B', to: '/a/b' }, { label: 'C', to: '/a/b/c' }, { label: 'D' }])).toEqual([
-      { label: '…', to: '/a/b' },
+      { label: '…', title: 'A / B', to: '/a/b', 'aria-label': 'B' },
       { label: 'C', to: '/a/b/c' },
       { label: 'D' },
     ])
-    expect(compactBreadcrumbItems([{ label: 'A' }, { label: 'B' }, { label: 'C' }])).toEqual([{ label: '…' }, { label: 'B' }, { label: 'C' }])
+    expect(compactBreadcrumbItems([{ label: 'A', to: '/a' }, { label: 'B' }, { label: 'C' }, { label: 'D' }])[0]).toEqual({ label: '…', title: 'A / B', to: '/a', 'aria-label': 'A' })
+    expect(compactBreadcrumbItems([{ label: 'A' }, { label: 'B' }, { label: 'C' }])).toEqual([{ label: '…', title: 'A', 'aria-hidden': 'true' }, { label: 'B' }, { label: 'C' }])
   })
 })
