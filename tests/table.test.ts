@@ -918,6 +918,9 @@ describe('table page requests (Inertia partial visits of the page URL)', () => {
     expect(compact.classList.contains('sm:hidden')).toBe(true)
     expect(root().querySelector('[data-xk="table-pages"]')?.classList.contains('max-sm:hidden')).toBe(true)
     expect(compact.querySelector<HTMLButtonElement>('[data-xk="table-prev"]')?.disabled).toBe(true)
+    // 494 pages: a page picker with every page; past the limit the page is plain text.
+    expect(compact.querySelector('[data-xk="table-page-picker"]')?.getAttribute('aria-label')).toBe('Page 1 of 494')
+    expect(compact.querySelector('[data-xk="table-prev"]')?.getAttribute('aria-label')).toBe('Previous')
     compact.querySelector<HTMLButtonElement>('[data-xk="table-next"]')!.click()
     await flush(15)
     expect(requestUrls()).toEqual(['/items?page=2'])

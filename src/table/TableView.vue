@@ -853,6 +853,21 @@ function goTo(page: number): void {
   emit('change', next({ page }))
 }
 
+/** Every page as a picker choice, up to a sane count; past it the pager shows the page as text. */
+const PAGE_PICKER_LIMIT = 500
+const pageItems = computed(() => {
+  const paged = paging.value
+  if (!paged || paged.lastPage > PAGE_PICKER_LIMIT) return []
+  return Array.from({ length: paged.lastPage }, (_, index) => ({
+    label: t('ui.pagination.page', { page: index + 1, pages: paged.lastPage }),
+    value: index + 1,
+  }))
+})
+
+function pickPage(value: unknown): void {
+  if (typeof value === 'number') goTo(value)
+}
+
 const perPageItems = computed(() => {
   const sizes = [...props.controls.perPageOptions]
   if (props.controls.perPage !== undefined && !sizes.includes(props.controls.perPage)) {
@@ -1196,7 +1211,7 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
             v-if="perPageItems.length > 1"
             class="flex items-center gap-2 text-sm text-muted"
           >
-            <span class="max-sm:sr-only">{{ t('ui.pagination.per_page') }}</span>
+            <span>{{ t('ui.pagination.per_page') }}</span>
             <USelect
               :model-value="paging.perPage"
               :items="perPageItems"
@@ -1208,36 +1223,52 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
             />
           </label>
         </div>
-        <!-- Previous, "Page 2 of 3", next: the whole pager for `simple` tables, and the phone pager of full ones. -->
-        <div
+        <!--
+          Previous, the page (a page picker when the count is reasonable), next: the whole pager of
+          `simple` tables, and the phone pager of full ones, as one full-width group with large targets.
+        -->
+        <UFieldGroup
           v-if="controls.simple || paging.lastPage > 1"
-          :class="['flex items-center gap-2 max-sm:w-full max-sm:justify-between', controls.simple ? undefined : 'sm:hidden']"
+          :class="['max-sm:w-full', controls.simple ? undefined : 'sm:hidden']"
           data-xk="table-pager-compact"
         >
           <UButton
-            :label="t('ui.pagination.previous')"
+            :aria-label="t('ui.pagination.previous')"
             icon="i-lucide-chevron-left"
             color="neutral"
             variant="outline"
-            :ui="{ label: 'max-sm:sr-only' }"
-            class="max-sm:size-11 max-sm:justify-center"
+            class="justify-center max-sm:size-11"
             :disabled="paging.page <= 1"
             data-xk="table-prev"
             @click="goTo(paging.page - 1)"
           />
-          <span class="text-sm text-muted tabular-nums">{{ t('ui.pagination.page', { page: paging.page, pages: paging.lastPage }) }}</span>
-          <UButton
-            :label="t('ui.pagination.next')"
-            trailing-icon="i-lucide-chevron-right"
+          <USelect
+            v-if="pageItems.length > 1"
+            :model-value="paging.page"
+            :items="pageItems"
+            :aria-label="t('ui.pagination.page', { page: paging.page, pages: paging.lastPage })"
             color="neutral"
             variant="outline"
-            :ui="{ label: 'max-sm:sr-only' }"
-            class="max-sm:size-11 max-sm:justify-center"
+            class="min-w-36 flex-1 justify-center tabular-nums max-sm:h-11"
+            :ui="{ value: 'mx-auto', content: 'max-h-72' }"
+            data-xk="table-page-picker"
+            @update:model-value="pickPage"
+          />
+          <span
+            v-else
+            class="flex min-w-36 flex-1 items-center justify-center px-3 text-sm text-muted tabular-nums ring ring-inset ring-accented max-sm:h-11"
+          >{{ t('ui.pagination.page', { page: paging.page, pages: paging.lastPage }) }}</span>
+          <UButton
+            :aria-label="t('ui.pagination.next')"
+            icon="i-lucide-chevron-right"
+            color="neutral"
+            variant="outline"
+            class="justify-center max-sm:size-11"
             :disabled="paging.page >= paging.lastPage"
             data-xk="table-next"
             @click="goTo(paging.page + 1)"
           />
-        </div>
+        </UFieldGroup>
         <UPagination
           v-if="!controls.simple && paging.lastPage > 1"
           :page="paging.page"
