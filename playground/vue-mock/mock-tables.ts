@@ -554,7 +554,7 @@ export function answerTable(table: MockTable, url: string, gates: TableFeatureGa
  * the choices of an async filter, filtered by `search`, `limit` per page
  * (1–100, 25 by default), an opaque `cursor` for the next page.
  */
-export function answerOptions(choices: { value: number; label: string }[], url: string): { status: 200; body: JsonObject } {
+export function answerOptions(choices: { value: number; label: string; depth?: number }[], url: string): { status: 200; body: JsonObject } {
   // D42: lenient and bounded, never a 422 for its own parameters.
   const params = new Map(parseQuery(url))
   const limitParam = params.get('limit')

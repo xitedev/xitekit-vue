@@ -582,6 +582,7 @@ Owner, 2026-12-06, after the table was approved: check every field type, especia
 6. Upload fields: a clearer drop zone (icon and "Drop files here" from `sm` up, Choose file, then the accepted types and size limit as the button's description).
 7. Spacing: help texts, switches, radios and checkboxes aligned to one rhythm; light, dark and phone.
 8. Owner, 2026-12-06 17:02 Kyiv: number inputs on Nuxt UI `UInputNumber` and a polished money field with its currency. The value path stays exact (D68): the wire value comes from the typed text, the float only shows it, and values a float cannot spell keep the decimal text input.
+9. Owner, 17:15 Kyiv: model select with search, tree (nested set) and multiple: chips for picked records, tree connectors. The server side (a configurable options API for models) is rs work, raised with the coordinator.
 
 ### Security
 

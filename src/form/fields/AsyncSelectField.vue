@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import UButton from '@nuxt/ui/components/Button.vue'
 import UInput from '@nuxt/ui/components/Input.vue'
+import UBadge from '@nuxt/ui/components/Badge.vue'
 import USelectMenu from '@nuxt/ui/components/SelectMenu.vue'
 import { computed, defineAsyncComponent, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue'
 import { useXitekit, useXitekitI18n } from '../../context'
@@ -110,6 +111,13 @@ const items = computed(() => {
   }
   return list
 })
+
+/** Chips shown for a `multiple` value before the rest folds into "+N". */
+const CHIPS = 3
+const chosen = computed(() => values.value.map((value) => {
+  const key = optionKey(value)
+  return { value: key, label: items.value.find((item) => item.value === key)?.label ?? labels[key]?.label ?? String(value) }
+}))
 
 const clearable = computed(() => props.field.nullable === true && props.field.disabled !== true && props.field.readonly !== true && values.value.length > 0)
 const maskText = computed(() => {
@@ -316,8 +324,49 @@ onBeforeUnmount(() => {
         @update:search-term="onSearchTerm"
         @update:model-value="onUpdate"
       >
+        <template
+          v-if="multiple && chosen.length > 0"
+          #default
+        >
+          <span
+            class="flex min-w-0 flex-wrap items-center gap-1"
+            data-xk="async-select-chips"
+          >
+            <UBadge
+              v-for="item in chosen.slice(0, CHIPS)"
+              :key="item.value"
+              color="neutral"
+              variant="soft"
+              size="sm"
+              class="max-w-48"
+              :label="item.label"
+              :ui="{ label: 'truncate' }"
+            />
+            <UBadge
+              v-if="chosen.length > CHIPS"
+              color="neutral"
+              variant="outline"
+              size="sm"
+              :label="`+${chosen.length - CHIPS}`"
+            />
+          </span>
+        </template>
         <template #item-label="{ item }">
-          <span :style="item.depth > 0 ? { paddingInlineStart: `${item.depth}rem` } : undefined">{{ item.label }}</span>
+          <span
+            v-if="field.tree === true"
+            class="flex min-w-0 items-center gap-1.5"
+            :style="item.depth > 0 ? { paddingInlineStart: `${(item.depth - 1) * 1.25}rem` } : undefined"
+          >
+            <span
+              v-if="item.depth > 0"
+              class="mb-1.5 size-2.5 shrink-0 rounded-es-sm border-b border-s border-accented"
+              aria-hidden="true"
+            />
+            <span :class="['truncate', item.depth === 0 ? 'font-medium text-highlighted' : undefined]">{{ item.label }}</span>
+          </span>
+          <template v-else>
+            {{ item.label }}
+          </template>
         </template>
         <template #empty>
           {{ failed ? (throttled?.message ?? t('ui.state.error')) : t('ui.form.no_options') }}

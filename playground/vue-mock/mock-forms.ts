@@ -22,7 +22,9 @@ export function allFieldsForm(mode: 'page' | 'modal' = 'page'): JsonObject {
     fields: [
       { type: 'text', name: 'name', label: 'Name', required: true, maxLength: 120, help: 'Shown in lists and search.', size: 8 },
       { type: 'text', name: 'sku', label: 'SKU', required: true, placeholder: 'BP-000', size: 4 },
-      { type: 'async_select', name: 'brand_id', label: 'Brand', required: true, nullable: false, searchable: true, source: { options: 'brand_id' }, selected: [{ label: 'Acme', value: 3 }], size: 6 },
+      { type: 'async_select', name: 'brand_id', label: 'Brand', required: true, nullable: false, searchable: true, source: { options: 'brand_id' }, selected: [{ label: 'Bolt', value: 3 }], size: 6 },
+      { type: 'async_select', name: 'category_id', label: 'Category (tree)', required: true, searchable: true, tree: true, source: { options: 'category_id' }, selected: [{ label: 'Brake pads', value: 12, depth: 2 }], size: 6 },
+      { type: 'async_select', name: 'model_ids', label: 'Fits models (multiple)', multiple: true, searchable: true, source: { options: 'model_ids' }, selected: [{ label: 'Skoda Octavia A7', value: 101 }, { label: 'VW Golf VII', value: 104 }], size: 6 },
       { type: 'select', name: 'status', label: 'Status', nullable: false, options: [{ label: 'Draft', value: 'draft' }, { label: 'Published', value: 'published' }, { label: 'Archived', value: 'archived' }], size: 6 },
       { type: 'money', name: 'price', label: 'Price', currency: 'UAH', min: '0.00', step: '0.01', required: true, size: 4 },
       { type: 'text', name: 'stock', label: 'In stock', inputType: 'number', min: 0, step: 1, size: 4 },
@@ -48,6 +50,8 @@ export function allFieldsForm(mode: 'page' | 'modal' = 'page'): JsonObject {
       name: 'Brake pad set BP-204',
       sku: 'BP-204',
       brand_id: 3,
+      category_id: 12,
+      model_ids: [101, 104],
       status: 'published',
       price: { amount: '1249.00', currency: 'UAH' },
       stock: 18,
@@ -70,4 +74,30 @@ export function allFieldsForm(mode: 'page' | 'modal' = 'page'): JsonObject {
       photos: [],
     },
   }
+}
+
+/** Option lists of the all-fields form's `async_select` fields, by `source.options`. */
+export const FORM_OPTIONS: Record<string, { value: number; label: string; depth?: number }[]> = {
+  category_id: [
+    { value: 1, label: 'Brakes', depth: 0 },
+    { value: 10, label: 'Front axle', depth: 1 },
+    { value: 12, label: 'Brake pads', depth: 2 },
+    { value: 13, label: 'Brake discs', depth: 2 },
+    { value: 11, label: 'Rear axle', depth: 1 },
+    { value: 14, label: 'Brake shoes', depth: 2 },
+    { value: 2, label: 'Suspension', depth: 0 },
+    { value: 20, label: 'Shock absorbers', depth: 1 },
+    { value: 21, label: 'Springs', depth: 1 },
+    { value: 3, label: 'Engine', depth: 0 },
+    { value: 30, label: 'Filters', depth: 1 },
+    { value: 31, label: 'Oil filters', depth: 2 },
+  ],
+  model_ids: [
+    { value: 101, label: 'Skoda Octavia A7' },
+    { value: 102, label: 'Skoda Fabia III' },
+    { value: 103, label: 'VW Passat B8' },
+    { value: 104, label: 'VW Golf VII' },
+    { value: 105, label: 'Audi A3 8V' },
+    { value: 106, label: 'Seat Leon III' },
+  ],
 }

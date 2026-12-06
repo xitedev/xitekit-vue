@@ -197,6 +197,25 @@ describe('async select field', () => {
     expect(await saved(visit)).toEqual({ brand_id: [] })
   })
 
+  it('multiple: shows the picked records as chips, folding past three into +N', async () => {
+    stubFetch(() => answer({ items: [], hasMore: false }))
+    const selected = ['One', '<b>Two</b>', 'Three', 'Four'].map((label, index) => ({ value: index + 1, label }))
+    await render(form([{ ...BRAND, multiple: true, selected } as Form['fields'][number]], { brand_id: [1, 2, 3, 4] }))
+    const chips = mounted!.root.querySelector('[data-xk="async-select-chips"]')!
+    expect([...chips.children].map((chip) => chip.textContent?.trim())).toEqual(['One', '<b>Two</b>', 'Three', '+1'])
+    expect(chips.querySelector('b')).toBeNull()
+  })
+
+  it('tree: indents by depth with a connector, roots emphasised', async () => {
+    stubFetch(() => answer({ items: [{ value: 1, label: 'Brakes', depth: 0 }, { value: 2, label: 'Pads', depth: 1 }, { value: 3, label: 'Front', depth: 2 }], hasMore: false }))
+    await render(form([{ ...BRAND, tree: true } as Form['fields'][number]], {}))
+    const options = await open('brand_id')
+    const front = options.find((element) => element.textContent?.includes('Front'))!
+    expect(front.querySelector<HTMLElement>('[style]')?.style.paddingInlineStart).toBe('1.25rem')
+    expect(front.querySelector('[aria-hidden="true"].border-s')).not.toBeNull()
+    expect(options.find((element) => element.textContent?.includes('Brakes'))!.querySelector('.font-medium')).not.toBeNull()
+  })
+
   it('escapes labels and shows the error under the field', async () => {
     stubFetch(() => answer({ items: [{ value: 1, label: '<img src=x onerror=alert(1)>' }], hasMore: false }))
     const page = await render(form([BRAND], {}), { brand_id: 'Pick a brand.' })
