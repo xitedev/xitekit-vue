@@ -10,6 +10,8 @@ export interface XitekitEndpoints {
   logout: string
   /** Notifications inbox (§8.9): `GET {notifications}?page=`, `POST {notifications}/{id}/read`, `POST {notifications}/read-all`. */
   notifications: string
+  /** Palette server search (D79): `GET {palette}?q=&module=&cursor=`, only when `xk.palette.search`. */
+  palette: string
 }
 
 export interface ResolvedXitekitOptions {

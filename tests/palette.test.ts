@@ -3,7 +3,8 @@ import { router } from '@inertiajs/vue3'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { XitekitPage, createXitekit, navigationItems, type Layout, type Menu, type SharedProps, type Table, type TableData } from '../src/index.ts'
 import { palettePages, readRecent, rememberRecent } from '../src/layouts/palette.ts'
-import { fixture } from './helpers/fixtures.ts'
+import { paletteMinLength, paletteTarget, paletteTerm, readPaletteResponse } from '../src/layouts/paletteSearch.ts'
+import { fixture, fixtureDir } from './helpers/fixtures.ts'
 import { flush, mount, type Mounted } from './helpers/mount.ts'
 
 const tree = fixture<Menu>('menu/valid/tree.json')
@@ -238,5 +239,152 @@ describe('command palette', () => {
       document.body.querySelector<HTMLButtonElement>('[data-xk="command-confirm-cancel"]')!.click()
       await flush(10)
     }
+  })
+})
+
+describe('palette server search (D79)', () => {
+  const modulesAnswer = fixture<unknown>('shared-props/defs/paletteResponse/valid/modules.json')
+  const searchable: SharedProps = { ...app, palette: { search: true } } as SharedProps
+
+  function stubPalette(answer: (url: string) => Response | Promise<Response>): string[] {
+    const urls: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        const url = String(input)
+        if (!url.startsWith('/_xk/palette')) {
+          return new Response('{}', { status: 404 })
+        }
+        urls.push(url)
+        return answer(url)
+      }),
+    )
+    return urls
+  }
+
+  function json(status: number, body: unknown, headers: Record<string, string> = {}): Response {
+    return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...headers } })
+  }
+
+  async function settle(): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve, 250))
+    await flush(10)
+  }
+
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('reads settings, terms and answers by the spec', () => {
+    expect(paletteMinLength(undefined)).toBeUndefined()
+    expect(paletteMinLength({ search: false })).toBeUndefined()
+    expect(paletteMinLength({ search: true })).toBe(2)
+    expect(paletteMinLength({ search: true, minLength: 0 })).toBeUndefined()
+    expect(paletteTerm('  a  ', 2)).toBeUndefined()
+    expect(paletteTerm(' ab ', 2)).toBe('ab')
+    expect(paletteTerm('a\u0007b', 1)).toBeUndefined()
+    expect(paletteTerm('x'.repeat(201), 1)).toBeUndefined()
+    expect(paletteTarget('/_xk/palette', 'a&b c')).toBe('/_xk/palette?q=a%26b%20c')
+    expect(paletteTarget('/_xk/palette', 'ab', { module: 'orders', cursor: 'c2lk' })).toBe('/_xk/palette?q=ab&module=orders&cursor=c2lk')
+    for (const [path, body] of fixtureDir('shared-props/defs/paletteResponse/valid')) {
+      expect(readPaletteResponse(body), path).toBeDefined()
+    }
+    for (const [path, body] of fixtureDir('shared-props/defs/paletteResponse/invalid')) {
+      expect(readPaletteResponse(body), path).toBeUndefined()
+    }
+  })
+
+  it('never asks without xk.palette.search, nor for a term below minLength', async () => {
+    const urls = stubPalette(() => json(200, modulesAnswer))
+    await render()
+    await press({ key: 'k', ctrlKey: true })
+    await search('alpha')
+    await settle()
+    expect(urls).toEqual([])
+    mounted!.unmount()
+    mounted = undefined
+    await render(searchable)
+    await press({ key: 'k', ctrlKey: true })
+    await search('a')
+    await settle()
+    expect(urls).toEqual([])
+  })
+
+  it('shows server modules after its own groups, runs url and event results, and loads more of one module', async () => {
+    const urls = stubPalette((url) =>
+      url.includes('cursor=')
+        ? json(200, { modules: [{ id: 'orders', title: 'Orders', items: [{ id: 'orders.1042', title: 'Order A-1042', action: { url: '/admin/orders/1042' } }, { id: 'orders.1043', title: 'Order A-1043', action: { url: '/admin/orders/1043' } }], cursor: null }] })
+        : json(200, modulesAnswer),
+    )
+    const onClientEvent = vi.fn()
+    await render(searchable, createXitekit({ onClientEvent }))
+    await press({ key: 'k', ctrlKey: true })
+    await search('alpha')
+    await settle()
+    expect(urls).toEqual(['/_xk/palette?q=alpha'])
+    const text = palette()!.textContent ?? ''
+    expect(text).toContain('Orders')
+    expect(text).toContain('Order A-1041')
+    expect(text.indexOf('Order A-1041')).toBeGreaterThan(text.indexOf('Dashboard'))
+    item('Load more').click()
+    await flush(10)
+    expect(urls[1]).toBe('/_xk/palette?q=alpha&module=orders&cursor=c2lkPTEwNDI')
+    expect(palette()!.textContent).toContain('Order A-1043')
+    expect(palette()!.textContent?.match(/Order A-1042/g)).toHaveLength(1)
+    expect(palette()!.textContent).not.toContain('Load more')
+    item('Export alpha').click()
+    await flush(10)
+    await new Promise((resolve) => setTimeout(resolve, 450))
+    expect(onClientEvent).toHaveBeenCalledWith('export.open')
+  })
+
+  it('pauses after a 429 without a message, and hides results after a 403', async () => {
+    let status = 429
+    const urls = stubPalette(() => (status === 200 ? json(200, modulesAnswer) : json(status, { message: 'Slow down.' }, { 'Retry-After': '60' })))
+    await render(searchable)
+    await press({ key: 'k', ctrlKey: true })
+    await search('alpha')
+    await settle()
+    expect(urls).toHaveLength(1)
+    status = 200
+    await search('alphab')
+    await settle()
+    expect(urls).toHaveLength(1)
+    expect(document.body.textContent).not.toContain('Slow down.')
+  })
+
+  it('stops asking after a 403 until the next visit, and hands 401 to session expiry', async () => {
+    let status = 403
+    const urls = stubPalette(() => json(status, {}))
+    const onSessionExpired = vi.fn()
+    await render(searchable, createXitekit({ onSessionExpired }))
+    await press({ key: 'k', ctrlKey: true })
+    await search('alpha')
+    await settle()
+    await search('alphab')
+    await settle()
+    expect(urls).toHaveLength(1)
+    router.push({ url: '/admin/items?page=2', component: 'Test' })
+    await flush(10)
+    if (palette() === null) {
+      await press({ key: 'k', ctrlKey: true })
+    }
+    status = 401
+    await search('gamma')
+    await settle()
+    expect(urls).toHaveLength(2)
+    expect(onSessionExpired).toHaveBeenCalledWith(401)
+  })
+
+  it('drops an answer for an older term', async () => {
+    const releases: ((response: Response) => void)[] = []
+    stubPalette(() => new Promise<Response>((resolve) => releases.push(resolve)))
+    await render(searchable)
+    await press({ key: 'k', ctrlKey: true })
+    await search('alpha')
+    await settle()
+    await search('beta')
+    await settle()
+    releases[0]!(json(200, modulesAnswer))
+    await flush(10)
+    expect(palette()!.textContent).not.toContain('Order A-1041')
   })
 })

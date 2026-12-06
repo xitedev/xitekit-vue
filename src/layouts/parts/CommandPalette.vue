@@ -6,8 +6,9 @@ import UKbd from '@nuxt/ui/components/Kbd.vue'
 import UModal from '@nuxt/ui/components/Modal.vue'
 import { router } from '@inertiajs/vue3'
 import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue'
-import { useXitekitI18n } from '../../context'
+import { useXitekit, useXitekitI18n } from '../../context'
 import { useMotion, useMotionEnabled } from '../../motion'
+import { usePaletteSearch, type PaletteSearchResult } from '../paletteSearch'
 import { PALETTE_KEY, paletteCommands, palettePages, readRecent, rememberRecent, type PalettePage } from '../palette'
 
 /** Pages listed before a search starts, recent ones included. */
@@ -26,6 +27,18 @@ const open = ref(false)
 const searchTerm = ref('')
 const recent = ref<string[]>([])
 const transition = ref(motionOn)
+
+const { options } = useXitekit()
+// D79: server results, after the renderer's own groups; never stored.
+const search = usePaletteSearch(open, searchTerm)
+
+function runResult(result: PaletteSearchResult): void {
+  if ('url' in result.action) {
+    router.visit(result.action.url)
+  } else {
+    options.onClientEvent(result.action.event)
+  }
+}
 
 const pages = computed(() => palettePages(props.navigation))
 const commands = computed(() => (registry ? paletteCommands(registry) : []))
@@ -100,6 +113,34 @@ const groups = computed<CommandPaletteGroup[]>(() => {
       items: pages.value.map((page) => pageItem(page, 'page')),
       postFilter: (term, items) => (term ? items : items.filter((item) => !shown.has(String(item.id))).slice(0, room)),
     })
+  }
+  for (const module of search.modules.value) {
+    const items: CommandPaletteItem[] = module.items.map((result) => {
+      const item: CommandPaletteItem = {
+        id: `server:${module.id}:${result.id}`,
+        label: result.title,
+        icon: result.icon ?? module.icon ?? 'i-lucide-search',
+        onSelect: () => choose(() => runResult(result)),
+      }
+      if (result.subtitle) {
+        item.suffix = result.subtitle
+      }
+      return item
+    })
+    if (module.cursor !== undefined) {
+      items.push({
+        id: `server:${module.id}:more`,
+        label: t('ui.form.load_more'),
+        icon: 'i-lucide-chevron-down',
+        // Stays open: only the asked module grows.
+        onSelect: (event: Event) => {
+          event.preventDefault()
+          search.loadMore(module.id)
+        },
+      })
+    }
+    // The server already matched the term: its results are not filtered again.
+    out.push({ id: `server:${module.id}`, label: module.title, items, ignoreFilter: true })
   }
   return out
 })
@@ -219,6 +260,7 @@ const paletteUi = computed(() => ({
           v-model:search-term="searchTerm"
           :groups="groups"
           :placeholder="t('ui.palette.placeholder')"
+          :loading="search.loading.value"
           :ui="paletteUi"
           :fuse="{ resultLimit: 50, fuseOptions: { useTokenSearch: true } }"
           close
