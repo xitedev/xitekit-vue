@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Client rules and field generators (XIT-180, part 2)
+
+#### Added
+
+- `rulesClient` and field `rules` (D84): the union of both runs when focus leaves a field and before a save. Vocabulary `required`, `min:n`, `max:n`, `between:n,m`, `email`, `url`, `integer`, `numeric`; `min`/`max`/`between` count code points on text inputs (the value when `integer` or `numeric` is among the rules), bound the value on number and money inputs (compared exactly) and the item count on lists. Only `required` blocks the save; every other rule only shows its `form.validation.*` message and the server judges. Unknown rules, malformed parameters, hidden fields and fields not shown are ignored; a server message is never replaced by a client one.
+- Field generators (D81): a text field with `generator` gets a "Generate" button inside the input that calls `POST {endpoint}/generate/{name}` with the form values minus passwords and their confirmations, masked, `sensitive`, hidden and locked values (and `key` on an edit form, `X-Xitekit-Parent` in a child form). The answer fills the input (and its confirmation) without saving; a generated password is shown. 422 errors show like a save, 429 disables the button until `Retry-After`, 401/419 go to session expiry, other failures show an error and change nothing; an answer that arrives after the user edited the field is dropped. Not on number inputs, `auth.*` presets or forms without an endpoint.
+
 ### Accessibility and form helper strings (XIT-176)
 
 #### Added

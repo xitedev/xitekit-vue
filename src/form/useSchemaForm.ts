@@ -5,15 +5,16 @@ import { computed, inject, nextTick, onScopeDispose, provide, reactive, ref, sha
 import { XITEKIT_KEY, useXitekitI18n } from '../context'
 import { isAuthPreset } from '../spec'
 import { safeRedirect } from '../security/href'
-import { postJson, readRetryAfter, throttleMessage } from '../http'
+import { postJson, readRetryAfter, retryNotBefore, throttleMessage } from '../http'
 import { normalizeErrors, schemaIdentity, type Field, type Form, type NormalizedErrors } from '../spec'
 import { useCallFeedback } from '../table/callFeedback'
 import { FORM_UPLOADS, fileItems, fileValue, isFileField } from './upload'
 import { useFormChild } from './child'
 import { passVisit, registerLeaveGuard } from './leaveGuard'
 import { parentHeaders } from './modal'
-import { editableSnapshot, fieldLabel, initialValues, interpretSaveResponse, saveRequest, saveTarget, sensitiveNames, isFieldlessErrorKey, isLockVersion, type SaveLock, type SaveOutcome } from './model'
+import { confirmationName, editableSnapshot, fieldLabel, hasConfirmation, initialValues, interpretSaveResponse, saveRequest, saveTarget, sensitiveNames, isFieldlessErrorKey, isLockVersion, type SaveLock, type SaveOutcome } from './model'
 import { hasDependents, patchedFields, readResolveResponse, resolveRequest, resolveTarget } from './resolve'
+import { FORM_GENERATE, canGenerate, generateRequest, generateTarget, readGenerated } from './generate'
 import { fieldRules, ruleFailure, ruleFields, type RuleFailure } from './rules'
 import { isFieldKey, readValidateAnswer, validateRequest, validateTarget, validatesLive } from './validate'
 
@@ -303,6 +304,7 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
 
   function dropResolves(): void {
     dropChecks()
+    dropGenerates()
     generation += 1
     controller?.abort()
     controller = undefined
@@ -395,6 +397,89 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
       }
     }
   }
+
+  // ---- D81 generators ------------------------------------------------------
+  const generating = shallowRef<ReadonlySet<string>>(new Set())
+  const generateWait = shallowRef<Readonly<Record<string, number>>>({})
+  const generateControllers = new Map<string, AbortController>()
+  function setGenerating(name: string, on: boolean): void {
+    const next = new Set(generating.value)
+    if (on) {
+      next.add(name)
+    } else {
+      next.delete(name)
+    }
+    generating.value = next
+  }
+  function dropGenerates(): void {
+    for (const current of generateControllers.values()) {
+      current.abort()
+    }
+    generateControllers.clear()
+    generating.value = new Set()
+  }
+  onScopeDispose(dropGenerates)
+
+  async function generate(name: string): Promise<void> {
+    const form = view.value
+    const field = form.fields.find((entry) => entry.name === name)
+    const now = Date.now()
+    if (!canGenerate(form, field) || generating.value.has(name) || processing.value || (generateWait.value[name] ?? 0) > now) {
+      return
+    }
+    const target = generateTarget(form.endpoint, name)
+    if (target === undefined) {
+      feedback.failGeneric()
+      return
+    }
+    const before = JSON.stringify(values[name] ?? null)
+    const sentIn = generation
+    const current = new AbortController()
+    generateControllers.set(name, current)
+    setGenerating(name, true)
+    try {
+      const answer = await postJson(target, generateRequest(form, values), { signal: current.signal, headers: parentHeaders(child.parent) })
+      // Dropped after a schema change or when the user edited the field meanwhile.
+      if (sentIn !== generation || JSON.stringify(values[name] ?? null) !== before) {
+        return
+      }
+      if (answer !== 'network' && answer.status === 429) {
+        const until = retryNotBefore(answer) ?? now
+        generateWait.value = { ...generateWait.value, [name]: until }
+        const message = throttleMessage(answer)
+        toast.add({ title: t('ui.state.error'), description: message, color: 'error', icon: TOAST_ICONS.error })
+        return
+      }
+      if (answer !== 'network' && (answer.status === 401 || answer.status === 419)) {
+        feedback.failAnswer(answer)
+        return
+      }
+      if (answer !== 'network' && answer.status === 422 && answer.json) {
+        const outcome = interpretSaveResponse(422, answer.body)
+        if (outcome.type === 'invalid') {
+          errors.value = { ...errors.value, ...outcome.errors }
+          return
+        }
+      }
+      const value = answer !== 'network' && answer.status === 200 && answer.json ? readGenerated(answer.body, field) : undefined
+      if (value === undefined) {
+        feedback.failGeneric()
+        return
+      }
+      update(name, value)
+      if (hasConfirmation(field)) {
+        setValue(confirmationName(name), value)
+      }
+    } catch {
+      // Aborted: a schema change or unmount.
+    } finally {
+      if (generateControllers.get(name) === current) {
+        generateControllers.delete(name)
+        setGenerating(name, false)
+      }
+    }
+  }
+  provide(FORM_GENERATE, { busy: generating, waitUntil: generateWait, generate: (name: string) => void generate(name) })
 
   /** Messages the client rules put under a field (D84), so a passing check removes only its own. */
   const ruleMessages = new Map<string, string>()
