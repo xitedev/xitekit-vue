@@ -511,7 +511,7 @@ Owner, 2026-12-06: work on the design of the main menu. VUE-10 fixed how the men
 5. Sidebar surface and footer: a subtle tinted surface; the footer keeps the collapse button (the user menu moves to the header, item 8).
 6. Mobile drawer: the same look with larger tap targets.
 7. Light and dark.
-8. Owner feedback (2026-12-06): the page title is not repeated in the header; it stays only as the last breadcrumb. A table page's global commands (Create and the like) sit opposite the breadcrumbs. The user menu moves from the sidebar into the header's right corner, after the functional icons.
+8. Owner feedback (2026-12-06): the page title is not repeated in the header; it stays only as the last breadcrumb. A table page's global commands (Create and the like) sit opposite the breadcrumbs. The user menu moves from the sidebar into the header's right corner, after the functional icons. The search (command palette) takes the header's freed left side.
 
 ### Security
 

@@ -10,7 +10,8 @@
 - With `layout.collapsibleSidebar`, the collapse button now sits in the sidebar footer ("Collapse menu", an icon in the rail) instead of the page header.
 - The page title is no longer repeated in the header: it is the last breadcrumb (the page keeps one `h1`, visually hidden). Pages without breadcrumbs show the title in the same row.
 - A table page's global commands (Create and the like) sit at the end of the breadcrumb row; on phones a command with an icon shows only the icon and keeps its title as the accessible name. Embedded widget tables keep their own toolbar.
-- The user menu moved from the sidebar into the header's right corner, after the palette, bell, locale and theme controls: the avatar, plus the name from `lg` up. Its accessible name includes the user's name.
+- The command palette trigger moved to the header's left side, where the title was: a search field look ("Search and commands" with the ⌘/Ctrl K hint) from `lg` up, a search icon next to the menu button on phones.
+- The user menu moved from the sidebar into the header's right corner, after the bell, locale and theme controls: the avatar, plus the name from `lg` up. Its accessible name includes the user's name.
 
 ### Several tables on one page keep their state in the URL (XIT-147)
 

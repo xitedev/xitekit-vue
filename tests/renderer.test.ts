@@ -152,6 +152,14 @@ describe('layouts', () => {
     expect(controls.parentElement).toBe(user.parentElement)
   })
 
+  it('puts the search on the left of the header, apart from the functional icons', async () => {
+    const page = await render({ schema: fixture('auth/valid/profile-password.json'), xk: app })
+    const search = page.root.querySelector('[data-xk="palette-button"]')!
+    expect(search.closest('[data-slot="left"]')).not.toBeNull()
+    expect(page.root.querySelector('[data-slot="right"] [data-xk="palette-button"]')).toBeNull()
+    expect(search.getAttribute('aria-label')).toBe(search.querySelector('[data-slot="label"]')?.textContent?.trim())
+  })
+
   it('keeps the phone header compact: menu toggle and bell, the other controls in the drawer', async () => {
     const page = await render({ schema: fixture('auth/valid/profile-password.json'), xk: app })
     expectClean(page)

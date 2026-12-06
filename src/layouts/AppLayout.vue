@@ -133,7 +133,7 @@ provide(PALETTE_KEY, createPaletteRegistry())
     <UDashboardPanel id="xk-main">
       <template #header>
         <!-- The title is the breadcrumbs' last crumb (PageNav), not repeated here. -->
-        <UDashboardNavbar title="">
+        <UDashboardNavbar :ui="{ left: 'min-w-0 flex-1' }">
           <template #toggle>
             <UChip
               :show="drawerHasBadge"
@@ -146,8 +146,11 @@ provide(PALETTE_KEY, createPaletteRegistry())
               />
             </UChip>
           </template>
-          <template #right>
+          <!-- The search sits where a header title would be; the functional icons and the user stay on the right. -->
+          <template #left>
             <CommandPalette :navigation="navigation" />
+          </template>
+          <template #right>
             <Controls part="header" />
             <UserMenu
               v-if="shared?.user"
