@@ -234,8 +234,12 @@ describe('widget model', () => {
   })
 
   it('reports an unknown widget type', () => {
-    const widget = fixture<Dashboard>('dashboard/invalid/unknown-widget-type.json').widgets.find((entry) => !['stat', 'table'].includes(entry.type))
-    expect(widgetView(widget).type).toBe('unknown')
+    expect(widgetView({ type: 'map', id: 'regions' })).toEqual({ type: 'unknown', widgetType: 'map' })
+  })
+
+  it('hands a chart to the chart widget, which checks it (D78)', () => {
+    const widget = fixture<Dashboard>('dashboard/invalid/unknown-widget-type.json').widgets.find((entry) => entry.type === 'chart')
+    expect(widgetView(widget).type).toBe('chart')
   })
 
   it('defaults a stat to ceil(cols / 4) columns and anything else to the row (D62)', () => {
@@ -409,6 +413,9 @@ describe('DashboardRenderer with spec fixtures', () => {
   it.each(fixtureDir<Dashboard>('dashboard/valid'))('renders %s without errors or warnings', async (_path, schema) => {
     const calls = stubFetch((url) => {
       const widget = schema.widgets.find((candidate) => 'url' in candidate && candidate.url === url)
+      if (widget?.type === 'chart') {
+        return json(200, fixture('dashboard/defs/chartWidgetResponse/valid/series.json'))
+      }
       return json(200, widget?.type === 'stat' ? statResponse(widget.valueType) : response)
     })
     const page = await render(schema)
@@ -427,6 +434,10 @@ describe('DashboardRenderer with spec fixtures', () => {
         } else {
           expect(element?.querySelector('[data-xk="stat-value"]')?.textContent?.trim()).toBe(statText(widget))
         }
+      } else if (widget.type === 'chart') {
+        const chart = element?.querySelector('[data-xk="chart-widget"]')
+        expect(chart?.getAttribute('data-xk-state'), widget.id).toBe('ready')
+        expect(chart?.querySelector('[data-xk="chart-plot"]'), widget.id).not.toBeNull()
       } else {
         const table = element?.querySelector('[data-xk="table-widget"]')
         expect(table?.getAttribute('data-xk-state')).toBe('ready')

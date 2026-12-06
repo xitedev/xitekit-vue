@@ -2,6 +2,7 @@ import { router } from '@inertiajs/vue3'
 import { forgetRecent } from './palette'
 import { forgetShownToasts } from './toasts'
 import { abortInboxPolls } from '../notifications/menuBadges'
+import { stopChartRefreshes } from '../chart/refresh'
 
 /**
  * Signs out: forgets what this browser kept for the person (recent palette
@@ -13,5 +14,6 @@ export function signOut(endpoint: string): void {
   forgetRecent()
   forgetShownToasts()
   abortInboxPolls()
+  stopChartRefreshes()
   router.post(endpoint, {}, { onSuccess: () => router.clearHistory() })
 }

@@ -269,8 +269,8 @@ describe('detail page blocks (D77)', () => {
     expect(mounted!.errors).toEqual([])
     expect(mounted!.warnings).toEqual([])
     const blocks = [...root.querySelectorAll('[data-xk-block]')]
-    expect(blocks.map((block) => block.getAttribute('data-xk-block'))).toEqual(['main', 'orders-total', 'orders', 'photos', 'history', 'price-history'])
-    expect(blocks.map((block) => block.className.match(/lg:col-span-\d+/)?.[0])).toEqual(['lg:col-span-8', 'lg:col-span-4', 'lg:col-span-12', 'lg:col-span-6', 'lg:col-span-6', 'lg:col-span-12'])
+    expect(blocks.map((block) => block.getAttribute('data-xk-block'))).toEqual(['main', 'orders-total', 'revenue', 'orders', 'photos', 'history', 'price-history'])
+    expect(blocks.map((block) => block.className.match(/lg:col-span-\d+/)?.[0])).toEqual(['lg:col-span-8', 'lg:col-span-4', 'lg:col-span-6', 'lg:col-span-12', 'lg:col-span-6', 'lg:col-span-6', 'lg:col-span-12'])
     expect(root.querySelector('[data-xk="detail-status"]')?.textContent?.trim()).toBe('Active')
     expect(root.querySelector('[data-xk="detail-meta"][data-xk-item="sku"] dd')?.textContent?.trim()).toBe('AW-0012')
     expect(root.querySelector('[data-xk-block="main"] [data-xk-item="phone"] [data-xk="cell-reveal-toggle"]')).not.toBeNull()

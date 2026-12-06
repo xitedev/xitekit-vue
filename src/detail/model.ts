@@ -1,5 +1,6 @@
 import { badgeColor, isIconToken, mediaUrl, type BadgeColor, type CellView } from '../dashboard/cells'
 import { gridCols, isIdentifier, widgetSpan, widgetView, type WidgetView } from '../dashboard/model'
+import { chartView, isEmptyChart } from '../chart/model'
 import { safeLocalHref } from '../security/href'
 import type { Cell, Column, Detail } from '../spec'
 
@@ -263,6 +264,14 @@ function blockView(block: unknown, cols: number, names: Names): DetailBlockView 
     case 'stat':
     case 'table':
       return { type: 'widget', id, span, widget: widgetView(block), title: plainText(block.title) }
+    case 'chart': {
+      // An embedded chart with no data is left out (D77); a lazy one shows `ui.chart.empty`.
+      const chart = chartView(block)
+      if (chart.source === 'embedded' && isEmptyChart(chart.data, chart.spec.kind)) {
+        return null
+      }
+      return { type: 'widget', id, span, widget: widgetView(block), title: plainText(block.title) }
+    }
     case 'media': {
       const items = (Array.isArray(block.items) ? block.items.slice(0, MAX_ITEMS) : []).map(mediaView).filter((item) => item !== undefined)
       return items.length > 0 ? { ...head, type: 'media', items } : null
@@ -275,7 +284,7 @@ function blockView(block: unknown, cols: number, names: Names): DetailBlockView 
     case 'component':
       return plainText(block.component) === undefined ? null : { ...head, type: 'component', component: block.component as string, props: jsonCopy(block.props), block: jsonCopy(block) }
     default:
-      // `chart` is reserved (XIT-165) and every other type is invalid: nothing to show.
+      // Every other type is invalid: nothing to show.
       return null
   }
 }

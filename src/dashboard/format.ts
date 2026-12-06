@@ -54,7 +54,7 @@ function fractionDigits(decimal: string): number {
  * locale. Anything else that throws (an unknown currency) throws again and
  * the caller shows no figure.
  */
-function numberFormat(locale: string, options: Intl.NumberFormatOptions): Intl.NumberFormat {
+export function numberFormat(locale: string, options: Intl.NumberFormatOptions): Intl.NumberFormat {
   try {
     return new Intl.NumberFormat(locale, options)
   } catch {
@@ -64,7 +64,7 @@ function numberFormat(locale: string, options: Intl.NumberFormatOptions): Intl.N
 
 // TypeScript's lib types `format` as number | bigint; Intl.NumberFormat v3
 // also takes a numeric string and keeps every digit of it.
-function formatString(format: Intl.NumberFormat, value: string): string {
+export function formatString(format: Intl.NumberFormat, value: string): string {
   return (format.format as unknown as (value: string) => string)(value)
 }
 

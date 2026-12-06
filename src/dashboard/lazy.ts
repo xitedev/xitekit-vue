@@ -4,6 +4,7 @@ import { widgetQueryTarget } from '../table/query'
 import { normalizeErrors, type Table, type TableData } from '../spec'
 import { isTableWidgetResponse } from './model'
 import { isDeltaLabel } from './format'
+import { readChartData, type ChartData, type ChartSpec } from '../chart/model'
 
 /**
  * Outcome of a lazy table widget load (docs/dashboard.md, "Lazy widget
@@ -150,4 +151,55 @@ export async function loadStatWidget(url: unknown, valueType: string | undefined
     part.delta = record.delta
   }
   return { state: 'ready', part }
+}
+
+/**
+ * Outcome of a lazy chart load (D78): `ready` with data checked against the
+ * widget's kind and `xType`, or the states of a lazy stat. `retryAfter`
+ * (seconds) comes from a 429 or 503.
+ */
+export type LazyChartResult =
+  | { state: 'ready'; data: ChartData }
+  | { state: 'forbidden' }
+  | { state: 'not_found' }
+  | { state: 'expired'; status: 401 | 419 }
+  | { state: 'error'; reason: 'refused' | 'status' | 'network' | 'invalid'; status?: number; message?: string; retryAfter?: number }
+
+/**
+ * Loads a lazy chart (D78): transport as a lazy stat (D56). The answer is
+ * exactly `chartData` and must fit the widget's `chart` and `xType`;
+ * anything else is the error state. Throws only when `signal` aborts.
+ */
+export async function loadChartWidget(url: unknown, spec: Pick<ChartSpec, 'kind' | 'xType'>, options: GetJsonOptions = {}): Promise<LazyChartResult> {
+  const target = safeWidgetUrl(url)
+  if (target === undefined) {
+    return { state: 'error', reason: 'refused' }
+  }
+  const answer = await getJson(target, options)
+  if (answer === 'network') {
+    return { state: 'error', reason: 'network' }
+  }
+  switch (answer.status) {
+    case 200: {
+      const data = answer.json ? readChartData(answer.body, spec) : undefined
+      return data === undefined ? { state: 'error', reason: 'invalid' } : { state: 'ready', data }
+    }
+    case 403:
+      return { state: 'forbidden' }
+    case 404:
+      return { state: 'not_found' }
+    case 401:
+    case 419:
+      return { state: 'expired', status: answer.status }
+    default: {
+      const result: LazyChartResult = { state: 'error', reason: 'status', status: answer.status }
+      if (answer.status === 429) {
+        result.message = throttleMessage(answer)
+      }
+      if (answer.retryAfter !== undefined) {
+        result.retryAfter = answer.retryAfter
+      }
+      return result
+    }
+  }
 }

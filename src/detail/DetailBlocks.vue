@@ -4,6 +4,7 @@ import { useXitekit } from '../context'
 import { gridClass, spanClass } from '../dashboard/model'
 import StatWidget from '../dashboard/StatWidget.vue'
 import TableWidget from '../dashboard/TableWidget.vue'
+import ChartWidget from '../chart/ChartWidget.vue'
 import { resolveBlockComponent } from '../registry'
 import ActivityBlock from './ActivityBlock.vue'
 import BlockCard from './BlockCard.vue'
@@ -67,6 +68,10 @@ const entries = computed(() =>
           :id="block.id"
           :view="block.widget"
           :title="block.title"
+        />
+        <ChartWidget
+          v-else-if="block.widget.type === 'chart'"
+          :widget="block.widget.widget"
         />
       </template>
       <MediaBlock
