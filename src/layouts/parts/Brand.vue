@@ -22,6 +22,8 @@ const version = computed(() => {
   const value = props.showVersion ? props.brand?.version : undefined
   return typeof value === 'string' && /^[0-9A-Za-z][0-9A-Za-z.+_-]{0,31}$/.test(value) ? value : undefined
 })
+/** The short form shown (`0.7.0` of `0.7.0+4c1f18b`); the full string is the tooltip. */
+const shortVersion = computed(() => version.value?.split('+')[0] || version.value)
 </script>
 
 <template>
@@ -39,14 +41,29 @@ const version = computed(() => {
       alt=""
       :class="['shrink-0', large ? 'size-8' : 'size-6']"
     >
+    <!-- D89: the version sits top-right of the name, small and muted; it wraps below the name rather than cut it. -->
     <span
-      v-if="brand.title && (!compact || !logo)"
-      class="truncate"
-    >{{ brand.title }}</span>
-    <span
-      v-if="version && !compact"
-      class="shrink-0 translate-y-px text-xs font-normal text-dimmed tabular-nums"
-      data-xk="brand-version"
-    >{{ version }}</span>
+      v-if="version && !compact && brand.title"
+      class="flex min-w-0 flex-wrap items-start gap-x-1"
+    >
+      <span class="min-w-0 break-words">{{ brand.title }}</span>
+      <span
+        class="text-[0.625rem] leading-3 font-normal text-dimmed tabular-nums"
+        :title="version"
+        data-xk="brand-version"
+      >{{ shortVersion }}</span>
+    </span>
+    <template v-else>
+      <span
+        v-if="brand.title && (!compact || !logo)"
+        class="truncate"
+      >{{ brand.title }}</span>
+      <span
+        v-if="version && !compact"
+        class="text-[0.625rem] leading-3 font-normal text-dimmed tabular-nums"
+        :title="version"
+        data-xk="brand-version"
+      >{{ shortVersion }}</span>
+    </template>
   </component>
 </template>

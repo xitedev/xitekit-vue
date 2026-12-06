@@ -130,7 +130,8 @@ describe('brand version (D89)', () => {
   it('shows the version small next to the brand in the app layout', async () => {
     const page = await render({ ...app, layout: { ...layout, showNotifications: false } })
     const version = page.root.querySelector('[data-xk="brand"] [data-xk="brand-version"]')
-    expect(version?.textContent).toBe('0.2.0+81a1f5a')
+    expect(version?.textContent).toBe('0.2.0')
+    expect(version?.getAttribute('title')).toBe('0.2.0+81a1f5a')
     expect(version?.closest('a')?.getAttribute('href')).toBe('/admin')
   })
 
