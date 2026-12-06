@@ -453,9 +453,9 @@ describe('table page: global buttons and row commands', () => {
     const create = root().querySelector<HTMLElement>('[data-xk="table-toolbar"] [data-xk-command="create"]')!
     expect(create.getAttribute('title')).toBe('New item')
     expect(create.className).toContain('uppercase')
-    expect(command('archive')?.getAttribute('title')).toBe('Hides it & more')
+    expect(command('archive')?.getAttribute('aria-description')).toBe('Hides it & more')
     expect(command('archive')?.className).toContain('font-bold')
-    expect(command('edit')?.hasAttribute('title')).toBe(false)
+    expect(command('edit')?.hasAttribute('aria-description')).toBe(false)
   })
 
   it('renders the demo-like page: Create in the toolbar, Open, Edit and Archive per row', async () => {
@@ -468,7 +468,10 @@ describe('table page: global buttons and row commands', () => {
     expect(command('open')?.getAttribute('href')).toBe('/admin/items/1')
     expect(command('open', 1)?.getAttribute('href')).toBe('/admin/items/2')
     expect(command('archive')?.tagName).toBe('BUTTON')
-    expect(command('archive')?.textContent?.trim()).toBe('Archive')
+    // Icon buttons: the title is the accessible name (and the tooltip), never only a hover text.
+    expect(command('archive')?.getAttribute('aria-label')).toBe('Archive')
+    expect(command('archive')?.textContent?.trim()).toBe('')
+    expect(command('edit')?.querySelector('.iconify, svg, [class*="i-lucide"]')).not.toBeNull()
     expect(command('edit')?.tagName).toBe('BUTTON')
     expect(command('edit')?.getAttribute('data-xk-command-kind')).toBe('modal')
     // The actions column header has an accessible name.
@@ -656,7 +659,7 @@ describe('table page: global buttons and row commands', () => {
     }
     ;(table.buttons!.row![2] as { title: string }).title = '<script>x</script>'
     await renderItems(table)
-    expect(command('archive')?.textContent?.trim()).toBe('<script>x</script>')
+    expect(command('archive')?.getAttribute('aria-label')).toBe('<script>x</script>')
     command('archive')!.click()
     await flush(5)
     const dialog = document.body.querySelector('[role="dialog"]')!
@@ -824,20 +827,22 @@ describe('table page: global buttons and row commands', () => {
   it('puts more than three row commands behind a labelled dropdown', async () => {
     const table = itemsTable()
     const row = table.buttons!.row!
-    row.push(
+    row.unshift(
       { key: 'copy', scope: 'row', kind: 'link', title: 'Copy', href: '/admin/items/copy' } as never,
       { key: 'print', scope: 'row', kind: 'link', title: 'Print', href: '/admin/items/print' } as never,
       { key: 'publish', scope: 'row', kind: 'action', title: 'Publish' } as never,
     )
     await renderItems(table, itemsData(['Alpha'], ['open', 'archive', 'copy', 'print', 'publish']))
-    expect(root().querySelector('[data-xk-command]:not([data-xk-command="create"])')).toBeNull()
+    // The first three stay icon buttons; the rest go behind "More actions".
+    const inline = [...root().querySelectorAll('[data-xk="row-commands"] [data-xk-command]')].map((element) => element.getAttribute('data-xk-command'))
+    expect(inline).toEqual(['copy', 'print', 'publish'])
     const trigger = root().querySelector<HTMLButtonElement>('[data-xk="row-commands-menu"]')!
-    expect(trigger.getAttribute('aria-label')).toBe('Actions')
+    expect(trigger.getAttribute('aria-label')).toBe('More actions')
     // Keyboard opens the menu (reka-ui opens on Enter, Space or ArrowDown).
     trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
     await flush(10)
     const items = [...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')]
-    expect(items.map((item) => item.textContent?.trim())).toEqual(['Open', 'Archive', 'Copy', 'Print', 'Publish'])
+    expect(items.map((item) => item.textContent?.trim())).toEqual(['Open', 'Archive'])
     expect(document.body.querySelector('[role="menu"] a[href="/admin/items/1"]')).not.toBeNull()
     items[1]!.click()
     await flush(10)
@@ -1232,18 +1237,32 @@ describe('links with confirm', () => {
     expect(dialog.querySelector('img, b')).toBeNull()
   })
 
+  it('a command whose icon a button already shows goes into the menu, where labels show', async () => {
+    const table = itemsTable()
+    for (const command of table.buttons!.row!) {
+      delete (command as { icon?: string }).icon
+    }
+    table.buttons!.row!.push({ key: 'details', scope: 'row', kind: 'link', title: 'Details', href: '/admin/items/details' } as never)
+    await renderItems(table, itemsData(['Alpha'], ['open', 'archive', 'details']))
+    // open and details both fall back to the generic link icon.
+    const inline = [...root().querySelectorAll('[data-xk="row-commands"] [data-xk-command]')].map((element) => element.getAttribute('data-xk-command'))
+    expect(inline).toEqual(['open', 'archive'])
+    expect(root().querySelector('[data-xk="row-commands-menu"]')).not.toBeNull()
+  })
+
   it('a link with confirm in the dropdown asks first and is not an anchor there either', async () => {
     const table = confirmLinkTable('Open this item?')
-    table.buttons!.row!.push(
+    table.buttons!.row!.unshift(
       { key: 'copy', scope: 'row', kind: 'link', title: 'Copy', href: '/admin/items/copy' } as never,
       { key: 'print', scope: 'row', kind: 'link', title: 'Print', href: '/admin/items/print' } as never,
+      { key: 'share', scope: 'row', kind: 'link', title: 'Share', href: '/admin/items/share' } as never,
     )
-    await renderItems(table, itemsData(['Alpha'], ['open', 'archive', 'copy', 'print']))
+    await renderItems(table, itemsData(['Alpha'], ['open', 'archive', 'copy', 'print', 'share']))
     const trigger = root().querySelector<HTMLButtonElement>('[data-xk="row-commands-menu"]')!
     trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
     await flush(10)
     expect(document.body.querySelector('[role="menu"] a[href="/admin/items/1"]')).toBeNull()
-    expect(document.body.querySelector('[role="menu"] a[href="/admin/items/copy"]')).not.toBeNull()
+    expect(command('copy')?.tagName).toBe('A')
     const items = [...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')]
     items[0]!.click()
     await flush(10)

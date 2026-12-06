@@ -39,7 +39,7 @@ export default defineConfig({
       // `@nuxt/ui/components/Button.vue`: the host compiles Nuxt UI with its
       // own `ui()` Vite plugin and theme. `libphonenumber-js` (a dependency)
       // stays external too, so the host keeps one copy of its metadata.
-      external: (id) => /^(vue|@inertiajs\/(core|vue3)|@nuxt\/ui|@iconify\/vue|tailwindcss|libphonenumber-js)(\/|$)/.test(id),
+      external: (id) => /^(vue|@inertiajs\/(core|vue3)|@nuxt\/ui|reka-ui|@iconify\/vue|tailwindcss|libphonenumber-js)(\/|$)/.test(id),
     },
   },
   test: {

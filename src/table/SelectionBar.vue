@@ -1,22 +1,16 @@
 <script setup lang="ts">
-import UBadge from '@nuxt/ui/components/Badge.vue'
-import UButton from '@nuxt/ui/components/Button.vue'
 import { useXitekitI18n } from '../context'
 import type { RunProgress, SelectionState } from './protocol'
 
 /**
- * The compact selection line of a `selectable` table: the server's count,
- * the run progress while a run is on its way, and the button that opens the
- * bulk aside (`BulkAside`), where the selection and the bulk commands are.
+ * The live region of a `selectable` table, visually hidden: it announces
+ * the server's count and the run progress. On screen the count is the badge
+ * of the Bulk actions button, and the progress is in the aside (the button
+ * spins while a run is on its way).
  */
 defineProps<{
   selection: SelectionState
   progress?: RunProgress
-  open: boolean
-}>()
-
-const emit = defineEmits<{
-  open: []
 }>()
 
 const { t } = useXitekitI18n()
@@ -24,7 +18,7 @@ const { t } = useXitekitI18n()
 
 <template>
   <div
-    class="flex flex-wrap items-center gap-2"
+    class="sr-only"
     data-xk="table-selection"
     :data-xk-count="selection.count"
   >
@@ -39,27 +33,5 @@ const { t } = useXitekitI18n()
       data-xk="table-run-status"
       aria-live="polite"
     >· {{ t('ui.table.run_progress', { done: progress.done, total: progress.total }) }}</span>
-    <UButton
-      :label="t('ui.table.bulk_actions')"
-      icon="i-lucide-list-checks"
-      :color="selection.count > 0 ? 'primary' : 'neutral'"
-      :variant="selection.count > 0 ? 'soft' : 'outline'"
-      size="sm"
-      class="ms-auto"
-      aria-haspopup="dialog"
-      :aria-expanded="open"
-      data-xk="table-bulk-open"
-      @click="emit('open')"
-    >
-      <template #trailing>
-        <UBadge
-          v-if="selection.count > 0"
-          :label="String(selection.count)"
-          size="sm"
-          variant="solid"
-          data-xk="table-bulk-count"
-        />
-      </template>
-    </UButton>
   </div>
 </template>

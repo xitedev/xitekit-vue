@@ -144,3 +144,29 @@ test.describe('table page /page/table', () => {
     await expect(rows(page).first()).toBeVisible()
   })
 })
+
+test.describe('table toolbar on a phone', () => {
+  test.use({ viewport: { width: 375, height: 812 } })
+
+  test('no bulk button until a row is selected; then it sits in the search row as an icon', async ({ page }) => {
+    await page.goto('/table/full')
+    await expect(page.locator('[data-xk="table-range"]')).toContainText('of 57')
+    const bulk = page.locator('[data-xk="table-bulk-open"]')
+    // The mock keeps one selection for every test: start from an empty one.
+    if ((await page.locator('[data-xk="table-selection"]').getAttribute('data-xk-count')) !== '0') {
+      await bulk.click()
+      await page.locator('[data-xk="table-clear-selection"]').click()
+      await page.keyboard.press('Escape')
+    }
+    await expect(bulk).toHaveCount(0)
+    await page.locator('[data-xk="row-select"]').first().click()
+    await expect(bulk).toBeVisible()
+    await expect(bulk).toHaveAccessibleName(/Bulk actions/)
+    const filters = await page.locator('[data-xk="table-filters-toggle"]').boundingBox()
+    const box = await bulk.boundingBox()
+    expect(Math.abs(box!.y - filters!.y)).toBeLessThan(4)
+    await expect(page.locator('[data-xk-command="archive"]').first()).toHaveAccessibleName('Archive')
+    await page.locator('[data-xk="row-select"]').first().click()
+    await expect(bulk).toHaveCount(0)
+  })
+})
