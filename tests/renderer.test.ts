@@ -205,6 +205,18 @@ describe('layouts', () => {
     expect(page.root.querySelector('[data-xk="breadcrumbs"]')?.contains(back)).toBe(false)
   })
 
+  it('keeps a single-column page form at a reading width, with a normal submit button', async () => {
+    const schema = fixture<Form>('auth/valid/profile-edit.json')
+    let page = await render({ schema, xk: app })
+    const card = () => page.root.querySelector('[data-xk-mode="page"]')!
+    expect(card().className).toContain('max-w-2xl')
+    expect(page.root.querySelector('[data-xk="submit"]')?.className).not.toContain('w-full')
+    page.unmount()
+    const wide = { ...schema, fields: schema.fields.map((field) => ({ ...field, size: 6 })) }
+    page = await render({ schema: wide, xk: app })
+    expect(card().className).not.toContain('max-w-2xl')
+  })
+
   it('puts the search on the left of the header, apart from the functional icons', async () => {
     const page = await render({ schema: fixture('auth/valid/profile-password.json'), xk: app })
     const search = page.root.querySelector('[data-xk="palette-button"]')!

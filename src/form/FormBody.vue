@@ -12,6 +12,7 @@ import { isMasked } from '../security/masked'
 import { revealedText } from '../table/protocol'
 import { useReveal } from '../table/useReveal'
 import type { Field, Form, NormalizedErrors } from '../spec'
+import { isAuthPreset } from '../spec'
 import { isBuiltInField } from './fields/builtin'
 import TranslatableField from './fields/TranslatableField.vue'
 import UnsupportedField from './fields/UnsupportedField.vue'
@@ -283,7 +284,7 @@ const motion = useMotion()
         :icon="submitIcon(schema)"
         :loading="processing"
         :aria-disabled="wait > 0 || undefined"
-        :block="schema.preset !== undefined"
+        :block="isAuthPreset(schema.preset)"
         data-xk="submit"
       />
     </div>

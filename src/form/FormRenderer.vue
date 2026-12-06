@@ -64,6 +64,9 @@ const form = useSchemaForm(
 const title = computed(() => formTitle(props.schema, translator.value))
 // `auth.*` presets sit on the auth layout's open page, not in a card.
 const authPreset = computed(() => isAuthPreset(props.schema.preset))
+// A page form of single-column fields would stretch across the panel: it keeps a reading width.
+// Fields with column spans (`size` below 12) lay out side by side and keep the full width.
+const narrowPage = computed(() => props.schema.fields.every((field) => field.size === undefined || field.size === 12))
 const description = computed(() => props.schema.description)
 
 // D76 sign-in challenge: with both `code` and `recovery_code` one input shows
@@ -184,7 +187,7 @@ const cancelHref = computed(() => {
   <!-- overflow-clip, not hidden: a hidden overflow would trap the sticky action bar. -->
   <UCard
     v-else-if="schema.mode === 'page'"
-    :ui="{ root: 'overflow-clip' }"
+    :ui="{ root: narrowPage ? 'overflow-clip w-full max-w-2xl' : 'overflow-clip' }"
     :data-xk-mode="schema.mode"
     :data-xk-preset="schema.preset"
   >
