@@ -195,7 +195,26 @@ The app layout has a command palette: the search button in the header, or <kbd>C
 - **Commands**: the toolbar commands of the tables on the page, with the table title when the command has no description. They run as their buttons do (a confirmation first when the command asks for one, a modal command opens its form) once the palette has closed, and are disabled while the table is busy.
 - **Pages**: the menu links (up to 50 results), with their groups as a suffix. Local links are Inertia visits; external links and `target: _blank` leave the app as their menu items do.
 
-A page component of your own offers commands with `usePaletteCommands(() => [{ id, label, icon, description, disabled, run }])` while it is mounted (outside the app layout it does nothing). The palette is not shown when there is nothing to list. It opens with Nuxt UI's modal animation, the highlighted item slides a hair to the side, and both stay still under `prefers-reduced-motion` or `createXitekit({ motion: false })`. The spec's server search (`GET /_xk/palette?q=`) is not used yet: the spec fixes its result item but not the response or `module`.
+A page component of your own offers commands with `usePaletteCommands(() => [{ id, label, icon, description, disabled, run }])` while it is mounted (outside the app layout it does nothing). The palette is not shown when there is nothing to list. It opens with Nuxt UI's modal animation, the highlighted item slides a hair to the side, and both stay still under `prefers-reduced-motion` or `createXitekit({ motion: false })`.
+
+With `shared.xk.palette.search` (D79) the palette also asks the server: `GET /_xk/palette?q=` (`createXitekit({ endpoints: { palette } })` to move it, same-origin only) 200 ms after typing stops, once the term has `minLength` characters (default 2). Server modules come after the palette's own groups, each with "Load more" while it has a cursor; URL results are Inertia visits and event results go to `onClientEvent`. Results are never stored.
+
+### Realtime
+
+Without a realtime client the renderer polls. Give it one to push run progress and notification changes (D82):
+
+```ts
+createXitekit({
+  realtime: {
+    subscribe: (channel, event, listener, onError) => {
+      const subscription = echo.private(channel).listen(`.${event}`, listener).error(() => onError?.())
+      return () => echo.leave(channel)
+    },
+  },
+})
+```
+
+Bulk commands with `realtime: true` listen on `xk.run.{runId}`; the notifications bell on `settings.channel`. Payloads are only signals: the run's result and the inbox are always read over HTTP, and polling stays as a safety net. Channels are left when a run ends, on unmount, on a change of user and on sign-out.
 
 ### Icons
 
