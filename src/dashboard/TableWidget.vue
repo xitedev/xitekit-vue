@@ -92,6 +92,8 @@ interface QueryRequest {
   query?: TableQuery
   /** D72 422 retry: the messages to keep showing, and no second retry. */
   messages?: string[]
+  /** D72 422 retry on the first load: filters it dropped before the table was known. */
+  dropped?: string[]
 }
 
 /**
@@ -119,9 +121,6 @@ function writeHistory(table: Table, data: TableData, requestPath: string): void 
   }
   const controls = tableControls(table, gates.value, [t('ui.common.yes'), t('ui.common.no')])
   const state = historyState(queryFromMeta(data.meta, controls), controls)
-  if (JSON.stringify(state) === urlState) {
-    return
-  }
   const id = props.id!
   const features = props.view.features
   replacePageUrl(
@@ -137,8 +136,11 @@ function writeHistory(table: Table, data: TableData, requestPath: string): void 
         return url
       }
       // Over 2048 characters: the state stays in memory, the URL drops the widget's keys.
-      urlState = '[]'
-      return writePageUrl(current, id, features, [])
+      const without = writePageUrl(current, id, features, [])
+      if (without !== undefined) {
+        urlState = '[]'
+      }
+      return without
     },
   )
 }
@@ -165,7 +167,7 @@ function retryWithoutFilters(request: QueryRequest, result: Extract<LazyWidgetRe
       pairs.push(...blankPairs(control))
     }
   }
-  void reload({ pairs, messages: (result.messages ?? []).filter((text) => text.trim() !== '') })
+  void reload({ pairs, messages: (result.messages ?? []).filter((text) => text.trim() !== ''), dropped: known ? undefined : [...named] })
   return true
 }
 
@@ -251,13 +253,26 @@ async function reload(request: QueryRequest): Promise<void> {
     }
     refreshing.value = false
     pending.value = undefined
-    if (request.messages !== undefined && result.state !== 'ready') {
-      // The D72 retry failed too: the error state, no further retry.
-      state.value = result.state === 'error' ? { ...result, retry: false } : result
-      if (result.state === 'expired') {
-        options.onSessionExpired(result.status)
+    if (request.messages !== undefined && result.state === 'error') {
+      // The D72 retry failed too: never again by itself; the user may retry
+      // what can change (network, 5xx, 429), not a second 422.
+      const retry = result.status === 422 ? undefined : result.retry ? request : undefined
+      if (state.value.state === 'ready') {
+        failure.value = { reason: 'error', messages: request.messages, retry }
+      } else {
+        state.value = { ...result, retry: retry !== undefined }
       }
       return
+    }
+    if (result.state === 'ready' && request.dropped !== undefined) {
+      // The first load refused filters before the table was known: now it
+      // is, send the blank form of those with a default, so it stays cleared.
+      const known = tableControls(result.table, gates.value, [t('ui.common.yes'), t('ui.common.no')])
+      const blanks = known.filters.filter((control) => request.dropped!.includes(control.name) && control.hasDefault).flatMap((control) => blankPairs(control))
+      if (blanks.length > 0) {
+        void reload({ pairs: [...request.pairs, ...blanks], messages: request.messages })
+        return
+      }
     }
     switch (result.state) {
       case 'ready':

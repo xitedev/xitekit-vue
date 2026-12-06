@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { pageQuery, readWidgetQuery, writePageUrl, writeWidgetQuery } from '../src/dashboard/history.ts'
 import type { TableWidgetFeatures } from '../src/index.ts'
+import { widgetQueryTarget } from '../src/table/query.ts'
 import { fixture } from './helpers/fixtures.ts'
 
 interface Vector {
@@ -17,6 +18,18 @@ describe('D72 widget query vectors', () => {
     const { page, widget, features, state } = vector.input
     const actual = vector.op === 'read' ? readWidgetQuery(page, widget, features) : writeWidgetQuery(page, widget, features, state ?? [])
     expect(actual).toEqual(vector.expected)
+  })
+})
+
+describe('names read from the page URL never add parameters', () => {
+  it('percent-encodes everything in a name but the brackets', () => {
+    const read = readWidgetQuery(pageQuery('/a?orders[filter][x%26perPage%3D5000%26sort%3Ds]=1&orders[search][q%23]=1&orders[filter][a%2Bb%25]=c'), 'orders', { history: true, filters: true, search: true })
+    expect(read).toEqual([
+      ['filter[x&perPage=5000&sort=s]', '1'],
+      ['search[q#]', '1'],
+      ['filter[a+b%]', 'c'],
+    ])
+    expect(widgetQueryTarget('/_xk/d/w/orders', read)).toBe('/_xk/d/w/orders?filter[x%26perPage%3D5000%26sort%3Ds]=1&search[q%23]=1&filter[a%2Bb%25]=c')
   })
 })
 

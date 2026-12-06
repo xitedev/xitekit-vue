@@ -1029,7 +1029,10 @@ describe('widget state in the page URL (D72)', () => {
     })
     await renderAt('/admin?orders[filter][status]=nope&orders[page]=2')
     const orders = calls.filter((call) => call.url.startsWith(ORDERS)).map((call) => call.url)
-    expect(orders).toEqual([`${ORDERS}?filter[status]=nope&page=2`, `${ORDERS}?page=2`])
+    // The table arrives with the retry; its filter has a default, so its blank form follows once.
+    expect(orders).toEqual([`${ORDERS}?filter[status]=nope&page=2`, `${ORDERS}?page=2`, `${ORDERS}?page=2&filter[status]=`])
+    expect(location()).toContain('orders[filter][status]=')
+    expect(location()).not.toContain('nope')
     expect(mounted!.root.querySelector('[data-xk-widget="orders"]')?.textContent).toContain('Unknown status.')
   })
 

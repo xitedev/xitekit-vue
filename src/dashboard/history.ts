@@ -183,23 +183,33 @@ export function replacePageUrl(current: () => string, next: (url: string) => str
   writes = writes.then(
     () =>
       new Promise<void>((resolve) => {
-        const url = next(current())
+        let url: string | undefined
+        try {
+          url = next(current())
+        } catch {
+          url = undefined
+        }
         if (url === undefined || url === current()) {
           resolve()
           return
         }
         // A client visit always finishes; the timer only keeps the queue moving if it ever does not.
         const timer = setTimeout(resolve, 2000)
-        router.replace({
-          url,
-          preserveState: true,
-          preserveScroll: true,
-          preserveFlash: true,
-          onFinish: () => {
-            clearTimeout(timer)
-            resolve()
-          },
-        })
+        try {
+          router.replace({
+            url,
+            preserveState: true,
+            preserveScroll: true,
+            preserveFlash: true,
+            onFinish: () => {
+              clearTimeout(timer)
+              resolve()
+            },
+          })
+        } catch {
+          clearTimeout(timer)
+          resolve()
+        }
       }),
   )
 }
