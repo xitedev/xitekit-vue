@@ -29,7 +29,7 @@ function options(format: ChartFormat, figure: Figure | undefined): Intl.NumberFo
   return { ...base, minimumFractionDigits: digits, maximumFractionDigits: digits }
 }
 
-/** A value as the tooltip and the table view show it; `''` when Intl refuses it. */
+/** A value as the tooltip and the table view show it; the figure as sent when Intl refuses it. */
 export function formatFigure(figure: Figure, format: ChartFormat, locale: string): string {
   try {
     const intl = numberFormat(locale, options(format, figure))
@@ -86,10 +86,9 @@ export function axisLabel(label: string, xType: ChartXType, unit: ChartXUnit, lo
   const date = instant(label, xType)
   const timeZone = xType === 'date' ? 'UTC' : undefined
   if (unit === 'quarter') {
-    const parts = dateFormat(locale, { year: 'numeric', month: 'numeric', timeZone }).formatToParts(date)
-    const month = Number(parts.find((part) => part.type === 'month')?.value ?? 1)
-    const year = parts.find((part) => part.type === 'year')?.value ?? ''
-    return `Q${Math.ceil(month / 3)} ${year}`
+    const month = xType === 'date' ? date.getUTCMonth() : date.getMonth()
+    const year = dateFormat(locale, { year: 'numeric', timeZone }).format(date)
+    return `Q${Math.floor(month / 3) + 1} ${year}`
   }
   const unitOptions = xType === 'date' && unit === 'hour' ? UNIT_OPTIONS.day : UNIT_OPTIONS[unit]
   return dateFormat(locale, { ...unitOptions, timeZone }).format(date)

@@ -146,6 +146,8 @@ describe('chart widget (D78)', () => {
     expect(calls).toHaveLength(4)
     expect(element.getAttribute('data-xk-state')).toBe('forbidden')
     expect(element.querySelector('[data-xk="chart-plot"]')).toBeNull()
+    expect(element.hasAttribute('data-xk-stale')).toBe(false)
+    expect(element.querySelector('[data-xk="chart-stale"]')).toBeNull()
     await vi.advanceTimersByTimeAsync(3_600_000)
     await flush()
     expect(calls).toHaveLength(4)
@@ -208,11 +210,76 @@ describe('chart widget (D78)', () => {
   })
 })
 
+describe('live chart lifecycle', () => {
+  it('stops on 404, on sign-out and on a change of user', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    let status = 200
+    stubFetch(() => json(status, status === 200 ? SERIES : {}))
+    await render([LIVE])
+    status = 404
+    await vi.advanceTimersByTimeAsync(60_000)
+    await flush()
+    expect(widgetEl(LIVE.id as string).getAttribute('data-xk-state')).toBe('not_found')
+    await vi.advanceTimersByTimeAsync(600_000)
+    expect(calls).toHaveLength(2)
+    mounted!.unmount()
+
+    status = 200
+    stubFetch(() => json(200, SERIES))
+    await render([LIVE])
+    stopChartRefreshes()
+    await vi.advanceTimersByTimeAsync(600_000)
+    await flush()
+    expect(calls).toHaveLength(1)
+  })
+
+  it('starts afresh for another user and drops what the previous one saw', async () => {
+    const { router } = await import('@inertiajs/vue3')
+    stubFetch(() => json(200, SERIES))
+    await render([LIVE])
+    expect(calls).toHaveLength(1)
+    const pending: ((response: Response) => void)[] = []
+    stubFetch(() => new Promise<Response>((resolve) => pending.push(resolve)))
+    router.replace({ props: (props: Record<string, unknown>) => ({ ...props, xk: { ...app, user: { ...(app.user as object), id: 99, name: 'Other' } } }) } as never)
+    await flush(10)
+    expect(calls).toHaveLength(1)
+    expect(widgetEl(LIVE.id as string).getAttribute('data-xk-state')).toBe('loading')
+    expect(widgetEl(LIVE.id as string).querySelector('[data-xk="chart-plot"]')).toBeNull()
+    pending.shift()!(json(200, SERIES))
+    await flush(10)
+    expect(widgetEl(LIVE.id as string).getAttribute('data-xk-state')).toBe('ready')
+  })
+
+  it('shares the four request slots with lazy stats and tables', async () => {
+    const pending: ((response: Response) => void)[] = []
+    stubFetch(() => new Promise<Response>((resolve) => pending.push(resolve)))
+    const stat = { type: 'stat', id: 'stat', label: 'Stat', url: '/_xk/dashboard/widgets/stat' }
+    const table = { type: 'table', id: 'table', title: 'Table', url: '/_xk/dashboard/widgets/table' }
+    const charts = Array.from({ length: 4 }, (_, index) => ({ ...LIVE, id: `live-${index}`, url: `${URL}-${index}` }))
+    await render([stat, table, ...charts])
+    expect(calls).toHaveLength(MAX_WIDGET_REQUESTS)
+    expect(widgetSlotUsage().waiting).toBe(2)
+  })
+
+  it('gives the slot back when a request hangs', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    stubFetch(() => new Promise<Response>(() => {}))
+    await render([LIVE])
+    expect(widgetSlotUsage().inFlight).toBe(1)
+    await vi.advanceTimersByTimeAsync(31_000)
+    await flush()
+    expect(widgetSlotUsage().inFlight).toBe(0)
+    expect(widgetEl(LIVE.id as string).getAttribute('data-xk-state')).toBe('error')
+  })
+})
+
 describe('refresh backoff', () => {
   it('doubles up to min(10 × refreshMs, 1 h) and waits for Retry-After', () => {
     expect([0, 1, 2, 3, 4, 10].map((failures) => refreshDelay(60_000, failures))).toEqual([60_000, 120_000, 240_000, 480_000, 600_000, 600_000])
     expect(refreshDelay(900_000, 5)).toBe(3_600_000)
     expect(refreshDelay(60_000, 1, 300_000)).toBe(300_000)
+    // A huge Retry-After is honoured up to a day, never past the timer limit.
+    expect(refreshDelay(60_000, 1, 999_999_999_000)).toBe(86_400_000)
   })
 })
 

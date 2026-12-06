@@ -203,6 +203,9 @@ export function chartView(widget: unknown): ChartView {
       return invalid
     }
   }
+  if (widget.span !== undefined && (typeof widget.span !== 'number' || !Number.isInteger(widget.span) || widget.span < 1 || widget.span > 12)) {
+    return invalid
+  }
   if (widget.description !== undefined && (typeof widget.description !== 'string' || widget.description.length > 4000)) {
     return invalid
   }

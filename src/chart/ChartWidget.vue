@@ -15,7 +15,7 @@ import { useMotionEnabled } from '../motion'
 import { formatFigure, formatPlain, fullLabel } from './format'
 import { chartView, isEmptyChart, type ChartData } from './model'
 import { chartOption } from './options'
-import { onStopChartRefresh, refreshDelay, widgetSlot } from './refresh'
+import { MAX_TIMER_MS, onStopChartRefresh, refreshDelay } from './refresh'
 import { FALLBACK_THEME, readChartTheme, type ChartTheme } from './theme'
 
 use([LineChart, BarChart, PieChart, FunnelChart, ScatterChart, GaugeChart, RadarChart, GridComponent, LegendComponent, TooltipComponent, RadarComponent, SVGRenderer])
@@ -101,6 +101,12 @@ function onVisibility(): void {
   }
 }
 
+function drop(): void {
+  data.value = undefined
+  stale.value = false
+  message.value = undefined
+}
+
 function apply(result: LazyChartResult, first: boolean): void {
   switch (result.state) {
     case 'ready':
@@ -113,12 +119,12 @@ function apply(result: LazyChartResult, first: boolean): void {
       return
     case 'forbidden':
     case 'not_found':
-      data.value = undefined
+      drop()
       status.value = result.state
       stop()
       return
     case 'expired':
-      data.value = undefined
+      drop()
       status.value = 'error'
       retryable.value = false
       stop()
@@ -126,7 +132,7 @@ function apply(result: LazyChartResult, first: boolean): void {
       return
   }
   if (result.reason === 'refused') {
-    data.value = undefined
+    drop()
     status.value = 'error'
     retryable.value = false
     stop()
@@ -152,10 +158,8 @@ async function request(first: boolean): Promise<void> {
   controller?.abort()
   const current = new AbortController()
   controller = current
-  let release: (() => void) | undefined
   try {
-    release = await widgetSlot(first, current.signal)
-    const result = await loadChartWidget(target.url, target.spec, { signal: current.signal })
+    const result = await loadChartWidget(target.url, target.spec, { signal: current.signal, refresh: !first })
     if (current.signal.aborted) {
       return
     }
@@ -163,8 +167,6 @@ async function request(first: boolean): Promise<void> {
   } catch {
     // Aborted: unmounted, stopped or a newer request.
     return
-  } finally {
-    release?.()
   }
   if (controller === current) {
     controller = undefined
@@ -196,21 +198,36 @@ function start(): void {
   void request(true)
 }
 
+// D50: the retry button waits out a `Retry-After`.
+const retryWaiting = ref(false)
+let retryTimer: ReturnType<typeof setTimeout> | undefined
+watch(status, (value) => {
+  clearTimeout(retryTimer)
+  const wait = notBefore - Date.now()
+  retryWaiting.value = value === 'error' && wait > 0
+  if (retryWaiting.value) {
+    retryTimer = setTimeout(() => (retryWaiting.value = false), Math.min(wait, MAX_TIMER_MS))
+  }
+})
+
 function retry(): void {
   if (Date.now() < notBefore) {
     return
   }
+  clearTimeout(timer)
+  timer = undefined
   status.value = 'loading'
   live = mayRefresh.value
   void request(true)
 }
 
-const offStop = onStopChartRefresh(stop)
+let offStop: (() => void) | undefined
 // D78: timers stop on Inertia navigation; a chart still there after a visit
 // to another page starts afresh. A visit that stays on the page (a partial
 // reload) leaves it alone.
-let pageUrl = typeof window === 'undefined' ? '' : window.location.href
-const offNavigate = router.on('navigate', () => {
+let pageUrl = ''
+let offNavigate: (() => void) | undefined
+function onNavigate(): void {
   const url = window.location.href
   if (url === pageUrl) {
     return
@@ -225,10 +242,13 @@ const offNavigate = router.on('navigate', () => {
       start()
     }
   })
-})
+}
 
 onMounted(() => {
   mounted = true
+  pageUrl = window.location.href
+  offStop = onStopChartRefresh(stop)
+  offNavigate = router.on('navigate', onNavigate)
   document.addEventListener('visibilitychange', onVisibility)
   start()
 })
@@ -263,9 +283,17 @@ const HEIGHTS = { sm: 'h-48', md: 'h-72', lg: 'h-72 sm:h-96' } as const
 const heightClass = computed(() => HEIGHTS[spec.value?.height ?? 'md'])
 const reducedMotion = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
+let drawnSpec = ''
+
 function draw(): void {
   if (chart === undefined || spec.value === undefined || data.value === undefined) {
     return
+  }
+  // A new widget definition starts from a clean chart; a data refresh merges, so it animates.
+  const specKey = JSON.stringify(spec.value)
+  if (specKey !== drawnSpec) {
+    chart.clear()
+    drawnSpec = specKey
   }
   chart.setOption(chartOption(spec.value, data.value, { locale: locale.value, theme: theme.value, still: !animate || reducedMotion, narrow: narrow.value }), {
     replaceMerge: ['series'],
@@ -300,6 +328,7 @@ function disposeChart(): void {
   modeWatcher = undefined
   chart?.dispose()
   chart = undefined
+  drawnSpec = ''
 }
 
 watch(
@@ -312,13 +341,14 @@ watch(
   },
   { flush: 'post' },
 )
-watch([data, theme, narrow, locale], draw, { flush: 'post' })
+watch([data, theme, narrow, locale, spec], draw, { flush: 'post' })
 
 onBeforeUnmount(() => {
   mounted = false
   stop()
-  offStop()
-  offNavigate()
+  offStop?.()
+  offNavigate?.()
+  clearTimeout(retryTimer)
   document.removeEventListener('visibilitychange', onVisibility)
   disposeChart()
 })
@@ -438,6 +468,7 @@ const stateKey = computed(() => (status.value === 'forbidden' || status.value ==
         variant="outline"
         size="xs"
         icon="i-lucide-rotate-cw"
+        :disabled="retryWaiting"
         data-xk="chart-retry"
         @click="retry"
       />

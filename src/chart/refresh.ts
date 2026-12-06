@@ -6,6 +6,10 @@
 
 export const MAX_WIDGET_REQUESTS = 4
 const HOUR = 3_600_000
+/** `setTimeout` fires at once past 2^31 - 1 ms; no wait is longer than this. */
+export const MAX_TIMER_MS = 2_147_483_647
+/** A `Retry-After` is honoured up to a day. */
+const MAX_RETRY_AFTER_MS = 86_400_000
 
 interface Waiter {
   first: boolean
@@ -70,12 +74,13 @@ export function widgetSlotUsage(): { inFlight: number; waiting: number } {
 /**
  * Milliseconds until the next refresh: `refreshMs` after a success; after
  * `failures` failed refreshes in a row, doubling up to
- * `min(10 × refreshMs, 1 hour)`, and never before `Retry-After`.
+ * `min(10 × refreshMs, 1 hour)`, and never before `Retry-After` (honoured
+ * up to a day, so a huge header cannot overflow the timer).
  */
 export function refreshDelay(refreshMs: number, failures: number, retryAfterMs = 0): number {
   const cap = Math.min(10 * refreshMs, HOUR)
   const backoff = failures === 0 ? refreshMs : Math.min(refreshMs * 2 ** Math.min(failures, 20), cap)
-  return Math.max(Math.max(backoff, refreshMs), retryAfterMs)
+  return Math.min(Math.max(backoff, refreshMs, Math.min(retryAfterMs, MAX_RETRY_AFTER_MS)), MAX_TIMER_MS)
 }
 
 const stops = new Set<() => void>()

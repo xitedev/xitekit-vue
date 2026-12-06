@@ -1,10 +1,11 @@
-import { getJson, retryNotBefore, throttleMessage, type GetJsonOptions } from '../http'
+import { getJson, retryNotBefore, throttleMessage, type GetJsonOptions, type JsonAnswer } from '../http'
 import { safeWidgetUrl } from '../security/href'
 import { widgetQueryTarget } from '../table/query'
 import { normalizeErrors, type Table, type TableData } from '../spec'
 import { isTableWidgetResponse } from './model'
 import { isDeltaLabel } from './format'
 import { readChartData, type ChartData, type ChartSpec } from '../chart/model'
+import { widgetSlot } from '../chart/refresh'
 
 /**
  * Outcome of a lazy table widget load (docs/dashboard.md, "Lazy widget
@@ -37,6 +38,39 @@ export interface LoadOptions extends GetJsonOptions {
   query?: readonly (readonly [string, string])[]
 }
 
+/** A widget request that hangs gives its slot back after this long (and counts as a network error). */
+export const WIDGET_REQUEST_TIMEOUT_MS = 30_000
+
+/**
+ * `getJson` for a lazy widget, inside one of the page's widget request
+ * slots (D78: at most four in flight, first loads ahead of refreshes) and
+ * with a timeout. Throws only when the caller's `signal` aborts.
+ */
+async function widgetJson(target: string, options: GetJsonOptions, refresh = false): Promise<JsonAnswer | 'network'> {
+  const release = await widgetSlot(!refresh, options.signal)
+  const controller = new AbortController()
+  const forward = () => controller.abort(options.signal?.reason)
+  options.signal?.addEventListener('abort', forward, { once: true })
+  const timer = setTimeout(() => controller.abort(), WIDGET_REQUEST_TIMEOUT_MS)
+  // Settles on abort even when the fetch in use ignores its signal, so the slot always comes back.
+  const aborted = new Promise<never>((_, reject) => {
+    controller.signal.addEventListener('abort', () => reject(controller.signal.reason), { once: true })
+  })
+  aborted.catch(() => {})
+  try {
+    return await Promise.race([getJson(target, { ...options, signal: controller.signal }), aborted])
+  } catch (error) {
+    if (options.signal?.aborted) {
+      throw error
+    }
+    return 'network'
+  } finally {
+    clearTimeout(timer)
+    options.signal?.removeEventListener('abort', forward)
+    release()
+  }
+}
+
 /**
  * Loads a lazy table widget: `GET {url}` as plain JSON, same-origin with
  * credentials, with `Accept: application/json` and `X-Xitekit: 1` (D24),
@@ -51,7 +85,7 @@ export async function loadTableWidget(url: unknown, options: LoadOptions = {}): 
   if (target === undefined) {
     return { state: 'error', reason: 'refused', retry: false }
   }
-  const answer = await getJson(target, options)
+  const answer = await widgetJson(target, options)
   if (answer === 'network') {
     return { state: 'error', reason: 'network', retry: true }
   }
@@ -109,7 +143,7 @@ export async function loadStatWidget(url: unknown, valueType: string | undefined
   if (target === undefined) {
     return { state: 'error', reason: 'refused' }
   }
-  const answer = await getJson(target, options)
+  const answer = await widgetJson(target, options)
   if (answer === 'network') {
     return { state: 'error', reason: 'network' }
   }
@@ -170,12 +204,17 @@ export type LazyChartResult =
  * exactly `chartData` and must fit the widget's `chart` and `xType`;
  * anything else is the error state. Throws only when `signal` aborts.
  */
-export async function loadChartWidget(url: unknown, spec: Pick<ChartSpec, 'kind' | 'xType'>, options: GetJsonOptions = {}): Promise<LazyChartResult> {
+export async function loadChartWidget(
+  url: unknown,
+  spec: Pick<ChartSpec, 'kind' | 'xType'>,
+  options: GetJsonOptions & { refresh?: boolean } = {},
+): Promise<LazyChartResult> {
   const target = safeWidgetUrl(url)
   if (target === undefined) {
     return { state: 'error', reason: 'refused' }
   }
-  const answer = await getJson(target, options)
+  const { refresh, ...rest } = options
+  const answer = await widgetJson(target, rest, refresh)
   if (answer === 'network') {
     return { state: 'error', reason: 'network' }
   }

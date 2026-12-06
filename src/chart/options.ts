@@ -225,7 +225,7 @@ function radarOption(spec: ChartSpec, data: Extract<ChartData, { group: 'categor
   return {
     legend: legend(spec, data, context),
     radar: {
-      indicator: data.labels.map((label) => ({ name: label })),
+      indicator: data.labels.map((label) => ({ name: axisLabel(label, spec.xType, spec.xUnit, locale) })),
       shape: 'polygon',
       radius: context.narrow ? '58%' : '66%',
       center: ['50%', showsLegend(spec, data) ? '46%' : '50%'],
@@ -246,7 +246,7 @@ function radarOption(spec: ChartSpec, data: Extract<ChartData, { group: 'categor
         const color = seriesColor(one.color, seriesIndex, theme)
         const rows = data.labels.flatMap((label, index) => {
           const value = one.values[index]
-          return value === null || value === undefined ? [] : [{ color, name: label, value: formatFigure(value, spec.format, locale) }]
+          return value === null || value === undefined ? [] : [{ color, name: fullLabel(label, spec.xType, spec.xUnit, locale), value: formatFigure(value, spec.format, locale) }]
         })
         return tooltipBox(one.label, rows)
       },
