@@ -132,15 +132,58 @@ describe('layouts', () => {
     expect(root.textContent).toContain('Admin User')
   })
 
+  it('names the page once: as the last crumb, with a heading only for assistive technology', async () => {
+    const schema = fixture<Form>('auth/valid/profile-password.json')
+    const page = await render({ schema, xk: app })
+    const title = page.root.querySelector('[data-xk="page-nav"] h1')
+    expect(title?.classList.contains('sr-only')).toBe(true)
+    const crumbs = page.root.querySelectorAll('[data-xk="breadcrumbs"] li')
+    expect(crumbs[crumbs.length - 1]?.textContent?.trim()).toBe(title?.textContent?.trim())
+    expect(crumbs[crumbs.length - 1]?.querySelector('[aria-current="page"]')).not.toBeNull()
+    expect(page.root.querySelector('[data-xk="page-title"]')).toBeNull()
+    expect(page.root.querySelectorAll('h1')).toHaveLength(1)
+  })
+
+  it('lets the page title replace a server crumb of the same name, linked or not', async () => {
+    const schema = fixture<Form>('auth/valid/profile-password.json')
+    const title = String((schema as { title?: unknown }).title ?? '')
+    const linked = { ...schema, page: { ...(schema as { page?: object }).page, breadcrumbs: [{ title: 'Home', href: '/' }, { title, href: '/profile' }] } }
+    const page = await render({ schema: linked, xk: app })
+    const crumbs = [...page.root.querySelectorAll('[data-xk="breadcrumbs"] li')].map((li) => li.textContent?.trim()).filter(Boolean)
+    expect(crumbs.filter((text) => text === title)).toHaveLength(1)
+  })
+
+  it('puts the user menu in the header\'s right corner, after the functional icons', async () => {
+    const page = await render({ schema: fixture('auth/valid/profile-password.json'), xk: app })
+    const user = page.root.querySelector('[data-xk="user-menu"]')!
+    expect(user.closest('aside, [data-slot="sidebar"]')).toBeNull()
+    const controls = page.root.querySelector('[data-xk="controls"]')!
+    expect(controls.compareDocumentPosition(user) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(controls.parentElement).toBe(user.parentElement)
+  })
+
+  it('puts the search on the left of the header, apart from the functional icons', async () => {
+    const page = await render({ schema: fixture('auth/valid/profile-password.json'), xk: app })
+    const search = page.root.querySelector('[data-xk="palette-button"]')!
+    expect(search.closest('[data-slot="left"]')).not.toBeNull()
+    expect(page.root.querySelector('[data-slot="right"] [data-xk="palette-button"]')).toBeNull()
+    expect(search.getAttribute('aria-label')).toBe(search.querySelector('[data-slot="label"]')?.textContent?.trim())
+  })
+
   it('keeps the phone header compact: menu toggle and bell, the other controls in the drawer', async () => {
     const page = await render({ schema: fixture('auth/valid/profile-password.json'), xk: app })
     expectClean(page)
     const root = page.root
     expect(root.querySelector('[data-xk="menu-toggle"]')?.closest('.lg\\:hidden')).not.toBeNull()
     const header = root.querySelector('[data-xk="controls"]')!
-    for (const selector of ['[data-xk-topbar="inbox"]', '[data-xk="locale-switcher"]', '[data-xk="theme-toggle"]']) {
+    for (const selector of ['[data-xk-topbar="inbox"]', '[data-xk="locale-switcher"]']) {
       expect(header.querySelector(selector)?.closest('.hidden.lg\\:flex'), selector).not.toBeNull()
     }
+    // The theme switch sits at the foot of the sidebar on desktop, in the drawer on phones.
+    expect(header.querySelector('[data-xk="theme-toggle"]')).toBeNull()
+    const foot = root.querySelector('[data-xk="sidebar-footer"]')!
+    expect(foot.classList.contains('lg:flex')).toBe(true)
+    expect(foot.querySelector('[data-xk="theme-toggle"]')).not.toBeNull()
     expect(document.querySelector('[data-xk="controls-drawer"]')).toBeNull()
     root.querySelector<HTMLButtonElement>('[data-xk="menu-toggle"]')!.click()
     await flush(20)

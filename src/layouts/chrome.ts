@@ -183,7 +183,7 @@ function menuEntryItem(entry: MenuNode, trail: ReadonlySet<string>): NavigationM
     item.icon = entry.icon
   }
   if (entry.badge) {
-    item.badge = entry.badge.color ? { label: entry.badge.text, color: entry.badge.color as never } : entry.badge.text
+    item.badge = { label: entry.badge.text, color: (entry.badge.color ?? 'neutral') as never, variant: 'soft' }
   }
   // Always explicit: without it Nuxt UI's Inertia link marks every item
   // whose href prefixes the URL (so `/` everywhere) as active.

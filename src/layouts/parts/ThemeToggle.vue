@@ -10,7 +10,11 @@ import ThemeIcon from './ThemeIcon.vue'
  * that slides to the active side with a soft spring (CSS transitions only,
  * none under `prefers-reduced-motion`). `role="switch"`, checked = dark.
  */
-const props = withDefaults(defineProps<{ size?: 'sm' | 'md' }>(), { size: 'sm' })
+const props = withDefaults(defineProps<{
+  size?: 'sm' | 'md'
+  /** `icon`: just the current mode's icon, for narrow places such as the collapsed sidebar rail. */
+  variant?: 'pill' | 'icon'
+}>(), { size: 'sm', variant: 'pill' })
 
 const { t } = useXitekitI18n()
 const { dark, set } = useDarkMode()
@@ -27,6 +31,24 @@ const motion = useMotion()
 
 <template>
   <button
+    v-if="variant === 'icon'"
+    type="button"
+    role="switch"
+    :aria-checked="dark === true"
+    :aria-label="t('ui.a11y.toggle_theme')"
+    :title="t('ui.a11y.toggle_theme')"
+    class="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted transition-colors hover:bg-elevated hover:text-highlighted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+    data-xk="theme-toggle"
+    :data-state="dark === undefined ? undefined : dark ? 'dark' : 'light'"
+    @click="set(!dark)"
+  >
+    <ThemeIcon
+      :name="dark ? 'moon' : 'sun'"
+      class="size-5"
+    />
+  </button>
+  <button
+    v-else
     type="button"
     role="switch"
     :aria-checked="dark === true"

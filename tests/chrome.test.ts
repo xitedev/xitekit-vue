@@ -121,7 +121,7 @@ describe('navigationItems', () => {
           icon: 'i-heroicons-tag',
           defaultOpen: true,
           children: [
-            { label: 'Items', value: 'catalog.items', badge: { label: '3', color: 'primary' }, active: false, to: '/admin/items' },
+            { label: 'Items', value: 'catalog.items', badge: { label: '3', color: 'primary', variant: 'soft' }, active: false, to: '/admin/items' },
             { label: 'Docs', value: 'catalog.docs', active: false, to: 'https://example.com/docs', external: true, target: '_blank' },
           ],
         },

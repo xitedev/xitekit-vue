@@ -163,6 +163,7 @@ onBeforeUnmount(() => {
 })
 
 const ui = { content: 'top-4 sm:top-[12dvh] translate-y-0 sm:max-w-xl max-h-[min(28rem,calc(100dvh-2rem))]' }
+const searchUi = { label: 'hidden lg:inline truncate font-normal' }
 const paletteUi = computed(() => ({
   // The highlighted item slides a hair to the side; Nuxt UI already fades its background.
   item: motion('transition-[color,background-color,translate] duration-150 motion-safe:data-highlighted:not-data-disabled:translate-x-0.5'),
@@ -171,21 +172,24 @@ const paletteUi = computed(() => ({
 
 <template>
   <template v-if="available">
+    <!-- A search field look from `lg` up, an icon on phones; either way it opens the palette. -->
     <UButton
       type="button"
       color="neutral"
       variant="ghost"
       icon="i-lucide-search"
+      :label="t('ui.palette.open')"
       :aria-label="t('ui.palette.open')"
-      :title="t('ui.palette.open')"
       aria-haspopup="dialog"
       :aria-expanded="open"
       aria-keyshortcuts="Control+K Meta+K"
+      :ui="searchUi"
+      class="lg:w-full lg:max-w-sm lg:bg-elevated/50 lg:ring lg:ring-inset lg:ring-default lg:text-muted lg:hover:bg-elevated"
       data-xk="palette-button"
       @click="toggle"
     >
       <template #trailing>
-        <span class="hidden items-center gap-0.5 lg:inline-flex">
+        <span class="ms-auto hidden items-center gap-0.5 lg:inline-flex">
           <!-- `meta` reads ⌘ on macOS and Ctrl elsewhere. -->
           <UKbd value="meta" />
           <UKbd value="K" />

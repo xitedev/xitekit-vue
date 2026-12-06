@@ -277,6 +277,7 @@ const state = computed(() => (!table.value || !tableData.value ? 'error' : loadi
           :pending="pending !== undefined"
           selection
           reorder
+          page-actions
           @change="change"
           @refresh="refresh"
         />

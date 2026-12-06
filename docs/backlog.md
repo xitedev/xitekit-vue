@@ -78,6 +78,7 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-9 | Child forms: open, prefill, return the created record, unsaved-changes guard | P1 | Spec decision (`parent` context, created-record answer, page leave guard) and rs helpers | Planned (XIT-148; spec XIT-152 first) |
 | VUE-10 | Main menu redesign on the server menu builder | P2 | rs builder exists (`Menu`, `MenuItem::can`); spec check for live badges | Done (XIT-149) |
 | VUE-11 | Secure-by-default renderer audit for untrusted users (client cabinet) | P0 | Coordinated with spec and rs | Done (XIT-150) |
+| VUE-12 | Main menu visual design pass | P1 | VUE-10 | In progress (XIT-157) |
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 
@@ -488,3 +489,36 @@ Owner, 2026-12-06: this UI goes into a client cabinet used by ordinary, untruste
 
 - The audit list with a test per item; no `v-html` with server data (lint rule), Fable review focused on security.
 
+---
+
+## VUE-12 — Main menu visual design pass
+
+> **Status:** In progress (XIT-157).
+
+- **Priority:** P1
+- **Dependencies:** VUE-10 (behaviour: drawer, active entry, breadcrumbs).
+
+### Context
+
+Owner, 2026-12-06: work on the design of the main menu. VUE-10 fixed how the menu behaves; this pass is about how it looks, in the generic base (theme tokens only, no app names or colours).
+
+### Scope (vue)
+
+1. Clear hierarchy: icon and label rhythm, quieter separators between groups, child items on a guide line.
+2. Active entry: a tinted pill and an accent bar painted with the theme gradient (`--xk-primary-gradient`, solid primary without one); the active group's icon in primary.
+3. Badges as soft pills aligned to the end.
+4. Desktop rail: with `layout.collapsibleSidebar`, an icon-only rail with tooltips and a collapse button in the sidebar.
+5. Sidebar surface and footer: a subtle tinted surface; the footer keeps the collapse button (the user menu moves to the header, item 8).
+6. Mobile drawer: the same look with larger tap targets.
+7. Light and dark.
+8. Owner feedback (2026-12-06): the page title is not repeated in the header; it stays only as the last breadcrumb. A table page's global commands (Create and the like) sit opposite the breadcrumbs. The user menu moves from the sidebar into the header's right corner, after the functional icons. The search (command palette) takes the header's freed left side. The light/dark switch moves from the header to the sidebar footer, beside the collapse button.
+
+### Security
+
+- Visual only: no new data, requests or storage. Hidden items stay absent; links keep the D68 checks of VUE-10.
+- Moving page commands into the header changes where they render, not what runs: the same command runner, confirmations and `can` checks; embedded widgets never move their commands out of the widget, so one widget cannot place buttons in the page header.
+
+### Acceptance criteria
+
+- Screenshots before and after: light, dark, mobile, collapsed; the owner's feedback before merging.
+- Existing menu tests stay green; class hooks for the active state tested.

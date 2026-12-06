@@ -8,8 +8,8 @@ import UDashboardSidebarToggle from '@nuxt/ui/components/DashboardSidebarToggle.
 import UChip from '@nuxt/ui/components/Chip.vue'
 import UNavigationMenu from '@nuxt/ui/components/NavigationMenu.vue'
 import { router, usePage } from '@inertiajs/vue3'
-import { computed, onUnmounted, provide, ref } from 'vue'
-import { LAYOUT_HEADING_KEY, usePageContext, useXitekitI18n } from '../context'
+import { computed, onUnmounted, provide, ref, shallowRef } from 'vue'
+import { LAYOUT_HEADING_KEY, PAGE_ACTIONS_KEY, usePageContext, useXitekitI18n } from '../context'
 import type { PageChrome } from '../spec'
 import { layoutFlags, navigationItems } from './chrome'
 import { createPaletteRegistry, PALETTE_KEY } from './palette'
@@ -17,6 +17,7 @@ import Brand from './parts/Brand.vue'
 import CommandPalette from './parts/CommandPalette.vue'
 import Controls from './parts/Controls.vue'
 import PageNav from './parts/PageNav.vue'
+import ThemeToggle from './parts/ThemeToggle.vue'
 import UserMenu from './parts/UserMenu.vue'
 
 defineProps<{
@@ -37,6 +38,23 @@ onUnmounted(router.on('navigate', () => {
 }))
 // Topbar items live in the drawer below `lg`: their badges show as a dot on the menu toggle.
 const drawerHasBadge = computed(() => shared.value?.layout?.topbar?.some((item) => Boolean(item.badge)) ?? false)
+/**
+ * Menu look (generic, theme tokens only): a tinted pill and the highlight
+ * bar (painted with the theme gradient by `themeCss`) on the active entry,
+ * quiet separators, child items on a guide line, larger tap targets below
+ * `lg`.
+ */
+const menuUi = {
+  list: 'space-y-0.5',
+  link: 'gap-2.5 rounded-lg py-2 before:rounded-lg data-active:before:bg-primary/10 data-active:font-semibold max-lg:py-2.5 max-lg:text-base',
+  linkLeadingIcon: 'size-[1.125rem] text-dimmed group-hover:text-default group-data-active:text-primary',
+  linkTrailingBadge: 'rounded-full px-1.5 font-semibold',
+  childList: 'mt-0.5 ms-[1.125rem] space-y-0.5',
+  childItem: 'ps-2',
+  childLink: 'rounded-lg py-1.5 before:rounded-lg data-active:before:bg-primary/10 data-active:text-primary data-active:font-semibold max-lg:py-2.5 max-lg:text-base',
+  separator: 'my-2 bg-border/60',
+}
+
 // A tap on a link or topbar item closes the drawer, also when the visit
 // stays on the same URL (no `navigate`) or a client event opens something.
 function closeOnPick(event: MouseEvent): void {
@@ -44,8 +62,9 @@ function closeOnPick(event: MouseEvent): void {
     sidebarOpen.value = false
   }
 }
-// The navbar title is the page's <h1>; page content headings start at <h2>.
+// The page nav carries the page's <h1>; page content headings start at <h2>.
 provide(LAYOUT_HEADING_KEY, true)
+provide(PAGE_ACTIONS_KEY, { target: shallowRef<HTMLElement | null>(null), owner: undefined })
 // Pages in this layout offer their commands to the command palette.
 provide(PALETTE_KEY, createPaletteRegistry())
 </script>
@@ -61,7 +80,12 @@ provide(PALETTE_KEY, createPaletteRegistry())
       id="xk-sidebar"
       v-model:open="sidebarOpen"
       :collapsible="flags.collapsibleSidebar"
-      :ui="{ footer: 'flex-col items-stretch border-t border-default' }"
+      :ui="{
+        root: 'bg-elevated/30 dark:bg-elevated/20',
+        header: 'border-b border-default/60',
+        body: 'py-3',
+        footer: 'flex-col items-stretch gap-2 border-t border-default/60 py-3',
+      }"
     >
       <template #header="{ collapsed }">
         <Brand
@@ -78,12 +102,17 @@ provide(PALETTE_KEY, createPaletteRegistry())
           orientation="vertical"
           tooltip
           popover
-          :ui="{ link: 'max-lg:py-2.5 max-lg:text-base', childLink: 'max-lg:py-2.5 max-lg:text-base' }"
+          highlight
+          highlight-color="primary"
+          :ui="menuUi"
           data-xk="menu"
           @click="closeOnPick"
         />
       </template>
-      <template #footer="{ collapsed }">
+      <template
+        v-if="flags.collapsibleSidebar || flags.showThemeToggle || sidebarOpen"
+        #footer="{ collapsed }"
+      >
         <!-- Only while the drawer is open, so the desktop sidebar holds no hidden copy. -->
         <Controls
           v-if="sidebarOpen"
@@ -91,17 +120,32 @@ provide(PALETTE_KEY, createPaletteRegistry())
           class="lg:hidden"
           @click="closeOnPick"
         />
-        <UserMenu
-          v-if="shared?.user"
-          :user="shared.user"
-          :collapsed="collapsed"
-        />
+        <!-- Desktop: the theme switch lives at the foot of the menu, next to the collapse button; the rail keeps an icon switch. -->
+        <div
+          v-if="flags.collapsibleSidebar || flags.showThemeToggle"
+          :class="['hidden items-center gap-2 lg:flex', collapsed ? 'flex-col' : 'justify-between']"
+          data-xk="sidebar-footer"
+        >
+          <ThemeToggle
+            v-if="flags.showThemeToggle"
+            :variant="collapsed ? 'icon' : 'pill'"
+          />
+          <UDashboardSidebarCollapse
+            v-if="flags.collapsibleSidebar"
+            :aria-label="collapsed ? t('ui.menu.expand') : t('ui.menu.collapse')"
+            :title="collapsed ? t('ui.menu.expand') : t('ui.menu.collapse')"
+            square
+            class="text-muted"
+            data-xk="sidebar-collapse"
+          />
+        </div>
       </template>
     </UDashboardSidebar>
 
     <UDashboardPanel id="xk-main">
       <template #header>
-        <UDashboardNavbar :title="title ?? ''">
+        <!-- The title is the breadcrumbs' last crumb (PageNav), not repeated here. -->
+        <UDashboardNavbar :ui="{ left: 'min-w-0 flex-1' }">
           <template #toggle>
             <UChip
               :show="drawerHasBadge"
@@ -114,20 +158,24 @@ provide(PALETTE_KEY, createPaletteRegistry())
               />
             </UChip>
           </template>
-          <template
-            v-if="flags.collapsibleSidebar"
-            #leading
-          >
-            <UDashboardSidebarCollapse />
+          <!-- The search sits where a header title would be; the functional icons and the user stay on the right. -->
+          <template #left>
+            <CommandPalette :navigation="navigation" />
           </template>
           <template #right>
-            <CommandPalette :navigation="navigation" />
             <Controls part="header" />
+            <UserMenu
+              v-if="shared?.user"
+              :user="shared.user"
+            />
           </template>
         </UDashboardNavbar>
       </template>
       <template #body>
-        <PageNav :chrome="chrome" />
+        <PageNav
+          :chrome="chrome"
+          :title="title"
+        />
         <slot />
       </template>
     </UDashboardPanel>
