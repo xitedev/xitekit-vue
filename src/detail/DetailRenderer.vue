@@ -179,6 +179,7 @@ const commandsDisabled = computed(() => runner.locked.value || runner.opened.val
     <CommandConfirm
       :confirm="runner.confirming.value?.command.confirm"
       :icon="runner.confirming.value?.command.icon"
+      :command="runner.confirming.value?.command.title"
       @confirm="runner.confirm"
       @cancel="runner.cancel"
     />

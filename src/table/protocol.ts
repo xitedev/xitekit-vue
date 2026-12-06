@@ -5,7 +5,7 @@ import { inlinePlainText } from '../security/inline'
 import { computedTarget, isSafeKey } from '../security/href'
 import { isMasked } from '../security/masked'
 import type { Column, Field, Row, Table } from '../spec'
-import { isCommandKey, readConfirm, type CommandConfirm } from './commands'
+import { IMPLICIT_CONFIRM, isCommandKey, readConfirm, type CommandConfirm } from './commands'
 
 /**
  * Selection, bulk runs, reorder and reveal (§3, §6a.5, §8.3, D25, D34):
@@ -242,8 +242,11 @@ export function readBulkCommand(value: unknown): BulkCommand | undefined {
   if (typeof value.color === 'string') {
     command.color = badgeColor(value.color)
   }
-  if (confirm !== undefined) {
+  if (confirm) {
     command.confirm = confirm
+  } else if (confirm === undefined && fields.length === 0) {
+    // D87: a one-click bulk action asks first; one with fields is confirmed by its fields step.
+    command.confirm = IMPLICIT_CONFIRM
   }
   if (typeof value.description === 'string' && value.description !== '') {
     command.description = value.description

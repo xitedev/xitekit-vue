@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Page tabs, user menu, default confirmation, time zone, brand version (XIT-185)
+
+- Pinned spec 0.6.0-alpha.11 (D85–D89).
+- **D85:** `xk.page.tabs` render as a tab bar under the title and breadcrumbs in the `app` layout: links only, the current tab marked `aria-current="page"` (`active`, else the URL path), scrollable on phones.
+- **D86:** `xk.userMenu` entries and dividers in the user dropdown above sign-out; when sent they replace the `createXitekit({ userMenu })` links.
+- **D87:** one-click actions (row, global, detail, bulk without fields) ask first unless `confirm: false` ("Run “Archive”?", with the selected count for bulk runs). Focus starts on cancel for a danger confirmation; the confirm button ignores the second click of a double click.
+- **D88:** `xk.datetime` (`timeZone`, `hourCycle`, `dateStyle`) applies to every instant shown and to `datetime` inputs with time, which edit wall time in that zone and name it; `hourCycle` also applies to `time` columns. An unknown zone falls back to the browser's zone, named in the page chrome.
+- **D89:** `layout.brand.version` shows small and muted next to the brand in the `app` layout.
+
 ### Client rules and field generators (XIT-180, part 2)
 
 #### Added

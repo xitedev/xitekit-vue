@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import UButton from '@nuxt/ui/components/Button.vue'
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useXitekitI18n } from '../context'
+import { confirmGrace } from './confirmGrace'
 import { useLastDefined } from './lastDefined'
 import XitekitDialog from '../overlays/XitekitDialog.vue'
 import type { CommandConfirm } from './commands'
@@ -18,11 +19,23 @@ import type { CommandConfirm } from './commands'
  * from the last confirmation shown: the modal keeps its content mounted
  * during the close animation, and the server's texts must not switch to
  * the defaults while it fades out.
+ *
+ * D87: a default confirmation (`implicit`, a one-click action without
+ * `confirm`) asks `ui.confirm.run` with the command's title, and for a bulk
+ * run `ui.confirm.selected` with the count. Focus starts on cancel for a
+ * `danger` confirmation, on confirm otherwise. The confirm button ignores
+ * clicks for 300 ms after the dialog opens and clicks whose press began
+ * before that, so a double click on the command cannot confirm it, and it
+ * answers once per opening.
  */
 const props = defineProps<{
   confirm?: CommandConfirm
   /** The command's icon, on the confirm button. */
   icon?: string
+  /** The command's title, for the default message (D87). */
+  command?: string
+  /** The selected rows of a bulk run, for the default message (D87). */
+  selected?: number
 }>()
 
 const emit = defineEmits<{
@@ -34,10 +47,80 @@ const { t } = useXitekitI18n()
 
 const open = computed(() => props.confirm !== undefined)
 const shown = useLastDefined(() => props.confirm)
+const shownCommand = useLastDefined(() => (props.confirm === undefined ? undefined : (props.command ?? '')))
+const shownSelected = useLastDefined(() => (props.confirm === undefined ? undefined : (props.selected ?? -1)))
+
+const message = computed(() => {
+  if (shown.value?.implicit !== true) {
+    return shown.value?.message || undefined
+  }
+  const run = t('ui.confirm.run', { command: shownCommand.value ?? '' })
+  const count = shownSelected.value ?? -1
+  return count >= 0 ? `${run} ${t('ui.confirm.selected', { count: String(count) })}` : run
+})
+
+let openedAt = 0
+let answered = false
+/** A pointer press on the confirm button that began after the grace time. */
+let pressed = false
+/** A key held since before the dialog (auto-repeat) reached the confirm button. */
+let keyHeld = false
+const cancelButton = ref<{ $el: HTMLElement } | null>(null)
+const confirmButton = ref<{ $el: HTMLElement } | null>(null)
+
+watch(
+  open,
+  (value) => {
+    if (value) {
+      openedAt = performance.now()
+      answered = false
+      pressed = false
+      keyHeld = false
+    }
+  },
+  { immediate: true, flush: 'sync' },
+)
+
+function settled(): boolean {
+  return performance.now() - openedAt >= confirmGrace.ms
+}
+
+function onPress(): void {
+  pressed = settled()
+}
+
+function onKey(event: KeyboardEvent): void {
+  keyHeld = event.repeat || !settled()
+}
+
+function onConfirm(event: MouseEvent): void {
+  // `detail === 0`: a click made by the keyboard or by a script, which has no pointer press.
+  const fresh = event.detail === 0 ? settled() && !keyHeld : pressed && settled()
+  pressed = false
+  if (!fresh || answered || !open.value) {
+    return
+  }
+  answered = true
+  emit('confirm')
+}
+
+function onCancel(): void {
+  answered = true
+  emit('cancel')
+}
 
 function onOpen(value: boolean): void {
   if (!value) {
-    emit('cancel')
+    onCancel()
+  }
+}
+
+function focusStart(event: Event): void {
+  const target = shown.value?.danger ? cancelButton.value : confirmButton.value
+  const element = target?.$el
+  if (element instanceof HTMLElement) {
+    event.preventDefault()
+    element.focus()
   }
 }
 </script>
@@ -46,9 +129,10 @@ function onOpen(value: boolean): void {
   <XitekitDialog
     :open="open"
     :title="shown?.title ?? t('ui.confirm.title')"
-    :description="shown?.message || undefined"
+    :description="message"
     :options="{ maxWidth: 'md' }"
     @update:open="onOpen"
+    @open-auto-focus="focusStart"
   >
     <template #footer>
       <div
@@ -56,18 +140,22 @@ function onOpen(value: boolean): void {
         data-xk="command-confirm"
       >
         <UButton
+          ref="cancelButton"
           :label="shown?.cancelLabel ?? t('ui.action.cancel')"
           color="neutral"
           variant="outline"
           data-xk="command-confirm-cancel"
-          @click="emit('cancel')"
+          @click="onCancel"
         />
         <UButton
+          ref="confirmButton"
           :label="shown?.confirmLabel ?? t('ui.action.confirm')"
           :color="shown?.danger ? 'error' : 'primary'"
           :icon="icon"
           data-xk="command-confirm-ok"
-          @click="emit('confirm')"
+          @pointerdown="onPress"
+          @keydown="onKey"
+          @click="onConfirm"
         />
       </div>
     </template>

@@ -4,6 +4,7 @@ import UInput from '@nuxt/ui/components/Input.vue'
 import { computed, reactive, watch } from 'vue'
 import { useXitekitI18n } from '../../context'
 import { DATE_LETTERS, TIME_LETTERS, formatPattern } from '../../dashboard/pattern'
+import { datetimeView, zoneShortName } from '../../datetime'
 import { fieldAttrs } from '../../security/attrs'
 import { isMasked } from '../../security/masked'
 import type { Field } from '../../spec'
@@ -14,8 +15,9 @@ import type { FieldComponentEmits, FieldComponentProps } from '../types'
 /**
  * `type: "datetime"` (`field.schema.json#/$defs/datetime`): a native date
  * input (`YYYY-MM-DD` on the wire), or with `time: true` a
- * `datetime-local` input in the browser's time zone, sent as a canonical
- * UTC instant (`temporal.ts`). `mode: "range"` edits `{from, to}` with two
+ * `datetime-local` input in `xk.datetime.timeZone` (D88), else the
+ * browser's time zone, sent as a canonical UTC instant (`temporal.ts`);
+ * whenever the server sends a zone, the input names the zone it uses. `mode: "range"` edits `{from, to}` with two
  * inputs. `min` / `max` (dates) bound the inputs; `allowClear` adds a clear
  * button (the value becomes `null`). A native input always shows the
  * browser's own locale format, so the CLDR display patterns `format` (the
@@ -53,10 +55,16 @@ watch(
   },
 )
 
-const single = computed(() => invalidText.single ?? toInput(props.values[props.field.name], withTime.value))
+const view = computed(() => datetimeView())
+/** D88: the zone wall times are edited in (absent: the browser's). */
+const zone = computed(() => (withTime.value ? view.value.timeZone : undefined))
+/** The zone's short name, shown whenever the server sent a zone (its own, or the browser's when it could not be resolved). */
+const zoneName = computed(() => (withTime.value && view.value.zoneSent ? zoneShortName(zone.value, locale.value) : undefined))
+
+const single = computed(() => invalidText.single ?? toInput(props.values[props.field.name], withTime.value, zone.value))
 const parts = computed(() => rangeParts(props.values[props.field.name]))
-const from = computed(() => invalidText.from ?? toInput(parts.value.from, withTime.value))
-const to = computed(() => invalidText.to ?? toInput(parts.value.to, withTime.value))
+const from = computed(() => invalidText.from ?? toInput(parts.value.from, withTime.value, zone.value))
+const to = computed(() => invalidText.to ?? toInput(parts.value.to, withTime.value, zone.value))
 const maskText = computed(() => {
   const value = props.values[props.field.name]
   return typeof value === 'string' ? value : ''
@@ -81,10 +89,15 @@ function display(value: unknown): string | undefined {
   const date = new Date(value)
   // One pattern for both halves (`dd.MM.yyyy HH:mm`), as in table cells.
   if (typeof props.field.format === 'string' && typeof props.field.timeFormat !== 'string' && /[Hhmsa]/.test(props.field.format.replace(/'(?:[^']|'')*'/g, ''))) {
-    return formatPattern(date, props.field.format, locale.value)
+    return formatPattern(date, props.field.format, locale.value, zone.value)
   }
-  const day = typeof props.field.format === 'string' ? formatPattern(date, props.field.format, locale.value, undefined, DATE_LETTERS) : safeFormat({ dateStyle: 'medium' }, date)
-  const time = typeof props.field.timeFormat === 'string' ? formatPattern(date, props.field.timeFormat, locale.value, undefined, TIME_LETTERS) : safeFormat({ timeStyle: 'short' }, date)
+  const timeZone = zone.value
+  const hourCycle = view.value.hourCycle
+  const day = typeof props.field.format === 'string' ? formatPattern(date, props.field.format, locale.value, timeZone, DATE_LETTERS) : safeFormat({ dateStyle: view.value.dateStyle, timeZone }, date)
+  const time =
+    typeof props.field.timeFormat === 'string'
+      ? formatPattern(date, props.field.timeFormat, locale.value, timeZone, TIME_LETTERS)
+      : safeFormat({ timeStyle: 'short', timeZone, ...(hourCycle ? { hourCycle } : {}) }, date)
   return day === undefined || time === undefined ? undefined : `${day} ${time}`
 }
 
@@ -116,7 +129,7 @@ const hasValue = computed(() => {
 const clearable = computed(() => props.field.allowClear === true && !locked.value && hasValue.value)
 
 function onSingle(text: unknown): void {
-  const value = fromInput(text, withTime.value)
+  const value = fromInput(text, withTime.value, zone.value)
   if (value === undefined) {
     invalidText.single = String(text)
     return
@@ -125,14 +138,16 @@ function onSingle(text: unknown): void {
 }
 
 function onRange(side: 'from' | 'to', text: unknown): void {
-  const value = fromInput(text, withTime.value)
+  const value = fromInput(text, withTime.value, zone.value)
   if (value === undefined) {
     invalidText[side] = String(text)
     return
   }
   const next: Record<string, unknown> = {}
   const other = side === 'from' ? 'to' : 'from'
-  const otherValue = fromInput(other === 'from' ? from.value : to.value, withTime.value)
+  // The side the user did not change keeps its original value (an ambiguous wall time would read back as the earlier instant).
+  const original = parts.value[other]
+  const otherValue = invalidText[other] === undefined && (withTime.value ? isInstant(original) : isDate(original)) ? original : fromInput(other === 'from' ? from.value : to.value, withTime.value, zone.value)
   if (value !== null) {
     next[side] = value
   }
@@ -218,14 +233,20 @@ function onClear(): void {
         :required="field.required"
         :aria-invalid="invalid || invalidText.single !== undefined || undefined"
         class="w-full"
-        :ui="clearable ? { trailing: 'pe-1' } : undefined"
+        :ui="clearable || zoneName ? { trailing: 'pe-1' } : undefined"
         @update:model-value="onSingle"
       >
         <template
-          v-if="clearable"
+          v-if="clearable || zoneName"
           #trailing
         >
+          <span
+            v-if="zoneName"
+            class="px-1 text-xs text-muted"
+            data-xk="datetime-zone"
+          >{{ zoneName }}</span>
           <UButton
+            v-if="clearable"
             icon="i-lucide-x"
             color="neutral"
             variant="link"
@@ -236,6 +257,11 @@ function onClear(): void {
           />
         </template>
       </UInput>
+      <span
+        v-if="zoneName && range"
+        class="text-xs text-muted"
+        data-xk="datetime-zone"
+      >{{ zoneName }}</span>
       <UButton
         v-if="clearable && range"
         icon="i-lucide-x"

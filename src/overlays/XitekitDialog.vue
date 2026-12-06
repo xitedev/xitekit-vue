@@ -23,10 +23,19 @@ const props = defineProps<{
 
 const open = defineModel<boolean>('open', { default: false })
 
+const emit = defineEmits<{
+  /** The dialog is about to focus its first control; `preventDefault()` keeps a focus of the listener's own. */
+  openAutoFocus: [event: Event]
+}>()
+
 const kind = computed(() => dialogComponent(props.options))
 // `data-xk` goes on the content element: UModal/UDrawer render no root
 // element of their own, so a plain attribute on them would be dropped.
-const content = computed(() => ({ ...dialogContentGuards(props.options), 'data-xk': kind.value === 'modal' ? 'dialog' : 'drawer' }))
+const content = computed(() => ({
+  ...dialogContentGuards(props.options),
+  onOpenAutoFocus: (event: Event) => emit('openAutoFocus', event),
+  'data-xk': kind.value === 'modal' ? 'dialog' : 'drawer',
+}))
 const widthClass = computed(() => dialogWidthClass(props.options))
 </script>
 

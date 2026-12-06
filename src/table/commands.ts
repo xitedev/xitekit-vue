@@ -62,16 +62,22 @@ export interface CommandConfirm {
   confirmLabel?: string
   cancelLabel?: string
   danger: boolean
+  /** D87: the default confirmation of a one-click action (no `confirm` sent); texts come from `ui.confirm.run`. */
+  implicit?: true
 }
 
+/** D87: the default confirmation of an `action` without a form and without `confirm`. */
+export const IMPLICIT_CONFIRM: Readonly<CommandConfirm> = Object.freeze({ message: '', danger: false, implicit: true })
+
 /**
- * Reads `confirm`. `undefined` when absent; `null` when present but broken
- * (the command is then not rendered: an action or link the server wants
- * confirmed never runs or navigates unconfirmed).
+ * Reads `confirm`. `undefined` when absent; `false` for `confirm: false`
+ * (D87: no dialog); `null` when present but broken (the command is then not
+ * rendered: an action or link the server wants confirmed never runs or
+ * navigates unconfirmed).
  */
-export function readConfirm(value: unknown): CommandConfirm | undefined | null {
-  if (value === undefined) {
-    return undefined
+export function readConfirm(value: unknown): CommandConfirm | false | undefined | null {
+  if (value === undefined || value === false) {
+    return value
   }
   if (typeof value === 'string') {
     return plainText(value) === undefined ? null : { message: value, danger: false }
@@ -250,8 +256,10 @@ export function readCommand(value: unknown, scope: 'global' | 'row'): TableComma
   if (confirm === null) {
     return undefined
   }
-  if (confirm !== undefined) {
+  if (confirm) {
     command.confirm = confirm
+  } else if (confirm === undefined && value.kind === 'action') {
+    command.confirm = IMPLICIT_CONFIRM
   }
   if (typeof value.description === 'string' && value.description !== '') {
     command.description = inlinePlainText(value.description) || undefined

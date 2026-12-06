@@ -85,9 +85,10 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-16 | Two-factor sign-in challenge and settings (D76) | P1 | spec D76 (XIT-164), rs (XIT-171) | Done (XIT-172, vue#56) |
 | VUE-17 | Chart widget (D78) | P1 | spec D78 (XIT-165), rs (XIT-166) | Done (XIT-167, vue#57) |
 | VUE-18 | Column format options and header icons | P1 | none | Done (XIT-175, vue#58) |
-| VUE-19 | Accessibility and form helper strings | P1 | none | In progress (XIT-176, vue#61) |
+| VUE-19 | Accessibility and form helper strings | P1 | none | Done (XIT-176, vue#61) |
 | VUE-20 | Reorder in dashboard widget tables (D34) | P2 | spec `features.reorder` for widgets (XIT-189) | Waits XIT-189 (XIT-177) |
 | VUE-21 | Renderer side of spec D79–D84 (palette search, fillOnCreate, generate, realtime, chart keys, rule vocabulary) | P1 | spec 0.6.0-alpha.10 (XIT-178) | In progress (XIT-180): part 1 vue#60 merged |
+| VUE-22 | Renderer side of spec D85–D89 (page tabs, server user menu, default confirmation, time zone, brand version) | P1 | spec 0.6.0-alpha.11 (XIT-181, XIT-183) | In progress (XIT-185) |
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 
@@ -574,6 +575,37 @@ Not in scope: column totals (a sums row) are not in the spec yet; they need a sp
 - Tests: locale-formatted total, compact phone pager wired to the same navigation, page size select, `simple` mode.
 
 ---
+
+## VUE-22 — Renderer side of spec D85–D89
+
+> **Status:** In progress. XIT-185.
+
+- **Priority:** P1 (owner-visible)
+- **Dependencies:** spec 0.6.0-alpha.11 (spec #32, XIT-181, XIT-183).
+
+### Context
+
+The owner's layout review: the profile area as tabs, "Profile" in the user dropdown, a confirmation before every one-click table action, a configurable time zone and hour cycle, and the app version next to the logo. The renderer duties are in the spec's `docs/decisions.md` (D85–D89).
+
+### Scope
+
+1. Pin 0.6.0-alpha.11.
+2. D85: `xk.page.tabs` as a `nav` (`ui.a11y.page_tabs`) under the title and breadcrumbs, links only (each tab is a visit), the current tab `aria-current="page"` (`active`, else the first tab with the URL path), scrollable on phones with the current tab in view; `app` layout only; fewer than two valid tabs show no bar.
+3. D86: `xk.userMenu` entries (links and dividers) in the user dropdown above sign-out; the server's menu replaces the `createXitekit({ userMenu })` links, which stay the fallback when it sends none.
+4. D87: every one-click `action` (row, global, detail, bulk without fields) asks first unless `confirm: false`; default dialog `ui.confirm.run` with the command title, plus `ui.confirm.selected` with the count for a bulk run; focus on cancel for `danger`, else on confirm; the confirm button ignores clicks for 300 ms after opening and presses that began before; one confirmation runs once.
+5. D88: `xk.datetime` zone, hour cycle and date style for every instant shown (cells, stats, detail values, activity, notifications, chart axes and tooltips) and for `datetime` inputs with `time: true` (wall time in the zone, gap moves forward, ambiguous takes the earlier instant, the zone's short name next to the input); `hourCycle` on `time` columns; a pattern keeps its layout; an unresolvable zone retries its alias, else uses the browser's zone and names it once in the page chrome.
+6. D89: `layout.brand.version` small and muted next to the brand title, a tooltip in the collapsed rail; never outside the `app` layout; a version breaking the pattern is not shown.
+
+### Security
+
+- Tabs and user menu entries are same-origin `get` links only (`localHref`); anything else is dropped, never rendered as a link. Sign-out stays the renderer's own control.
+- A confirmation can only be skipped by an explicit `confirm: false`; a malformed `confirm` still drops the command (D43). The double-click guard keeps a stray second click from confirming.
+- The time zone is display only; the wire stays UTC; an unknown zone is never applied silently.
+- The version is shown only in the `app` layout and only when it matches the spec pattern (no markup).
+
+### Acceptance criteria
+
+- Tests per item against the spec fixtures of D85–D89; screenshots of tabs, user menu, default confirmation, zone label and version (light, dark, phone); owner feedback before merge.
 
 ## VUE-21 — Renderer side of spec D79–D84
 

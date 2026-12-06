@@ -6,8 +6,9 @@
  *   (`common.schema.json#/$defs/date`), edited as it is.
  * - `datetime` with `time: true`: a canonical UTC instant
  *   `YYYY-MM-DDTHH:MM:SSZ` (`#/$defs/instant`, Q5). It is shown and typed
- *   in the browser's time zone (a `datetime-local` input) and converted to
- *   UTC for the wire; the spec states no other zone rule.
+ *   as wall time (a `datetime-local` input) in `xk.datetime.timeZone`
+ *   (D88), else in the browser's time zone, and converted to UTC for the
+ *   wire.
  * - `mode: "range"`: `{from, to}` of the above.
  * - `time`: `HH:MM`, or `HH:MM:SS` with `seconds: true` (the spec gives no
  *   pattern; see the open questions).
@@ -54,25 +55,34 @@ export function isTime(value: unknown, seconds = false): value is string {
   return match !== null && (match[3] !== undefined) === seconds
 }
 
+import { instantOfWall, wallTime } from '../datetime'
+
 function pad(value: number, width = 2): string {
   return String(value).padStart(width, '0')
 }
 
-/** The `datetime-local` input value (local time, seconds kept) of a UTC instant, or `''`. */
-export function instantToLocal(value: unknown): string {
+/** The `datetime-local` input value (wall time in `zone`, else the browser's; seconds kept) of a UTC instant, or `''`. */
+export function instantToLocal(value: unknown, zone?: string): string {
   if (!isInstant(value)) {
     return ''
   }
   const date = new Date(value)
-  if (Number.isNaN(date.getTime()) || date.getFullYear() > 9999) {
+  if (Number.isNaN(date.getTime())) {
     return ''
   }
-  const base = `${pad(date.getFullYear(), 4)}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
-  return date.getSeconds() === 0 ? base : `${base}:${pad(date.getSeconds())}`
+  const wall =
+    zone === undefined
+      ? { year: date.getFullYear(), month: date.getMonth() + 1, day: date.getDate(), hour: date.getHours(), minute: date.getMinutes(), second: date.getSeconds() }
+      : wallTime(date.getTime(), zone)
+  if (wall.year < 1 || wall.year > 9999) {
+    return ''
+  }
+  const base = `${pad(wall.year, 4)}-${pad(wall.month)}-${pad(wall.day)}T${pad(wall.hour)}:${pad(wall.minute)}`
+  return wall.second === 0 ? base : `${base}:${pad(wall.second)}`
 }
 
-/** The UTC instant of a `datetime-local` input value (local time), or `undefined`. */
-export function localToInstant(value: unknown): string | undefined {
+/** The UTC instant of a `datetime-local` input value (wall time in `zone`, else the browser's), or `undefined`. */
+export function localToInstant(value: unknown, zone?: string): string | undefined {
   const match = typeof value === 'string' ? LOCAL.exec(value) : null
   if (!match) {
     return undefined
@@ -81,7 +91,7 @@ export function localToInstant(value: unknown): string | undefined {
   if (!validDate(year, month, day) || hours > 23 || minutes > 59 || seconds > 59) {
     return undefined
   }
-  const date = new Date(year, month - 1, day, hours, minutes, seconds)
+  const date = zone === undefined ? new Date(year, month - 1, day, hours, minutes, seconds) : new Date(instantOfWall({ year, month, day, hour: hours, minute: minutes, second: seconds }, zone))
   if (Number.isNaN(date.getTime())) {
     return undefined
   }
@@ -91,20 +101,20 @@ export function localToInstant(value: unknown): string | undefined {
 }
 
 /** The input value for a date or instant, by field kind. */
-export function toInput(value: unknown, withTime: boolean): string {
+export function toInput(value: unknown, withTime: boolean, zone?: string): string {
   if (withTime) {
-    return instantToLocal(value)
+    return instantToLocal(value, zone)
   }
   return isDate(value) ? value : ''
 }
 
 /** The wire value of an input value, by field kind: `null` for an empty input, `undefined` for one that does not parse. */
-export function fromInput(text: unknown, withTime: boolean): string | null | undefined {
+export function fromInput(text: unknown, withTime: boolean, zone?: string): string | null | undefined {
   if (text === '' || text === null || text === undefined) {
     return null
   }
   if (withTime) {
-    return localToInstant(text)
+    return localToInstant(text, zone)
   }
   return isDate(text) ? text : undefined
 }
