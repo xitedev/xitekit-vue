@@ -24,7 +24,7 @@ export function allFieldsForm(mode: 'page' | 'modal' = 'page'): JsonObject {
       { type: 'text', name: 'sku', label: 'SKU', required: true, placeholder: 'BP-000', size: 4 },
       { type: 'async_select', name: 'brand_id', label: 'Brand', required: true, nullable: false, searchable: true, source: { options: 'brand_id' }, selected: [{ label: 'Acme', value: 3 }], size: 6 },
       { type: 'select', name: 'status', label: 'Status', nullable: false, options: [{ label: 'Draft', value: 'draft' }, { label: 'Published', value: 'published' }, { label: 'Archived', value: 'archived' }], size: 6 },
-      { type: 'money', name: 'price', label: 'Price', currency: 'UAH', currencies: ['UAH', 'USD', 'EUR'], min: '0.00', step: '0.01', required: true, size: 4 },
+      { type: 'money', name: 'price', label: 'Price', currency: 'UAH', min: '0.00', step: '0.01', required: true, size: 4 },
       { type: 'text', name: 'stock', label: 'In stock', inputType: 'number', min: 0, step: 1, size: 4 },
       { type: 'text', name: 'email', label: 'Supplier email', inputType: 'email', size: 4 },
       { type: 'phone', name: 'phone', label: 'Supplier phone', countries: ['UA', 'PL', 'US'], country: 'UA', size: 6 },
