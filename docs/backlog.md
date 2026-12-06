@@ -508,13 +508,15 @@ Owner, 2026-12-06: work on the design of the main menu. VUE-10 fixed how the men
 2. Active entry: a tinted pill and an accent bar painted with the theme gradient (`--xk-primary-gradient`, solid primary without one); the active group's icon in primary.
 3. Badges as soft pills aligned to the end.
 4. Desktop rail: with `layout.collapsibleSidebar`, an icon-only rail with tooltips and a collapse button in the sidebar.
-5. Sidebar surface and footer: a subtle tinted surface, the user menu as a card-like row with avatar, name and chevron.
+5. Sidebar surface and footer: a subtle tinted surface; the footer keeps the collapse button (the user menu moves to the header, item 8).
 6. Mobile drawer: the same look with larger tap targets.
 7. Light and dark.
+8. Owner feedback (2026-12-06): the page title is not repeated in the header; it stays only as the last breadcrumb. A table page's global commands (Create and the like) sit opposite the breadcrumbs. The user menu moves from the sidebar into the header's right corner, after the functional icons.
 
 ### Security
 
 - Visual only: no new data, requests or storage. Hidden items stay absent; links keep the D68 checks of VUE-10.
+- Moving page commands into the header changes where they render, not what runs: the same command runner, confirmations and `can` checks; embedded widgets never move their commands out of the widget, so one widget cannot place buttons in the page header.
 
 ### Acceptance criteria
 

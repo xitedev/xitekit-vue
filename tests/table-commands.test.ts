@@ -479,6 +479,15 @@ describe('table page: global buttons and row commands', () => {
     expect(server!.sent).toEqual([])
   })
 
+  it('puts a table page\'s global commands opposite the breadcrumbs, named even when phones show only the icon', async () => {
+    await renderItems()
+    const actions = root().querySelector('[data-xk="page-nav"] [data-xk="page-actions"]')!
+    const create = actions.querySelector<HTMLElement>('[data-xk="table-toolbar"] [data-xk-command="create"]')
+    expect(create).not.toBeNull()
+    expect(create?.getAttribute('aria-label')).toBe('Create')
+    expect(root().querySelector('[data-xk="table-view"] [data-xk="table-toolbar"]')).toBeNull()
+  })
+
   it('renders the spec full table fixture with its global and row commands', async () => {
     const data = fixture<TableData>('table-data/valid/full.json')
     server = installInertiaServer()

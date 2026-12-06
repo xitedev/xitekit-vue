@@ -10,7 +10,6 @@ import type { SharedUser } from '../../spec'
 
 const props = defineProps<{
   user: SharedUser
-  collapsed?: boolean
 }>()
 
 const { options } = useXitekit()
@@ -31,20 +30,21 @@ const avatar = computed(() => ({ src: safeHref(props.user.avatar), alt: props.us
 </script>
 
 <template>
+  <!-- In the header's right corner: the avatar, with the name from `lg` up. -->
   <UDropdownMenu
     :items="items"
-    :content="{ align: 'start' }"
-    data-xk="user-menu"
+    :content="{ align: 'end' }"
   >
     <UButton
       :avatar="avatar"
-      :label="collapsed ? undefined : user.name"
-      :aria-label="t('ui.a11y.user_menu')"
+      :label="user.name"
+      :aria-label="`${t('ui.a11y.user_menu')}: ${user.name}`"
       color="neutral"
       variant="ghost"
-      block
-      :square="collapsed"
-      :trailing-icon="collapsed ? undefined : 'i-lucide-chevrons-up-down'"
+      trailing-icon="i-lucide-chevron-down"
+      :ui="{ label: 'hidden lg:inline max-w-40 truncate', trailingIcon: 'hidden lg:inline size-4 text-dimmed' }"
+      class="ms-1 max-lg:p-1"
+      data-xk="user-menu"
     />
   </UDropdownMenu>
 </template>

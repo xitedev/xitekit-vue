@@ -673,6 +673,12 @@ describe('dashboard widgets', () => {
     // Reveal works regardless of the flags (D14).
     expect(root().querySelectorAll('[data-xk="cell-reveal-toggle"]')).toHaveLength(3)
   })
+
+  it('an embedded widget keeps its commands in its own toolbar, never in the page header', async () => {
+    mounted = await mount(XitekitPage, { schema: dashboard({}), xk: app, errors: {} }, createXitekit(), '/admin')
+    await flush(10)
+    expect(root().querySelector('[data-xk="page-actions"] [data-xk="table-toolbar"]')).toBeNull()
+  })
 })
 
 describe('bulk aside', () => {

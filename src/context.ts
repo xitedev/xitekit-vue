@@ -116,6 +116,9 @@ export function useXitekitI18n(): {
  */
 export const LAYOUT_HEADING_KEY: InjectionKey<boolean> = Symbol('xitekit-layout-heading')
 
+/** The layout has a page-actions area (`#xk-page-actions`, next to the breadcrumbs) for a page's global commands. */
+export const PAGE_ACTIONS_KEY: InjectionKey<boolean> = Symbol('xitekit-page-actions')
+
 /** Heading tag for a page title inside the current layout. */
 export function usePageHeadingTag(): 'h1' | 'h2' {
   return inject(LAYOUT_HEADING_KEY, false) ? 'h2' : 'h1'

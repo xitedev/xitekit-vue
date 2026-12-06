@@ -132,6 +132,26 @@ describe('layouts', () => {
     expect(root.textContent).toContain('Admin User')
   })
 
+  it('names the page once: as the last crumb, with a heading only for assistive technology', async () => {
+    const schema = fixture<Form>('auth/valid/profile-password.json')
+    const page = await render({ schema, xk: app })
+    const title = page.root.querySelector('[data-xk="page-nav"] h1')
+    expect(title?.classList.contains('sr-only')).toBe(true)
+    const crumbs = page.root.querySelectorAll('[data-xk="breadcrumbs"] li')
+    expect(crumbs[crumbs.length - 1]?.textContent?.trim()).toBe(title?.textContent?.trim())
+    expect(page.root.querySelector('[data-xk="page-title"]')).toBeNull()
+    expect(page.root.querySelectorAll('h1')).toHaveLength(1)
+  })
+
+  it('puts the user menu in the header\'s right corner, after the functional icons', async () => {
+    const page = await render({ schema: fixture('auth/valid/profile-password.json'), xk: app })
+    const user = page.root.querySelector('[data-xk="user-menu"]')!
+    expect(user.closest('aside, [data-slot="sidebar"]')).toBeNull()
+    const controls = page.root.querySelector('[data-xk="controls"]')!
+    expect(controls.compareDocumentPosition(user) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(controls.parentElement).toBe(user.parentElement)
+  })
+
   it('keeps the phone header compact: menu toggle and bell, the other controls in the drawer', async () => {
     const page = await render({ schema: fixture('auth/valid/profile-password.json'), xk: app })
     expectClean(page)

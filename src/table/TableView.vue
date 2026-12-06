@@ -12,9 +12,9 @@ import UPagination from '@nuxt/ui/components/Pagination.vue'
 import USelect from '@nuxt/ui/components/Select.vue'
 import UTable from '@nuxt/ui/components/Table.vue'
 import { router } from '@inertiajs/vue3'
-import { computed, h, nextTick, onBeforeUnmount, reactive, ref, shallowRef, useId, watch } from 'vue'
+import { computed, h, inject, nextTick, onBeforeUnmount, reactive, ref, shallowRef, useId, watch } from 'vue'
 import { TooltipProvider } from 'reka-ui'
-import { useXitekit, useXitekitI18n } from '../context'
+import { PAGE_ACTIONS_KEY, useXitekit, useXitekitI18n } from '../context'
 import { cellView, cssClass, type CellFilter, type CellLabels } from '../dashboard/cells'
 import ComponentCell from '../dashboard/ComponentCell.vue'
 import TableCell from '../dashboard/TableCell.vue'
@@ -102,6 +102,8 @@ const props = defineProps<{
   selection?: boolean
   /** The owner allows reorder (a page). */
   reorder?: boolean
+  /** A table page: global commands go to the layout's page-actions area, opposite the breadcrumbs. */
+  pageActions?: boolean
   /** How actions travel: Inertia visits for a page table (the default), plain JSON for a widget (D40). */
   transport?: CommandTransport
 }>()
@@ -364,6 +366,9 @@ function modalSaved(): void {
   }
 }
 const toolbarCommands = computed(() => globalCommands(props.table.endpoint, commands.value.global))
+const layoutActions = inject(PAGE_ACTIONS_KEY, false)
+/** Global commands sit next to the breadcrumbs (a table page in a layout that has the area), else in the toolbar. */
+const commandsInPageNav = computed(() => props.pageActions === true && layoutActions)
 usePaletteCommands(() =>
   toolbarCommands.value.map((item) => ({
     id: `${String(props.table.endpoint)}:${item.kind}:${item.command.key}`,
@@ -833,9 +838,9 @@ function changePerPage(value: unknown): void {
 }
 
 // ---- states ---------------------------------------------------------------
-const hasToolbar = computed(
-  () => props.controls.search || props.controls.filters.length > 0 || toolbarCommands.value.length > 0 || bulkButtonShown.value,
-)
+const hasFilterBar = computed(() => props.controls.search || props.controls.filters.length > 0 || bulkButtonShown.value)
+/** Anything above the table inside the card (the table then needs no top padding of its own). */
+const hasToolbar = computed(() => hasFilterBar.value || (toolbarCommands.value.length > 0 && !commandsInPageNav.value))
 const empty = computed(() => (isNarrowed(props.query) ? t('ui.state.no_results') : t('ui.state.empty')))
 
 // ---- meta.ignored -----------------------------------------------------------
@@ -862,13 +867,14 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
         :selection="selection.state.value"
         :progress="bulk.progress.value"
       />
-      <div
-        v-if="hasToolbar"
-        class="space-y-3 px-4 pt-4"
+      <Teleport
+        to="#xk-page-actions"
+        defer
+        :disabled="!commandsInPageNav"
       >
         <div
           v-if="toolbarCommands.length > 0"
-          class="flex flex-wrap items-center justify-end gap-2"
+          :class="['flex flex-wrap items-center justify-end gap-2', commandsInPageNav ? undefined : 'px-4 pt-4']"
           data-xk="table-toolbar"
         >
           <template
@@ -886,6 +892,8 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
               :color="item.command.color ?? 'primary'"
               :disabled="busy"
               :loading="item.kind === 'action' && runner.running.value === commandId(item)"
+              :aria-label="commandsInPageNav ? item.command.title : undefined"
+              :ui="commandsInPageNav && item.command.icon ? { label: 'hidden sm:inline' } : undefined"
               size="sm"
               :data-xk-command="item.command.key"
               :data-xk-command-kind="item.kind"
@@ -902,12 +910,19 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
               :class="item.command.className"
               :color="item.command.color ?? 'primary'"
               :disabled="busy"
+              :aria-label="commandsInPageNav ? item.command.title : undefined"
+              :ui="commandsInPageNav && item.command.icon ? { label: 'hidden sm:inline' } : undefined"
               size="sm"
               :data-xk-command="item.command.key"
               data-xk-command-kind="link"
             />
           </template>
         </div>
+      </Teleport>
+      <div
+        v-if="hasFilterBar"
+        class="space-y-3 px-4 pt-4"
+      >
         <div
           v-if="controls.search || controls.filters.length > 0 || bulkButtonShown"
           ref="toolbarEl"

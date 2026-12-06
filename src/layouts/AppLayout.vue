@@ -9,7 +9,7 @@ import UChip from '@nuxt/ui/components/Chip.vue'
 import UNavigationMenu from '@nuxt/ui/components/NavigationMenu.vue'
 import { router, usePage } from '@inertiajs/vue3'
 import { computed, onUnmounted, provide, ref } from 'vue'
-import { LAYOUT_HEADING_KEY, usePageContext, useXitekitI18n } from '../context'
+import { LAYOUT_HEADING_KEY, PAGE_ACTIONS_KEY, usePageContext, useXitekitI18n } from '../context'
 import type { PageChrome } from '../spec'
 import { layoutFlags, navigationItems } from './chrome'
 import { createPaletteRegistry, PALETTE_KEY } from './palette'
@@ -61,8 +61,9 @@ function closeOnPick(event: MouseEvent): void {
     sidebarOpen.value = false
   }
 }
-// The navbar title is the page's <h1>; page content headings start at <h2>.
+// The page nav carries the page's <h1>; page content headings start at <h2>.
 provide(LAYOUT_HEADING_KEY, true)
+provide(PAGE_ACTIONS_KEY, true)
 // Pages in this layout offer their commands to the command palette.
 provide(PALETTE_KEY, createPaletteRegistry())
 </script>
@@ -107,7 +108,10 @@ provide(PALETTE_KEY, createPaletteRegistry())
           @click="closeOnPick"
         />
       </template>
-      <template #footer="{ collapsed }">
+      <template
+        v-if="flags.collapsibleSidebar || sidebarOpen"
+        #footer="{ collapsed }"
+      >
         <!-- Only while the drawer is open, so the desktop sidebar holds no hidden copy. -->
         <Controls
           v-if="sidebarOpen"
@@ -123,17 +127,13 @@ provide(PALETTE_KEY, createPaletteRegistry())
           class="hidden justify-start text-muted lg:flex"
           data-xk="sidebar-collapse"
         />
-        <UserMenu
-          v-if="shared?.user"
-          :user="shared.user"
-          :collapsed="collapsed"
-        />
       </template>
     </UDashboardSidebar>
 
     <UDashboardPanel id="xk-main">
       <template #header>
-        <UDashboardNavbar :title="title ?? ''">
+        <!-- The title is the breadcrumbs' last crumb (PageNav), not repeated here. -->
+        <UDashboardNavbar title="">
           <template #toggle>
             <UChip
               :show="drawerHasBadge"
@@ -149,11 +149,18 @@ provide(PALETTE_KEY, createPaletteRegistry())
           <template #right>
             <CommandPalette :navigation="navigation" />
             <Controls part="header" />
+            <UserMenu
+              v-if="shared?.user"
+              :user="shared.user"
+            />
           </template>
         </UDashboardNavbar>
       </template>
       <template #body>
-        <PageNav :chrome="chrome" />
+        <PageNav
+          :chrome="chrome"
+          :title="title"
+        />
         <slot />
       </template>
     </UDashboardPanel>
