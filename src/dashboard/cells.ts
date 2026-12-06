@@ -209,43 +209,54 @@ function formattedValue(column: Partial<Column>, cell: Record<string, unknown>, 
   return scalarText(v, locale, labels)
 }
 
-const PHONE_DIGITS = /^\+?[0-9]{3,20}$/
-const EMAIL = /^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/
+const E164 = /^\+[1-9][0-9]{6,14}$/
+// No `%`: mail clients decode it, which would let a value smuggle in headers or recipients.
+const EMAIL_LOCAL = /^[A-Za-z0-9_+-]+(\.[A-Za-z0-9_+-]+)*$/
+const EMAIL_DOMAIN = /^([A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$/
 
-function phoneNumberOf(value: unknown): string | undefined {
+/** A phone value (`{number, country}` or a bare string) parsed as a possible E.164 number. */
+function parsedPhone(value: unknown) {
   const number = isRecord(value) ? value.number : value
-  return typeof number === 'string' && PHONE_DIGITS.test(number) ? number : undefined
+  if (typeof number !== 'string' || !E164.test(number)) {
+    return undefined
+  }
+  try {
+    const parsed = parsePhoneNumberFromString(number)
+    return parsed?.isPossible() ? parsed : undefined
+  } catch {
+    return undefined
+  }
+}
+
+function plainEmail(value: unknown): value is string {
+  if (typeof value !== 'string' || value.length > 254) {
+    return false
+  }
+  const at = value.indexOf('@')
+  const local = value.slice(0, at)
+  return at > 0 && local.length <= 64 && EMAIL_LOCAL.test(local) && EMAIL_DOMAIN.test(value.slice(at + 1))
 }
 
 /**
  * `formatOptions.asLink` (column.schema.json): a `tel:` link for a `phone`
- * value of digits (and a leading `+`), a `mailto:` link for one plain
+ * value that is a possible E.164 number, a `mailto:` link for one plain
  * address. Built from `v` after a strict check, never from server text;
  * anything else stays plain text.
  */
 export function contactHref(format: unknown, value: unknown): string | undefined {
   if (format === 'phone') {
-    const number = phoneNumberOf(value)
-    return number === undefined ? undefined : `tel:${number}`
+    const phone = parsedPhone(value)
+    return phone === undefined ? undefined : `tel:${phone.number}`
   }
-  if (format === 'email' && typeof value === 'string' && value.length <= 254 && EMAIL.test(value)) {
+  if (format === 'email' && plainEmail(value)) {
     return `mailto:${value}`
   }
   return undefined
 }
 
-/** A phone value shown internationally (`+380 67 123 4567`); the digits as sent when they do not parse. */
+/** A phone value shown internationally (`+380 67 123 4567`); `undefined` when it does not parse. */
 function phoneText(value: unknown): string | undefined {
-  const number = phoneNumberOf(value)
-  if (number === undefined) {
-    return undefined
-  }
-  const country = isRecord(value) && typeof value.country === 'string' ? value.country.toUpperCase() : undefined
-  try {
-    return parsePhoneNumberFromString(number, country as never)?.formatInternational() ?? number
-  } catch {
-    return number
-  }
+  return parsedPhone(value)?.formatInternational()
 }
 
 /** A media URL a picture or download may point at: an app path or `http(s)`, never `mailto:`/`tel:`/`?`/`#`. */
@@ -411,11 +422,18 @@ export function cellView(
   // With figure options the client formats `v` itself (column.schema.json allows it for these formats).
   const reformatted =
     figure && (options.precision !== undefined || options.showSign || options.hideSymbol) ? formatFigureWith(cell.v, format, locale, options) : undefined
+  if (figure && options.hideZero && (reformatted?.zero ?? isZeroFigure(cell.v))) {
+    // A hidden zero is an empty cell: no link, prefix, suffix or copy button either.
+    const empty: CellView = { text: '', badge, color: badgeColor(cell.color), masked: false }
+    const className = cssClass(cell.class)
+    if (className !== undefined) {
+      empty.className = className
+    }
+    return empty
+  }
   let text: string
-  if (figure && options.hideZero && isZeroFigure(cell.v)) {
-    text = ''
-  } else if (reformatted !== undefined) {
-    text = reformatted
+  if (reformatted !== undefined) {
+    text = reformatted.text
   } else if (typeof cell.formatted === 'string') {
     text = cell.formatted
   } else if (typeof cell.text === 'string') {
@@ -428,7 +446,8 @@ export function cellView(
     text = formattedValue(column, cell, locale, labels)
   }
   const view: CellView = { text, badge, color: badgeColor(cell.color), masked: false }
-  const href = safeHref(cell.href) ?? (isRecord(rawOptions) && rawOptions.asLink === true && text !== '' ? safeHref(contactHref(format, cell.v)) : undefined)
+  const asLink = column.type === 'text' && isRecord(rawOptions) && rawOptions.asLink === true
+  const href = safeHref(cell.href) ?? (asLink && text !== '' ? safeHref(contactHref(format, cell.v)) : undefined)
   if (href !== undefined) {
     view.href = href
   }

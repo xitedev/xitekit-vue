@@ -57,7 +57,7 @@ defineProps<{
         <ULink
           v-if="item.kind === 'file'"
           :to="item.url"
-          :class="['text-primary hover:underline', view.mediaClass]"
+          class="text-primary hover:underline"
           data-xk="cell-file"
         >{{ item.name || item.url }}</ULink>
         <img

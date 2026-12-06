@@ -6,8 +6,8 @@
 
 #### Added
 
-- Column `formatOptions` for `number`, `percent` and `money` text columns: `precision` (fraction digits, half-up), `showSign` (`+` on positive values), `hideZero` (a zero shows an empty cell) and `hideSymbol` (money without the currency sign, at the currency's digits). Values that are not spec decimals keep the server text.
-- `formatOptions.asLink` on `phone` and `email` columns: `tel:` and `mailto:` links, only for a strict phone number (`+` and 3 to 20 digits) or a plain address (no spaces, quotes, angle brackets or extra `@`, at most 254 characters), still through `safeHref`. Phone values show in the international format.
+- Column `formatOptions` for `number`, `percent` and `money` text columns: `precision` (fraction digits, half-up), `showSign` (`+` on positive values), `hideZero` (a figure that shows as zero after rounding leaves the cell empty, without link, prefix, suffix or copy button) and `hideSymbol` (money without the currency sign, at the currency's digits). Values that are not spec decimals keep the server text. Rounding is half away from zero and a rounded zero never shows a minus. With any of these options the client formats `v` itself, so a money amount with a scale above the currency's digits is shown at the currency's digits unless `precision` says otherwise.
+- `formatOptions.asLink` on `phone` and `email` columns: `tel:` and `mailto:` links, only for a possible E.164 number (the link is the parsed number) or a plain address (letters, digits, `_`, `+`, `-` and single dots in the local part, no `%`, a dotted host name, at most 254 characters), still through `safeHref`. Phone values show in the international format. A header with `titleIcon` but no title gets no icon.
 - `uuid` cells in a monospace font, badge `paintOverText` as solid badges, media `innerClass` on the thumbnails (through `cssClass`), and column `titleIcon` before the header title (on the sort button for sortable columns).
 
 ### Charts and spec 0.6.0-alpha.9 (XIT-167)

@@ -743,7 +743,8 @@ function header(column: Column): string | (() => ReturnType<typeof h>) {
   if (column.type === 'drag_handle') {
     return () => h('span', { class: 'sr-only' }, title === '' ? t('ui.table.drag_handle') : title)
   }
-  const titleIcon = isIconToken((column as { titleIcon?: unknown }).titleIcon) ? ((column as { titleIcon: string }).titleIcon) : undefined
+  // An icon only decorates a title: a header without text gets none (it would have no accessible name).
+  const titleIcon = title !== '' && isIconToken((column as { titleIcon?: unknown }).titleIcon) ? ((column as { titleIcon: string }).titleIcon) : undefined
   if (props.controls.sortKeys[column.name] === undefined) {
     if (titleIcon === undefined) {
       return title
