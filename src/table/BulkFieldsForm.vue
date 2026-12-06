@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import InlineText from '../components/InlineText.vue'
 import UButton from '@nuxt/ui/components/Button.vue'
-import { computed, reactive, shallowRef, watch } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import { useXitekitI18n } from '../context'
 import FormBody from '../form/FormBody.vue'
 import { initialValues, isSubmitted, sensitiveNames } from '../form/model'
@@ -22,6 +22,8 @@ const props = defineProps<{
   errors: NormalizedErrors
   processing: boolean
   endpoint: string
+  /** The run cannot start now (empty selection, another command on its way). */
+  blocked?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -65,8 +67,17 @@ function update(name: string, value: unknown): void {
   values[name] = value
 }
 
+const root = ref<HTMLElement>()
+// Entering the step moves focus to its first field (or the back button), so the change is announced.
+onMounted(() => {
+  void nextTick(() => {
+    const target = root.value?.querySelector<HTMLElement>('form input:not([type="hidden"]), form textarea, form [contenteditable="true"], form button') ?? root.value?.querySelector<HTMLElement>('[data-xk="bulk-fields-cancel"]')
+    target?.focus()
+  })
+})
+
 function submit(): void {
-  if (props.processing) {
+  if (props.processing || props.blocked) {
     return
   }
   const out: Record<string, unknown> = {}
@@ -82,6 +93,7 @@ function submit(): void {
 
 <template>
   <div
+    ref="root"
     class="space-y-4"
     data-xk="bulk-fields"
   >
@@ -127,6 +139,7 @@ function submit(): void {
         :icon="command.icon"
         :color="command.color ?? 'primary'"
         :loading="processing"
+        :disabled="blocked && !processing"
         data-xk="bulk-fields-submit"
         @click="submit"
       />

@@ -37,6 +37,7 @@ const { t } = useXitekitI18n()
       v-if="progress"
       class="text-sm text-muted"
       data-xk="table-run-status"
+      aria-live="polite"
     >· {{ t('ui.table.run_progress', { done: progress.done, total: progress.total }) }}</span>
     <UButton
       :label="t('ui.table.bulk_actions')"

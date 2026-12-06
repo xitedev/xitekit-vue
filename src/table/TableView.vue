@@ -368,6 +368,16 @@ function startBulk(command: BulkCommand): void {
   confirmOrRun(command, {})
 }
 
+/** The fields step's run is checked like a click on the command. */
+const fieldsBlocked = computed(() => selection.state.value.count === 0 || selection.busy.value || runner.locked.value || bulk.running.value !== undefined)
+
+function submitFields(fields: Record<string, unknown>): void {
+  if (asking.value === undefined || fieldsBlocked.value) {
+    return
+  }
+  confirmOrRun(asking.value, fields)
+}
+
 function confirmOrRun(command: BulkCommand, fields: Record<string, unknown>): void {
   if (command.confirm !== undefined) {
     confirmingRun.value = { command, fields }
@@ -983,11 +993,12 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
       :asking="asking"
       :ask-errors="askErrors"
       :endpoint="table.endpoint"
+      :blocked="fieldsBlocked"
       @select-all="selection.selectAll"
       @clear="selection.clear"
       @toggle-show-selected="selection.toggleShowSelected"
       @run="startBulk"
-      @submit-fields="(fields) => asking && confirmOrRun(asking, fields)"
+      @submit-fields="submitFields"
       @back="asking = undefined"
     />
     <CommandConfirm

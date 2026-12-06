@@ -404,7 +404,9 @@ describe('bulk commands (POST {endpoint}/actions/{key})', () => {
     await selectOne(calls)
     const button = (await inAside<HTMLButtonElement>('[data-xk-bulk="label"]'))!
     expect(button.className).toContain('tracking-wide')
-    expect(button.getAttribute('title')).toBe('Adds a label. x<img src=x>')
+    // The description is plain text in the row, never markup.
+    expect(button.textContent).toContain('Adds a label. x<img src=x>')
+    expect(button.querySelector('img')).toBeNull()
     button.click()
     await settle()
     const description = document.querySelector('[data-xk="bulk-description"]')!
@@ -687,6 +689,41 @@ describe('bulk aside', () => {
     await settle()
     expect(document.querySelector('[data-xk="bulk-fields"]')).toBeNull()
     expect(document.querySelector('[data-xk-bulk="label"]')).not.toBeNull()
+    expect(calls.every((call) => call.url.endsWith('/selection'))).toBe(true)
+  })
+
+  it('slides in, except under reduced motion', async () => {
+    stubFetch(() => selectionAnswer(1))
+    await render()
+    await inAside('[data-xk="table-bulk"]')
+    expect(document.querySelector('[data-xk="bulk-aside"]')!.className).toContain('slide-in-from-right')
+    mounted!.unmount()
+    mounted = undefined
+    vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => ({ matches: query.includes('reduce'), media: query, addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList)
+    await render()
+    await inAside('[data-xk="table-bulk"]')
+    expect(document.querySelector('[data-xk="bulk-aside"]')!.className).not.toContain('slide-in-from-right')
+  })
+
+  it('the fields step takes the focus and gives it back to its command; it does not run once the selection is empty', async () => {
+    let count = 1
+    const calls = stubFetch(() => selectionAnswer(count))
+    await render()
+    click(rowBox(1))
+    await settle()
+    ;(await inAside<HTMLButtonElement>('[data-xk-bulk="label"]'))!.click()
+    await settle()
+    expect(document.activeElement?.getAttribute('name')).toBe('label')
+    document.querySelector<HTMLButtonElement>('[data-xk="bulk-fields-cancel"]')!.click()
+    await settle()
+    expect(document.activeElement?.getAttribute('data-xk-bulk')).toBe('label')
+    ;(document.activeElement as HTMLButtonElement).click()
+    await settle()
+    count = 0
+    click(rowBox(1))
+    await settle()
+    document.querySelector<HTMLButtonElement>('[data-xk="bulk-fields-submit"]')!.click()
+    await settle()
     expect(calls.every((call) => call.url.endsWith('/selection'))).toBe(true)
   })
 })

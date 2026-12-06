@@ -4,7 +4,7 @@ import UIcon from '@nuxt/ui/components/Icon.vue'
 import UProgress from '@nuxt/ui/components/Progress.vue'
 import USlideover from '@nuxt/ui/components/Slideover.vue'
 import USwitch from '@nuxt/ui/components/Switch.vue'
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useXitekitI18n } from '../context'
 import { useMotionEnabled } from '../motion'
 import { dialogContentGuards } from '../overlays/dialog'
@@ -31,6 +31,8 @@ const props = defineProps<{
   asking?: BulkCommand
   askErrors: NormalizedErrors
   endpoint: string
+  /** The fields step cannot run now (empty selection, another command on its way). */
+  blocked: boolean
 }>()
 
 const open = defineModel<boolean>('open', { default: false })
@@ -54,34 +56,60 @@ const percent = computed(() => (props.progress && props.progress.total > 0 ? Mat
 
 // `size` (1–12 grid columns) of a command's fields widens the panel for that step.
 const WIDTHS = ['sm:max-w-md', 'sm:max-w-md', 'sm:max-w-md', 'sm:max-w-md', 'sm:max-w-lg', 'sm:max-w-xl', 'sm:max-w-2xl', 'sm:max-w-3xl', 'sm:max-w-4xl', 'sm:max-w-5xl', 'sm:max-w-6xl', 'sm:max-w-7xl']
-// `data-xk` goes on the content element: USlideover renders no root element of its own.
+// `data-xk` goes on the content element: USlideover renders no root element of its own
+// (spread over the guards object so it type-checks as DialogContent props).
 const content = computed(() => ({ ...dialogContentGuards(undefined), 'data-xk': 'bulk-aside' }))
 const ui = computed(() => ({
   content: props.asking?.size === undefined ? 'sm:max-w-md' : (WIDTHS[props.asking.size - 1] ?? 'sm:max-w-md'),
   body: 'space-y-6',
 }))
 
-function onOpen(value: boolean): void {
-  if (value) {
-    transition.value = motionOn && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-  } else if (props.asking) {
+watch(
+  open,
+  (value) => {
+    if (value) {
+      transition.value = motionOn && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    }
+  },
+  { flush: 'sync', immediate: true },
+)
+
+/** Closed with a step open: the step is left once the panel has slid out, so it does not flip while leaving. */
+function afterLeave(): void {
+  if (props.asking && !open.value) {
     emit('back')
   }
-  open.value = value
 }
+
+// Back from a step: focus returns to the command that was asked.
+watch(
+  () => props.asking,
+  (now, before) => {
+    if (now === undefined && before !== undefined && open.value) {
+      void nextTick(() => {
+        const aside = document.querySelector<HTMLElement>('[data-xk="bulk-aside"]')
+        const command = aside?.querySelector<HTMLButtonElement>(`[data-xk-bulk="${CSS.escape(before.key)}"]`)
+        // A disabled command cannot take the focus: the panel does.
+        ;(command && !command.disabled ? command : aside)?.focus()
+      })
+    }
+  },
+)
 
 </script>
 
 <template>
   <USlideover
-    :open="open"
+    v-model:open="open"
     side="right"
-    :title="t('ui.table.bulk_actions')"
+    :title="asking?.title ?? t('ui.table.bulk_actions')"
     :description="t('ui.table.selected', { count: selection.count })"
     :transition="transition"
     :ui="ui"
     :content="content"
-    @update:open="onOpen"
+    :close="{ 'aria-label': t('ui.action.close') }"
+    :dismissible="running === undefined || asking === undefined"
+    @after:leave="afterLeave"
   >
     <template #body>
       <BulkFieldsForm
@@ -90,6 +118,7 @@ function onOpen(value: boolean): void {
         :errors="askErrors"
         :processing="running !== undefined"
         :endpoint="endpoint"
+        :blocked="blocked"
         @submit="(values) => emit('submitFields', values)"
         @cancel="emit('back')"
       />
@@ -135,21 +164,25 @@ function onOpen(value: boolean): void {
         </section>
 
         <section
-          v-if="progress"
           class="space-y-2"
           data-xk="bulk-progress"
         >
           <UProgress
+            v-if="progress"
             :model-value="percent"
             :max="100"
             size="sm"
+            aria-hidden="true"
           />
+          <!-- Always mounted, so screen readers announce the text when a run starts. -->
           <p
             class="text-sm text-muted"
-            data-xk="table-run-progress"
             aria-live="polite"
           >
-            {{ t('ui.table.run_progress', { done: progress.done, total: progress.total }) }}
+            <span
+              v-if="progress"
+              data-xk="table-run-progress"
+            >{{ t('ui.table.run_progress', { done: progress.done, total: progress.total }) }}</span>
           </p>
         </section>
 
@@ -162,6 +195,7 @@ function onOpen(value: boolean): void {
           </h3>
           <p
             v-if="selection.count === 0"
+            id="xk-bulk-hint"
             class="text-sm text-muted"
             data-xk="bulk-hint"
           >
@@ -171,6 +205,7 @@ function onOpen(value: boolean): void {
             class="space-y-2"
             role="group"
             :aria-label="t('ui.table.bulk_actions')"
+            :aria-describedby="selection.count === 0 ? 'xk-bulk-hint' : undefined"
             data-xk="table-bulk"
           >
             <UButton
@@ -182,11 +217,11 @@ function onOpen(value: boolean): void {
               :class="['items-start justify-start gap-3 p-3 text-start', command.className]"
               :loading="running === command.key"
               :disabled="busy || running !== undefined || selection.count === 0"
-              :title="command.tooltip"
               :data-xk-bulk="command.key"
               @click="emit('run', command)"
             >
               <UIcon
+                v-if="running !== command.key"
                 :name="command.icon ?? 'i-lucide-zap'"
                 class="mt-0.5 size-5 shrink-0"
               />
@@ -194,7 +229,7 @@ function onOpen(value: boolean): void {
                 <span class="block font-medium">{{ command.title }}</span>
                 <span
                   v-if="command.tooltip"
-                  class="mt-0.5 block text-xs font-normal text-muted"
+                  class="mt-0.5 block text-xs font-normal opacity-75"
                 >{{ command.tooltip }}</span>
               </span>
               <UIcon
