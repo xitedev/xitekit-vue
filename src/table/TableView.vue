@@ -853,21 +853,6 @@ function goTo(page: number): void {
   emit('change', next({ page }))
 }
 
-/** Every page as a picker choice, up to a sane count; past it the pager shows the page as text. */
-const PAGE_PICKER_LIMIT = 500
-const pageItems = computed(() => {
-  const paged = paging.value
-  if (!paged || paged.lastPage > PAGE_PICKER_LIMIT) return []
-  return Array.from({ length: paged.lastPage }, (_, index) => ({
-    label: t('ui.pagination.page', { page: index + 1, pages: paged.lastPage }),
-    value: index + 1,
-  }))
-})
-
-function pickPage(value: unknown): void {
-  if (typeof value === 'number') goTo(value)
-}
-
 const perPageItems = computed(() => {
   const sizes = [...props.controls.perPageOptions]
   if (props.controls.perPage !== undefined && !sizes.includes(props.controls.perPage)) {
@@ -1196,7 +1181,7 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
         :data-xk-page="paging.page"
         :data-xk-last-page="paging.lastPage"
       >
-        <div class="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 max-sm:w-full max-sm:justify-between">
+        <div class="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
           <span
             class="text-sm text-muted tabular-nums"
             data-xk="table-range"
@@ -1207,9 +1192,10 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
             v-if="part.strong"
             class="font-semibold text-highlighted"
           >{{ part.text }}</span><template v-else>{{ part.text }}</template></template></span>
+          <!-- Phones keep the footer to one row: the page size is a desktop control. -->
           <label
             v-if="perPageItems.length > 1"
-            class="flex items-center gap-2 text-sm text-muted"
+            class="flex items-center gap-2 text-sm text-muted max-sm:hidden"
           >
             <span>{{ t('ui.pagination.per_page') }}</span>
             <USelect
@@ -1223,52 +1209,37 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
             />
           </label>
         </div>
-        <!--
-          Previous, the page (a page picker when the count is reasonable), next: the whole pager of
-          `simple` tables, and the phone pager of full ones, as one full-width group with large targets.
-        -->
-        <UFieldGroup
+        <!-- Quiet previous, "2 / 3", next: the whole pager of `simple` tables, and the phone pager of full ones. -->
+        <div
           v-if="controls.simple || paging.lastPage > 1"
-          :class="['max-sm:w-full', controls.simple ? undefined : 'sm:hidden']"
+          :class="['flex items-center gap-1', controls.simple ? undefined : 'sm:hidden']"
           data-xk="table-pager-compact"
         >
           <UButton
             :aria-label="t('ui.pagination.previous')"
             icon="i-lucide-chevron-left"
             color="neutral"
-            variant="outline"
-            class="justify-center max-sm:size-11"
+            variant="ghost"
+            class="size-10 justify-center"
             :disabled="paging.page <= 1"
             data-xk="table-prev"
             @click="goTo(paging.page - 1)"
           />
-          <USelect
-            v-if="pageItems.length > 1"
-            :model-value="paging.page"
-            :items="pageItems"
-            :aria-label="t('ui.pagination.page', { page: paging.page, pages: paging.lastPage })"
-            color="neutral"
-            variant="outline"
-            class="min-w-36 flex-1 justify-center tabular-nums max-sm:h-11"
-            :ui="{ value: 'mx-auto', content: 'max-h-72' }"
-            data-xk="table-page-picker"
-            @update:model-value="pickPage"
-          />
           <span
-            v-else
-            class="flex min-w-36 flex-1 items-center justify-center px-3 text-sm text-muted tabular-nums ring ring-inset ring-accented max-sm:h-11"
-          >{{ t('ui.pagination.page', { page: paging.page, pages: paging.lastPage }) }}</span>
+            class="min-w-12 text-center text-sm text-muted tabular-nums"
+            data-xk="table-page"
+          ><span class="sr-only">{{ t('ui.pagination.page', { page: paging.page, pages: paging.lastPage }) }}</span><span aria-hidden="true"><span class="font-semibold text-highlighted">{{ paging.page }}</span> / {{ paging.lastPage }}</span></span>
           <UButton
             :aria-label="t('ui.pagination.next')"
             icon="i-lucide-chevron-right"
             color="neutral"
-            variant="outline"
-            class="justify-center max-sm:size-11"
+            variant="ghost"
+            class="size-10 justify-center"
             :disabled="paging.page >= paging.lastPage"
             data-xk="table-next"
             @click="goTo(paging.page + 1)"
           />
-        </UFieldGroup>
+        </div>
         <UPagination
           v-if="!controls.simple && paging.lastPage > 1"
           :page="paging.page"
