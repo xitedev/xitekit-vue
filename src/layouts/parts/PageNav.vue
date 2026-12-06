@@ -73,7 +73,7 @@ const crumbUi = { item: 'max-w-48 sm:max-w-64' }
     <!-- Page commands first, then Back, on the side opposite the trail. -->
     <div
       v-if="actionsArea || chrome?.back"
-      class="flex shrink-0 flex-wrap items-center justify-end gap-2"
+      class="flex shrink-0 flex-wrap items-center justify-end gap-2 [&:not(:has(a,button))]:hidden"
       data-xk="page-nav-end"
     >
       <!-- A table page's global commands are teleported here (only in a layout that offers the area). -->

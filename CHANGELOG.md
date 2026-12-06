@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-### Page header: Back on the right, user menu links (XIT-178)
+### Page header: Back on the right, user menu links (XIT-179)
 
 #### Added
 

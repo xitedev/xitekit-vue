@@ -92,20 +92,32 @@ function dispatchClientEvent(name: string): void {
  * carry the session cookie and the XSRF header, so a typo that points them
  * at another origin fails at start-up instead of at the first click.
  */
-function userMenuItem(item: XitekitUserMenuItem, index: number): XitekitUserMenuItem {
-  const href = safeLocalHref(item?.href)
-  if (href === undefined || typeof item.label !== 'string' || item.label.trim() === '') {
-    throw new Error(`xitekit: userMenu[${index}] needs a label and a same-origin path like /profile`)
-  }
-  return Object.freeze({ label: item.label, href, ...(isIconToken(item.icon) ? { icon: item.icon } : {}) })
-}
-
 function hostEndpoint(name: string, value: string): string {
   const endpoint = safeEndpoint(value)
   if (endpoint === undefined) {
     throw new Error(`xitekit: endpoints.${name} must be a same-origin endpoint path like /_xk/${name}`)
   }
   return endpoint
+}
+
+/** A `userMenu` link, checked at start-up like the endpoints: a label and a same-origin path. */
+function userMenuItem(item: XitekitUserMenuItem, index: number): XitekitUserMenuItem {
+  const href = safeLocalHref(item?.href)
+  const label = typeof item?.label === 'string' ? item.label.trim() : ''
+  if (href === undefined || label === '') {
+    throw new Error(`xitekit: userMenu[${index}] needs a label and a same-origin path like /profile`)
+  }
+  return Object.freeze({ label, href, ...(isIconToken(item.icon) ? { icon: item.icon } : {}) })
+}
+
+function userMenu(items: unknown): readonly XitekitUserMenuItem[] {
+  if (items === undefined) {
+    return Object.freeze([])
+  }
+  if (!Array.isArray(items)) {
+    throw new Error('xitekit: userMenu must be a list of { label, href, icon? } links')
+  }
+  return Object.freeze(items.map(userMenuItem))
 }
 
 export function createXitekit(options: XitekitOptions = {}): Xitekit {
@@ -128,7 +140,7 @@ export function createXitekit(options: XitekitOptions = {}): Xitekit {
     liveValidation: options.liveValidation === true,
     auth: Object.freeze({ ...options.auth }),
     motion: options.motion !== false,
-    userMenu: Object.freeze((options.userMenu ?? []).map(userMenuItem)),
+    userMenu: userMenu(options.userMenu),
   })
   const context: XitekitContext = { registry, options: resolved }
 
