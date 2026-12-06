@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import UButton from '@nuxt/ui/components/Button.vue'
 import UInput from '@nuxt/ui/components/Input.vue'
-import UBadge from '@nuxt/ui/components/Badge.vue'
+import UInputMenu from '@nuxt/ui/components/InputMenu.vue'
 import USelectMenu from '@nuxt/ui/components/SelectMenu.vue'
 import { computed, defineAsyncComponent, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue'
 import { useXitekit, useXitekitI18n } from '../../context'
@@ -112,12 +112,13 @@ const items = computed(() => {
   return list
 })
 
-/** Chips shown for a `multiple` value before the rest folds into "+N". */
-const CHIPS = 3
-const chosen = computed(() => values.value.map((value) => {
-  const key = optionKey(value)
-  return { value: key, label: items.value.find((item) => item.value === key)?.label ?? labels[key]?.label ?? String(value) }
-}))
+// A `multiple` value reads as tags with a remove button each, searched in
+// the field itself; a single value keeps the select with its search box.
+const menuProps = computed(() =>
+  multiple.value
+    ? { openOnClick: true, 'data-xk': 'async-select-tags' }
+    : { searchInput: searchable.value ? { placeholder: t('ui.search.placeholder') } : false },
+)
 
 const clearable = computed(() => props.field.nullable === true && props.field.disabled !== true && props.field.readonly !== true && values.value.length > 0)
 const maskText = computed(() => {
@@ -301,8 +302,9 @@ onBeforeUnmount(() => {
       v-else
       class="flex w-full items-center gap-1"
     >
-      <USelectMenu
-        v-bind="selectAttrs(field)"
+      <component
+        :is="multiple ? UInputMenu : USelectMenu"
+        v-bind="{ ...selectAttrs(field), ...menuProps }"
         :id="`xk-${form.id}-${field.name}`"
         :model-value="current as never"
         :items="items"
@@ -310,7 +312,6 @@ onBeforeUnmount(() => {
         label-key="label"
         description-key="description"
         :multiple="multiple"
-        :search-input="searchable ? { placeholder: t('ui.search.placeholder') } : false"
         :ignore-filter="true"
         :loading="loading"
         :placeholder="field.placeholder ?? t('ui.form.select_placeholder')"
@@ -324,33 +325,6 @@ onBeforeUnmount(() => {
         @update:search-term="onSearchTerm"
         @update:model-value="onUpdate"
       >
-        <template
-          v-if="multiple && chosen.length > 0"
-          #default
-        >
-          <span
-            class="flex min-w-0 flex-wrap items-center gap-1"
-            data-xk="async-select-chips"
-          >
-            <UBadge
-              v-for="item in chosen.slice(0, CHIPS)"
-              :key="item.value"
-              color="neutral"
-              variant="soft"
-              size="sm"
-              class="max-w-48"
-              :label="item.label"
-              :ui="{ label: 'truncate' }"
-            />
-            <UBadge
-              v-if="chosen.length > CHIPS"
-              color="neutral"
-              variant="outline"
-              size="sm"
-              :label="`+${chosen.length - CHIPS}`"
-            />
-          </span>
-        </template>
         <template #item-label="{ item }">
           <span
             v-if="field.tree === true"
@@ -396,7 +370,7 @@ onBeforeUnmount(() => {
             {{ t('ui.form.load_more') }}
           </UButton>
         </template>
-      </USelectMenu>
+      </component>
       <UButton
         v-if="editRef"
         icon="i-lucide-pencil"

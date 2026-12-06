@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { callingCode, isRegion, parsePhone, readPhone } from '../src/form/phone.ts'
+import { callingCode, isRegion, localNumber, parsePhone, readPhone } from '../src/form/phone.ts'
 import { fixture, fixtureDir } from './helpers/fixtures.ts'
 
 interface Vector {
@@ -56,5 +56,18 @@ describe('phone wire values', () => {
     expect(isRegion('ZZ')).toBe(false)
     expect(callingCode('UA')).toBe('+380')
     expect(callingCode('XX')).toBeUndefined()
+  })
+})
+
+describe('localNumber', () => {
+  it('drops the calling code of the shown region only, and parses back to the same number', () => {
+    expect(localNumber('+380501234567', 'UA')).toBe('50 123 4567')
+    expect(localNumber('+48601234567', 'UA')).toBe('+48 601 234 567')
+    expect(localNumber('+380501234567')).toBe('+380 50 123 4567')
+    // US and CA share +1: the number keeps its own region when typed back.
+    const canadian = localNumber('+16045550123', 'US')
+    expect(canadian).toBe('604 555 0123')
+    expect(parsePhone(canadian, 'US')).toMatchObject({ ok: true, value: { number: '+16045550123', country: 'CA' } })
+    expect(parsePhone(localNumber('+380501234567', 'UA'), 'UA')).toMatchObject({ ok: true, value: { number: '+380501234567' } })
   })
 })

@@ -72,7 +72,8 @@ async function render(schema: Form, errors: Record<string, string> = {}, onSessi
 }
 
 function trigger(name: string): HTMLElement {
-  return mounted!.root.querySelector<HTMLElement>(`[data-xk-field="${name}"] button`)!
+  const field = mounted!.root.querySelector<HTMLElement>(`[data-xk-field="${name}"]`)!
+  return field.querySelector<HTMLElement>('input[role="combobox"]') ?? field.querySelector<HTMLElement>('button')!
 }
 
 async function open(name: string): Promise<HTMLElement[]> {
@@ -197,13 +198,17 @@ describe('async select field', () => {
     expect(await saved(visit)).toEqual({ brand_id: [] })
   })
 
-  it('multiple: shows the picked records as chips, folding past three into +N', async () => {
+  it('multiple: shows the picked records as tags with a remove button each', async () => {
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
     stubFetch(() => answer({ items: [], hasMore: false }))
-    const selected = ['One', '<b>Two</b>', 'Three', 'Four'].map((label, index) => ({ value: index + 1, label }))
-    await render(form([{ ...BRAND, multiple: true, selected } as Form['fields'][number]], { brand_id: [1, 2, 3, 4] }))
-    const chips = mounted!.root.querySelector('[data-xk="async-select-chips"]')!
-    expect([...chips.children].map((chip) => chip.textContent?.trim())).toEqual(['One', '<b>Two</b>', 'Three', '+1'])
-    expect(chips.querySelector('b')).toBeNull()
+    const selected = ['One', '<b>Two</b>'].map((label, index) => ({ value: index + 1, label }))
+    await render(form([{ ...BRAND, multiple: true, selected } as Form['fields'][number]], { brand_id: [1, 2] }))
+    const tags = [...mounted!.root.querySelectorAll<HTMLElement>('[data-xk-field="brand_id"] [data-slot="tagsItem"]')]
+    expect(tags.map((tag) => tag.textContent?.trim())).toEqual(['One', '<b>Two</b>'])
+    expect(tags[1]!.querySelector('b')).toBeNull()
+    tags[0]!.querySelector<HTMLElement>('[data-slot="tagsItemDelete"]')!.click()
+    await flush(10)
+    expect(await saved(visit)).toEqual({ brand_id: [2] })
   })
 
   it('tree: indents by depth with a connector, roots emphasised', async () => {

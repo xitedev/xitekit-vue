@@ -82,3 +82,18 @@ export function readPhone(value: unknown): PhoneValue | undefined {
 export function callingCode(region: string): string | undefined {
   return isRegion(region) ? `+${getCountryCallingCode(region)}` : undefined
 }
+
+/**
+ * The number as shown next to a region picker: international form without
+ * the calling code when it is `region`'s (`+380 44 123 4567` next to UA is
+ * `44 123 4567`), else the full international form. Typed back with that
+ * region as the default, it parses to the same number.
+ */
+export function localNumber(number: string, region?: string): string {
+  const parsed = parsePhone(number)
+  if (!parsed.ok) {
+    return number
+  }
+  const code = region === undefined ? undefined : callingCode(region)
+  return code !== undefined && parsed.international.startsWith(`${code} `) ? parsed.international.slice(code.length + 1) : parsed.international
+}
