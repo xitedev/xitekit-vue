@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+### Main menu, phone header and breadcrumbs (XIT-149)
+
+#### Fixed
+
+- On phones the header no longer pushes the menu button and the page title off screen: the app had no way to open the menu there.
+
+#### Added
+
+- The app layout's menu is a drawer below `lg`, opened by the menu button and closed after a visit, with larger tap targets.
+- Below `lg` the header keeps the command palette and the notifications bell; topbar items, the locale switcher and the theme toggle move into the drawer, and the menu button shows a dot when a topbar item has a badge.
+- When the server marks no menu entry `active`, the entry whose local link best matches the current URL is shown active (whole path segments, the longest wins, `/` only on itself, external links never), and its groups open. A server `active` anywhere in the menu still decides alone. `activeTrail` is exported.
+- On phones a long breadcrumb trail shows its last two crumbs after an ellipsis that links one level up (`compactBreadcrumbItems`); long crumbs are truncated. The back button shows only its icon on phones and keeps its accessible name.
+
 ### Security model, secure defaults audit (XIT-150)
 
 #### Fixed

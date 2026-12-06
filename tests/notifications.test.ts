@@ -45,8 +45,8 @@ function stubFetch(handler: (call: Call) => Response): Call[] {
   return calls
 }
 
-async function render(shared: SharedProps = full): Promise<Mounted> {
-  mounted = await mount(XitekitPage, { schema: dashboard, xk: shared, errors: {} }, createXitekit(), '/admin')
+async function render(shared: SharedProps = full, options: Parameters<typeof createXitekit>[0] = {}): Promise<Mounted> {
+  mounted = await mount(XitekitPage, { schema: dashboard, xk: shared, errors: {} }, createXitekit(options), '/admin')
   await flush(10)
   return mounted
 }
@@ -201,7 +201,8 @@ describe('notifications bell', () => {
     try {
       let answer = (): Response => json(200, inbox)
       const calls = stubFetch(() => answer())
-      await render({ ...full, notifications: { pollMs: 1000 } })
+      const onSessionExpired = vi.fn()
+      await render({ ...full, notifications: { pollMs: 1000 } }, { onSessionExpired })
       answer = () => json(401, {})
       vi.advanceTimersByTime(1000)
       await flush(10)
@@ -209,6 +210,7 @@ describe('notifications bell', () => {
       vi.advanceTimersByTime(5000)
       await flush(10)
       expect(calls).toHaveLength(2)
+      expect(onSessionExpired).toHaveBeenCalledTimes(1)
     } finally {
       vi.useRealTimers()
     }

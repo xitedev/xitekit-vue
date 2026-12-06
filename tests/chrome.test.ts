@@ -3,10 +3,12 @@ import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import {
   SHOWN_TOAST_LIMIT,
+  activeTrail,
   brandHref,
   breadcrumbItems,
   claimToast,
   clientActionTarget,
+  compactBreadcrumbItems,
   dialogComponent,
   dialogContentGuards,
   dialogWidthClass,
@@ -316,5 +318,64 @@ describe('switchLocale', () => {
     await expect(switchLocale('/_xk/locale', 'xx', reload)).rejects.toThrow('HTTP 422')
     expect(reload).not.toHaveBeenCalled()
     vi.unstubAllGlobals()
+  })
+})
+
+describe('active menu entry from the URL', () => {
+  const menu = [
+    { type: 'item', id: 'home', title: 'Home', href: '/' },
+    { type: 'item', id: 'items', title: 'Items', href: '/items' },
+    {
+      type: 'group',
+      id: 'catalog',
+      title: 'Catalog',
+      collapsed: true,
+      children: [
+        { type: 'item', id: 'brands', title: 'Brands', href: '/catalog/brands' },
+        { type: 'item', id: 'brands-new', title: 'New brand', href: '/catalog/brands/create?from=menu' },
+      ],
+    },
+    { type: 'item', id: 'docs', title: 'Docs', href: 'https://docs.example/items', external: true },
+  ] as Menu
+
+  it('picks the longest matching local path and its groups', () => {
+    expect([...activeTrail(menu, '/items')]).toEqual(['items'])
+    expect([...activeTrail(menu, '/items/42/edit?tab=1')]).toEqual(['items'])
+    expect([...activeTrail(menu, '/catalog/brands/create')]).toEqual(['catalog', 'brands-new'])
+    expect([...activeTrail(menu, '/catalog/brands/7')]).toEqual(['catalog', 'brands'])
+    expect([...activeTrail(menu, '/')]).toEqual(['home'])
+  })
+
+  it('matches whole path segments only, and never `/` as a prefix or an external item', () => {
+    expect([...activeTrail(menu, '/items-archive')]).toEqual([])
+    expect([...activeTrail(menu, '/reports')]).toEqual([])
+    expect([...activeTrail([menu[3]!] as Menu, '/items')]).toEqual([])
+  })
+
+  it('leaves the choice to the server when it marks any entry', () => {
+    const marked = [...menu.slice(0, 2), { ...(menu[2] as object), children: [{ type: 'item', id: 'b', title: 'B', href: '/catalog/brands', active: false }] }] as Menu
+    expect([...activeTrail(marked, '/items')]).toEqual([])
+    expect(navigationItems(marked, '/items').flat().find((item) => item.value === 'items')!.active).toBeUndefined()
+  })
+
+  it('marks the item and opens its collapsed group', () => {
+    const [group] = navigationItems(menu, '/catalog/brands/7')
+    const catalog = group!.find((item) => item.value === 'catalog')!
+    expect(catalog.active).toBe(true)
+    expect(catalog.defaultOpen).toBe(true)
+    expect(catalog.children!.map((child) => child.active)).toEqual([true, undefined])
+    expect(navigationItems(menu, '/items')[0]!.find((item) => item.value === 'catalog')!.defaultOpen).toBe(false)
+  })
+})
+
+describe('compactBreadcrumbItems', () => {
+  it('keeps short trails and links the ellipsis to the nearest hidden crumb', () => {
+    expect(compactBreadcrumbItems([{ label: 'A', to: '/a' }, { label: 'B' }])).toEqual([{ label: 'A', to: '/a' }, { label: 'B' }])
+    expect(compactBreadcrumbItems([{ label: 'A', to: '/a' }, { label: 'B', to: '/a/b' }, { label: 'C', to: '/a/b/c' }, { label: 'D' }])).toEqual([
+      { label: '…', to: '/a/b' },
+      { label: 'C', to: '/a/b/c' },
+      { label: 'D' },
+    ])
+    expect(compactBreadcrumbItems([{ label: 'A' }, { label: 'B' }, { label: 'C' }])).toEqual([{ label: '…' }, { label: 'B' }, { label: 'C' }])
   })
 })
