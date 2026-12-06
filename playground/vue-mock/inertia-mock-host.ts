@@ -1,3 +1,4 @@
+import { DETAIL_ALL_PATH, allBlocksDetail } from './mock-detail'
 import { ALL_FIELDS_PATH, CHILD_PARENT_HANDLES, FORM_OPTIONS, allFieldsForm, childForm } from './mock-forms'
 import { readFileSync, readdirSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
@@ -386,6 +387,7 @@ const routes = [
   { path: ALL_FIELDS_PATH, fixture: '(synthetic)', schema: allFieldsForm() },
 ]
 const pageRoutes = xitekitPageRoutes()
+pageRoutes.push({ path: DETAIL_ALL_PATH, fixture: '(synthetic)', page: { props: { ...allBlocksDetail().props, xk: sharedProps('app', 'en') } } })
 
 /**
  * Table pages with synthetic rows: the `table/valid` fixtures at

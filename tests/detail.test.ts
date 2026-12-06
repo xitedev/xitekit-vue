@@ -87,7 +87,11 @@ describe('detail page (D54)', () => {
     expect(mounted!.warnings).toEqual([])
     const root = mounted!.root
     expect(root.querySelector('[data-xk="detail"]')?.getAttribute('data-xk-detail')).toBe('admin.items.show')
-    expect(root.querySelector('[data-xk="detail-title"]')?.textContent?.trim()).toBe('Alpha Widget')
+    // The layout shows the title as the last breadcrumb (and the <h1>); the header does not repeat it.
+    expect(root.querySelector('[data-xk="detail-title"]')).toBeNull()
+    expect(root.querySelector('h1')?.textContent?.trim()).toBe('Alpha Widget')
+    // The record's commands sit in the layout's page-actions area, next to the breadcrumbs.
+    expect(root.querySelector('[data-xk="page-actions"] [data-xk="detail-commands"]')).not.toBeNull()
     expect([...root.querySelectorAll('[data-xk-section]')].map((section) => section.getAttribute('data-xk-section'))).toEqual(['main', 'contact'])
     expect(item('name')?.querySelector('dt')?.textContent?.trim()).toBe('Name')
     expect(item('name')?.querySelector('dd')?.textContent?.trim()).toBe('Alpha Widget')
@@ -156,6 +160,41 @@ describe('detail commands (D54, D39, D40)', () => {
     expect(posts()[0]!.url.replace(window.location.origin, '')).toBe('/_xk/items/12/buttons/archive')
     expect(posts()[0]!.body).toEqual({ return: '/items/12' })
     expect(posts()[0]!.headers['x-inertia']).toBe('true')
+  })
+
+  it('the action in the page-actions area shows loading and locks the other commands while it runs', async () => {
+    stubFetch(widgetAnswer)
+    server = installInertiaServer({ delay: 200 })
+    server.route('GET', page.url, () => ({ page: { component: 'Test', url: page.url, props: { ...page.props, errors: {} } } }))
+    server.route('POST', '/_xk/items/12/buttons/archive', () => ({ redirect: page.url }))
+    mounted = await mount(XitekitPage, page.props, createXitekit(), page.url)
+    await flush(10)
+    const area = () => mounted!.root.querySelector('[data-xk="page-actions"]')!
+    area().querySelector<HTMLButtonElement>('button[data-xk-command="archive"]')!.click()
+    await flush(5)
+    document.body.querySelector<HTMLButtonElement>('[data-xk="command-confirm-ok"]')!.click()
+    await flush(5)
+    expect(area().querySelector('button[data-xk-command="archive"]')?.hasAttribute('disabled')).toBe(true)
+    expect(area().querySelector('button[data-xk-command="archive"] [class*="animate-spin"]')).not.toBeNull()
+    expect(area().querySelector('a[data-xk-command="edit"]')?.getAttribute('aria-disabled')).toBe('true')
+  })
+
+  it('under the layout, a header with no description renders nothing; media show as a gallery of checked URLs', async () => {
+    stubFetch(widgetAnswer)
+    const schema = structuredClone(page.props.schema) as Detail & { sections: { items: unknown[] }[] }
+    delete (schema as { description?: string }).description
+    schema.sections[0]!.items.push({
+      name: 'photos',
+      label: 'Photos',
+      value: { media: [{ id: 1, url: '/media/1.png' }, { id: 2, url: 'javascript:alert(1)' }, { id: 3, url: '/media/3.png', name: 'Back' }] },
+    })
+    await render(page, schema)
+    const root = mounted!.root
+    expect(root.querySelector('[data-xk="detail-header"]')).toBeNull()
+    const links = [...root.querySelectorAll<HTMLAnchorElement>('[data-xk-item="photos"] [data-xk="detail-media"] a')]
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/media/1.png', '/media/3.png'])
+    expect(links.every((link) => link.rel === 'noopener noreferrer' && link.target === '_blank')).toBe(true)
+    expect(links.every((link) => (link.getAttribute('aria-label') ?? '') !== '')).toBe(true)
   })
 
   it('cancelling the confirmation sends nothing', async () => {

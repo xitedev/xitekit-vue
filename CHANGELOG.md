@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+### Detail page from standard blocks (XIT-161)
+
+#### Added
+
+- Exported blocks for record pages, usable on their own in custom pages: `XitekitDetailHeader` (title, description, the record's commands), `XitekitDetailCommands` and `XitekitFieldsBlock` (a titled key-value block of cells, with an optional `FieldsReveal` controller for masked values); `isEmptyView`. `DetailRenderer` now only composes them with `XitekitWidgetGrid`.
+
+#### Changed
+
+- Detail pages under a layout that shows the title (the last breadcrumb) no longer repeat it; the record's commands sit next to the breadcrumbs (icons only on phones), else in the header. A standalone `XitekitDetailHeader` does this only with `page`.
+- Fields blocks: quieter labels, no divider under the title, a dash for an empty value, several media as a gallery (up to 12; before, a detail value showed only the first image) of larger thumbnails that open the full image in a new tab (`noopener`); 44 px command and reveal targets on phones.
+- Relation items in a cell keep their comma next to the label (no gap before it), in tables too.
+
 ### Child forms and spec 0.6.0-alpha.6 (XIT-148)
 
 #### Added

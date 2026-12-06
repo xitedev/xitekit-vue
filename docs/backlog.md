@@ -81,6 +81,7 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-12 | Main menu visual design pass | P1 | VUE-10 | Done (XIT-157, vue#50) |
 | VUE-13 | Table footer: pagination, total, page size | P1 | — | Done (XIT-159, vue#51) |
 | VUE-14 | Forms design pass: every field type, modal and edit page | P1 | — | Done (XIT-160, vue#52) |
+| VUE-15 | Detail page from standard blocks | P1 | Part B: spec D77 (XIT-168), rs (XIT-169) | Part A done (XIT-161, vue#54); Part B = XIT-170 |
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 
@@ -567,6 +568,38 @@ Not in scope: column totals (a sums row) are not in the spec yet; they need a sp
 - Tests: locale-formatted total, compact phone pager wired to the same navigation, page size select, `simple` mode.
 
 ---
+
+## VUE-15 — Detail page from standard blocks
+
+> **Status:** Part A done (XIT-161, vue#54). Part B (XIT-170) waits spec D77 (XIT-168) and rs builders (XIT-169).
+
+- **Priority:** P1
+- **Dependencies:** Part A none. Part B: spec D77 detail blocks (XIT-168), rs builder helpers (XIT-169).
+
+### Context
+
+Owner, 2026-12-06: after the forms, the view page of a record, "with blocks". Then, 18:41 Kyiv: everything must be cut from standard components, so such pages are assembled quickly and the same way; charts (ten base types, a server data builder) are a separate task (XIT-165 spec, XIT-166 rs, XIT-167 vue). Today the detail page (D54) is one component: a heading that repeats the breadcrumbs, commands next to it, key-value sections as full-width cards, then dashboard widgets.
+
+### Part A (vue only, no contract change)
+
+1. Standard blocks as exported components, each usable on its own in a custom page and by the detail renderer: `XitekitDetailHeader` (title, description, commands; `page` makes it the page's own header), `XitekitDetailCommands`, `XitekitFieldsBlock` (a titled key-value section), and the existing stat and table widgets through `XitekitWidgetGrid`. The detail renderer only composes them.
+2. Title once: under a layout whose breadcrumbs carry the title (as tables and forms), the header shows only the description; the record commands go to the page-actions area next to the breadcrumbs, else they stay in the header.
+3. Fields block look: a definition grid of label above value (quiet small label), no divider under the block title, an empty value as a dash, long values spanning, several media as a gallery of larger thumbnails; one column on phones. (A label column with row dividers was tried and dropped: stacked pairs read better in two and three columns.)
+4. Phones: every block one column, commands wrap without overflow, 44 px targets.
+5. A playground page with every block (`/mock/detail-all`), light, dark and phone screenshots before and after.
+
+### Part B (XIT-170, spec D77 first)
+
+An optional `blocks` list on detail pages, in display order on a 12-column grid with `span` (one column on phones): `fields` (today's sections), `stats`, `table`, `media` (a gallery of the record's images and files), `activity` (a timeline of who did what when), `chart` (reserved for XIT-165), and `component` (an app block from `defineRegistry`). A header `status` badge and a few `meta` facts under the title. Proposal sent to the spec thread; not started.
+
+### Security
+
+- Part A changes layout only: no new requests, data or storage. Masked values keep the reveal flow (POST reveal, value in memory only, cleared on record change and unmount). Commands keep their checks (confirm, `localHref`, `noopener` on new tabs) wherever they render; moving them to the page-actions area must not drop the confirmation or the running/locked state.
+- Part B: every block is absent when the actor may not see it (no placeholder, no access key on the wire); media URLs pass the existing safe-URL checks; activity texts are plain text; a component block gets only its own props.
+
+### Acceptance criteria
+
+- Part A: screenshots light/dark/phone before and after, owner feedback before merge. Tests: title not repeated under the layout, commands in the page-actions area with confirm and loading intact, blocks render on their own.
 
 ## VUE-14 — Forms design pass: every field type, modal and edit page
 
