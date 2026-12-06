@@ -917,9 +917,11 @@ describe('table page requests (Inertia partial visits of the page URL)', () => {
     const compact = root().querySelector('[data-xk="table-pager-compact"]')!
     expect(compact.classList.contains('sm:hidden')).toBe(true)
     expect(root().querySelector('[data-xk="table-pages"]')?.classList.contains('max-sm:hidden')).toBe(true)
-    expect(compact.querySelector<HTMLButtonElement>('[data-xk="table-prev"]')?.disabled).toBe(true)
-    expect(compact.querySelector('[data-xk="table-page"]')?.textContent).toContain('Page 1 of 494')
-    expect(compact.querySelector('[data-xk="table-prev"]')?.getAttribute('aria-label')).toBe('Previous')
+    // Page 1: no previous page; the current page between its neighbours.
+    expect(compact.querySelector('[data-xk="table-prev"]')).toBeNull()
+    expect(compact.querySelector('[data-xk="table-page"]')?.getAttribute('aria-current')).toBe('page')
+    expect(compact.querySelector('[data-xk="table-next"]')?.textContent?.trim()).toBe('2')
+    expect(compact.querySelector('[data-xk="table-next"]')?.getAttribute('aria-label')).toBe('Go to page 2')
     compact.querySelector<HTMLButtonElement>('[data-xk="table-next"]')!.click()
     await flush(15)
     expect(requestUrls()).toEqual(['/items?page=2'])
@@ -929,7 +931,7 @@ describe('table page requests (Inertia partial visits of the page URL)', () => {
     const table = richTable()
     table.pagination = { perPage: 25, mode: 'simple' }
     await renderTable(table, data(['A'], { total: 60, lastPage: 3 }))
-    expect(root().querySelector<HTMLButtonElement>('[data-xk="table-prev"]')?.disabled).toBe(true)
+    expect(root().querySelector('[data-xk="table-prev"]')).toBeNull()
     root().querySelector<HTMLButtonElement>('[data-xk="table-next"]')!.click()
     await flush(15)
     expect(requestUrls()).toEqual(['/items?page=2'])

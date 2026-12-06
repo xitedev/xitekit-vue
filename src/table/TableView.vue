@@ -1209,37 +1209,43 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
             />
           </label>
         </div>
-        <!-- Quiet previous, "2 / 3", next: the whole pager of `simple` tables, and the phone pager of full ones. -->
-        <div
+        <!-- The neighbouring pages around the current one: the whole pager of `simple` tables, and the phone pager of full ones. -->
+        <nav
           v-if="controls.simple || paging.lastPage > 1"
+          :aria-label="t('ui.pagination.page', { page: paging.page, pages: paging.lastPage })"
           :class="['flex items-center gap-1', controls.simple ? undefined : 'sm:hidden']"
           data-xk="table-pager-compact"
         >
           <UButton
-            :aria-label="t('ui.pagination.previous')"
-            icon="i-lucide-chevron-left"
+            v-if="paging.page > 1"
+            :label="String(paging.page - 1)"
+            :aria-label="t('ui.pagination.go_to', { page: paging.page - 1 })"
             color="neutral"
             variant="ghost"
-            class="size-10 justify-center"
-            :disabled="paging.page <= 1"
+            class="size-10 justify-center tabular-nums"
             data-xk="table-prev"
             @click="goTo(paging.page - 1)"
           />
-          <span
-            class="min-w-12 text-center text-sm text-muted tabular-nums"
-            data-xk="table-page"
-          ><span class="sr-only">{{ t('ui.pagination.page', { page: paging.page, pages: paging.lastPage }) }}</span><span aria-hidden="true"><span class="font-semibold text-highlighted">{{ paging.page }}</span> / {{ paging.lastPage }}</span></span>
           <UButton
-            :aria-label="t('ui.pagination.next')"
-            icon="i-lucide-chevron-right"
+            :label="String(paging.page)"
+            aria-current="page"
+            tabindex="-1"
+            color="primary"
+            variant="solid"
+            class="pointer-events-none size-10 justify-center tabular-nums"
+            data-xk="table-page"
+          />
+          <UButton
+            v-if="paging.page < paging.lastPage"
+            :label="String(paging.page + 1)"
+            :aria-label="t('ui.pagination.go_to', { page: paging.page + 1 })"
             color="neutral"
             variant="ghost"
-            class="size-10 justify-center"
-            :disabled="paging.page >= paging.lastPage"
+            class="size-10 justify-center tabular-nums"
             data-xk="table-next"
             @click="goTo(paging.page + 1)"
           />
-        </div>
+        </nav>
         <UPagination
           v-if="!controls.simple && paging.lastPage > 1"
           :page="paging.page"
