@@ -142,6 +142,27 @@ export function modalLoadTarget(request: Pick<ModalRequest, 'ref' | 'key' | 'sea
 }
 
 /**
+ * D80: the `fill` of a `global` `modal` command from the table's filters
+ * with `fillOnCreate`, read from the applied state of the latest data answer
+ * (`meta.filters`, defaults included). Scalars and lists only: a range, an
+ * object or `null` is not sent.
+ */
+export function fillOnCreate(filters: readonly { name: string; fillOnCreate?: boolean }[] | undefined, applied: Readonly<Record<string, unknown>> | undefined): Record<string, FillValue> {
+  const fill: Record<string, FillValue> = {}
+  const scalar = (value: unknown): value is string | number | boolean => typeof value === 'string' || typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value))
+  for (const filter of filters ?? []) {
+    if (filter.fillOnCreate !== true || !NAME.test(filter.name) || applied === undefined || !Object.hasOwn(applied, filter.name)) {
+      continue
+    }
+    const value = applied[filter.name]
+    if (scalar(value) || (Array.isArray(value) && value.every(scalar))) {
+      fill[filter.name] = value
+    }
+  }
+  return fill
+}
+
+/**
  * A loaded form that can be rendered: a well-formed form without a `preset`
  * (auth and profile pages are page forms, never a modal), input names unique
  * (D28), `model` exactly when a key was sent.

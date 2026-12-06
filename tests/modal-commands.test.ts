@@ -2,7 +2,7 @@
 import { useToast } from '@nuxt/ui/composables/useToast'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { XitekitPage, createXitekit, type Detail, type Form, type SharedProps, type Table, type TableData } from '../src/index.ts'
-import { modalLoadTarget, modalOptions, readFormRef, readLoadedForm } from '../src/form/modal.ts'
+import { fillOnCreate, modalLoadTarget, modalOptions, readFormRef, readLoadedForm } from '../src/form/modal.ts'
 import { appShared, fixture, fixtureDir } from './helpers/fixtures.ts'
 import { installInertiaServer, type StubServer } from './helpers/inertia-server.ts'
 import { flush, mount, type Mounted } from './helpers/mount.ts'
@@ -157,10 +157,10 @@ function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 }
 
-async function renderTable(): Promise<void> {
+async function renderTable(schema: Table = itemsTable(), data: TableData = itemsData()): Promise<void> {
   server = installInertiaServer()
-  server.route('GET', '/admin/items', () => ({ page: { component: 'Test', url: '/admin/items', props: { schema: itemsTable(), xk: app, data: itemsData(['Alpha 2', 'Beta']) } } }))
-  mounted = await mount(XitekitPage, { schema: itemsTable(), xk: app, errors: {}, data: itemsData() }, createXitekit(), '/admin/items')
+  server.route('GET', '/admin/items', () => ({ page: { component: 'Test', url: '/admin/items', props: { schema, xk: app, data: itemsData(['Alpha 2', 'Beta']) } } }))
+  mounted = await mount(XitekitPage, { schema, xk: app, errors: {}, data }, createXitekit(), '/admin/items')
   await flush(5)
 }
 
@@ -338,6 +338,42 @@ describe('modal commands on a page table (D59)', () => {
     expect(calls).toHaveLength(1)
     expect(server!.sent).toEqual([])
     expect(rowButton('edit').disabled).toBe(false)
+  })
+})
+
+describe('fillOnCreate filters (D80)', () => {
+  const filters = [
+    { name: 'brand_id', fillOnCreate: true },
+    { name: 'tags', fillOnCreate: true },
+    { name: 'active', fillOnCreate: true },
+    { name: 'price', fillOnCreate: true },
+    { name: 'blank', fillOnCreate: true },
+    { name: 'status' },
+  ]
+
+  it('takes scalars and lists of applied fillOnCreate filters, never ranges, nulls or other filters', () => {
+    const applied = { brand_id: '12', tags: ['a', 'b'], active: false, price: { from: 1, to: 2 }, blank: null, status: 'open' }
+    expect(fillOnCreate(filters, applied)).toEqual({ brand_id: '12', tags: ['a', 'b'], active: false })
+    expect(fillOnCreate(filters, undefined)).toEqual({})
+    expect(fillOnCreate(undefined, applied)).toEqual({})
+  })
+
+  it('fills a global modal form from the applied filter, over formRef.fill, and never a row form', async () => {
+    const fixtureTable = fixture('table/valid/fill-on-create-modal.json') as unknown as Table
+    const schema = { ...itemsTable(), filters: fixtureTable.filters, buttons: { ...itemsTable().buttons, global: [{ ...fixtureTable.buttons!.global![0]!, modal: { form: 'admin.items.edit-form', fill: { brand_id: null, name: '$q' } } }] } } as unknown as Table
+    const data = itemsData()
+    ;(data.meta as unknown as { filters: Record<string, unknown> }).filters = { brand_id: '7' }
+    const calls = stubFetch((call) => (call.url.includes('/options/') ? json(200, { options: [] }) : json(200, call.url.includes('key=') ? editForm(1) : editForm(undefined, { values: { name: '' } }))))
+    await renderTable(schema, data)
+    root().querySelector<HTMLButtonElement>('[data-xk="table-toolbar"] [data-xk-command="create"]')!.click()
+    await flush(10)
+    const formCalls = (): Call[] => calls.filter((call) => call.url.startsWith('/_xk/form/'))
+    expect(formCalls()[0]).toEqual({ method: 'GET', url: '/_xk/form/admin.items.edit-form?fill[brand_id]=7&fill[name]=' })
+    dialog()!.querySelector<HTMLButtonElement>('[data-xk="modal-cancel"]')!.click()
+    await flush(10)
+    rowButton('edit').click()
+    await flush(10)
+    expect(formCalls().at(-1)).toEqual({ method: 'GET', url: `${FORM_ENDPOINT}?key=1` })
   })
 })
 
