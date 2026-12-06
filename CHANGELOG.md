@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Table rows, row commands and bulk button (XIT-145 follow-up)
+
+#### Changed
+
+- No "Bulk actions" button while nothing is selected. With a selection, a run on its way or the aside open, it sits after the Filters button with the count. The selection line stays as a visually hidden live region while nothing is selected.
+- Rows are striped (odd rows).
+- Row commands are icon buttons together in one cell, with the title as tooltip and accessible name. A command without an icon gets a generic one. The first three show; any more go behind a "More actions" menu (it was all-or-nothing before). The description is the button's `aria-description` instead of a `title`.
+- On phones the Filters and Bulk actions buttons show only their icons, and the search field can shrink, so the toolbar keeps to one line.
+
 ### Table filters redraw, global search only (XIT-146)
 
 #### Changed

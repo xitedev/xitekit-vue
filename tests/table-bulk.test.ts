@@ -287,9 +287,15 @@ describe('bulk commands (POST {endpoint}/actions/{key})', () => {
   }
 
   it('are disabled without a selection; a command with a field type nobody renders is not shown', async () => {
-    stubFetch(() => selectionAnswer(1))
+    let count = 1
+    stubFetch(() => selectionAnswer(count))
     await render()
+    click(rowBox(1))
+    await settle()
     await inAside('[data-xk="table-bulk"]')
+    count = 0
+    click(rowBox(1))
+    await settle()
     const keys = [...document.querySelectorAll('[data-xk-bulk]')].map((button) => button.getAttribute('data-xk-bulk'))
     expect(keys).toEqual(['publish', 'archive', 'label'])
     expect((await inAside<HTMLButtonElement>('[data-xk-bulk="publish"]'))!.disabled).toBe(true)
@@ -662,12 +668,19 @@ describe('dashboard widgets', () => {
 })
 
 describe('bulk aside', () => {
-  it('the toolbar keeps only the count and the button; the aside holds the selection and the commands', async () => {
+  it('no bulk button until rows are selected; then it follows Filters, and the aside holds the selection and the commands', async () => {
     stubFetch(() => selectionAnswer(1))
     await render()
     const bar = root().querySelector('[data-xk="table-selection"]')!
-    expect(bar.querySelector('[data-xk-bulk], [data-xk="table-show-selected"]')).toBeNull()
-    const open = bar.querySelector<HTMLButtonElement>('[data-xk="table-bulk-open"]')!
+    expect(bar.classList.contains('sr-only')).toBe(true)
+    expect(root().querySelector('[data-xk="table-bulk-open"]')).toBeNull()
+    click(rowBox(1))
+    await settle()
+    expect(bar.classList.contains('sr-only')).toBe(false)
+    expect(bar.querySelector('[data-xk-bulk], [data-xk="table-show-selected"], [data-xk="table-bulk-open"]')).toBeNull()
+    const open = root().querySelector<HTMLButtonElement>('[data-xk="table-bulk-open"]')!
+    expect(root().querySelector('[data-xk="table-filters-toggle"]')!.nextElementSibling).toBe(open)
+    expect(open.querySelector('[data-xk="table-bulk-count"]')?.textContent).toBe('1')
     expect(open.getAttribute('aria-expanded')).toBe('false')
     open.click()
     await settle()
@@ -695,12 +708,16 @@ describe('bulk aside', () => {
   it('slides in, except under reduced motion', async () => {
     stubFetch(() => selectionAnswer(1))
     await render()
+    click(rowBox(1))
+    await settle()
     await inAside('[data-xk="table-bulk"]')
     expect(document.querySelector('[data-xk="bulk-aside"]')!.className).toContain('slide-in-from-right')
     mounted!.unmount()
     mounted = undefined
     vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => ({ matches: query.includes('reduce'), media: query, addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList)
     await render()
+    click(rowBox(1))
+    await settle()
     await inAside('[data-xk="table-bulk"]')
     expect(document.querySelector('[data-xk="bulk-aside"]')!.className).not.toContain('slide-in-from-right')
   })

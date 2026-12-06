@@ -184,6 +184,9 @@ function searchDraft(): Pick<TableQuery, 'search' | 'fields' | 'strict'> {
 }
 
 const toolbarEl = ref<HTMLElement | null>(null)
+
+/** The bulk aside's button: only with a selection, a run on its way, or the aside open. */
+const bulkButtonShown = computed(() => selectionOn.value && (selection.state.value.count > 0 || bulk.progress.value !== undefined || asideOpen.value))
 const filtersPanelId = `xk-filters-${useId()}`
 
 /** Focus back on the toolbar once the last chip has gone. */
@@ -883,17 +886,15 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
         v-if="selectionOn"
         :selection="selection.state.value"
         :progress="bulk.progress.value"
-        :open="asideOpen"
-        @open="asideOpen = true"
       />
       <div
-        v-if="controls.search || controls.filters.length > 0"
+        v-if="controls.search || controls.filters.length > 0 || bulkButtonShown"
         ref="toolbarEl"
         class="flex flex-wrap items-center gap-2"
       >
         <form
           v-if="controls.search"
-          class="min-w-56 flex-1"
+          class="min-w-40 flex-1 sm:min-w-56"
           role="search"
           data-xk="table-search-form"
           @submit.prevent="applySearch"
@@ -931,6 +932,8 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
           type="button"
           icon="i-lucide-sliders-horizontal"
           :label="t('ui.action.filters')"
+          :aria-label="activeFilterCount > 0 ? `${t('ui.action.filters')} (${activeFilterCount})` : t('ui.action.filters')"
+          :ui="{ label: 'hidden sm:inline' }"
           color="neutral"
           :variant="filtersOpen ? 'soft' : 'outline'"
           :aria-expanded="filtersOpen"
@@ -946,6 +949,32 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
               :label="String(activeFilterCount)"
               size="sm"
               data-xk="table-filters-count"
+            />
+          </template>
+        </UButton>
+        <UButton
+          v-if="bulkButtonShown"
+          type="button"
+          icon="i-lucide-list-checks"
+          :label="t('ui.table.bulk_actions')"
+          :aria-label="selection.state.value.count > 0 ? `${t('ui.table.bulk_actions')} (${selection.state.value.count})` : t('ui.table.bulk_actions')"
+          :ui="{ label: 'hidden sm:inline' }"
+          color="primary"
+          variant="soft"
+          aria-haspopup="dialog"
+          :aria-expanded="asideOpen"
+          data-xk="table-bulk-open"
+          @click="asideOpen = true"
+        >
+          <template
+            v-if="selection.state.value.count > 0"
+            #trailing
+          >
+            <UBadge
+              :label="String(selection.state.value.count)"
+              size="sm"
+              variant="solid"
+              data-xk="table-bulk-count"
             />
           </template>
         </UButton>
@@ -1020,7 +1049,7 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
       :columns="columns"
       :empty="empty"
       :loading="loading"
-      :ui="{ tbody: [motion(MOTION.dim), loading ? 'opacity-60 delay-150' : ''].filter(Boolean).join(' ') }"
+      :ui="{ tbody: [motion(MOTION.dim), loading ? 'opacity-60 delay-150' : ''].filter(Boolean).join(' '), tr: 'odd:bg-elevated/70' }"
       :meta="tableMeta"
       :data-xk-table="table.id"
       @dragover="onDragOver"

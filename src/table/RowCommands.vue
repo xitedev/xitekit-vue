@@ -2,14 +2,17 @@
 import type { DropdownMenuItem } from '@nuxt/ui'
 import UButton from '@nuxt/ui/components/Button.vue'
 import UDropdownMenu from '@nuxt/ui/components/DropdownMenu.vue'
+import UTooltip from '@nuxt/ui/components/Tooltip.vue'
 import { computed } from 'vue'
 import { useXitekitI18n } from '../context'
 import type { LinkCommand, RowCommand } from './commands'
 import { commandId } from './useTableCommands'
 
 /**
- * The commands of one row (an `actions` cell): up to `INLINE_MAX` as a
- * compact button group, more behind a dropdown. Links navigate (an Inertia
+ * The commands of one row (an `actions` cell): the first `INLINE_MAX` as
+ * icon buttons with the title as tooltip and accessible name (touch screens
+ * have no hover, so the name never lives in the tooltip alone), any more
+ * behind a "More actions" menu. Links navigate (an Inertia
  * visit, or a new tab with `noopener noreferrer` for `target: "_blank"`);
  * actions, and links with `confirm`, are emitted for the table's runner,
  * which confirms first. A link with `confirm` is a button, not an anchor,
@@ -34,6 +37,15 @@ const { t } = useXitekitI18n()
 
 const INLINE_MAX = 3
 
+/** The first `INLINE_MAX` commands are icon buttons; any more go behind "More actions". */
+const inline = computed(() => props.items.slice(0, INLINE_MAX))
+const overflow = computed(() => props.items.slice(INLINE_MAX))
+
+/** A command without an icon (none sent, no known verb) still needs one: the button shows nothing else. */
+function iconOf(item: RowCommand): string {
+  return item.command.icon ?? (item.kind === 'link' ? 'i-lucide-arrow-right' : 'i-lucide-zap')
+}
+
 /** Row links look the same with or without `confirm` (neutral); actions keep their color. */
 function buttonColor(item: RowCommand) {
   return item.kind === 'link' ? 'neutral' : (item.command.color ?? 'neutral')
@@ -45,7 +57,7 @@ function isPlainLink(item: RowCommand): item is LinkCommand {
 }
 
 const menu = computed<DropdownMenuItem[]>(() =>
-  props.items.map((item) =>
+  overflow.value.map((item) =>
     isPlainLink(item)
       ? {
           label: item.command.title,
@@ -72,50 +84,52 @@ const menu = computed<DropdownMenuItem[]>(() =>
 <template>
   <div
     v-if="items.length > 0"
-    class="flex items-center justify-end gap-1"
+    class="flex items-center justify-end gap-0.5"
     data-xk="row-commands"
   >
-    <template v-if="items.length <= INLINE_MAX">
-      <template
-        v-for="item in items"
-        :key="item.command.key"
-      >
-        <UButton
-          v-if="isPlainLink(item)"
-          :to="item.href"
-          :target="item.command.newTab ? '_blank' : undefined"
-          :rel="item.command.newTab ? 'noopener noreferrer' : undefined"
-          :label="item.command.title"
-          :icon="item.command.icon"
-          :title="item.command.description"
-          :class="item.command.className"
-          :disabled="busy"
-          color="neutral"
-          variant="ghost"
-          size="xs"
-          :data-xk-command="item.command.key"
-          data-xk-command-kind="link"
-        />
-        <UButton
-          v-else
-          type="button"
-          :label="item.command.title"
-          :icon="item.command.icon"
-          :title="item.command.description"
-          :class="item.command.className"
-          :color="buttonColor(item)"
-          :loading="running === commandId(item)"
-          :disabled="busy"
-          variant="ghost"
-          size="xs"
-          :data-xk-command="item.command.key"
-          :data-xk-command-kind="item.kind"
-          @click="emit('activate', item)"
-        />
-      </template>
-    </template>
+    <UTooltip
+      v-for="item in inline"
+      :key="item.command.key"
+      :text="item.command.title"
+      :content="{ side: 'top' }"
+    >
+      <UButton
+        v-if="isPlainLink(item)"
+        :to="item.href"
+        :target="item.command.newTab ? '_blank' : undefined"
+        :rel="item.command.newTab ? 'noopener noreferrer' : undefined"
+        :icon="iconOf(item)"
+        :aria-label="item.command.title"
+        :aria-description="item.command.description"
+        :class="item.command.className"
+        :disabled="busy"
+        color="neutral"
+        variant="ghost"
+        size="sm"
+        square
+        :data-xk-command="item.command.key"
+        data-xk-command-kind="link"
+      />
+      <UButton
+        v-else
+        type="button"
+        :icon="iconOf(item)"
+        :aria-label="item.command.title"
+        :aria-description="item.command.description"
+        :class="item.command.className"
+        :color="buttonColor(item)"
+        :loading="running === commandId(item)"
+        :disabled="busy"
+        variant="ghost"
+        size="sm"
+        square
+        :data-xk-command="item.command.key"
+        :data-xk-command-kind="item.kind"
+        @click="emit('activate', item)"
+      />
+    </UTooltip>
     <UDropdownMenu
-      v-else
+      v-if="menu.length > 0"
       :items="menu"
       :content="{ align: 'end' }"
     >
@@ -123,9 +137,10 @@ const menu = computed<DropdownMenuItem[]>(() =>
         icon="i-lucide-ellipsis"
         color="neutral"
         variant="ghost"
-        size="xs"
-        :loading="running !== undefined && items.some((item) => running === commandId(item))"
-        :aria-label="t('ui.table.actions')"
+        size="sm"
+        square
+        :loading="running !== undefined && overflow.some((item) => running === commandId(item))"
+        :aria-label="t('ui.table.more_actions')"
         data-xk="row-commands-menu"
       />
     </UDropdownMenu>

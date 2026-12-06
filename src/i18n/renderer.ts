@@ -12,6 +12,7 @@ import type { I18NDictionary } from '../../vendor/xitekit-spec/types/index'
  */
 export const rendererDictionaries: Readonly<Record<string, I18NDictionary>> = Object.freeze({
   en: {
+    'ui.table.more_actions': 'More actions',
     'ui.filter.active': 'Active filters',
     'ui.filter.remove': 'Remove filter: {label}',
     'ui.table.bulk_selection': 'Selection',
@@ -64,6 +65,7 @@ export const rendererDictionaries: Readonly<Record<string, I18NDictionary>> = Ob
   uk: {
     'ui.filter.active': 'Активні фільтри',
     'ui.filter.remove': 'Прибрати фільтр: {label}',
+    'ui.table.more_actions': 'Інші дії',
     'ui.table.bulk_selection': 'Виділення',
     'ui.table.bulk_hint': 'Виділіть рядки в таблиці, щоб запустити дію.',
     'ui.palette.open': 'Пошук і команди',
@@ -114,6 +116,7 @@ export const rendererDictionaries: Readonly<Record<string, I18NDictionary>> = Ob
   ru: {
     'ui.filter.active': 'Активные фильтры',
     'ui.filter.remove': 'Убрать фильтр: {label}',
+    'ui.table.more_actions': 'Другие действия',
     'ui.table.bulk_selection': 'Выделение',
     'ui.table.bulk_hint': 'Выделите строки в таблице, чтобы запустить действие.',
     'ui.palette.open': 'Поиск и команды',
