@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { TOAST_ICONS } from '../icons/defaults'
-import { router } from '@inertiajs/vue3'
+import { router, usePage } from '@inertiajs/vue3'
 import UAlert from '@nuxt/ui/components/Alert.vue'
 import UButton from '@nuxt/ui/components/Button.vue'
 import UCard from '@nuxt/ui/components/Card.vue'
@@ -8,7 +8,8 @@ import USkeleton from '@nuxt/ui/components/Skeleton.vue'
 import { computed, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
 import { useXitekit, useXitekitI18n } from '../context'
 import type { Table, TableData } from '../spec'
-import { featureGates, NO_FEATURES, queryFromMeta, queryPairs, tableControls, widgetQueryTarget, type TableQuery } from '../table/query'
+import { blankPairs, featureGates, NO_FEATURES, queryFromMeta, queryPairs, tableControls, widgetQueryTarget, type TableControls, type TableQuery } from '../table/query'
+import { historyState, pageQuery, readWidgetQuery, replacePageUrl, writePageUrl } from './history'
 import TableView from '../table/TableView.vue'
 import { loadTableWidget, type LazyWidgetResult } from './lazy'
 import type { WidgetView } from './model'
@@ -53,10 +54,13 @@ import type { WidgetView } from './model'
 const props = defineProps<{
   view: Extract<WidgetView, { type: 'table' }>
   title?: string
+  /** The widget `id`: the namespace of its state in the page URL (D72). */
+  id?: string
 }>()
 
 const { options } = useXitekit()
 const { t } = useXitekitI18n()
+const page = usePage()
 
 type State =
   | { state: 'loading' }
@@ -85,7 +89,86 @@ let alive = true
 /** A request sent by a control change, kept for a retry. */
 interface QueryRequest {
   pairs: [string, string][]
-  query: TableQuery
+  query?: TableQuery
+  /** D72 422 retry: the messages to keep showing, and no second retry. */
+  messages?: string[]
+  /** D72 422 retry on the first load: filters it dropped before the table was known. */
+  dropped?: string[]
+}
+
+/**
+ * D72: with `features.history` the widget keeps its state in the page URL
+ * under `{id}[`. It reads it on mount and whenever the page URL's own keys
+ * change (a visit, back/forward), and writes it after each current answer.
+ * `urlState` is what the URL holds for this widget (JSON of bare pairs), so
+ * the widget's own write is not read back as a change.
+ */
+const history = computed(() => props.view.source === 'lazy' && props.view.features.history === true && typeof props.id === 'string' && props.id !== '')
+let urlState = '[]'
+
+function urlPairs(): [string, string][] {
+  return props.view.source === 'lazy' && history.value ? readWidgetQuery(pageQuery(page.url), props.id!, props.view.features) : []
+}
+
+function pathOf(url: string): string {
+  return url.split(/[?#]/)[0] ?? ''
+}
+
+/** Writes the applied state of an answer into the page URL (replace, no request). */
+function writeHistory(table: Table, data: TableData, requestPath: string): void {
+  if (!alive || props.view.source !== 'lazy' || !history.value || pathOf(page.url) !== requestPath) {
+    return
+  }
+  const controls = tableControls(table, gates.value, [t('ui.common.yes'), t('ui.common.no')])
+  const state = historyState(queryFromMeta(data.meta, controls), controls)
+  const id = props.id!
+  const features = props.view.features
+  replacePageUrl(
+    () => page.url,
+    (current) => {
+      // Never write after the page was left.
+      if (!alive || pathOf(current) !== requestPath) {
+        return undefined
+      }
+      const url = writePageUrl(current, id, features, state)
+      if (url !== undefined) {
+        urlState = JSON.stringify(state)
+        return url
+      }
+      // Over 2048 characters: the state stays in memory, the URL drops the widget's keys.
+      const without = writePageUrl(current, id, features, [])
+      if (without !== undefined) {
+        urlState = '[]'
+      }
+      return without
+    },
+  )
+}
+
+/**
+ * D72 item 7: a 422 naming filters drops every key of those filters (the
+ * blank form instead when the filter has a default), keeps the messages,
+ * and requests once more.
+ */
+function retryWithoutFilters(request: QueryRequest, result: Extract<LazyWidgetResult, { state: 'error' }>, known: TableControls | undefined): boolean {
+  if (!history.value || request.messages !== undefined || result.status !== 422) {
+    return false
+  }
+  const named = new Set((result.fields ?? []).map((field) => /^filter\.([^.]+)/.exec(field)?.[1]).filter((name): name is string => name !== undefined))
+  if (named.size === 0) {
+    return false
+  }
+  const pairs = request.pairs.filter(([key]) => {
+    const name = /^filter\[([^\]]+)\]/.exec(key)?.[1]
+    return name === undefined || !named.has(name)
+  })
+  for (const control of known?.filters ?? []) {
+    if (named.has(control.name) && control.hasDefault) {
+      pairs.push(...blankPairs(control))
+    }
+  }
+  void reload({ pairs, messages: (result.messages ?? []).filter((text) => text.trim() !== ''), dropped: known ? undefined : [...named] })
+  return true
 }
 
 /** The query of the reload on its way, if any: the base of the next change. */
@@ -125,15 +208,23 @@ async function load(keepRows = false): Promise<void> {
   } else {
     state.value = { state: 'loading' }
   }
+  const requestPath = pathOf(page.url)
+  const request: QueryRequest = { pairs: lastQuery }
   try {
     const result = await loadTableWidget(props.view.url, { signal: current.signal, query: lastQuery })
     if (current.signal.aborted) {
+      return
+    }
+    if (result.state === 'error' && retryWithoutFilters(request, result, controls.value)) {
       return
     }
     refreshing.value = false
     state.value = result
     if (result.state === 'expired') {
       options.onSessionExpired(result.status)
+    }
+    if (result.state === 'ready') {
+      writeHistory(result.table, result.data, requestPath)
     }
   } catch {
     // Aborted: the widget was unmounted or reloaded.
@@ -151,19 +242,46 @@ async function reload(request: QueryRequest): Promise<void> {
   pending.value = request.query
   failure.value = undefined
   refreshing.value = true
+  const requestPath = pathOf(page.url)
   try {
     const result = await loadTableWidget(props.view.url, { signal: current.signal, query: request.pairs })
     if (current.signal.aborted) {
       return
     }
+    if (result.state === 'error' && retryWithoutFilters(request, result, controls.value)) {
+      return
+    }
     refreshing.value = false
     pending.value = undefined
+    if (request.messages !== undefined && result.state === 'error') {
+      // The D72 retry failed too: never again by itself; the user may retry
+      // what can change (network, 5xx, 429), not a second 422.
+      const retry = result.status === 422 ? undefined : result.retry ? request : undefined
+      if (state.value.state === 'ready') {
+        failure.value = { reason: 'error', messages: request.messages, retry }
+      } else {
+        state.value = { ...result, retry: retry !== undefined }
+      }
+      return
+    }
+    if (result.state === 'ready' && request.dropped !== undefined) {
+      // The first load refused filters before the table was known: now it
+      // is, send the blank form of those with a default, so it stays cleared.
+      const known = tableControls(result.table, gates.value, [t('ui.common.yes'), t('ui.common.no')])
+      const blanks = known.filters.filter((control) => request.dropped!.includes(control.name) && control.hasDefault).flatMap((control) => blankPairs(control))
+      if (blanks.length > 0) {
+        void reload({ pairs: [...request.pairs, ...blanks], messages: request.messages })
+        return
+      }
+    }
     switch (result.state) {
       case 'ready':
-        // New rows: an earlier refusal no longer applies (as on the page).
+        // New rows: an earlier refusal no longer applies (as on the page);
+        // after a D72 retry its messages stay until the next change.
         lastQuery = request.pairs
-        failure.value = undefined
+        failure.value = request.messages !== undefined && request.messages.length > 0 ? { messages: request.messages } : undefined
         state.value = result
+        writeHistory(result.table, result.data, requestPath)
         break
       case 'forbidden':
       case 'not_found':
@@ -189,8 +307,31 @@ async function reload(request: QueryRequest): Promise<void> {
 }
 
 onMounted(() => {
+  if (history.value) {
+    lastQuery = urlPairs()
+    urlState = JSON.stringify(lastQuery)
+  }
   void load()
 })
+
+// A visit or back/forward changed this widget's keys in the page URL: load that state.
+watch(
+  () => page.url,
+  () => {
+    if (!alive || !history.value) {
+      return
+    }
+    const pairs = urlPairs()
+    const serialized = JSON.stringify(pairs)
+    if (serialized === urlState) {
+      return
+    }
+    urlState = serialized
+    reset()
+    lastQuery = pairs
+    void load()
+  },
+)
 
 watch(
   () => props.view,
@@ -198,6 +339,10 @@ watch(
     if (view.source === 'lazy') {
       if (previous?.source !== 'lazy' || previous.url !== view.url) {
         reset()
+        if (history.value) {
+          lastQuery = urlPairs()
+          urlState = JSON.stringify(lastQuery)
+        }
         void load()
       }
       return

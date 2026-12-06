@@ -25,7 +25,7 @@ export type LazyWidgetResult =
   | { state: 'forbidden' }
   | { state: 'not_found' }
   | { state: 'expired'; status: 401 | 419 }
-  | { state: 'error'; reason: 'refused' | 'status' | 'network' | 'invalid'; retry: boolean; status?: number; messages?: string[] }
+  | { state: 'error'; reason: 'refused' | 'status' | 'network' | 'invalid'; retry: boolean; status?: number; messages?: string[]; fields?: string[] }
 
 export interface LoadOptions extends GetJsonOptions {
   /**
@@ -65,8 +65,8 @@ export async function loadTableWidget(url: unknown, options: LoadOptions = {}): 
     return { state: 'expired', status }
   }
   if (status === 422) {
-    const messages = Object.values(normalizeErrors(answer.json ? answer.body : undefined)).flat()
-    return { state: 'error', reason: 'status', retry: false, status, messages }
+    const errors = normalizeErrors(answer.json ? answer.body : undefined)
+    return { state: 'error', reason: 'status', retry: false, status, messages: Object.values(errors).flat(), fields: Object.keys(errors) }
   }
   if (status === 429) {
     const message = throttleMessage(answer)

@@ -51,6 +51,7 @@ const entries = computed(() =>
       />
       <TableWidget
         v-else-if="entry.view.type === 'table'"
+        :id="entry.id"
         :view="entry.view"
         :title="entry.title"
       />

@@ -74,7 +74,7 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-5 | Notifications inbox, translatable fields, dependent fields, `kind: "modal"` commands, decorations | P2 | Widget polling is still open (spec still-open item 5) | Done: translatable and dependent fields (XIT-090), inbox and modal commands (XIT-093), `component` columns, decorations, row/column/cell `class` and CLDR patterns (XIT-123). command `class`, `description` and `size`, inline help text (XIT-128); async filter `cursor` (XIT-129); opt-in live `/validate` (XIT-132, record key XIT-138); translatable for every D71 type (XIT-137); datetime display patterns (XIT-136); gradient primary theme (XIT-139); polished auth pages and theme switch (XIT-142); default icons, offline icon set (XIT-143); motion for base interactions (XIT-140) |
 | VUE-6 | Bulk actions in a right aside | P2 | — | Done (XIT-145, vue#43) |
 | VUE-7 | Table filters redraw, global search only | P2 | — | Done (XIT-146) |
-| VUE-8 | Several tables on one page, each with its own query in the URL | P1 | Spec decision (namespaced table query) and rs helpers | Planned (XIT-147; spec XIT-151 first) |
+| VUE-8 | Several tables on one page, each with its own query in the URL | P1 | Spec decision (namespaced table query) and rs helpers | Done (XIT-147, spec D72) |
 | VUE-9 | Child forms: open, prefill, return the created record, unsaved-changes guard | P1 | Spec decision (`parent` context, created-record answer, page leave guard) and rs helpers | Planned (XIT-148; spec XIT-152 first) |
 | VUE-10 | Main menu redesign on the server menu builder | P2 | rs builder exists (`Menu`, `MenuItem::can`); spec check for live badges | Done (XIT-149) |
 | VUE-11 | Secure-by-default renderer audit for untrusted users (client cabinet) | P0 | Coordinated with spec and rs | Done (XIT-150) |
@@ -355,7 +355,7 @@ Pick one slice, request an id, implement it completely with tests and `docs/iner
 
 ## VUE-8 — Several tables on one page, each with its own query in the URL
 
-> **Status:** Planned (XIT-147; spec XIT-151 first).
+> **Status:** Done (XIT-147) on spec D72 (0.6.0-alpha.3): `features.history` on lazy table widgets, state under the widget id in the page URL, the spec's read/write vectors run in `tests/widget-history.test.ts`. A table page still holds one table (the spec keeps the bare keys there); several tables go on a dashboard or detail page as history widgets.
 
 - **Priority:** P1
 - **Dependencies:** a spec decision; rs parsing helpers.

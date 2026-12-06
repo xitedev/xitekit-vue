@@ -1,4 +1,4 @@
-/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.6.0-alpha.2. Do not edit. */
+/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.6.0-alpha.3. Do not edit. */
 
 /**
  * Auth and profile pages (§8.6): an ordinary `kind: "form"` page form with a `preset` (`auth.*` or `profile.*`). This schema is the form schema plus a required `preset`; the preset rules (page mode, no model, `/_xk/auth|profile/*` endpoint, `autocomplete` on password and email inputs) live in form.schema.json and apply to every form that carries a preset.
@@ -697,9 +697,9 @@ export type CaseProtocolStep = {
  */
 export type LocalHref3 = string;
 /**
- * Manifest `case.json` of a conformance case (§7, docs/fixtures.md). `scenario` cases run requests per actor against `seed.sql` and `input.json`; `search` cases assert the set of matching ids; `money` and `phone` cases are codec vectors.
+ * Manifest `case.json` of a conformance case (§7, docs/fixtures.md). `scenario` cases run requests per actor against `seed.sql` and `input.json`; `search` cases assert the set of matching ids; `money` and `phone` cases are codec vectors; `widgetQuery` cases are the D72 mapping between the page URL and the query of a lazy table widget.
  */
-export type ConformanceCase = ScenarioCase | SearchCase | MoneyCase | PhoneCase;
+export type ConformanceCase = ScenarioCase | SearchCase | MoneyCase | PhoneCase | WidgetQueryCase;
 /**
  * Files next to the manifest: `input.json`, `seed.sql`, `actor.json`, `request.json`, and per actor `expected.<actor>.protocol.json` plus optional `expected.<actor>.schema.json` and `expected.<actor>.rows.json`. A `dashboard` subject declares `dashboard` in `input.json`; its expected schema files are `kind: "dashboard"`.
  */
@@ -890,6 +890,20 @@ export type E164 = string;
  * Region of the number, derived from `number`.
  */
 export type CountryCode = string;
+/**
+ * D72 vectors. `read`: the page query and a lazy table widget (`id`, `features`) give the query the renderer sends on the widget's `url`. `write`: the page query and the widget's current state (bare pairs) give the new page query.
+ */
+export type WidgetQueryCase = CaseHead & {
+  kind?: "widgetQuery";
+  /**
+   * @minItems 1
+   */
+  vectors: [WidgetQueryVector, ...WidgetQueryVector[]];
+};
+/**
+ * A decoded query string (`application/x-www-form-urlencoded`, as `URLSearchParams` yields it) as ordered `[key, value]` pairs; keys are flat strings, never decoded into nested objects.
+ */
+export type QueryPairs = [string, string][];
 /**
  * Table column (§2.2 v1.1). Ten primitives: `text`, `badge`, `relation`, `media`, `link`, `stack`, `actions`, `checkbox`, `drag_handle`, `component`. `text` takes a `format` from the registry; any column takes composable `decorations`. Legacy class names (IdColumn, MoneyColumn, ...) are server-side presets that expand to these primitives (docs/columns.md). There is no `html` type. A column the actor may not see is absent; a masked column stays with `masked: true` and is never sortable, filterable or searchable (§6a.2-3).
  */
@@ -2448,7 +2462,7 @@ export interface CaseTableWidget {
   features?: TableWidgetFeatures;
 }
 /**
- * Opt-in interactive controls of a table widget; every flag defaults to `false`, and an absent `features` means all off. With a flag off the client MUST NOT render that control and the server MUST NOT require it: it serves the first page with the table's default sort, no filters and no search, and ignores the matching query parameters on the lazy `url` (`page` and `perPage`; `sort`; `filter[...]`; `search`, `search[...]` and `strict`), listing each in `meta.ignored` with reason `disabled`. With a flag on, the client sends that state as query parameters on the lazy `url` under the table URL contract (§8.1) and replaces the widget's page with the answer. Row links, row commands and reveal work regardless of the flags. Bulk commands, the row checkboxes and `meta.selection` are used only with `selection: true`; selection state stays keyed by `table.id` plus actor (Q17).
+ * Opt-in interactive controls of a table widget; every flag defaults to `false`, and an absent `features` means all off. With a flag off the client MUST NOT render that control and the server MUST NOT require it: it serves the first page with the table's default sort, no filters and no search, and ignores the matching query parameters on the lazy `url` (`page` and `perPage`; `sort`; `filter[...]`; `search`, `search[...]` and `strict`), listing each in `meta.ignored` with reason `disabled`. With a flag on, the client sends that state as query parameters on the lazy `url` under the table URL contract (§8.1) and replaces the widget's page with the answer. Row links, row commands and reveal work regardless of the flags. Bulk commands, the row checkboxes and `meta.selection` are used only with `selection: true`; selection state stays keyed by `table.id` plus actor (Q17). With `history: true` (D72, lazy widgets only) that state is also kept in the page URL under the namespace `{id}[`, so it survives a reload and back/forward; without it the state lives only in the renderer.
  *
  * This interface was referenced by `Dashboard`'s JSON-Schema
  * via the `definition` "tableFeatures".
@@ -2459,6 +2473,10 @@ export interface TableWidgetFeatures {
   filters?: boolean;
   search?: boolean;
   selection?: boolean;
+  /**
+   * D72: keep the widget's state (page, perPage, sort, filters, search, strict of the enabled features) in the page URL under the namespace `{id}[` (the widget id), so a reload, back/forward or a shared link restores it. The renderer replaces the current history entry and the Inertia page `url` without a request to the page URL, and reads the namespaced keys back on load to send them on the lazy `url` as bare parameters. Off by default. Lazy widgets only.
+   */
+  history?: boolean;
 }
 /**
  * `expected.<actor>.protocol.json`: expected response of every request step for one actor, and the side effects after the last step. Bodies compare as canonical JSON, except values at the `ignore` JSON pointers (server-generated tokens, run ids, and the text of an error `{message}` that a step pins as a shape, D52), which only need to exist. A step without `body` and `bodyFile` expects no body: for 204, 302 and 303 the body is empty; for 400, 403 and 404 the body is empty or exactly `{message}` (common.schema.json#/$defs/errorBody), whose text is not compared; a 429 (a rate-limited plain-JSON call, docs/decisions.md D26, D50) always has that body, so a 429 step without a body expects exactly `{message}`. A step compares the response headers it lists in `headers` (names case-insensitively, values exactly; `null` means the header must be absent) and `Location` through `location`; other headers are not compared (D47). Runners apply the case `leaks` to the actual responses of every step, error bodies included.
@@ -2538,7 +2556,7 @@ export interface CaseHead {
    * Path of the case directory under `fixtures/`.
    */
   id: string;
-  kind: "scenario" | "search" | "money" | "phone";
+  kind: "scenario" | "search" | "money" | "phone" | "widgetQuery";
   title: string;
   description?: string;
   /**
@@ -2603,6 +2621,17 @@ export interface Money {
 export interface Phone {
   number: E164;
   country: CountryCode;
+}
+export interface WidgetQueryVector {
+  op: "read" | "write";
+  note?: string;
+  input: {
+    widget: Identifier;
+    features: TableWidgetFeatures;
+    page: QueryPairs;
+    state?: QueryPairs;
+  };
+  expected: QueryPairs;
 }
 export interface TextFormatOptions {
   /**
@@ -2759,13 +2788,14 @@ export interface EmbeddedTableWidget {
   title?: PlainText;
   span?: GridSize2;
   /**
-   * Embedded widgets have no URL to re-query, so only `selection` may be switched on; `pagination`, `sort`, `filters` and `search` need a lazy widget.
+   * Embedded widgets have no URL to re-query, so only `selection` may be switched on; `pagination`, `sort`, `filters`, `search` and `history` (D72) need a lazy widget.
    */
   features?: TableWidgetFeatures & {
     pagination?: false;
     sort?: false;
     filters?: false;
     search?: false;
+    history?: false;
   };
   table: Table;
   data: TableData;

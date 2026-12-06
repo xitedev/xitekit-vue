@@ -265,6 +265,8 @@ describe('inertia mock host', () => {
 
   it('answers lazy widget URLs with the tableWidgetResponse table and synthetic orders, unknown widgets with 404', () => {
     expect(lazyWidgetUrls()).toEqual([
+      '/_xk/dashboard/admin.customer/widgets/orders',
+      '/_xk/dashboard/admin.customer/widgets/refunds',
       '/_xk/dashboard/admin.dashboard/widgets/last-sign-in',
       '/_xk/dashboard/admin.dashboard/widgets/recent-orders',
       '/_xk/dashboard/admin.dashboard/widgets/revenue',

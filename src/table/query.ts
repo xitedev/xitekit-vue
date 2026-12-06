@@ -77,6 +77,8 @@ export interface FilterControl {
    * form (`blankPairs`).
    */
   hasDefault: boolean
+  /** The `default` as client state, when it has one the client can read (D72 leaves it out of the page URL). */
+  defaultInput?: FilterInput
 }
 
 /** One `search[key]=` input of the SearchSpec allowlist. */
@@ -219,6 +221,12 @@ function filterControl(filter: unknown, table: Table, masked: Set<string>, yesNo
   }
   if (typeof filter.placeholder === 'string') {
     control.placeholder = filter.placeholder
+  }
+  if (filter.default !== undefined) {
+    const input = filterInput(filter.default, control)
+    if (input !== undefined) {
+      control.defaultInput = input
+    }
   }
   if (type === 'async_select') {
     const source = isRecord(filter.source) ? filter.source.options : undefined
@@ -558,14 +566,15 @@ export function queryPairs(query: TableQuery, controls: TableControls): [string,
 
 /**
  * `name=value&...`: values percent-encoded with `encodeURIComponent`; names
- * keep their brackets literal (`filter[status]`, as in §8.1). Names come from
- * `queryPairs` only (spec names and paths), so they need no encoding.
+ * keep their brackets literal (`filter[status]`, as in §8.1) and everything
+ * else percent-encoded: a name read from the page URL (D72) can hold `&`,
+ * `=`, `#` or `%`, and must never add a parameter of its own.
  * `undefined` when a value cannot be encoded (a lone UTF-16 surrogate): the
  * request is refused.
  */
 export function encodePairs(pairs: readonly (readonly [string, string])[]): string | undefined {
   try {
-    return pairs.map(([name, value]) => `${name}=${encodeURIComponent(value)}`).join('&')
+    return pairs.map(([name, value]) => `${encodeURIComponent(name).replace(/%5B/gi, '[').replace(/%5D/gi, ']')}=${encodeURIComponent(value)}`).join('&')
   } catch {
     // A lone UTF-16 surrogate cannot be encoded (URIError): refuse the
     // request rather than throw out of a control handler.
