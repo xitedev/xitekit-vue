@@ -11,7 +11,7 @@ import { currentValues, isOptionValue, keyValue, loadFieldOptions, minInput, opt
 import FieldShell from '../FieldShell.vue'
 import { dependencies } from '../resolve'
 import { readFormRef, type ModalRequest } from '../modal'
-import type { SaveOutcome } from '../model'
+import { sensitiveNames, type SaveOutcome } from '../model'
 import { isSafeKey } from '../../security/href'
 
 // Loaded on demand: the dialog's form renders fields, this one included.
@@ -66,8 +66,15 @@ let controller: AbortController | undefined
 let timer: ReturnType<typeof setTimeout> | undefined
 
 const values = computed(() => currentValues(props.values[props.field.name], multiple.value))
-/** The values of the fields this one depends on (`dependsOn`): sent with every options request. */
-const dependencyValues = computed(() => Object.fromEntries(dependencies(props.field).map((name) => [name, props.values[name]])))
+/**
+ * The values of the fields this one depends on (`dependsOn`): sent with
+ * every options request. Passwords and their confirmations never go: the
+ * options request is a GET, and its query lands in server and proxy logs.
+ */
+const dependencyValues = computed(() => {
+  const secret = new Set(sensitiveNames(props.form))
+  return Object.fromEntries(dependencies(props.field).filter((name) => !secret.has(name)).map((name) => [name, props.values[name]]))
+})
 function resetOptions(): void {
   controller?.abort()
   loading.value = false

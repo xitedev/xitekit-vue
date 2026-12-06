@@ -37,4 +37,24 @@ export default tseslint.config(
       'vue/multi-word-component-names': 'off',
     },
   },
+  {
+    // Security model (README): the library never turns server text into
+    // markup or code, and logs nothing but development warnings.
+    files: ['src/**/*.{ts,vue}'],
+    rules: {
+      'vue/no-v-html': 'error',
+      'vue/no-v-text-v-html-on-component': 'error',
+      'no-console': ['error', { allow: ['warn'] }],
+      'no-eval': 'error',
+      'no-implied-eval': 'error',
+      'no-new-func': 'error',
+      'no-restricted-properties': [
+        'error',
+        { property: 'innerHTML', message: 'Server text is rendered as text, never as markup.' },
+        { property: 'outerHTML', message: 'Server text is rendered as text, never as markup.' },
+        { property: 'insertAdjacentHTML', message: 'Server text is rendered as text, never as markup.' },
+        { object: 'document', property: 'write', message: 'Server text is rendered as text, never as markup.' },
+      ],
+    },
+  },
 )

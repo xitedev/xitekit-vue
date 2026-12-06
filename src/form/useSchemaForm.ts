@@ -3,6 +3,7 @@ import { router } from '@inertiajs/vue3'
 import { useToast } from '@nuxt/ui/composables/useToast'
 import { computed, inject, nextTick, onScopeDispose, provide, reactive, ref, shallowRef, watch, type Ref } from 'vue'
 import { XITEKIT_KEY, useXitekitI18n } from '../context'
+import { isAuthPreset } from '../spec'
 import { safeRedirect } from '../security/href'
 import { postJson, readRetryAfter, throttleMessage } from '../http'
 import { normalizeErrors, schemaIdentity, type Field, type Form, type NormalizedErrors } from '../spec'
@@ -78,7 +79,8 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
   let generation = 0
   let controller: AbortController | undefined
   const errors = ref<NormalizedErrors>(normalizeErrors(inertiaErrors.value))
-  const live = inject(XITEKIT_KEY, undefined)?.options.liveValidation === true
+  const plugin = inject(XITEKIT_KEY, undefined)
+  const live = plugin?.options.liveValidation === true
   type Check = { timer?: ReturnType<typeof setTimeout>; controller?: AbortController }
   const checks = new Map<string, Check>()
   let livePausedUntil = 0
@@ -603,6 +605,13 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
         if (response.status === 419) {
           alert.value = { color: 'warning', title: t('ui.state.error'), description: t('ui.action.retry') }
           router.reload()
+          return false
+        }
+        // 401 outside the auth presets is an expired session (on a sign-in
+        // form it is wrong credentials): hand it over, retry nothing.
+        if (response.status === 401 && !isAuthPreset(view.value.preset) && plugin !== undefined) {
+          alert.value = { color: 'warning', title: t('ui.state.error'), description: t('ui.action.retry') }
+          plugin.options.onSessionExpired(401)
           return false
         }
         apply(interpretSaveResponse(response.status, parseBody(response.data), view.value))

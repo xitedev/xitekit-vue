@@ -2,6 +2,7 @@
 import { useToast } from '@nuxt/ui/composables/useToast'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { XitekitPage, createXitekit, type SharedProps, type Table, type TableData } from '../src/index.ts'
+import { keptAnywhere, recordConsole } from './helpers/leaks.ts'
 import { appShared } from './helpers/fixtures.ts'
 import { installInertiaServer, type StubServer } from './helpers/inertia-server.ts'
 import { flush, mount, type Mounted } from './helpers/mount.ts'
@@ -317,6 +318,9 @@ describe('bulk commands (POST {endpoint}/actions/{key})', () => {
     await settle(25)
     expect(calls[1]!.url).toBe(`${ENDPOINT}/actions/publish`)
     expect(calls[1]!.body).toEqual({ fields: {}, background: false, state: { token: TOKEN } })
+    // The lockedState token travels only in request bodies, never in a URL or in storage.
+    expect(calls.some((call) => call.url.includes(TOKEN))).toBe(false)
+    expect(keptAnywhere(TOKEN)).toEqual([])
     expect(calls[1]!.headers['X-Xitekit']).toBe('1')
     expect(toasts()).toEqual([['Done', undefined]])
     expect(reloads).toBe(1)
@@ -576,6 +580,7 @@ describe('reveal (POST {endpoint}/reveal)', () => {
   }
 
   it('shows the value only after a successful answer, and hides it again', async () => {
+    const logged = recordConsole((object, method) => vi.spyOn(object, method).mockImplementation(() => undefined))
     const calls = stubFetch(() => json(200, { value: { number: RAW_PHONE, country: 'UA' } }))
     await render()
     expect(root().innerHTML).not.toContain(RAW_PHONE)
@@ -586,6 +591,9 @@ describe('reveal (POST {endpoint}/reveal)', () => {
     expect(calls[0]!.body).toEqual({ key: 2, column: 'phone' })
     expect(calls[0]!.headers['X-Xitekit']).toBe('1')
     expect(root().querySelector('[data-xk="cell-revealed"]')?.textContent).toBe(RAW_PHONE)
+    // A revealed value lives in the view only: never in history, storage or the URL.
+    expect(keptAnywhere(RAW_PHONE)).toEqual([])
+    expect(logged.text()).not.toContain(RAW_PHONE)
     expect(revealButton(1).getAttribute('aria-label')).toBe('Hide')
     revealButton(1).click()
     await settle()

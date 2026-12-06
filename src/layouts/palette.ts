@@ -98,6 +98,19 @@ export function readRecent(): string[] {
   }
 }
 
+/**
+ * Forgets the recent entries. The auth layout (sign-in and the like) calls
+ * it, so on a shared device the next person to sign in never sees what the
+ * previous one opened.
+ */
+export function forgetRecent(): void {
+  try {
+    window.localStorage.removeItem(RECENT_KEY)
+  } catch {
+    // Blocked storage holds nothing to forget.
+  }
+}
+
 export function rememberRecent(id: string): void {
   try {
     const ids = [id, ...readRecent().filter((other) => other !== id)].slice(0, RECENT_MAX)

@@ -73,6 +73,10 @@ async function load(more = false): Promise<void> {
     if (result.state === 'throttled') {
       notBefore = result.notBefore
     } else if (result.state === 'expired') {
+      // The session is gone: stop polling, so the old cookie is not sent again and again.
+      expired = true
+      clearInterval(timer)
+      timer = undefined
       options.onSessionExpired(result.status)
     }
   } catch {
@@ -80,7 +84,13 @@ async function load(more = false): Promise<void> {
   }
 }
 
+/** A 401/419 answer: no more requests until the bell mounts again. */
+let expired = false
+
 function poll(): void {
+  if (expired) {
+    return
+  }
   if (typeof document === 'undefined' || document.visibilityState !== 'hidden') {
     void load()
   }
@@ -88,7 +98,7 @@ function poll(): void {
 
 function startPolling(): void {
   clearInterval(timer)
-  timer = pollMs.value === undefined ? undefined : setInterval(poll, pollMs.value)
+  timer = expired ? undefined : pollMs.value === undefined ? undefined : setInterval(poll, pollMs.value)
 }
 
 onMounted(() => {

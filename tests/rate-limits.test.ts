@@ -83,4 +83,12 @@ describe('429 answers of plain-JSON calls (D50)', () => {
     expect((error as LocaleSwitchError).serverMessage).toBe(tooManyAttempts.message)
     expect(reload).not.toHaveBeenCalled()
   })
+
+  it('the locale switch never follows a redirect, and reports a 401 by its status', async () => {
+    const fetch = vi.fn(async () => new Response('', { status: 401 }))
+    vi.stubGlobal('fetch', fetch)
+    const error = await switchLocale('/_xk/locale', 'uk', vi.fn()).catch((caught: unknown) => caught)
+    expect((error as LocaleSwitchError).status).toBe(401)
+    expect((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].redirect).toBe('error')
+  })
 })

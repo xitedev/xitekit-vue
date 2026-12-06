@@ -1,6 +1,7 @@
 import { addCollection } from '@iconify/vue'
 import { router } from '@inertiajs/vue3'
 import { lucideIcons } from './icons/lucide'
+import { safeEndpoint } from './security/href'
 import { applyTheme, type XitekitTheme } from './theme'
 import type { App, DefineComponent } from 'vue'
 import XitekitErrorPage from './components/XitekitErrorPage.vue'
@@ -78,15 +79,28 @@ function dispatchClientEvent(name: string): void {
   }
 }
 
+/**
+ * A host endpoint must be a same-origin protocol endpoint (D25): the calls
+ * carry the session cookie and the XSRF header, so a typo that points them
+ * at another origin fails at start-up instead of at the first click.
+ */
+function hostEndpoint(name: string, value: string): string {
+  const endpoint = safeEndpoint(value)
+  if (endpoint === undefined) {
+    throw new Error(`xitekit: endpoints.${name} must be a same-origin endpoint path like /_xk/${name}`)
+  }
+  return endpoint
+}
+
 export function createXitekit(options: XitekitOptions = {}): Xitekit {
   const registry: Registry = mergeRegistries(options.defaults === false ? undefined : defaultRegistry, options.registry)
   const resolved: ResolvedXitekitOptions = Object.freeze({
     pageComponent: options.pageComponent ?? 'Xitekit',
     errorComponent: options.errorComponent ?? 'XitekitError',
     endpoints: Object.freeze({
-      locale: options.endpoints?.locale ?? '/_xk/locale',
-      logout: options.endpoints?.logout ?? '/_xk/auth/logout',
-      notifications: options.endpoints?.notifications ?? '/_xk/notifications',
+      locale: hostEndpoint('locale', options.endpoints?.locale ?? '/_xk/locale'),
+      logout: hostEndpoint('logout', options.endpoints?.logout ?? '/_xk/auth/logout'),
+      notifications: hostEndpoint('notifications', options.endpoints?.notifications ?? '/_xk/notifications'),
     }),
     messages: Object.freeze({ ...options.messages }),
     onClientEvent: options.onClientEvent ?? dispatchClientEvent,

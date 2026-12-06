@@ -5,6 +5,7 @@ import { XitekitPage, createXitekit, type Form, type SharedProps } from '../src/
 import { initialValues, saveRequest, shownErrorKey } from '../src/form/model.ts'
 import { acceptsFile, fileItem, fileItems, fileLimit, initialFileValue, readUploadResponse, uploadFile, uploadTarget, type FileField } from '../src/form/upload.ts'
 import { fixture, fixtureDir } from './helpers/fixtures.ts'
+import { keptAnywhere, recordConsole } from './helpers/leaks.ts'
 import { flush, mount, type Mounted } from './helpers/mount.ts'
 
 const guest: SharedProps = { i18n: {}, locale: 'en', user: null }
@@ -142,6 +143,7 @@ describe('file and media_gallery fields', () => {
   }
 
   it('shows the stored file as a display link and replaces it with an upload', async () => {
+    const logged = recordConsole((object, method) => vi.spyOn(object, method).mockImplementation(() => undefined))
     const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
     const fetch = vi.fn(async () => new Response(JSON.stringify({ token: TOKEN_A, name: 'new.pdf' }), { status: 201 }))
     vi.stubGlobal('fetch', fetch)
@@ -155,6 +157,10 @@ describe('file and media_gallery fields', () => {
     expect((fetch.mock.calls[0] as unknown as [string])[0]).toBe('/_xk/form/admin.items.edit/upload/attachment')
     expect(page.root.querySelector('[data-xk="file-item"]')?.textContent).toContain('new.pdf')
     expect(await saved(visit)).toEqual({ attachment: { token: TOKEN_A } })
+    // The upload token travels in the upload answer and the save body only.
+    expect(fetch.mock.calls.some((call) => String((call as unknown[])[0]).includes(TOKEN_A))).toBe(false)
+    expect(keptAnywhere(TOKEN_A)).toEqual([])
+    expect(logged.text()).not.toContain(TOKEN_A)
   })
 
   it('refuses a wrong type before uploading and shows why', async () => {

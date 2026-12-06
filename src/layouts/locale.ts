@@ -38,6 +38,7 @@ export async function switchLocale(
   const response = await fetch(endpoint, {
     method: 'POST',
     credentials: 'same-origin',
+    redirect: 'error',
     headers: xitekitHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({ locale }),
   })
