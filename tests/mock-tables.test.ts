@@ -62,7 +62,7 @@ describe('mock table pages', () => {
         const fixtureButtons = (expected as { buttons: { global: unknown[]; row: unknown[] } }).buttons
         expect(rest).toEqual(Object.fromEntries(Object.entries(expected as object).filter(([key]) => key !== 'buttons' && key !== 'actions' && key !== 'filters')))
         expect(filters).toEqual([...(expected as { filters: unknown[] }).filters, readFixture('filter/valid/boolean.json')])
-        expect(buttons).toEqual({ global: [...fixtureButtons.global, readFixture('command/valid/global-action.json')], row: [{ key: 'open', scope: 'row', kind: 'link', title: 'Open', icon: 'i-lucide-search' }, ...fixtureButtons.row] })
+        expect(buttons).toEqual({ global: [...fixtureButtons.global, readFixture('command/valid/global-action.json'), { key: 'refresh-prices', scope: 'global', kind: 'action', title: 'Refresh prices', icon: 'i-lucide-refresh-cw' }], row: [{ key: 'open', scope: 'row', kind: 'link', title: 'Open', icon: 'i-lucide-search' }, ...fixtureButtons.row] })
         expect(actions.slice(0, -2)).toEqual((expected as { actions: unknown[] }).actions)
         expect(actions.slice(-2).map((action) => action.key)).toEqual(['tag', 'archive-selected'])
       } else if (route.path === REORDER_TABLE_PATH) {
