@@ -166,6 +166,82 @@ describe('layouts', () => {
     expect(controls.parentElement).toBe(user.parentElement)
   })
 
+  it('lists the host account links in the user menu, above Sign out', async () => {
+    const xitekit = createXitekit({
+      userMenu: [
+        { label: 'auth.profile.title', href: '/profile', icon: 'i-lucide-user' },
+        { label: 'Billing', href: '/billing', icon: '<svg>' },
+      ],
+    })
+    const page = await render({ schema: fixture('auth/valid/profile-password.json'), xk: app }, xitekit)
+    const trigger = page.root.querySelector<HTMLButtonElement>('[data-xk="user-menu"]')!
+    trigger.dispatchEvent(new PointerEvent('pointerdown', { button: 0, bubbles: true }))
+    trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    await flush(20)
+    const links = [...document.querySelectorAll<HTMLAnchorElement>('[role="menu"] a[href]')]
+    expect(links.map((link) => [link.textContent?.trim(), link.getAttribute('href')])).toEqual([['Profile', '/profile'], ['Billing', '/billing']])
+    const items = [...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent?.trim())
+    expect(items.at(-1)).toBe('Sign out')
+    // The '<svg>' icon is dropped; a valid one is drawn.
+    expect(document.querySelector('[data-xk-user-link="/billing"] [data-slot="itemLeadingIcon"]')).toBeNull()
+    expect(document.querySelector('[data-xk-user-link="/profile"] [data-slot="itemLeadingIcon"]')).not.toBeNull()
+  })
+
+  it('refuses user menu links that are not same-origin paths', () => {
+    for (const href of ['https://evil.example/profile', '//evil.example', 'javascript:alert(1)', '/a\\b']) {
+      expect(() => createXitekit({ userMenu: [{ label: 'Profile', href }] }), href).toThrow(/userMenu\[0\]/)
+    }
+    expect(() => createXitekit({ userMenu: [{ label: ' ', href: '/profile' }] })).toThrow(/userMenu/)
+    expect(() => createXitekit({ userMenu: [null as never] })).toThrow(/userMenu\[0\]/)
+    expect(() => createXitekit({ userMenu: [{ label: 'Profile', href: 5 as never }] })).toThrow(/userMenu\[0\]/)
+    expect(() => createXitekit({ userMenu: '/profile' as never })).toThrow(/userMenu must be a list/)
+  })
+
+  it('puts Back after the page commands, on the side opposite the trail', async () => {
+    const table = fixture<Record<string, unknown>>('table/valid/full.json')
+    const schema = { ...table, back: { href: '/admin' }, breadcrumbs: [{ title: 'Admin', href: '/admin' }, { title: 'Items' }] }
+    const data = { rows: [], meta: { page: 1, perPage: 25, total: 0, lastPage: 1, sort: '', search: { term: '', fields: {}, strict: false }, filters: {}, ignored: [] } }
+    const page = await render({ schema, xk: app, data, errors: {} })
+    await flush(10)
+    const end = page.root.querySelector('[data-xk="page-nav-end"]')!
+    const actions = end.querySelector('[data-xk="page-actions"]')!
+    const back = end.querySelector('[data-xk="back"]')!
+    expect(actions.textContent).toContain('Create')
+    expect(actions.compareDocumentPosition(back) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(page.root.querySelector('[data-xk="breadcrumbs"]')?.contains(back)).toBe(false)
+  })
+
+  it('shows Back alone on the right of a page without commands, and no end block without either', async () => {
+    const form = fixture<Form>('form/valid/without-model.json')
+    let page = await render({ schema: { ...form, page: { ...(form as { page?: object }).page, back: { href: '/home' } } }, xk: guest })
+    const end = page.root.querySelector('[data-xk="page-nav-end"]')!
+    expect(end.querySelector('[data-xk="back"]')).not.toBeNull()
+    expect(end.querySelector('[data-xk="page-actions"]')).toBeNull()
+    page.unmount()
+    page = await render({ schema: form, xk: guest })
+    expect(page.root.querySelector('[data-xk="page-nav-end"]')).toBeNull()
+  })
+
+  it('keeps a single-column page form at a reading width, with a normal submit button', async () => {
+    const schema = fixture<Form>('auth/valid/profile-edit.json')
+    let page = await render({ schema, xk: app })
+    const card = () => page.root.querySelector('[data-xk-mode="page"]')!
+    expect(card().className).toContain('max-w-2xl')
+    expect(page.root.querySelector('[data-xk="submit"]')?.className).not.toContain('w-full')
+    page.unmount()
+    const wide = { ...schema, fields: schema.fields.map((field) => ({ ...field, size: 6 })) }
+    page = await render({ schema: wide, xk: app })
+    expect(card().className).not.toContain('max-w-2xl')
+    page.unmount()
+    const long = { ...schema, fields: Array.from({ length: 9 }, (_, index) => ({ type: 'text', name: `f${index}`, label: `F${index}` })) }
+    page = await render({ schema: long, xk: app })
+    expect(card().className).not.toContain('max-w-2xl')
+    page.unmount()
+    // Auth forms keep their full-width button.
+    page = await render({ schema: fixture('auth/valid/login.json'), xk: guest })
+    expect(page.root.querySelector('[data-xk="submit"]')?.className).toContain('w-full')
+  })
+
   it('puts the search on the left of the header, apart from the functional icons', async () => {
     const page = await render({ schema: fixture('auth/valid/profile-password.json'), xk: app })
     const search = page.root.querySelector('[data-xk="palette-button"]')!

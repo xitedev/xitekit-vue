@@ -37,19 +37,6 @@ const crumbUi = { item: 'max-w-48 sm:max-w-64' }
   >
     <!-- A floor for the trail on phones, so page commands wrap below it rather than squeeze it away. -->
     <div class="flex min-w-0 flex-1 basis-40 items-center gap-3 sm:basis-0">
-      <UButton
-        v-if="chrome?.back"
-        :to="chrome.back.href"
-        icon="i-lucide-arrow-left"
-        color="neutral"
-        variant="ghost"
-        size="sm"
-        :aria-label="t('ui.action.back')"
-        :ui="{ label: 'hidden sm:inline' }"
-        :label="t('ui.action.back')"
-        class="max-sm:p-2.5"
-        data-xk="back"
-      />
       <template v-if="items.length > 0">
         <!-- The title is the trail's last crumb; the heading itself is for assistive technology. -->
         <h1
@@ -83,14 +70,34 @@ const crumbUi = { item: 'max-w-48 sm:max-w-64' }
         {{ title }}
       </h1>
     </div>
-    <!-- A table page's global commands are teleported here (only in a layout that offers the area). -->
+    <!-- Page commands first, then Back, on the side opposite the trail. -->
     <div
-      v-if="actionsArea"
-      :ref="setActionsTarget"
-      role="group"
-      :aria-label="t('ui.a11y.page_actions')"
-      class="flex shrink-0 flex-wrap items-center justify-end gap-2 empty:hidden"
-      data-xk="page-actions"
-    />
+      v-if="actionsArea || chrome?.back"
+      class="flex shrink-0 flex-wrap items-center justify-end gap-2 [&:not(:has(a,button))]:hidden"
+      data-xk="page-nav-end"
+    >
+      <!-- A table page's global commands are teleported here (only in a layout that offers the area). -->
+      <div
+        v-if="actionsArea"
+        :ref="setActionsTarget"
+        role="group"
+        :aria-label="t('ui.a11y.page_actions')"
+        class="flex flex-wrap items-center justify-end gap-2 empty:hidden"
+        data-xk="page-actions"
+      />
+      <UButton
+        v-if="chrome?.back"
+        :to="chrome.back.href"
+        icon="i-lucide-arrow-left"
+        color="neutral"
+        variant="ghost"
+        size="sm"
+        :aria-label="t('ui.action.back')"
+        :ui="{ label: 'hidden sm:inline' }"
+        :label="t('ui.action.back')"
+        class="max-sm:p-2.5"
+        data-xk="back"
+      />
+    </div>
   </div>
 </template>

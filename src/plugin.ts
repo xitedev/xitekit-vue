@@ -1,13 +1,14 @@
 import { addCollection } from '@iconify/vue'
 import { router } from '@inertiajs/vue3'
 import { lucideIcons } from './icons/lucide'
-import { safeEndpoint } from './security/href'
+import { safeEndpoint, safeLocalHref } from './security/href'
+import { isIconToken } from './dashboard/cells'
 import { disarmLeaveGuard } from './form/leaveGuard'
 import { applyTheme, type XitekitTheme } from './theme'
 import type { App, DefineComponent } from 'vue'
 import XitekitErrorPage from './components/XitekitErrorPage.vue'
 import XitekitPage from './components/XitekitPage.vue'
-import { XITEKIT_KEY, type ResolvedXitekitOptions, type XitekitContext, type XitekitAuthOptions, type XitekitEndpoints } from './context'
+import { XITEKIT_KEY, type ResolvedXitekitOptions, type XitekitContext, type XitekitAuthOptions, type XitekitEndpoints, type XitekitUserMenuItem } from './context'
 import { defaultRegistry } from './defaults'
 import { mergeRegistries, type Registry, type RegistryInput } from './registry'
 import type { I18NDictionary } from './spec'
@@ -61,6 +62,12 @@ export interface XitekitOptions {
    * transitions (modals, slideovers, toasts, menus) are not affected.
    */
   motion?: boolean
+  /**
+   * Links in the user menu (the avatar dropdown in the header), above Sign
+   * out: account pages such as the profile and the password change. Labels
+   * are dictionary keys or text; links must be same-origin paths.
+   */
+  userMenu?: readonly XitekitUserMenuItem[]
 }
 
 export interface Xitekit extends XitekitContext {
@@ -93,6 +100,26 @@ function hostEndpoint(name: string, value: string): string {
   return endpoint
 }
 
+/** A `userMenu` link, checked at start-up like the endpoints: a label and a same-origin path. */
+function userMenuItem(item: XitekitUserMenuItem, index: number): XitekitUserMenuItem {
+  const href = safeLocalHref(item?.href)
+  const label = typeof item?.label === 'string' ? item.label.trim() : ''
+  if (href === undefined || label === '') {
+    throw new Error(`xitekit: userMenu[${index}] needs a label and a same-origin path like /profile`)
+  }
+  return Object.freeze({ label, href, ...(isIconToken(item.icon) ? { icon: item.icon } : {}) })
+}
+
+function userMenu(items: unknown): readonly XitekitUserMenuItem[] {
+  if (items === undefined) {
+    return Object.freeze([])
+  }
+  if (!Array.isArray(items)) {
+    throw new Error('xitekit: userMenu must be a list of { label, href, icon? } links')
+  }
+  return Object.freeze(items.map(userMenuItem))
+}
+
 export function createXitekit(options: XitekitOptions = {}): Xitekit {
   const registry: Registry = mergeRegistries(options.defaults === false ? undefined : defaultRegistry, options.registry)
   const resolved: ResolvedXitekitOptions = Object.freeze({
@@ -113,6 +140,7 @@ export function createXitekit(options: XitekitOptions = {}): Xitekit {
     liveValidation: options.liveValidation === true,
     auth: Object.freeze({ ...options.auth }),
     motion: options.motion !== false,
+    userMenu: userMenu(options.userMenu),
   })
   const context: XitekitContext = { registry, options: resolved }
 

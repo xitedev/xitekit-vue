@@ -33,6 +33,13 @@ function item(label: string): HTMLElement {
   return found
 }
 
+async function search(term: string): Promise<void> {
+  const input = document.body.querySelector<HTMLInputElement>('[data-xk="palette"] input')!
+  input.value = term
+  input.dispatchEvent(new Event('input', { bubbles: true }))
+  await flush(10)
+}
+
 async function press(init: KeyboardEventInit): Promise<void> {
   window.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }))
   await flush(10)
@@ -82,8 +89,12 @@ describe('command palette', () => {
     const dialog = document.body.querySelector('[role="dialog"]')!
     expect(dialog.outerHTML).toContain('animate-[scale-in')
     expect(palette()!.innerHTML).toContain('motion-safe:data-highlighted:not-data-disabled:translate-x-0.5')
+    const opened = palette()!.textContent ?? ''
+    expect(opened).toContain(table.buttons!.global![0]!.title)
+    expect(opened).toContain('Dashboard')
+    await search('d')
     const text = palette()!.textContent ?? ''
-    for (const label of ['Dashboard', 'Items', 'Docs', table.buttons!.global![0]!.title]) {
+    for (const label of ['Dashboard', 'Docs']) {
       expect(text).toContain(label)
     }
     // A second Ctrl+K closes it.
@@ -115,6 +126,7 @@ describe('command palette', () => {
     const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined as never)
     await render()
     await press({ key: 'k', ctrlKey: true })
+    await search('dash')
     item('Dashboard').click()
     await flush(10)
     expect(visit).toHaveBeenCalledWith('/admin')
@@ -133,6 +145,25 @@ describe('command palette', () => {
     item(create.title).click()
     await flush(10)
     expect(visit).toHaveBeenCalledWith(create.href)
+  })
+
+  it('lists at most five pages before a search, recent ones first', async () => {
+    const many = Array.from({ length: 8 }, (_, index) => ({ type: 'item' as const, id: `p${index}`, title: `Page ${index}`, href: `/admin/p${index}` }))
+    rememberRecent('p6')
+    mounted = await mount(
+      XitekitPage,
+      { schema: { $v: 1, kind: 'dashboard', id: 'home', title: 'Home', widgets: [] }, xk: { ...app, menu: many }, errors: {} },
+      createXitekit(),
+      '/admin',
+    )
+    await flush(5)
+    await press({ key: 'k', ctrlKey: true })
+    const labels = () => [...document.body.querySelectorAll('[data-xk="palette"] [data-slot="item"]')].map((el) => el.textContent?.trim())
+    expect(labels()).toEqual(['Page 6', 'Page 0', 'Page 1', 'Page 2', 'Page 3'])
+    await search('page')
+    expect(labels()).toHaveLength(8)
+    await search('zzzz')
+    expect(palette()!.querySelector('[role="status"]')?.textContent).toBe('No results')
   })
 
   it('is not shown without menu links or page commands', async () => {

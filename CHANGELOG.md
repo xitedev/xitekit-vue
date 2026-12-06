@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+### Page header: Back on the right, user menu links (XIT-179)
+
+#### Added
+
+- `createXitekit({ userMenu })`: account links (profile, password) in the user dropdown, above Sign out. Labels are dictionary keys or text; links must be same-origin paths or `createXitekit` throws; bad icons are left out. A host fallback until the spec carries a server user menu.
+
+#### Changed
+
+- Column titles are quieter (medium weight, muted colour); only the sorted column stands out, and idle sort arrows are dimmed.
+- The command palette opens with at most five pages (recent ones first, then the menu's first entries) and the page commands; the whole menu is searched once you type.
+- The page Back button sits on the right of the page header, after the page commands ("Add new"), instead of before the breadcrumbs.
+- A page form whose fields are all full width keeps a reading width (`max-w-2xl`, left-aligned); forms with column spans keep the full width.
+- Only `auth.*` forms have a full-width submit button; `profile.*` forms use a normal one, on the right.
+
 ### Column format options and header icons (XIT-175)
 
 #### Added

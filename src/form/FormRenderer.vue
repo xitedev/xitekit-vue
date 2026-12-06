@@ -12,7 +12,7 @@ import { pageChrome } from '../layouts/chrome'
 import { isAuthPreset, isFormSchema, type Form } from '../spec'
 import AuthLinks from './AuthLinks.vue'
 import FormBody from './FormBody.vue'
-import { duplicateInputNames, formTitle, hasWellFormedFields, submitLabel } from './model'
+import { duplicateInputNames, formTitle, hasWellFormedFields, isRendered, submitLabel } from './model'
 import { useSchemaForm } from './useSchemaForm'
 import LeaveConfirm from './LeaveConfirm.vue'
 import TwoFactorSettings from './TwoFactorSettings.vue'
@@ -64,6 +64,17 @@ const form = useSchemaForm(
 const title = computed(() => formTitle(props.schema, translator.value))
 // `auth.*` presets sit on the auth layout's open page, not in a card.
 const authPreset = computed(() => isAuthPreset(props.schema.preset))
+// A short page form of single-column fields would stretch across the panel: it keeps a reading
+// width. Column spans (`size` 1–11), many fields or wide editors keep the full width.
+const WIDE_FIELDS = new Set(['rich_text', 'markdown', 'key_value', 'media_gallery', 'component'])
+const NARROW_MAX_FIELDS = 8
+const narrowPage = computed(() => {
+  const fields = form.schema.value.fields.filter((field) => isRendered(field))
+  return (
+    fields.length <= NARROW_MAX_FIELDS &&
+    fields.every((field) => !WIDE_FIELDS.has(field.type) && !(typeof field.size === 'number' && field.size >= 1 && field.size <= 11))
+  )
+})
 const description = computed(() => props.schema.description)
 
 // D76 sign-in challenge: with both `code` and `recovery_code` one input shows
@@ -184,7 +195,7 @@ const cancelHref = computed(() => {
   <!-- overflow-clip, not hidden: a hidden overflow would trap the sticky action bar. -->
   <UCard
     v-else-if="schema.mode === 'page'"
-    :ui="{ root: 'overflow-clip' }"
+    :ui="{ root: narrowPage ? 'overflow-clip w-full max-w-2xl' : 'overflow-clip' }"
     :data-xk-mode="schema.mode"
     :data-xk-preset="schema.preset"
   >

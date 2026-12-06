@@ -17,6 +17,10 @@ const xitekit = createXitekit({
     primary: '#7c3aed',
     primaryDark: '#a78bfa',
   },
+  userMenu: [
+    { label: 'auth.profile.title', href: '/auth/profile-edit', icon: 'i-lucide-user' },
+    { label: 'auth.profile.password', href: '/auth/profile-password', icon: 'i-lucide-key-round' },
+  ],
   auth: {
     logo: '/brand/demo-logo.svg',
     panelLogo: '/brand/demo-logo-white.svg',

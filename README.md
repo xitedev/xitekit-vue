@@ -159,6 +159,20 @@ Short CSS enter animations, with no animation library:
 
 They use Nuxt UI's own keyframes and Tailwind's `motion-safe:` / `motion-reduce:` variants, so `prefers-reduced-motion` turns them off. `createXitekit({ motion: false })` turns these off for everyone. Modals, slideovers, toasts and menus keep Nuxt UI's own transitions, which this option does not change.
 
+### User menu
+
+The avatar dropdown in the header shows the user's name and email, then the host's account links, then Sign out:
+
+```ts
+createXitekit({
+  userMenu: [
+    { label: 'auth.profile.title', href: '/profile', icon: 'i-lucide-user' },
+  ],
+})
+```
+
+Labels are dictionary keys or text. Links must be same-origin paths (`createXitekit` throws otherwise). The server still authorizes the pages they open.
+
 ### Command palette
 
 The app layout renders the server's menu (`shared.xk.menu`, built per project, for example with the xitekit-rs `Menu` builder) in a sidebar. Below `lg` it is a drawer behind the menu button, closed after each visit, with larger tap targets; the header then keeps only the command palette and the notifications bell, and topbar items, the locale switcher and the theme toggle move into the drawer (a dot on the menu button stands for a topbar badge). An entry is active when the server says so; when the server marks no entry, the one whose local link best matches the current URL is active (whole path segments, the longest match, `/` only on itself, never an external link), and its groups open. That is display only: it grants nothing, and the server still checks every route. The page title is the last breadcrumb rather than a second heading in the header, a table page's global commands sit at the end of that row, the command palette's search sits on the header's left, the user menu in its right corner, and the light/dark switch at the foot of the sidebar next to the collapse button. Breadcrumbs truncate long titles, and on phones a trail longer than two shows the last two after an ellipsis that links one level up.
