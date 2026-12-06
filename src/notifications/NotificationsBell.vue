@@ -8,7 +8,7 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vu
 import { usePageContext, useXitekit, useXitekitI18n } from '../context'
 import { useCallFeedback } from '../table/callFeedback'
 import { loadInbox, markInbox, type InboxItem } from './inbox'
-import { applyMenuBadges, clearMenuBadges, menuBadgesStamp } from './menuBadges'
+import { applyMenuBadges, clearMenuBadges, menuBadgesStamp, onAbortInboxPoll } from './menuBadges'
 
 /**
  * The notifications bell of the app layout (§8.9), shown with
@@ -118,7 +118,20 @@ watch(open, (isOpen) => {
     void load()
   }
 })
+// D75 item 3: sign-out and a change of user abort the poll on its way.
+const offAbort = onAbortInboxPoll(() => {
+  controller?.abort()
+  loading.value = false
+})
+watch(
+  () => JSON.stringify(shared.value?.user ?? null),
+  () => {
+    controller?.abort()
+    loading.value = false
+  },
+)
 onBeforeUnmount(() => {
+  offAbort()
   clearInterval(timer)
   controller?.abort()
 })

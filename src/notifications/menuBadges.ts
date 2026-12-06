@@ -82,6 +82,22 @@ export function applyMenuBadges(badges: MenuBadges, startedAt: number): boolean 
   return true
 }
 
+const pollAborts = new Set<() => void>()
+
+/** The bell registers how to abort its poll on its way; returns the unregister function. */
+export function onAbortInboxPoll(abort: () => void): () => void {
+  pollAborts.add(abort)
+  return () => pollAborts.delete(abort)
+}
+
+/** Sign-out or another user: a poll on its way is aborted (D75 item 3), and its badges are dropped. */
+export function abortInboxPolls(): void {
+  for (const abort of pollAborts) {
+    abort()
+  }
+  resetMenuBadges()
+}
+
 /** 401, 403 or 419 on the poll: the live badges go, the built ones show again. */
 export function clearMenuBadges(): void {
   liveMenuBadges.value = {}

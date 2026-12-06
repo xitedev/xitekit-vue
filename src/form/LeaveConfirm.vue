@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount } from 'vue'
+import { computed, onBeforeUnmount, onMounted } from 'vue'
 import { useXitekitI18n } from '../context'
 import CommandConfirm from '../table/CommandConfirm.vue'
 import { confirmLeave, leaveConfirm, pendingLeave, stayOnPage } from './leaveGuard'
@@ -10,7 +10,8 @@ import { confirmLeave, leaveConfirm, pendingLeave, stayOnPage } from './leaveGua
  */
 const { t } = useXitekitI18n()
 const id = Symbol('leave-confirm')
-owners.push(id)
+// On mount only: a server render never unmounts, so it must not register.
+onMounted(() => owners.push(id))
 onBeforeUnmount(() => owners.splice(owners.indexOf(id), 1))
 const confirm = computed(() => (owners[0] === id && pendingLeave.value !== undefined ? leaveConfirm(t) : undefined))
 </script>

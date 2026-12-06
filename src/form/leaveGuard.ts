@@ -14,11 +14,11 @@ import type { CommandConfirm } from '../table/commands'
  * An in-app Inertia visit away from the page is cancelled and asked about
  * (`LeaveConfirm`); closing the tab, a reload or an outside link gets the
  * browser's own `beforeunload` prompt. Not guarded: prefetches, partial
- * reloads and state-keeping reloads of the same URL, the history (back and
- * forward pass, which D73 allows), visits started through `passVisit` (a
- * form's own save and the navigation after it), Inertia location visits
- * (the asset-version reload of D30), and everything after `disarmLeaveGuard`
- * (session expiry, 401 / 419).
+ * reloads of the same path, state-keeping reloads of the same URL, the
+ * history (back and forward pass, which D73 allows), visits started through
+ * `passVisit` (a form's own save and the navigation after it), and Inertia
+ * location visits (the asset-version reload of D30) and session expiry
+ * (401 / 419) until the page turns out to stay (`disarmLeaveGuard`).
  */
 export interface LeaveGuardEntry {
   /** A page form: `true` when its `confirmDirtyLeave` guard is on. */
@@ -28,7 +28,7 @@ export interface LeaveGuardEntry {
   dirty: () => boolean
 }
 
-type PendingVisit = { href: string; method: string; data: unknown; replace: boolean; preserveScroll: boolean; preserveState: boolean }
+type PendingVisit = { url: URL } & Record<string, unknown>
 
 const entries = new Set<LeaveGuardEntry>()
 let passing = false
@@ -65,13 +65,34 @@ export function passVisit(start: () => void): void {
   }
 }
 
-/** Session gone (401, 419) or a hard load the app starts itself: nothing is asked any more on this page. */
+let rearm: ReturnType<typeof setTimeout> | undefined
+
+/**
+ * Session gone (401, 419) or a hard load Inertia starts itself: the guard
+ * steps aside. It comes back when the page stays after all: the next page
+ * update in place, or five seconds without the hard load.
+ */
 export function disarmLeaveGuard(): void {
   disarmed = true
+  clearTimeout(rearm)
+  if (typeof window !== 'undefined') {
+    rearm = setTimeout(() => {
+      disarmed = false
+    }, 5000)
+  }
+}
+
+function rearmNow(): void {
+  clearTimeout(rearm)
+  disarmed = false
+}
+
+function samePath(url: URL): boolean {
+  return url.origin === window.location.origin && url.pathname === window.location.pathname
 }
 
 function samePage(url: URL): boolean {
-  return url.origin === window.location.origin && url.pathname === window.location.pathname && url.search === window.location.search
+  return samePath(url) && url.search === window.location.search
 }
 
 function install(): () => void {
@@ -80,19 +101,15 @@ function install(): () => void {
     if (passing || (visit as { prefetch?: boolean }).prefetch === true || !leaveGuarded()) {
       return
     }
-    if (samePage(visit.url) && (visit.only.length > 0 || visit.except.length > 0 || visit.preserveState === true)) {
+    // A partial reload (a table's `only: ["data"]`) stays on the page even with another query.
+    if ((samePath(visit.url) && (visit.only.length > 0 || visit.except.length > 0)) || (samePage(visit.url) && visit.preserveState === true)) {
       return
     }
     event.preventDefault()
-    pendingLeave.value = {
-      href: visit.url.href,
-      method: visit.method,
-      data: visit.data,
-      replace: visit.replace,
-      preserveScroll: visit.preserveScroll === true,
-      preserveState: visit.preserveState === true,
-    }
+    // The whole visit, callbacks included (sign-out clears the history in its `onSuccess`).
+    pendingLeave.value = { ...(visit as unknown as PendingVisit) }
   })
+  const offNavigate = router.on('navigate', rearmNow)
   const onUnload = (event: BeforeUnloadEvent): void => {
     if (leaveGuarded()) {
       event.preventDefault()
@@ -104,6 +121,7 @@ function install(): () => void {
   document.addEventListener('inertia:location', onLocation)
   return () => {
     offBefore()
+    offNavigate()
     window.removeEventListener('beforeunload', onUnload)
     document.removeEventListener('inertia:location', onLocation)
   }
@@ -115,7 +133,7 @@ export function registerLeaveGuard(entry: LeaveGuardEntry): () => void {
     return () => {}
   }
   if (entries.size === 0) {
-    disarmed = false
+    rearmNow()
     stop = install()
   }
   entries.add(entry)
@@ -136,15 +154,11 @@ export function confirmLeave(): void {
   if (visit === undefined) {
     return
   }
-  passVisit(() =>
-    router.visit(visit.href, {
-      method: visit.method as 'get',
-      data: visit.data as never,
-      replace: visit.replace,
-      preserveScroll: visit.preserveScroll,
-      preserveState: visit.preserveState,
-    }),
-  )
+  const options: Record<string, unknown> = { ...visit }
+  for (const key of ['url', 'id', 'cancelled', 'completed', 'interrupted']) {
+    delete options[key]
+  }
+  passVisit(() => router.visit(visit.url.href, options as never))
 }
 
 /** "Stay": the visit is dropped. */

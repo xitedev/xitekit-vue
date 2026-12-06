@@ -3,9 +3,10 @@ import { router } from '@inertiajs/vue3'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { XitekitPage, createXitekit, type Form, type SharedProps } from '../src/index.ts'
 import { childFill } from '../src/form/child.ts'
-import { disarmLeaveGuard, leaveGuarded, passVisit, registerLeaveGuard } from '../src/form/leaveGuard.ts'
+import { confirmLeave, disarmLeaveGuard, leaveGuarded, passVisit, pendingLeave, registerLeaveGuard } from '../src/form/leaveGuard.ts'
 import { PARENT_HEADER, modalLoadTarget, readFormRef } from '../src/form/modal.ts'
 import { editableSnapshot, interpretSaveResponse } from '../src/form/model.ts'
+import { patchedFields } from '../src/form/resolve.ts'
 import { fixture, fixtureDir } from './helpers/fixtures.ts'
 import { flush, mount, type Mounted } from './helpers/mount.ts'
 
@@ -88,6 +89,17 @@ describe('fillFrom sources (D73 item 3)', () => {
   })
 })
 
+describe('a resolve patch keeps the loaded handle (D73 item 4)', () => {
+  it('restores an omitted or swapped parent handle, and leaves other refs alone', () => {
+    const loaded = { fields: [{ type: 'async_select', name: 'b', source: { options: 'b' }, create: { form: 'c', parent: HANDLE }, edit: { form: 'c' } }] } as unknown as Form
+    const omitted = patchedFields(loaded, { b: { type: 'async_select', name: 'b', source: { options: 'b' }, create: { form: 'c' }, edit: { form: 'c', parent: 'other.handle-000000000000' } } as unknown as Form['fields'][number] })!
+    expect((omitted[0] as unknown as { create: { parent?: string } }).create.parent).toBe(HANDLE)
+    expect((omitted[0] as unknown as { edit: { parent?: string } }).edit.parent).toBe('other.handle-000000000000')
+    const swapped = patchedFields(loaded, { b: { type: 'async_select', name: 'b', source: { options: 'b' }, create: { form: 'c', parent: 'swapped.handle-0000000000' } } as unknown as Form['fields'][number] })!
+    expect((swapped[0] as unknown as { create: { parent?: string } }).create.parent).toBe(HANDLE)
+  })
+})
+
 describe('dirty (D73 item 9)', () => {
   it('compares editable values only, whatever the key order', () => {
     const form = {
@@ -102,6 +114,8 @@ describe('dirty (D73 item 9)', () => {
     const base = editableSnapshot(form, { name: 'a', code: 'x', meta: { b: 1, a: 2 } })
     expect(editableSnapshot(form, { name: 'a', code: 'y', ref: 'z', token: 't', meta: { a: 2, b: 1 } })).toBe(base)
     expect(editableSnapshot(form, { name: 'b', code: 'x', meta: { b: 1, a: 2 } })).not.toBe(base)
+    // Typing into an empty field and clearing it again is no change.
+    expect(editableSnapshot(form, { name: '', meta: null })).toBe(editableSnapshot(form, { name: null }))
   })
 })
 
@@ -124,6 +138,32 @@ describe('leave guard (D73 items 10, 11)', () => {
     dirty = false
     expect(document.dispatchEvent(visitEvent('/elsewhere'))).toBe(true)
     off()
+  })
+
+  it('lets a partial reload with another query pass, and re-runs the whole visit, callbacks included, on leave', () => {
+    const off = registerLeaveGuard({ page: true, dirty: () => true })
+    expect(document.dispatchEvent(visitEvent(`${window.location.pathname}?page=2`, { only: ['data'] }))).toBe(true)
+    const onSuccess = vi.fn()
+    expect(document.dispatchEvent(visitEvent('/logout', { method: 'post', onSuccess, headers: { A: '1' } }))).toBe(false)
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
+    confirmLeave()
+    expect(pendingLeave.value).toBeUndefined()
+    const [href, options] = visit.mock.calls[0] as unknown as [string, Record<string, unknown>]
+    expect(href).toMatch(/\/logout$/)
+    expect(options).toMatchObject({ method: 'post', onSuccess, headers: { A: '1' } })
+    expect(options).not.toHaveProperty('url')
+    off()
+  })
+
+  it('comes back after session expiry when the page stays', () => {
+    vi.useFakeTimers()
+    const off = registerLeaveGuard({ page: true, dirty: () => true })
+    disarmLeaveGuard()
+    expect(leaveGuarded()).toBe(false)
+    vi.advanceTimersByTime(5000)
+    expect(leaveGuarded()).toBe(true)
+    off()
+    vi.useRealTimers()
   })
 
   it('guards nothing for a page form with the guard off or an auth preset, nor after disarming', () => {

@@ -52,17 +52,20 @@ watch(liveMenuBadges, (next, previous) => {
 
 function announceBadges(menu: Menu | undefined, next: MenuBadges, previous: MenuBadges): string {
   const titles = new Map<string, string>()
+  const built = new Map<string, string | undefined>()
   const walk = (entries: Menu | undefined): void => {
     for (const entry of entries ?? []) {
       if (entry.type !== 'divider') {
         titles.set(entry.id, entry.title)
+        built.set(entry.id, entry.badge?.text)
         walk('children' in entry ? entry.children : undefined)
       }
     }
   }
   walk(menu)
   return Object.entries(next)
-    .filter(([id, badge]) => badge !== null && titles.has(id) && badge.text !== previous[id]?.text)
+    // Compared with what the entry showed: the live badge before, else the one it was built with.
+    .filter(([id, badge]) => badge !== null && titles.has(id) && badge.text !== (Object.prototype.hasOwnProperty.call(previous, id) ? previous[id]?.text : built.get(id)))
     .map(([id, badge]) => `${titles.get(id)}: ${badge!.text}`)
     .join('; ')
 }

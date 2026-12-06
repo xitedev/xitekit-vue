@@ -81,11 +81,29 @@ export function readResolveResponse(body: unknown): ResolvePatch | undefined {
 }
 
 /**
+ * D73 item 4: a patch repeats a `create` / `edit` ref's `parent` handle or
+ * omits it; either way the field keeps the handle it was loaded with, so a
+ * child never loses (or swaps) its parent through `/resolve`.
+ */
+function keepParentHandles(loaded: Field, patch: Field): Field {
+  let next = patch
+  for (const key of ['create', 'edit'] as const) {
+    const before = (loaded as Record<string, unknown>)[key]
+    const after = (next as Record<string, unknown>)[key]
+    const handle = isRecord(before) && typeof before.parent === 'string' ? before.parent : undefined
+    if (handle !== undefined && isRecord(after) && after.parent !== handle) {
+      next = { ...next, [key]: { ...after, parent: handle } } as Field
+    }
+  }
+  return next
+}
+
+/**
  * The form's fields with the patched specs in place (matched by `name`; a
  * patch for a field the form does not have is dropped). `undefined` when
  * the result would repeat an input name (D28): the patch is refused.
  */
 export function patchedFields(form: Form, patches: Readonly<Record<string, Field>>): Field[] | undefined {
-  const fields = form.fields.map((field) => (Object.prototype.hasOwnProperty.call(patches, field.name) ? patches[field.name]! : field))
+  const fields = form.fields.map((field) => (Object.prototype.hasOwnProperty.call(patches, field.name) ? keepParentHandles(field, patches[field.name]!) : field))
   return duplicateInputNames({ ...form, fields }).length > 0 ? undefined : fields
 }

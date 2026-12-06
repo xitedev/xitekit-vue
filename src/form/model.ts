@@ -234,12 +234,17 @@ export function editableSnapshot(form: Form, values: Readonly<Record<string, unk
     if (!isSubmitted(field) || field.disabled === true || isHiddenInput(field)) {
       continue
     }
-    out[field.name] = values[field.name] ?? null
+    out[field.name] = blankAsNull(values[field.name])
     if (hasConfirmation(field)) {
-      out[confirmationName(field.name)] = values[confirmationName(field.name)] ?? null
+      out[confirmationName(field.name)] = blankAsNull(values[confirmationName(field.name)])
     }
   }
   return canonicalJson(out)
+}
+
+// Typing into a field that loaded empty and clearing it again is no change.
+function blankAsNull(value: unknown): unknown {
+  return value === undefined || value === '' ? null : value
 }
 
 function canonicalJson(value: unknown): string {
