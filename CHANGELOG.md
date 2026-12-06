@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Several tables on one page keep their state in the URL (XIT-147)
+
+#### Added
+
+- Spec 0.6.0-alpha.3 (D72): a lazy table widget with `features.history` keeps its page, page size, sort, filters and search in the page URL under its id, so a reload, back/forward or a shared link restores each table on a dashboard or detail page. The state is written only after a current answer, by replacing the history entry without a request; defaults are left out, other query keys and keys of absent widgets stay untouched, and a URL over 2048 characters keeps that widget's state in memory. A 422 naming filters drops those filters' keys, keeps the messages and asks once more. The spec's read/write vectors are vendored and tested.
+- A 422 answer of a lazy widget reports its error keys (`fields`) next to its messages.
+
 ### Main menu, phone header and breadcrumbs (XIT-149)
 
 #### Fixed

@@ -77,6 +77,8 @@ export interface FilterControl {
    * form (`blankPairs`).
    */
   hasDefault: boolean
+  /** The `default` as client state, when it has one the client can read (D72 leaves it out of the page URL). */
+  defaultInput?: FilterInput
 }
 
 /** One `search[key]=` input of the SearchSpec allowlist. */
@@ -219,6 +221,12 @@ function filterControl(filter: unknown, table: Table, masked: Set<string>, yesNo
   }
   if (typeof filter.placeholder === 'string') {
     control.placeholder = filter.placeholder
+  }
+  if (filter.default !== undefined) {
+    const input = filterInput(filter.default, control)
+    if (input !== undefined) {
+      control.defaultInput = input
+    }
   }
   if (type === 'async_select') {
     const source = isRecord(filter.source) ? filter.source.options : undefined

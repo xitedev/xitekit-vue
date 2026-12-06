@@ -173,7 +173,7 @@ function features(value: unknown): TableWidgetFeatures {
     return {}
   }
   const out: TableWidgetFeatures = {}
-  for (const flag of ['pagination', 'sort', 'filters', 'search', 'selection'] as const) {
+  for (const flag of ['pagination', 'sort', 'filters', 'search', 'selection', 'history'] as const) {
     if (value[flag] === true) {
       out[flag] = true
     }
@@ -201,7 +201,10 @@ export function widgetView(widget: unknown): WidgetView {
       return { type: 'table', source: 'lazy', url: widget.url, features: features(widget.features) }
     }
     if (!hasUrl && isTableSchema(widget.table) && isTableData(widget.data)) {
-      return { type: 'table', source: 'embedded', table: widget.table, data: widget.data, features: features(widget.features) }
+      // `history` is for lazy widgets only (D72): an embedded widget never touches the page URL.
+      const embedded = features(widget.features)
+      delete embedded.history
+      return { type: 'table', source: 'embedded', table: widget.table, data: widget.data, features: embedded }
     }
     return { type: 'table', source: 'invalid' }
   }

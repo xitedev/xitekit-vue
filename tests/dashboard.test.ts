@@ -352,12 +352,13 @@ describe('lazy widget transport', () => {
       retry: false,
       status: 422,
       messages: ['From is after to.', 'Qty: not a number.'],
+      fields: ['filter.createdAt.from', 'filter.qty'],
     })
   })
 
   it('reads a 422 without a JSON body as no messages', async () => {
     stubFetch(() => new Response('<html>Unprocessable</html>', { status: 422 }))
-    expect(await loadTableWidget(LAZY_URL)).toEqual({ state: 'error', reason: 'status', retry: false, status: 422, messages: [] })
+    expect(await loadTableWidget(LAZY_URL)).toEqual({ state: 'error', reason: 'status', retry: false, status: 422, messages: [], fields: [] })
   })
 
   it('getJson parses the body of a 200 and a 422 only', async () => {
@@ -978,5 +979,79 @@ describe('lazy stats (D56)', () => {
     stubFetch(() => json(200, { valueType: 'date', value: null }))
     await render(lazyStat({ valueType: 'date' }))
     expect(stat()?.querySelector('[data-xk="stat-value"]')?.textContent?.trim()).toBe(en['ui.dashboard.no_value'])
+  })
+})
+
+describe('widget state in the page URL (D72)', () => {
+  const twoTables = fixture<Dashboard>('dashboard/valid/two-tables-history.json')
+  const ORDERS = '/_xk/dashboard/admin.customer/widgets/orders'
+  const REFUNDS = '/_xk/dashboard/admin.customer/widgets/refunds'
+
+  function answer(meta: Record<string, unknown>, table: Record<string, unknown> = {}): Record<string, unknown> {
+    const base = structuredClone(response) as { table: Record<string, unknown>; data: { meta: Record<string, unknown> } }
+    return { table: { ...base.table, ...table }, data: { ...base.data, meta: { ...base.data.meta, lastPage: 9, ...meta } } }
+  }
+
+  async function renderAt(url: string): Promise<Mounted> {
+    mounted = await mount(XitekitPage, { schema: twoTables, xk: app, errors: {} }, createXitekit(), url)
+    await flush(30)
+    return mounted
+  }
+
+  function location(): string {
+    return `${window.location.pathname}${decodeURIComponent(window.location.search)}`
+  }
+
+  it('restores each widget from its own keys and leaves other keys alone', async () => {
+    const calls = stubFetch(() => json(200, answer({})))
+    window.history.replaceState(null, '', '/admin?tab=x&orders[page]=2&refunds[page]=3&ghost[page]=9&orders[sort]=x')
+    await renderAt('/admin?tab=x&orders%5Bpage%5D=2&refunds[page]=3&ghost[page]=9&orders[sort]=x')
+    expect(calls.map((call) => call.url).sort()).toEqual([`${ORDERS}?page=2&sort=x`, `${REFUNDS}?page=3`])
+    // Both answers are page 1, default sort: each widget's keys go, the rest stays in order.
+    expect(location()).toBe('/admin?tab=x&ghost[page]=9')
+  })
+
+  it('writes the applied state after an answer, without a request to the page', async () => {
+    stubFetch((url) => json(200, answer(url.startsWith(ORDERS) ? { page: 4, perPage: 5 } : { page: 2 })))
+    await renderAt('/admin?tab=x')
+    expect(location()).toMatch(/^\/admin\?tab=x&(orders\[page\]=4&refunds\[page\]=2|refunds\[page\]=2&orders\[page\]=4)$/)
+  })
+
+  it('drops the keys of a filter the endpoint refuses, keeps its message, and asks once more', async () => {
+    const table = {
+      filters: [{ name: 'status', type: 'select', default: 'open', options: [{ value: 'open', label: 'Open' }, { value: 'paid', label: 'Paid' }] }],
+    }
+    const calls = stubFetch((url) => {
+      if (url.startsWith(ORDERS) && url.includes('filter%5Bstatus%5D=nope') === false && url.includes('filter[status]=nope')) {
+        return json(422, { message: 'Invalid.', errors: { 'filter.status': ['Unknown status.'] } })
+      }
+      return json(200, answer({}, table))
+    })
+    await renderAt('/admin?orders[filter][status]=nope&orders[page]=2')
+    const orders = calls.filter((call) => call.url.startsWith(ORDERS)).map((call) => call.url)
+    expect(orders).toEqual([`${ORDERS}?filter[status]=nope&page=2`, `${ORDERS}?page=2`])
+    expect(mounted!.root.querySelector('[data-xk-widget="orders"]')?.textContent).toContain('Unknown status.')
+  })
+
+  it('shows the error state when the retry fails too, and does not retry again', async () => {
+    const calls = stubFetch((url) =>
+      url.startsWith(ORDERS) ? json(422, { message: 'Invalid.', errors: { 'filter.status': ['Unknown status.'] } }) : json(200, answer({})),
+    )
+    await renderAt('/admin?orders[filter][status]=nope')
+    expect(calls.filter((call) => call.url.startsWith(ORDERS))).toHaveLength(2)
+    expect(mounted!.root.querySelector('[data-xk-widget="orders"] [data-xk="widget-alert"]')).not.toBeNull()
+  })
+
+  it('reads nothing and writes nothing without history', async () => {
+    const plain = structuredClone(twoTables) as unknown as { widgets: { features: Record<string, boolean> }[] }
+    for (const widget of plain.widgets) {
+      delete widget.features.history
+    }
+    const calls = stubFetch(() => json(200, answer({ page: 3 })))
+    window.history.replaceState(null, '', '/admin?orders[page]=2')
+    mounted = await mount(XitekitPage, { schema: plain, xk: app, errors: {} }, createXitekit(), '/admin?orders[page]=2')
+    await flush(30)
+    expect(calls.map((call) => call.url).sort()).toEqual([ORDERS, REFUNDS])
+    expect(location()).toBe('/admin?orders[page]=2')
   })
 })
