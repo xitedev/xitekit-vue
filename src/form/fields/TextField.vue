@@ -11,6 +11,7 @@ import { numberInputValue } from '../../number'
 import { isMasked } from '../../security/masked'
 import FieldShell from '../FieldShell.vue'
 import NumberInput from '../NumberInput.vue'
+import OtpInput from '../OtpInput.vue'
 import { useShownNumber } from '../numberInput'
 import { confirmationName, hasConfirmation, inputAutocomplete, isPasswordField } from '../model'
 import type { FieldComponentEmits, FieldComponentProps } from '../types'
@@ -28,6 +29,13 @@ const domType = computed(() => (inputType.value === 'number' ? 'text' : inputTyp
 const inputMode = computed(() => (inputType.value === 'number' ? 'decimal' : undefined))
 const autocomplete = computed(() => inputAutocomplete(props.field))
 const revealed = ref(false)
+// D76 sign-in challenge: the TOTP code as one box per digit; a full code submits the form.
+const otp = computed(() => props.form.preset === 'auth.twofactor' && props.field.name === 'code')
+function submitCode(event: string): void {
+  if (event.length > 0) {
+    document.getElementById(`xk-${props.form.id}-${props.field.name}`)?.closest('form')?.requestSubmit()
+  }
+}
 const readonly = computed(() => props.field.readonly === true || isMasked(props.field.masked))
 
 // A number the float spells back exactly goes in Nuxt UI's number input;
@@ -87,8 +95,17 @@ function onInput(name: string, value: unknown): void {
       :label="label"
       :errors="errors"
     >
+      <OtpInput
+        v-if="otp"
+        :id="`xk-${form.id}-${field.name}`"
+        :model-value="stringValue(values[field.name])"
+        :invalid="invalid"
+        :disabled="field.disabled"
+        @update:model-value="onInput(field.name, $event)"
+        @complete="submitCode"
+      />
       <UFieldGroup
-        v-if="shownNumber !== undefined"
+        v-else-if="shownNumber !== undefined"
         class="w-full"
       >
         <UBadge

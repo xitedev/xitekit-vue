@@ -145,6 +145,17 @@ export function readTwoFactorAnswer(body: unknown): TwoFactorAnswer | undefined 
   return undefined
 }
 
+/** Digits of the codes the app will show: `digits` of a checked setup URI (6 or 8), else 6. */
+export function otpDigits(otpauthUri: string): number {
+  for (const pair of otpauthUri.slice(otpauthUri.indexOf('?') + 1).split('&')) {
+    const at = pair.indexOf('=')
+    if (at > 0 && decoded(pair.slice(0, at))?.toLowerCase() === 'digits') {
+      return decoded(pair.slice(at + 1)) === '8' ? 8 : 6
+    }
+  }
+  return 6
+}
+
 /** The setup key in groups of four for manual entry (`ABCD EFGH …`). */
 export function groupSecret(secret: string): string {
   return secret.replace(/(.{4})(?=.)/g, '$1 ')

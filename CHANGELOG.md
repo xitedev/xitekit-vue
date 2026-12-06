@@ -10,6 +10,7 @@
 - `profile.twofactor` settings (D76): status, recovery codes left (warning at 3 or fewer), one button per listed action, no generic submit. Enrollment draws the QR code locally as inline SVG, shows the setup key in groups of four and confirms the code; recovery codes are shown once in a dialog with copy and download; `disable` asks first; the page reloads after the codes dialog closes and after `disable`.
 - Dependency `uqr` 0.1.3 (MIT, exact pin, external in the build like `libphonenumber-js`) for the QR code.
 - `FormBody` `hidden` prop: fields kept in the values but not shown.
+- One-time codes (the challenge `code` and the enrollment code) are typed into one large box per digit (`OtpInput`, Nuxt UI PinInput with `otp`: paste and one-time-code autofill fill every box); a full code submits by itself. The enrollment uses the URI's `digits` (6 or 8), the challenge 6.
 
 ### Detail blocks and spec 0.6.0-alpha.8 (XIT-170)
 

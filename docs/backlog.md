@@ -586,7 +586,8 @@ Owner, 2026-12-06: two-factor authentication (TOTP and recovery codes) in the xi
 2. **Settings (`profile.twofactor`).** The status, the recovery codes left (a warning at 3 or fewer), the form's re-authentication fields, and one button per listed action; no generic submit. Actions are plain-JSON POSTs with `X-Xitekit: 1` and CSRF to `{endpoint}/enable|confirm|recovery-codes|disable`, only to an endpoint under `/_xk/profile/`.
 3. **Enroll.** `enable` answers a setup: the QR code is drawn locally as inline SVG from `otpauthUri` (library `uqr`, owner approved, exact version), the setup key in groups of four with a copy button, the scan hint, a code input and Confirm / Cancel. A setup that fails the D76 checks (URI secret differs, extra or repeated parameters, weak algorithm, non-base32 key) shows an error and no QR code. A wrong code shows under the input; `409` goes back to the first step.
 4. **Recovery codes.** Shown once in a dialog: notice, the codes as text, copy, download as a text file built from a Blob, closed only by its button. After it closes, and after `disable`, the page reloads (a full Inertia visit). `disable` asks first.
-5. Mock pages in the playground, screenshots light, dark and phone.
+5. Owner, 20:29 Kyiv: the code as six large single-digit boxes (`OtpInput` on Nuxt UI PinInput, `otp`, numeric keyboard, paste fills all); a full code submits. The challenge has no digits hint in the contract, so it shows 6 boxes; the enrollment follows the URI's `digits`. A re-authentication `code` on the settings page stays a text input, because it also takes recovery codes.
+6. Mock pages in the playground, screenshots light, dark and phone.
 
 ### Security
 

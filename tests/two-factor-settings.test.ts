@@ -31,6 +31,15 @@ async function render(name: string): Promise<Mounted> {
   return mounted
 }
 
+async function typeCode(root: ParentNode, code: string): Promise<void> {
+  const cells = [...root.querySelectorAll<HTMLInputElement>('[data-xk="otp-input"] input[data-slot="base"]')]
+  for (const [index, digit] of [...code].entries()) {
+    cells[index]!.value = digit
+    cells[index]!.dispatchEvent(new Event('input', { bubbles: true }))
+    await flush(1)
+  }
+}
+
 function type(root: ParentNode, selector: string, value: string): void {
   const input = root.querySelector<HTMLInputElement>(selector)!
   input.value = value
@@ -86,8 +95,8 @@ describe('profile.twofactor settings (D76)', () => {
     expect(page.root.textContent).toContain(en['auth.profile.twofactor.scan'])
     expect(profileCalls(fetch)).toHaveLength(1)
 
-    type(page.root, '[data-xk="twofactor-confirm"] input[name="code"]', '123456')
-    page.root.querySelector('[data-xk="twofactor-confirm"]')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    // A full code confirms by itself.
+    await typeCode(page.root.querySelector('[data-xk="twofactor-confirm"]')!, '123456')
     await flush(10)
     expect(profileCalls(fetch)[1]![0]).toBe('/_xk/profile/two-factor/confirm')
     expect(JSON.parse(String(profileCalls(fetch)[1]![1]?.body))).toEqual({ values: { code: '123456' } })
@@ -129,14 +138,12 @@ describe('profile.twofactor settings (D76)', () => {
     const page = await render('profile-twofactor-disabled')
     click('[data-xk-action="enable"]')
     await flush(10)
-    type(page.root, '[data-xk="twofactor-confirm"] input[name="code"]', '000000')
-    submitCode(page)
+    await typeCode(page.root.querySelector('[data-xk="twofactor-confirm"]')!, '000000')
     await flush(10)
     expect(page.root.querySelector('[data-xk="twofactor-setup"]')?.textContent).toContain('The code is wrong.')
 
     fetch.mockImplementation(async () => answer({ message: 'Expired.' }, 409))
-    type(page.root, '[data-xk="twofactor-confirm"] input[name="code"]', '111111')
-    submitCode(page)
+    await typeCode(page.root.querySelector('[data-xk="twofactor-confirm"]')!, '111111')
     await flush(10)
     expect(page.root.querySelector('[data-xk="twofactor-setup"]')).toBeNull()
     expect(page.root.querySelector('[data-xk-action="enable"]')).not.toBeNull()
@@ -201,7 +208,7 @@ describe('profile.twofactor settings (D76)', () => {
     const page = await render('profile-twofactor-disabled')
     click('[data-xk-action="enable"]')
     await flush(10)
-    type(page.root, '[data-xk="twofactor-confirm"] input[name="code"]', '123456')
+    await typeCode(page.root.querySelector('[data-xk="twofactor-confirm"]')!, '123456')
     submitCode(page)
     await flush(10)
     const confirm = page.root.querySelector('[data-xk="twofactor-confirm-submit"]')!
@@ -218,8 +225,7 @@ describe('profile.twofactor settings (D76)', () => {
     const page = await render('profile-twofactor-disabled')
     click('[data-xk-action="enable"]')
     await flush(10)
-    type(page.root, '[data-xk="twofactor-confirm"] input[name="code"]', '123456')
-    submitCode(page)
+    await typeCode(page.root.querySelector('[data-xk="twofactor-confirm"]')!, '123456')
     await flush(10)
     expect(visit).toHaveBeenCalledTimes(1)
     expect(document.body.querySelector('[data-xk="recovery-codes"]')).toBeNull()

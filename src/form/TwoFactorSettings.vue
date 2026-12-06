@@ -4,7 +4,6 @@ import UAlert from '@nuxt/ui/components/Alert.vue'
 import UButton from '@nuxt/ui/components/Button.vue'
 import UFormField from '@nuxt/ui/components/FormField.vue'
 import UIcon from '@nuxt/ui/components/Icon.vue'
-import UInput from '@nuxt/ui/components/Input.vue'
 import { computed, nextTick, ref, shallowRef, useId } from 'vue'
 import { useXitekitI18n } from '../context'
 import { postJson, throttleMessage } from '../http'
@@ -15,8 +14,9 @@ import { useCallFeedback } from '../table/callFeedback'
 import { passVisit } from './leaveGuard'
 import type { FormAlert } from './useSchemaForm'
 import { saveRequest } from './model'
+import OtpInput from './OtpInput.vue'
 import RecoveryCodesDialog from './RecoveryCodesDialog.vue'
-import { TWO_FACTOR_PATHS, groupSecret, qrPath, readTwoFactorAnswer, twoFactorView, type TwoFactorAction } from './twoFactor'
+import { TWO_FACTOR_PATHS, groupSecret, otpDigits, qrPath, readTwoFactorAnswer, twoFactorView, type TwoFactorAction } from './twoFactor'
 
 /**
  * D76 settings of a `profile.twofactor` form, under its fields: the status,
@@ -43,7 +43,7 @@ const { t } = useXitekitI18n()
 const feedback = useCallFeedback()
 const view = computed(() => twoFactorView(props.schema))
 const busy = ref<TwoFactorAction | 'confirm'>()
-const setup = shallowRef<{ secret: string; otpauthUri: string; qr: { size: number; path: string } }>()
+const setup = shallowRef<{ secret: string; otpauthUri: string; digits: number; qr: { size: number; path: string } }>()
 const code = ref('')
 const codeError = ref<string>()
 const codes = shallowRef<string[]>()
@@ -139,9 +139,9 @@ async function call(action: TwoFactorAction | 'confirm'): Promise<void> {
     }
     const read = readTwoFactorAnswer(answer.body)
     if (read?.type === 'setup' && action === 'enable') {
-      setup.value = { secret: read.secret, otpauthUri: read.otpauthUri, qr: qrPath(read.otpauthUri) }
+      setup.value = { secret: read.secret, otpauthUri: read.otpauthUri, digits: otpDigits(read.otpauthUri), qr: qrPath(read.otpauthUri) }
       code.value = ''
-      void nextTick(() => document.getElementById(codeId)?.focus())
+      void nextTick(() => root.value?.querySelector<HTMLInputElement>('[data-xk="twofactor-setup"] input')?.focus())
       return
     }
     if (read?.type === 'codes' && (action === 'confirm' || action === 'regenerate')) {
@@ -323,15 +323,12 @@ function disableConfirmed(): void {
               :name="'code'"
               :error="codeError"
             >
-              <UInput
+              <OtpInput
                 :id="codeId"
                 v-model="code"
-                name="code"
-                autocomplete="one-time-code"
-                inputmode="numeric"
-                :maxlength="16"
-                class="w-full sm:max-w-48"
-                :ui="{ base: 'font-mono tracking-widest max-sm:min-h-11' }"
+                :length="setup.digits"
+                :invalid="codeError !== undefined"
+                @complete="call('confirm')"
               />
             </UFormField>
             <div class="flex flex-wrap gap-2">
@@ -341,7 +338,7 @@ function disableConfirmed(): void {
                 :label="wait > 0 ? t('ui.form.retry_in', { seconds: wait }) : t('auth.profile.twofactor.confirm')"
                 :loading="busy === 'confirm'"
                 :aria-disabled="wait > 0 || undefined"
-                :disabled="code.trim() === ''"
+                :disabled="code.length < setup.digits"
                 class="max-sm:min-h-11"
                 data-xk="twofactor-confirm-submit"
               />
