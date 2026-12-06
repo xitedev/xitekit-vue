@@ -207,7 +207,7 @@ Without a realtime client the renderer polls. Give it one to push run progress a
 createXitekit({
   realtime: {
     subscribe: (channel, event, listener, onError) => {
-      const subscription = echo.private(channel).listen(`.${event}`, listener).error(() => onError?.())
+      echo.private(channel).listen(`.${event}`, listener).error(() => onError?.())
       return () => echo.leave(channel)
     },
   },
