@@ -11,7 +11,8 @@ import type { Field, Option } from '../../spec'
 import { currentValues, isOptionValue, keyValue, loadFieldOptions, minInput, optionKey, pageLimit, readFieldOptions } from '../asyncSelect'
 import FieldShell from '../FieldShell.vue'
 import { dependencies } from '../resolve'
-import { readFormRef, type ModalRequest } from '../modal'
+import { parentHeaders, readFormRef, type ModalRequest } from '../modal'
+import { childFill, MAX_CHILD_DEPTH, useFormChild } from '../child'
 import { sensitiveNames, type SaveOutcome } from '../model'
 import { isSafeKey } from '../../security/href'
 
@@ -41,6 +42,7 @@ const props = defineProps<FieldComponentProps<AsyncSelectFieldSpec>>()
 const emit = defineEmits<FieldComponentEmits>()
 const { t } = useXitekitI18n()
 const { options: plugin } = useXitekit()
+const child = useFormChild()
 
 const multiple = computed(() => props.field.multiple === true)
 const masked = computed(() => isMasked(props.field.masked))
@@ -73,7 +75,8 @@ const values = computed(() => currentValues(props.values[props.field.name], mult
  * options request is a GET, and its query lands in server and proxy logs.
  */
 const dependencyValues = computed(() => {
-  const secret = new Set(sensitiveNames(props.form))
+  // D74: masked and `sensitive` sources never travel either.
+  const secret = new Set([...sensitiveNames(props.form), ...props.form.fields.filter((field) => isMasked(field.masked) || (field as { sensitive?: unknown }).sensitive === true).map((field) => field.name)])
   return Object.fromEntries(dependencies(props.field).filter((name) => !secret.has(name)).map((name) => [name, props.values[name]]))
 })
 function resetOptions(): void {
@@ -147,7 +150,7 @@ async function load(more = false): Promise<void> {
       props.form.endpoint,
       props.field.source?.options,
       { search: term.value.trim(), limit: pageLimit(props.field.limit), cursor: more ? cursor.value : undefined, values: dependencyValues.value },
-      { signal: request.signal },
+      { signal: request.signal, headers: parentHeaders(child.parent) },
     )
     if (request.signal.aborted) {
       return
@@ -223,25 +226,27 @@ function onUpdate(next: unknown): void {
 }
 
 const locked = computed(() => props.field.disabled === true || props.field.readonly === true || masked.value)
-const createRef = computed(() => (locked.value ? undefined : readFormRef(props.field.create)))
+// D73 item 2: a form at the deepest level opens no child, whatever its refs say.
+const childAllowed = computed(() => !locked.value && child.depth < MAX_CHILD_DEPTH)
+const createRef = computed(() => (childAllowed.value ? readFormRef(props.field.create, true) : undefined))
 /** The one selected value `edit` can load (a key of the spec pattern). */
 const editable = computed(() => {
   const key = values.value[0]
   return !multiple.value && values.value.length === 1 && (typeof key === 'string' || typeof key === 'number') && isSafeKey(key) ? key : undefined
 })
-const editRef = computed(() => (locked.value || editable.value === undefined ? undefined : readFormRef(props.field.edit)))
+const editRef = computed(() => (!childAllowed.value || editable.value === undefined ? undefined : readFormRef(props.field.edit, true)))
 const currentLabel = computed(() => items.value.find((item) => item.value === current.value)?.label)
 const dialog = shallowRef<{ request: ModalRequest; edited?: string | number }>()
 
 function openCreate(): void {
   if (createRef.value) {
-    dialog.value = { request: { ref: createRef.value, search: lastSearch.value, title: `${t('ui.action.create')}: ${props.label}` } }
+    dialog.value = { request: { ref: createRef.value, search: lastSearch.value, fill: childFill(createRef.value, props.form, props.values), title: `${t('ui.action.create')}: ${props.label}` } }
   }
 }
 
 function openEdit(): void {
   if (editRef.value && editable.value !== undefined) {
-    dialog.value = { request: { ref: editRef.value, key: editable.value, title: `${t('ui.action.edit')}: ${currentLabel.value ?? props.label}` }, edited: editable.value }
+    dialog.value = { request: { ref: editRef.value, key: editable.value, fill: childFill(editRef.value, props.form, props.values), title: `${t('ui.action.edit')}: ${currentLabel.value ?? props.label}` }, edited: editable.value }
   }
 }
 

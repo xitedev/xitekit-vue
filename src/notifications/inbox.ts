@@ -1,5 +1,6 @@
 import { getJson, postJson, retryNotBefore, type JsonAnswer } from '../http'
 import { notificationHref, safeEndpoint } from '../security/href'
+import { readMenuBadges, type MenuBadges } from './menuBadges'
 
 /**
  * The notifications inbox (§8.9, `notifications.schema.json`):
@@ -28,6 +29,8 @@ export interface InboxPage {
   items: InboxItem[]
   unreadCount: number
   hasMore: boolean
+  /** D75: live menu badges carried by this answer. */
+  menuBadges?: MenuBadges
 }
 
 const NOTIFICATION_KEYS = new Set(['id', 'title', 'message', 'url', 'read', 'createdAt'])
@@ -64,14 +67,22 @@ export function readNotification(value: unknown): InboxItem | undefined {
 
 /** A notifications page; malformed items are left out. `undefined` when the page itself is malformed. */
 export function readInboxPage(body: unknown): InboxPage | undefined {
-  if (!isRecord(body) || !Array.isArray(body.items) || Object.keys(body).some((key) => !['items', 'unreadCount', 'hasMore'].includes(key))) {
+  if (!isRecord(body) || !Array.isArray(body.items) || Object.keys(body).some((key) => !['items', 'unreadCount', 'hasMore', 'menuBadges'].includes(key))) {
+    return undefined
+  }
+  const menuBadges = body.menuBadges === undefined ? undefined : readMenuBadges(body.menuBadges)
+  if (body.menuBadges !== undefined && menuBadges === undefined) {
     return undefined
   }
   const { unreadCount, hasMore } = body
   if (typeof unreadCount !== 'number' || !Number.isSafeInteger(unreadCount) || unreadCount < 0 || (hasMore !== undefined && typeof hasMore !== 'boolean')) {
     return undefined
   }
-  return { items: body.items.flatMap((item) => readNotification(item) ?? []), unreadCount, hasMore: hasMore === true }
+  const page: InboxPage = { items: body.items.flatMap((item) => readNotification(item) ?? []), unreadCount, hasMore: hasMore === true }
+  if (menuBadges !== undefined) {
+    page.menuBadges = menuBadges
+  }
+  return page
 }
 
 /** `{base}?page=N`, `{base}/{id}/read` or `{base}/read-all`, or `undefined` for a base that is not a spec endpoint. */
@@ -93,7 +104,7 @@ export type InboxResult =
   | { state: 'ready'; page: InboxPage }
   | { state: 'expired'; status: 401 | 419 }
   | { state: 'throttled'; notBefore: number }
-  | { state: 'error' }
+  | { state: 'error'; status?: number }
 
 export async function loadInbox(base: unknown, page: number, signal?: AbortSignal): Promise<InboxResult> {
   const target = inboxTarget(base, { page })
@@ -114,7 +125,7 @@ function interpret(answer: JsonAnswer | 'network'): InboxResult {
     return { state: 'throttled', notBefore: retryNotBefore(answer) ?? Date.now() }
   }
   const page = answer.status === 200 && answer.json ? readInboxPage(answer.body) : undefined
-  return page === undefined ? { state: 'error' } : { state: 'ready', page }
+  return page === undefined ? { state: 'error', status: answer.status } : { state: 'ready', page }
 }
 
 /** `POST` a read mark; `true` on a 2xx. */

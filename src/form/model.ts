@@ -223,6 +223,39 @@ export function isSubmitted(field: Field): boolean {
 }
 
 /**
+ * The canonical JSON of the values a user can change (D73 item 9): fields
+ * that are submitted, not disabled and not a hidden input, with their
+ * confirmation values; object keys sorted, so key order never makes a form
+ * dirty. Two snapshots differ exactly when the form is dirty.
+ */
+export function editableSnapshot(form: Form, values: Readonly<Record<string, unknown>>): string {
+  const out: Record<string, unknown> = {}
+  for (const field of form.fields) {
+    if (!isSubmitted(field) || field.disabled === true || isHiddenInput(field)) {
+      continue
+    }
+    out[field.name] = blankAsNull(values[field.name])
+    if (hasConfirmation(field)) {
+      out[confirmationName(field.name)] = blankAsNull(values[confirmationName(field.name)])
+    }
+  }
+  return canonicalJson(out)
+}
+
+// Typing into a field that loaded empty and clearing it again is no change.
+function blankAsNull(value: unknown): unknown {
+  return value === undefined || value === '' ? null : value
+}
+
+function canonicalJson(value: unknown): string {
+  return JSON.stringify(value, (_key, item: unknown) =>
+    item !== null && typeof item === 'object' && !Array.isArray(item)
+      ? Object.fromEntries(Object.keys(item).sort().map((key) => [key, (item as Record<string, unknown>)[key]]))
+      : item,
+  )
+}
+
+/**
  * Applies a per-value normalisation to a field value or, for a translatable
  * field (D71), to each listed locale the value holds. Unlisted locales are
  * kept, a listed locale the value lacks stays absent (the server leaves it
@@ -403,7 +436,7 @@ export type SaveOutcome =
   /** An auth `response` (login, register, ...): go to `href`. */
   | { type: 'redirect'; href: string; message?: string }
   /** A `saveResponse` or an empty 204: the values were saved; `redirect` is where to go next. */
-  | { type: 'saved'; message?: string; updatedAt?: string; version?: string; redirect?: string; model?: { key: string | number; label: string } }
+  | { type: 'saved'; message?: string; updatedAt?: string; version?: string; redirect?: string; model?: { key: string | number; label: string }; secret?: CreatedSecret }
   | { type: 'failed'; status: number; message?: string }
 
 function messageOf(data: unknown): string | undefined {
@@ -432,8 +465,23 @@ const isKey = (value: unknown): boolean =>
   Number.isInteger(value) || (typeof value === 'string' && value.length >= 1 && value.length <= 191)
 
 /** `form.schema.json#/$defs/saveResponse`: `{status, message?, model?, redirect?}`, nothing else. */
+/** D74: a secret created by the save, `{label, value}`; the value is printable ASCII without spaces, at most 4096 characters. */
+export interface CreatedSecret {
+  label: string
+  value: string
+}
+
+const SECRET_VALUE = /^[\x21-\x7e]{1,4096}$/
+
+function isCreatedSecret(value: unknown): value is CreatedSecret {
+  return isRecord(value) && onlyKeys(value, ['label', 'value']) && isPlainText(value.label) && typeof value.value === 'string' && SECRET_VALUE.test(value.value)
+}
+
 export function isSaveResponse(value: unknown): value is FormSaveResponse {
-  if (!isRecord(value) || !onlyKeys(value, ['status', 'message', 'model', 'redirect'])) {
+  if (!isRecord(value) || !onlyKeys(value, ['status', 'message', 'model', 'redirect', 'secret'])) {
+    return false
+  }
+  if (value.secret !== undefined && !isCreatedSecret(value.secret)) {
     return false
   }
   if (value.status !== 'created' && value.status !== 'updated' && value.status !== 'submitted') {
@@ -506,6 +554,9 @@ export function interpretSaveResponse(status: number, data: unknown, form?: Pick
       }
       if (data.redirect !== undefined) {
         outcome.redirect = data.redirect
+      }
+      if (data.secret !== undefined) {
+        outcome.secret = { label: data.secret.label, value: data.secret.value }
       }
       return withMessage(outcome)
     }

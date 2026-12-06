@@ -1,5 +1,6 @@
 import type { BreadcrumbItem, NavigationMenuItem } from '@nuxt/ui'
 import type { LayoutName } from '../registry'
+import type { MenuBadges } from '../notifications/menuBadges'
 import type {
   Breadcrumb,
   ClientAction,
@@ -174,7 +175,7 @@ export function activeTrail(menu: Menu | undefined, currentUrl: string | undefin
   return new Set(best.trail)
 }
 
-function menuEntryItem(entry: MenuNode, trail: ReadonlySet<string>): NavigationMenuItem {
+function menuEntryItem(entry: MenuNode, trail: ReadonlySet<string>, live: MenuBadges): NavigationMenuItem {
   const item: NavigationMenuItem = {
     label: entry.title,
     value: entry.id,
@@ -182,8 +183,10 @@ function menuEntryItem(entry: MenuNode, trail: ReadonlySet<string>): NavigationM
   if (entry.icon) {
     item.icon = entry.icon
   }
-  if (entry.badge) {
-    item.badge = { label: entry.badge.text, color: (entry.badge.color ?? 'neutral') as never, variant: 'soft' }
+  // D75: a live badge (or `null`) wins over the one the menu was built with.
+  const badge = Object.prototype.hasOwnProperty.call(live, entry.id) ? live[entry.id] : entry.badge
+  if (badge) {
+    item.badge = { label: badge.text, color: (badge.color ?? 'neutral') as never, variant: 'soft' }
   }
   // Always explicit: without it Nuxt UI's Inertia link marks every item
   // whose href prefixes the URL (so `/` everywhere) as active.
@@ -202,6 +205,10 @@ function menuEntryItem(entry: MenuNode, trail: ReadonlySet<string>): NavigationM
       if (entry.target) {
         item.target = entry.target
       }
+      // D74 renderer duties: a page outside the app, or a new tab, gets no opener and no referrer.
+      if (external || entry.target === '_blank') {
+        item.rel = 'noopener noreferrer'
+      }
     }
   } else {
     item.defaultOpen = trail.has(entry.id) || !(entry.collapsed ?? false)
@@ -209,7 +216,7 @@ function menuEntryItem(entry: MenuNode, trail: ReadonlySet<string>): NavigationM
   const children = 'children' in entry ? entry.children : undefined
   if (children && children.length > 0) {
     // Nuxt UI child lists have no separator item: dividers inside a group are dropped.
-    item.children = children.filter((child) => child.type !== 'divider').map((child) => menuEntryItem(child, trail))
+    item.children = children.filter((child) => child.type !== 'divider').map((child) => menuEntryItem(child, trail, live))
   }
   return item
 }
@@ -220,7 +227,7 @@ function menuEntryItem(entry: MenuNode, trail: ReadonlySet<string>): NavigationM
  * With `currentUrl`, an entry the server left without `active` is marked
  * active from the URL (see `activeTrail`), and its groups open.
  */
-export function navigationItems(menu: Menu | undefined, currentUrl?: string): NavigationMenuItem[][] {
+export function navigationItems(menu: Menu | undefined, currentUrl?: string, live: MenuBadges = {}): NavigationMenuItem[][] {
   const trail = activeTrail(menu, currentUrl)
   const groups: NavigationMenuItem[][] = [[]]
   for (const entry of menu ?? []) {
@@ -230,7 +237,7 @@ export function navigationItems(menu: Menu | undefined, currentUrl?: string): Na
       }
       continue
     }
-    groups[groups.length - 1]!.push(menuEntryItem(entry, trail))
+    groups[groups.length - 1]!.push(menuEntryItem(entry, trail, live))
   }
   return groups.filter((group) => group.length > 0)
 }

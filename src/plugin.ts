@@ -2,6 +2,7 @@ import { addCollection } from '@iconify/vue'
 import { router } from '@inertiajs/vue3'
 import { lucideIcons } from './icons/lucide'
 import { safeEndpoint } from './security/href'
+import { disarmLeaveGuard } from './form/leaveGuard'
 import { applyTheme, type XitekitTheme } from './theme'
 import type { App, DefineComponent } from 'vue'
 import XitekitErrorPage from './components/XitekitErrorPage.vue'
@@ -104,7 +105,11 @@ export function createXitekit(options: XitekitOptions = {}): Xitekit {
     }),
     messages: Object.freeze({ ...options.messages }),
     onClientEvent: options.onClientEvent ?? dispatchClientEvent,
-    onSessionExpired: options.onSessionExpired ?? (() => router.reload()),
+    // D73 item 11: session expiry is never asked about; the guard steps aside first.
+    onSessionExpired: (status: 401 | 419) => {
+      disarmLeaveGuard()
+      ;(options.onSessionExpired ?? (() => router.reload()))(status)
+    },
     liveValidation: options.liveValidation === true,
     auth: Object.freeze({ ...options.auth }),
     motion: options.motion !== false,

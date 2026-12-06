@@ -8,10 +8,12 @@ import UDashboardSidebarToggle from '@nuxt/ui/components/DashboardSidebarToggle.
 import UChip from '@nuxt/ui/components/Chip.vue'
 import UNavigationMenu from '@nuxt/ui/components/NavigationMenu.vue'
 import { router, usePage } from '@inertiajs/vue3'
-import { computed, onUnmounted, provide, ref, shallowRef } from 'vue'
+import { computed, onUnmounted, provide, ref, shallowRef, watch } from 'vue'
 import { LAYOUT_HEADING_KEY, PAGE_ACTIONS_KEY, usePageContext, useXitekitI18n } from '../context'
 import type { PageChrome } from '../spec'
 import { layoutFlags, navigationItems } from './chrome'
+import { liveMenuBadges, resetMenuBadges, type MenuBadges } from '../notifications/menuBadges'
+import type { Menu } from '../spec'
 import { createPaletteRegistry, PALETTE_KEY } from './palette'
 import Brand from './parts/Brand.vue'
 import CommandPalette from './parts/CommandPalette.vue'
@@ -30,7 +32,43 @@ const { t } = useXitekitI18n()
 const layout = computed(() => shared.value?.layout)
 const flags = computed(() => layoutFlags(layout.value, shared.value?.locales?.length ?? 0))
 const page = usePage()
-const navigation = computed(() => navigationItems(shared.value?.menu, page.url))
+const navigation = computed(() => navigationItems(shared.value?.menu, page.url, liveMenuBadges.value))
+// D75: a full visit brings a fresh `xk.menu`, a new user another menu; live badges from before are dropped.
+onUnmounted(
+  router.on('finish', (event) => {
+    const visit = event.detail.visit
+    if (visit.completed && visit.only.length === 0 && visit.except.length === 0 && visit.prefetch !== true) {
+      resetMenuBadges()
+    }
+  }),
+)
+watch(() => JSON.stringify(shared.value?.user ?? null), resetMenuBadges)
+onUnmounted(resetMenuBadges)
+/** What changed in the last applied badges, announced once per poll (polite). */
+const badgeAnnouncement = ref('')
+watch(liveMenuBadges, (next, previous) => {
+  badgeAnnouncement.value = announceBadges(shared.value?.menu, next, previous)
+})
+
+function announceBadges(menu: Menu | undefined, next: MenuBadges, previous: MenuBadges): string {
+  const titles = new Map<string, string>()
+  const built = new Map<string, string | undefined>()
+  const walk = (entries: Menu | undefined): void => {
+    for (const entry of entries ?? []) {
+      if (entry.type !== 'divider') {
+        titles.set(entry.id, entry.title)
+        built.set(entry.id, entry.badge?.text)
+        walk('children' in entry ? entry.children : undefined)
+      }
+    }
+  }
+  walk(menu)
+  return Object.entries(next)
+    // Compared with what the entry showed: the live badge before, else the one it was built with.
+    .filter(([id, badge]) => badge !== null && titles.has(id) && badge.text !== (Object.prototype.hasOwnProperty.call(previous, id) ? previous[id]?.text : built.get(id)))
+    .map(([id, badge]) => `${titles.get(id)}: ${badge!.text}`)
+    .join('; ')
+}
 // Below `lg` the sidebar is a drawer; it closes when a visit lands.
 const sidebarOpen = ref(false)
 onUnmounted(router.on('navigate', () => {
@@ -76,6 +114,14 @@ provide(PALETTE_KEY, createPaletteRegistry())
     unit="rem"
     data-xk-layout="app"
   >
+    <div
+      class="sr-only"
+      role="status"
+      aria-live="polite"
+      data-xk="menu-badges-live"
+    >
+      {{ badgeAnnouncement }}
+    </div>
     <UDashboardSidebar
       id="xk-sidebar"
       v-model:open="sidebarOpen"

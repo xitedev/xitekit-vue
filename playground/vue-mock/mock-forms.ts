@@ -7,6 +7,48 @@ type JsonObject = Record<string, unknown>
 export const ALL_FIELDS_PATH = '/mock/form-all'
 export const ALL_FIELDS_MODAL_PATH = '/mock/form-all-modal'
 
+/** D73 handles of the child refs above; the mock answers 404 to a child call without its own. */
+export const CHILD_PARENT_HANDLES = { brand: 'mock.parent.brand-create-0001', model: 'mock.parent.model-create-0002' }
+
+/** The child forms the all-fields form opens (D73): a brand (its save answers a one-time API key, D74) and a model prefilled with the brand. */
+export function childForm(form: string, fill: Record<string, string>, brands: readonly { value: unknown; label: string }[]): Record<string, unknown> | undefined {
+  if (form === 'mock.brands.create-form') {
+    return {
+      $v: 1,
+      kind: 'form',
+      id: form,
+      mode: 'modal',
+      title: 'New brand',
+      endpoint: '/_xk/form/mock.brands',
+      modal: { confirmDirtyClose: true },
+      fields: [
+        { type: 'text', name: 'name', label: 'Name', required: true },
+        { type: 'text', name: 'country', label: 'Country', placeholder: 'Germany' },
+      ],
+      values: { name: fill.name ?? '', country: '' },
+    }
+  }
+  if (form === 'mock.models.create-form') {
+    const brand = Number(fill.brand_id)
+    const option = brands.find((item) => item.value === brand)
+    return {
+      $v: 1,
+      kind: 'form',
+      id: form,
+      mode: 'modal',
+      title: 'New model',
+      endpoint: '/_xk/form/mock.models',
+      modal: { confirmDirtyClose: true },
+      fields: [
+        { type: 'async_select', name: 'brand_id', label: 'Brand', source: { options: 'brand_id' }, selected: option ? [option] : [], create: { form: 'mock.brands.create-form', parent: 'mock.parent.nested-brand-0003' } },
+        { type: 'text', name: 'name', label: 'Model', required: true },
+      ],
+      values: { brand_id: option ? brand : null, name: '' },
+    }
+  }
+  return undefined
+}
+
 export function allFieldsForm(mode: 'page' | 'modal' = 'page'): JsonObject {
   return {
     $v: 1,
@@ -22,9 +64,9 @@ export function allFieldsForm(mode: 'page' | 'modal' = 'page'): JsonObject {
     fields: [
       { type: 'text', name: 'name', label: 'Name', required: true, maxLength: 120, help: 'Shown in lists and search.', size: 8 },
       { type: 'text', name: 'sku', label: 'SKU', required: true, placeholder: 'BP-000', size: 4 },
-      { type: 'async_select', name: 'brand_id', label: 'Brand', required: true, nullable: false, searchable: true, source: { options: 'brand_id' }, selected: [{ label: 'Bolt', value: 3 }], size: 6 },
+      { type: 'async_select', name: 'brand_id', label: 'Brand', required: true, nullable: false, searchable: true, source: { options: 'brand_id' }, selected: [{ label: 'Bolt', value: 3 }], size: 6, create: { form: 'mock.brands.create-form', fill: { name: '$q' }, parent: CHILD_PARENT_HANDLES.brand } },
       { type: 'async_select', name: 'category_id', label: 'Category (tree)', required: true, searchable: true, tree: true, source: { options: 'category_id' }, selected: [{ label: 'Brake pads', value: 12, depth: 2 }], size: 6 },
-      { type: 'async_select', name: 'model_ids', label: 'Fits models (multiple)', multiple: true, searchable: true, source: { options: 'model_ids' }, selected: [{ label: 'Skoda Octavia A7', value: 101 }, { label: 'VW Golf VII', value: 104 }], size: 6 },
+      { type: 'async_select', name: 'model_ids', label: 'Fits models (multiple)', multiple: true, searchable: true, source: { options: 'model_ids' }, selected: [{ label: 'Skoda Octavia A7', value: 101 }, { label: 'VW Golf VII', value: 104 }], size: 6, create: { form: 'mock.models.create-form', fillFrom: { brand_id: 'brand_id' }, parent: CHILD_PARENT_HANDLES.model } },
       { type: 'select', name: 'status', label: 'Status', nullable: false, options: [{ label: 'Draft', value: 'draft' }, { label: 'Published', value: 'published' }, { label: 'Archived', value: 'archived' }], size: 6 },
       { type: 'money', name: 'price', label: 'Price', currency: 'UAH', min: '0.00', step: '0.01', required: true, size: 4 },
       { type: 'text', name: 'stock', label: 'In stock', inputType: 'number', min: 0, step: 1, size: 4 },

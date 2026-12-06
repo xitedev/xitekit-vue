@@ -1,4 +1,4 @@
-import { ALL_FIELDS_PATH, FORM_OPTIONS, allFieldsForm } from './mock-forms'
+import { ALL_FIELDS_PATH, CHILD_PARENT_HANDLES, FORM_OPTIONS, allFieldsForm, childForm } from './mock-forms'
 import { readFileSync, readdirSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { basename, join, resolve } from 'node:path'
@@ -1341,6 +1341,57 @@ export function handleModalForm(method: string, url: string, body: unknown): Moc
   return json(200, { status: 'updated', message: 'Item saved', model: { key: item.key, label: name, updatedAt: '2026-12-01T10:00:01Z' } })
 }
 
+const CHILD_FORMS: Record<string, { form: string; handles: string[] }> = {
+  '/_xk/form/mock.brands': { form: 'mock.brands.create-form', handles: [CHILD_PARENT_HANDLES.brand, 'mock.parent.nested-brand-0003'] },
+  '/_xk/form/mock.models': { form: 'mock.models.create-form', handles: [CHILD_PARENT_HANDLES.model] },
+}
+let childKey = 900
+
+/**
+ * Child forms of `/mock/form-all` (D73): the load `GET
+ * /_xk/form/{form}?fill[...]`, options and the save `POST {endpoint}` answer
+ * only with the ref's own `X-Xitekit-Parent` handle (404 or a 422 without
+ * it). A brand save answers a one-time API key (D74).
+ */
+export function handleChildForm(method: string, url: string, body: unknown, headers: IncomingMessage['headers']): MockResponse | undefined {
+  const path = pathOf(url)
+  const entry = Object.entries(CHILD_FORMS).find(([endpoint, child]) => path === `/_xk/form/${child.form}` || path === endpoint || path.startsWith(`${endpoint}/options/`))
+  if (!entry) {
+    return undefined
+  }
+  const [endpoint, child] = entry
+  const handle = headers['x-xitekit-parent']
+  const known = typeof handle === 'string' && child.handles.includes(handle)
+  const noStore = { 'Cache-Control': 'no-store' }
+  if (method === 'GET' && path === `/_xk/form/${child.form}`) {
+    if (!known) {
+      return json(404, { message: 'Not Found' }, noStore)
+    }
+    const fill = Object.fromEntries(parseQuery(url).flatMap(([key, value]) => (/^fill\[([a-z_]+)\]$/.exec(key) ? [[/^fill\[([a-z_]+)\]$/.exec(key)![1]!, value]] : [])))
+    return json(200, childForm(child.form, fill, BRANDS), noStore)
+  }
+  if (method === 'GET' && path.startsWith(`${endpoint}/options/`)) {
+    return known ? json(200, answerOptions(BRANDS, url), noStore) : json(404, { message: 'Not Found' }, noStore)
+  }
+  if (method === 'POST' && path === endpoint) {
+    if (!known) {
+      return json(422, { message: 'The given data was invalid.', errors: { name: ['This form can no longer be saved.'] } }, noStore)
+    }
+    const values = (body as { values?: { name?: unknown } } | null)?.values
+    const name = typeof values?.name === 'string' ? values.name.trim() : ''
+    if (name === '') {
+      return json(422, { message: 'The given data was invalid.', errors: { name: ['The name field is required.'] } }, noStore)
+    }
+    childKey += 1
+    if (child.form === 'mock.brands.create-form') {
+      BRANDS.push({ value: childKey, label: name })
+      return json(201, { status: 'created', message: 'Brand created', model: { key: childKey, label: name }, secret: { label: 'Brand API key', value: `bk_live_${childKey}x7Qm2VfZ9pLc4RtY8wN3` } }, noStore)
+    }
+    return json(201, { status: 'created', message: 'Model created', model: { key: childKey, label: name } }, noStore)
+  }
+  return undefined
+}
+
 /** `POST /_xk/auth/logout` (the renderer's default logout endpoint): 303 to the login page. */
 export function handleLogout(method: string): MockResponse | undefined {
   return method === 'POST' ? seeOther('/auth/login') : undefined
@@ -1426,6 +1477,7 @@ export function mockHostMiddleware(html: HtmlSource) {
                   handleTableOptions(method, url) ??
                   handleNotifications(method, url) ??
                   handleModalForm(method, url, body) ??
+                  handleChildForm(method, url, body, req.headers) ??
                   handleDependent(method, url, body) ??
                   handleFormOptions(method, url) ??
                   handleTableButton(method, url, body, req.headers) ??

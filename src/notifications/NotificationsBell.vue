@@ -8,6 +8,7 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vu
 import { usePageContext, useXitekit, useXitekitI18n } from '../context'
 import { useCallFeedback } from '../table/callFeedback'
 import { loadInbox, markInbox, type InboxItem } from './inbox'
+import { applyMenuBadges, clearMenuBadges, menuBadgesStamp, onAbortInboxPoll } from './menuBadges'
 
 /**
  * The notifications bell of the app layout (§8.9), shown with
@@ -54,10 +55,16 @@ async function load(more = false): Promise<void> {
   controller = current
   const next = more ? page.value + 1 : 1
   loading.value = true
+  const startedAt = menuBadgesStamp()
   try {
     const result = await loadInbox(base.value, next, current.signal)
     if (current.signal.aborted) {
       return
+    }
+    if (result.state === 'ready' && result.page.menuBadges !== undefined) {
+      applyMenuBadges(result.page.menuBadges, startedAt)
+    } else if (result.state === 'expired' || (result.state === 'error' && result.status === 403)) {
+      clearMenuBadges()
     }
     loading.value = false
     if (result.state === 'ready') {
@@ -111,7 +118,20 @@ watch(open, (isOpen) => {
     void load()
   }
 })
+// D75 item 3: sign-out and a change of user abort the poll on its way.
+const offAbort = onAbortInboxPoll(() => {
+  controller?.abort()
+  loading.value = false
+})
+watch(
+  () => JSON.stringify(shared.value?.user ?? null),
+  () => {
+    controller?.abort()
+    loading.value = false
+  },
+)
 onBeforeUnmount(() => {
+  offAbort()
   clearInterval(timer)
   controller?.abort()
 })

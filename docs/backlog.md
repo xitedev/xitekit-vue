@@ -75,12 +75,12 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-6 | Bulk actions in a right aside | P2 | — | Done (XIT-145, vue#43) |
 | VUE-7 | Table filters redraw, global search only | P2 | — | Done (XIT-146) |
 | VUE-8 | Several tables on one page, each with its own query in the URL | P1 | Spec decision (namespaced table query) and rs helpers | Done (XIT-147, spec D72) |
-| VUE-9 | Child forms: open, prefill, return the created record, unsaved-changes guard | P1 | Spec decision (`parent` context, created-record answer, page leave guard) and rs helpers | Planned (XIT-148; spec XIT-152 first) |
+| VUE-9 | Child forms: open, prefill, return the created record, unsaved-changes guard | P1 | Spec D73 (spec XIT-152) | Done (XIT-148, with the D74 and D75 renderer duties) |
 | VUE-10 | Main menu redesign on the server menu builder | P2 | rs builder exists (`Menu`, `MenuItem::can`); spec check for live badges | Done (XIT-149) |
 | VUE-11 | Secure-by-default renderer audit for untrusted users (client cabinet) | P0 | Coordinated with spec and rs | Done (XIT-150) |
 | VUE-12 | Main menu visual design pass | P1 | VUE-10 | Done (XIT-157, vue#50) |
 | VUE-13 | Table footer: pagination, total, page size | P1 | — | Done (XIT-159, vue#51) |
-| VUE-14 | Forms design pass: every field type, modal and edit page | P1 | — | In progress (XIT-160) |
+| VUE-14 | Forms design pass: every field type, modal and edit page | P1 | — | Done (XIT-160, vue#52) |
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 
@@ -394,7 +394,7 @@ Owner, 2026-12-06: placing several tables with their own filters, search, sort a
 
 ## VUE-9 — Child forms: open, prefill, return the created record, unsaved-changes guard
 
-> **Status:** Planned (XIT-148; spec XIT-152 first).
+> **Status:** Done (XIT-148). Spec D73 (0.6.0-alpha.4) decided the gaps below; the pin to 0.6.0-alpha.6 also brought the D74 renderer duties (secret shown once, no masked or `sensitive` `dependsOn` values, `noopener` menu links) and D75 live menu badges.
 
 - **Priority:** P1
 - **Dependencies:** a spec decision; rs helpers.
@@ -430,6 +430,13 @@ Owner, 2026-12-06: moving from a form to a child form (creating a related record
 ### Acceptance criteria
 
 - Tests for: create a child from an `async_select`, the value returns, the parent values survive, nested depth limit, dirty guard on close and on page leave, refused (403/404/422) child loads and saves.
+
+### Decisions (XIT-148)
+
+- A child opens in the mode its ref asks for (`modal` or `slideover`); Nuxt UI's modal already takes the full width on phones, so the renderer does not force a slideover there.
+- "Locked by D66" (no `fillFrom` source): a readonly or disabled field of a form that carries `locked`; the schema has no per-field lock flag.
+- The leave guard cancels the Inertia visit, asks, and on "Leave" starts the same visit again (method, data, replace, scroll and state flags); callbacks of the original visit do not run. Back and forward pass, as D73 allows.
+- Only a modal or drawer save shows a created secret; a page form never receives one (D74).
 
 ---
 
@@ -563,7 +570,7 @@ Not in scope: column totals (a sums row) are not in the spec yet; they need a sp
 
 ## VUE-14 — Forms design pass: every field type, modal and edit page
 
-> **Status:** In progress (XIT-160).
+> **Status:** Done (XIT-160, vue#52).
 
 - **Priority:** P1
 - **Dependencies:** none (child forms stay VUE-9 / XIT-148).

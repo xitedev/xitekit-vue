@@ -103,6 +103,8 @@ function answerOf(response: Response, body: unknown, json: boolean): JsonAnswer 
 
 export interface GetJsonOptions {
   signal?: AbortSignal
+  /** Extra request headers (the D73 `X-Xitekit-Parent`); never `X-Xitekit`, which is always set. */
+  headers?: Readonly<Record<string, string>>
   /** `fetch` to use; the global one by default. */
   fetch?: typeof fetch
 }
@@ -125,7 +127,7 @@ export async function getJson(target: string, options: GetJsonOptions = {}): Pro
       method: 'GET',
       credentials: 'same-origin',
       redirect: 'error',
-      headers: xitekitHeaders(),
+      headers: xitekitHeaders(options.headers),
       signal: options.signal,
     })
   } catch (error) {
@@ -173,7 +175,7 @@ export async function postJson(target: string, body: unknown, options: PostJsonO
       method: options.method ?? 'POST',
       credentials: 'same-origin',
       redirect: 'error',
-      headers: xitekitHeaders({ 'Content-Type': 'application/json' }),
+      headers: xitekitHeaders({ ...options.headers, 'Content-Type': 'application/json' }),
       body: JSON.stringify(body),
       signal: options.signal,
     })
