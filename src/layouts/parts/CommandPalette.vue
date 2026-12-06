@@ -88,7 +88,13 @@ const groups = computed<CommandPaletteGroup[]>(() => {
     })
   }
   if (pages.value.length > 0) {
-    out.push({ id: 'pages', label: t('ui.palette.pages'), items: pages.value.map((page) => pageItem(page, 'page')) })
+    // The whole menu only once a search starts: on open it would bury the recent pages and commands.
+    out.push({
+      id: 'pages',
+      label: t('ui.palette.pages'),
+      items: pages.value.map((page) => pageItem(page, 'page')),
+      postFilter: (term, items) => (term ? items : []),
+    })
   }
   return out
 })
@@ -216,7 +222,7 @@ const paletteUi = computed(() => ({
           @update:open="open = $event"
         >
           <template #empty>
-            <span role="status">{{ t('ui.state.no_results') }}</span>
+            <span role="status">{{ searchTerm.trim() === '' ? t('ui.palette.hint') : t('ui.state.no_results') }}</span>
           </template>
         </UCommandPalette>
       </template>
