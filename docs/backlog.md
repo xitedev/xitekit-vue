@@ -81,13 +81,13 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-12 | Main menu visual design pass | P1 | VUE-10 | Done (XIT-157, vue#50) |
 | VUE-13 | Table footer: pagination, total, page size | P1 | — | Done (XIT-159, vue#51) |
 | VUE-14 | Forms design pass: every field type, modal and edit page | P1 | — | Done (XIT-160, vue#52) |
-| VUE-15 | Detail page from standard blocks | P1 | Part B: spec D77 (XIT-168), rs (XIT-169) | Done: part A (XIT-161, vue#54), part B (XIT-170) |
-| VUE-16 | Two-factor sign-in challenge and settings (D76) | P1 | Spec D76 | Done (XIT-172) |
-| VUE-17 | Chart widget (D78) | P1 | Spec D78 | Done (XIT-167, vue#57) |
-| VUE-18 | Column format options and header icons | P1 | — | Done (XIT-175, vue#58) |
-| VUE-19 | Accessibility and form helper strings | P1 | — | In progress (XIT-176) |
-| VUE-20 | Reorder in dashboard widget tables (D34) | P2 | — | Planned (XIT-177) |
-| VUE-21 | Renderer side of spec D79–D84 (palette search, fillOnCreate, generate, realtime, chart keys, rule vocabulary) | P1 | spec 0.6.0-alpha.10 (XIT-178) | In progress (XIT-180): part 1 done (vue#60) |
+| VUE-15 | Detail page from standard blocks | P1 | Part B: spec D77 (XIT-168), rs (XIT-169) | Done: part A (XIT-161, vue#54), part B (XIT-170, vue#55) |
+| VUE-16 | Two-factor sign-in challenge and settings (D76) | P1 | spec D76 (XIT-164), rs (XIT-171) | Done (XIT-172, vue#56) |
+| VUE-17 | Chart widget (D78) | P1 | spec D78 (XIT-165), rs (XIT-166) | Done (XIT-167, vue#57) |
+| VUE-18 | Column format options and header icons | P1 | none | Done (XIT-175, vue#58) |
+| VUE-19 | Accessibility and form helper strings | P1 | none | In progress (XIT-176, vue#61) |
+| VUE-20 | Reorder in dashboard widget tables (D34) | P2 | spec `features.reorder` for widgets (XIT-189) | Waits XIT-189 (XIT-177) |
+| VUE-21 | Renderer side of spec D79–D84 (palette search, fillOnCreate, generate, realtime, chart keys, rule vocabulary) | P1 | spec 0.6.0-alpha.10 (XIT-178) | In progress (XIT-180): part 1 vue#60 merged |
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 
@@ -577,7 +577,7 @@ Not in scope: column totals (a sums row) are not in the spec yet; they need a sp
 
 ## VUE-21 — Renderer side of spec D79–D84
 
-> **Status:** In progress. XIT-180. Part 1 (pin 0.6.0-alpha.10, D83, D80) done in vue#60.
+> **Status:** In progress. XIT-180. Part 1 (vue#60, merged): pin 0.6.0-alpha.10, D83, D80. Part 2: the rest of D79–D84.
 
 - **Priority:** P1
 - **Dependencies:** spec 0.6.0-alpha.10 (spec #31, XIT-178).
@@ -609,7 +609,7 @@ Spec D79–D84 closed gaps the coverage audit of 0.6.0-alpha.9 found. The render
 
 ## VUE-18 — Column format options and header icons
 
-> **Status:** Done. XIT-175.
+> **Status:** Done. XIT-175 (vue#58).
 
 - **Priority:** P1
 - **Dependencies:** none (spec `column.schema.json`, already pinned).
@@ -636,7 +636,7 @@ Coverage audit against spec 0.6.0-alpha.9 (coordinator, 2026-12-06 22:05 Kyiv): 
 
 ## VUE-19 — Accessibility and form helper strings
 
-> **Status:** In progress. XIT-176.
+> **Status:** In progress. XIT-176 (vue#61).
 
 - **Priority:** P1
 - **Dependencies:** none (spec dictionary keys already pinned).
@@ -664,10 +664,10 @@ The spec dictionary has renderer strings that nothing uses yet: `ui.a11y.skip_to
 
 ## VUE-20 — Reorder in dashboard widget tables (D34)
 
-> **Status:** Planned. XIT-177.
+> **Status:** Waits XIT-189 (spec `features.reorder` for widget tables). XIT-177.
 
 - **Priority:** P2
-- **Dependencies:** none.
+- **Dependencies:** spec `features.reorder` for widget tables (XIT-189).
 
 ### Scope
 
