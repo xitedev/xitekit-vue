@@ -1237,6 +1237,19 @@ describe('links with confirm', () => {
     expect(dialog.querySelector('img, b')).toBeNull()
   })
 
+  it('a command whose icon a button already shows goes into the menu, where labels show', async () => {
+    const table = itemsTable()
+    for (const command of table.buttons!.row!) {
+      delete (command as { icon?: string }).icon
+    }
+    table.buttons!.row!.push({ key: 'details', scope: 'row', kind: 'link', title: 'Details', href: '/admin/items/details' } as never)
+    await renderItems(table, itemsData(['Alpha'], ['open', 'archive', 'details']))
+    // open and details both fall back to the generic link icon.
+    const inline = [...root().querySelectorAll('[data-xk="row-commands"] [data-xk-command]')].map((element) => element.getAttribute('data-xk-command'))
+    expect(inline).toEqual(['open', 'archive'])
+    expect(root().querySelector('[data-xk="row-commands-menu"]')).not.toBeNull()
+  })
+
   it('a link with confirm in the dropdown asks first and is not an anchor there either', async () => {
     const table = confirmLinkTable('Open this item?')
     table.buttons!.row!.unshift(

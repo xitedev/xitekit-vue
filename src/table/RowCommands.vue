@@ -37,9 +37,34 @@ const { t } = useXitekitI18n()
 
 const INLINE_MAX = 3
 
-/** The first `INLINE_MAX` commands are icon buttons; any more go behind "More actions". */
-const inline = computed(() => props.items.slice(0, INLINE_MAX))
-const overflow = computed(() => props.items.slice(INLINE_MAX))
+/**
+ * The first `INLINE_MAX` commands are icon buttons; any more go behind
+ * "More actions". A command whose icon an earlier button already shows goes
+ * there too: on a touch screen (no tooltip) two equal icons cannot be told
+ * apart, while the menu shows labels.
+ */
+const split = computed(() => {
+  const inline: RowCommand[] = []
+  const overflow: RowCommand[] = []
+  const icons = new Set<string>()
+  for (const item of props.items) {
+    const icon = iconOf(item)
+    if (inline.length < INLINE_MAX && !icons.has(icon)) {
+      icons.add(icon)
+      inline.push(item)
+    } else {
+      overflow.push(item)
+    }
+  }
+  return { inline, overflow }
+})
+const inline = computed(() => split.value.inline)
+const overflow = computed(() => split.value.overflow)
+
+/** Tooltip text: the title, then the description when there is one (plain text). */
+function tipOf(item: RowCommand): string {
+  return item.command.description ? `${item.command.title}: ${item.command.description}` : item.command.title
+}
 
 /** A command without an icon (none sent, no known verb) still needs one: the button shows nothing else. */
 function iconOf(item: RowCommand): string {
@@ -84,13 +109,13 @@ const menu = computed<DropdownMenuItem[]>(() =>
 <template>
   <div
     v-if="items.length > 0"
-    class="flex items-center justify-end gap-0.5"
+    class="flex items-center justify-end gap-0.5 pointer-coarse:gap-1"
     data-xk="row-commands"
   >
     <UTooltip
       v-for="item in inline"
       :key="item.command.key"
-      :text="item.command.title"
+      :text="tipOf(item)"
       :content="{ side: 'top' }"
     >
       <UButton
@@ -101,7 +126,7 @@ const menu = computed<DropdownMenuItem[]>(() =>
         :icon="iconOf(item)"
         :aria-label="item.command.title"
         :aria-description="item.command.description"
-        :class="item.command.className"
+        :class="['pointer-coarse:p-2', item.command.className]"
         :disabled="busy"
         color="neutral"
         variant="ghost"
@@ -116,7 +141,7 @@ const menu = computed<DropdownMenuItem[]>(() =>
         :icon="iconOf(item)"
         :aria-label="item.command.title"
         :aria-description="item.command.description"
-        :class="item.command.className"
+        :class="['pointer-coarse:p-2', item.command.className]"
         :color="buttonColor(item)"
         :loading="running === commandId(item)"
         :disabled="busy"

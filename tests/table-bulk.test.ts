@@ -676,7 +676,9 @@ describe('bulk aside', () => {
     expect(root().querySelector('[data-xk="table-bulk-open"]')).toBeNull()
     click(rowBox(1))
     await settle()
-    expect(bar.classList.contains('sr-only')).toBe(false)
+    // The count line stays a visually hidden live region; on screen the count is the button's badge.
+    expect(bar.classList.contains('sr-only')).toBe(true)
+    expect(bar.textContent).toContain('1')
     expect(bar.querySelector('[data-xk-bulk], [data-xk="table-show-selected"], [data-xk="table-bulk-open"]')).toBeNull()
     const open = root().querySelector<HTMLButtonElement>('[data-xk="table-bulk-open"]')!
     expect(root().querySelector('[data-xk="table-filters-toggle"]')!.nextElementSibling).toBe(open)
@@ -688,6 +690,21 @@ describe('bulk aside', () => {
     const aside = document.querySelector('[data-xk="bulk-aside"]')!
     expect(aside.querySelector('[data-xk="table-show-selected"]')).not.toBeNull()
     expect(aside.querySelectorAll('[data-xk-bulk]').length).toBe(3)
+  })
+
+  it('when the button goes with the selection, focus goes to the toolbar', async () => {
+    let count = 1
+    stubFetch(() => selectionAnswer(count))
+    await render()
+    click(rowBox(1))
+    await settle()
+    const open = root().querySelector<HTMLButtonElement>('[data-xk="table-bulk-open"]')!
+    open.focus()
+    count = 0
+    click(rowBox(1))
+    await settle()
+    expect(root().querySelector('[data-xk="table-bulk-open"]')).toBeNull()
+    expect(document.activeElement?.getAttribute('data-xk')).toBe('table-filters-toggle')
   })
 
   it('back from the fields step sends nothing and shows the commands again', async () => {

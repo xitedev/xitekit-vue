@@ -6,9 +6,10 @@
 
 #### Changed
 
-- No "Bulk actions" button while nothing is selected. With a selection, a run on its way or the aside open, it sits after the Filters button with the count. The selection line stays as a visually hidden live region while nothing is selected.
-- Rows are striped (odd rows).
-- Row commands are icon buttons together in one cell, with the title as tooltip and accessible name. A command without an icon gets a generic one. The first three show; any more go behind a "More actions" menu (it was all-or-nothing before). The description is the button's `aria-description` instead of a `title`.
+- No "Bulk actions" button while nothing is selected. With a selection, a run on its way or the aside open, it sits after the Filters button with the count as a badge, and spins during a run. The "Selected: N" line is now a visually hidden live region only, so the rows do not jump on the first tick. Focus goes to the toolbar when the button goes away with the selection.
+- Body rows are striped (odd rows), unless the server colours the row.
+- Row commands are icon buttons together in one cell, with the title as tooltip and accessible name. A command without an icon gets a generic one. The first three show; any more, and any whose icon an earlier button already shows, go behind a "More actions" menu (it was all-or-nothing before). The description follows the title in the tooltip and is the button's `aria-description` instead of a `title`. Buttons are larger on touch screens.
+- The table provides its own tooltip provider, so `XitekitTableView` works without an outer `UApp`. `reka-ui` (2.11.0, the version `@nuxt/ui` 4.13.1 uses) is now a peer dependency.
 - On phones the Filters and Bulk actions buttons show only their icons, and the search field can shrink, so the toolbar keeps to one line.
 
 ### Table filters redraw, global search only (XIT-146)

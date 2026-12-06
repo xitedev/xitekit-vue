@@ -12,7 +12,8 @@ import UPagination from '@nuxt/ui/components/Pagination.vue'
 import USelect from '@nuxt/ui/components/Select.vue'
 import UTable from '@nuxt/ui/components/Table.vue'
 import { router } from '@inertiajs/vue3'
-import { computed, h, onBeforeUnmount, reactive, ref, shallowRef, useId, watch } from 'vue'
+import { computed, h, nextTick, onBeforeUnmount, reactive, ref, shallowRef, useId, watch } from 'vue'
+import { TooltipProvider } from 'reka-ui'
 import { useXitekit, useXitekitI18n } from '../context'
 import { cellView, cssClass, type CellFilter, type CellLabels } from '../dashboard/cells'
 import ComponentCell from '../dashboard/ComponentCell.vue'
@@ -187,6 +188,7 @@ const toolbarEl = ref<HTMLElement | null>(null)
 
 /** The bulk aside's button: only with a selection, a run on its way, or the aside open. */
 const bulkButtonShown = computed(() => selectionOn.value && (selection.state.value.count > 0 || bulk.progress.value !== undefined || asideOpen.value))
+
 const filtersPanelId = `xk-filters-${useId()}`
 
 /** Focus back on the toolbar once the last chip has gone. */
@@ -396,6 +398,17 @@ const asking = shallowRef<BulkCommand>()
 const askErrors = shallowRef<NormalizedErrors>({})
 /** The bulk aside; a 422 on a command's fields opens it again on that step. */
 const asideOpen = ref(false)
+
+// The aside gives focus back to its button on close; when the button is
+// gone with it (nothing selected any more), focus goes to the toolbar.
+watch(bulkButtonShown, async (shown) => {
+  if (!shown) {
+    await nextTick()
+    if (document.activeElement === null || document.activeElement === document.body) {
+      focusToolbar()
+    }
+  }
+})
 watch(asking, (command) => {
   if (command !== undefined) {
     asideOpen.value = true
@@ -758,7 +771,13 @@ const columns = computed<TableColumn<Row>[]>(() =>
 
 // A row's server `class` (`cssClass`) goes on its `<tr>`.
 const tableMeta = {
-  class: { tr: (row: { original: Row }) => [cssClass((row.original as { class?: unknown }).class) ?? '', rowMotion(row.original)].filter(Boolean).join(' ') },
+  // Odd body rows are striped, unless the server colours the row itself.
+  class: {
+    tr: (row: { original: Row; index: number }) => {
+      const own = cssClass((row.original as { class?: unknown }).class) ?? ''
+      return [own === '' && row.index % 2 === 0 ? 'bg-elevated/70' : '', own, rowMotion(row.original)].filter(Boolean).join(' ')
+    },
+  },
 }
 
 // ---- pagination -----------------------------------------------------------
@@ -815,7 +834,7 @@ function changePerPage(value: unknown): void {
 
 // ---- states ---------------------------------------------------------------
 const hasToolbar = computed(
-  () => props.controls.search || props.controls.filters.length > 0 || toolbarCommands.value.length > 0 || selectionOn.value,
+  () => props.controls.search || props.controls.filters.length > 0 || toolbarCommands.value.length > 0 || bulkButtonShown.value,
 )
 const empty = computed(() => (isNarrowed(props.query) ? t('ui.state.no_results') : t('ui.state.empty')))
 
@@ -836,341 +855,345 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
     class="space-y-3"
     data-xk="table-view"
   >
-    <div
-      v-if="hasToolbar"
-      class="space-y-3 px-4 pt-4"
-    >
-      <div
-        v-if="toolbarCommands.length > 0"
-        class="flex flex-wrap items-center justify-end gap-2"
-        data-xk="table-toolbar"
-      >
-        <template
-          v-for="item in toolbarCommands"
-          :key="`${item.kind}:${item.command.key}`"
-        >
-          <!-- An action, or a link with confirm, is a button: nothing can open a confirmed link without the confirmation. -->
-          <UButton
-            v-if="item.kind !== 'link' || item.command.confirm"
-            type="button"
-            :label="item.command.title"
-            :icon="item.command.icon"
-            :title="item.command.description"
-            :class="item.command.className"
-            :color="item.command.color ?? 'primary'"
-            :disabled="busy"
-            :loading="item.kind === 'action' && runner.running.value === commandId(item)"
-            size="sm"
-            :data-xk-command="item.command.key"
-            :data-xk-command-kind="item.kind"
-            @click="runner.activate(item)"
-          />
-          <UButton
-            v-else
-            :to="item.href"
-            :target="item.command.newTab ? '_blank' : undefined"
-            :rel="item.command.newTab ? 'noopener noreferrer' : undefined"
-            :label="item.command.title"
-            :icon="item.command.icon"
-            :title="item.command.description"
-            :class="item.command.className"
-            :color="item.command.color ?? 'primary'"
-            :disabled="busy"
-            size="sm"
-            :data-xk-command="item.command.key"
-            data-xk-command-kind="link"
-          />
-        </template>
-      </div>
+    <!-- One provider for the row commands' tooltips, so the table works without an outer UApp too. -->
+    <TooltipProvider :delay-duration="300">
       <SelectionBar
         v-if="selectionOn"
         :selection="selection.state.value"
         :progress="bulk.progress.value"
       />
       <div
-        v-if="controls.search || controls.filters.length > 0 || bulkButtonShown"
-        ref="toolbarEl"
-        class="flex flex-wrap items-center gap-2"
+        v-if="hasToolbar"
+        class="space-y-3 px-4 pt-4"
       >
-        <form
-          v-if="controls.search"
-          class="min-w-40 flex-1 sm:min-w-56"
-          role="search"
-          data-xk="table-search-form"
-          @submit.prevent="applySearch"
+        <div
+          v-if="toolbarCommands.length > 0"
+          class="flex flex-wrap items-center justify-end gap-2"
+          data-xk="table-toolbar"
         >
-          <UFieldGroup class="w-full">
-            <UInput
-              v-model="term"
-              type="search"
-              name="search"
-              icon="i-lucide-search"
-              :placeholder="controls.searchPlaceholder ?? t('ui.search.placeholder')"
-              :aria-label="t('ui.action.search')"
-              class="flex-1"
-              data-xk="table-search"
-              @update:model-value="scheduleSearch"
+          <template
+            v-for="item in toolbarCommands"
+            :key="`${item.kind}:${item.command.key}`"
+          >
+            <!-- An action, or a link with confirm, is a button: nothing can open a confirmed link without the confirmation. -->
+            <UButton
+              v-if="item.kind !== 'link' || item.command.confirm"
+              type="button"
+              :label="item.command.title"
+              :icon="item.command.icon"
+              :title="item.command.description"
+              :class="item.command.className"
+              :color="item.command.color ?? 'primary'"
+              :disabled="busy"
+              :loading="item.kind === 'action' && runner.running.value === commandId(item)"
+              size="sm"
+              :data-xk-command="item.command.key"
+              :data-xk-command-kind="item.kind"
+              @click="runner.activate(item)"
             />
             <UButton
-              v-if="controls.strict"
-              type="button"
-              icon="i-lucide-whole-word"
-              :label="t('ui.search.strict')"
-              :color="strict ? 'primary' : 'neutral'"
-              :variant="strict ? 'soft' : 'outline'"
-              :aria-pressed="strict"
-              :title="t('ui.search.strict')"
-              :aria-label="t('ui.search.strict')"
-              :ui="{ label: 'hidden sm:inline' }"
-              data-xk="table-strict"
-              @click="toggleStrict"
-            />
-          </UFieldGroup>
-        </form>
-        <UButton
-          v-if="controls.filters.length > 0"
-          type="button"
-          icon="i-lucide-sliders-horizontal"
-          :label="t('ui.action.filters')"
-          :aria-label="activeFilterCount > 0 ? `${t('ui.action.filters')} (${activeFilterCount})` : t('ui.action.filters')"
-          :ui="{ label: 'hidden sm:inline' }"
-          color="neutral"
-          :variant="filtersOpen ? 'soft' : 'outline'"
-          :aria-expanded="filtersOpen"
-          :aria-controls="filtersPanelId"
-          data-xk="table-filters-toggle"
-          @click="filtersOpen = !filtersOpen"
-        >
-          <template
-            v-if="activeFilterCount > 0"
-            #trailing
-          >
-            <UBadge
-              :label="String(activeFilterCount)"
+              v-else
+              :to="item.href"
+              :target="item.command.newTab ? '_blank' : undefined"
+              :rel="item.command.newTab ? 'noopener noreferrer' : undefined"
+              :label="item.command.title"
+              :icon="item.command.icon"
+              :title="item.command.description"
+              :class="item.command.className"
+              :color="item.command.color ?? 'primary'"
+              :disabled="busy"
               size="sm"
-              data-xk="table-filters-count"
+              :data-xk-command="item.command.key"
+              data-xk-command-kind="link"
             />
           </template>
-        </UButton>
-        <UButton
-          v-if="bulkButtonShown"
-          type="button"
-          icon="i-lucide-list-checks"
-          :label="t('ui.table.bulk_actions')"
-          :aria-label="selection.state.value.count > 0 ? `${t('ui.table.bulk_actions')} (${selection.state.value.count})` : t('ui.table.bulk_actions')"
-          :ui="{ label: 'hidden sm:inline' }"
-          color="primary"
-          variant="soft"
-          aria-haspopup="dialog"
-          :aria-expanded="asideOpen"
-          data-xk="table-bulk-open"
-          @click="asideOpen = true"
+        </div>
+        <div
+          v-if="controls.search || controls.filters.length > 0 || bulkButtonShown"
+          ref="toolbarEl"
+          class="flex flex-wrap items-center gap-2"
         >
-          <template
-            v-if="selection.state.value.count > 0"
-            #trailing
+          <form
+            v-if="controls.search"
+            class="min-w-40 flex-1 sm:min-w-56"
+            role="search"
+            data-xk="table-search-form"
+            @submit.prevent="applySearch"
           >
-            <UBadge
-              :label="String(selection.state.value.count)"
-              size="sm"
-              variant="solid"
-              data-xk="table-bulk-count"
-            />
-          </template>
-        </UButton>
-      </div>
-      <TableFilters
-        v-if="controls.filters.length > 0 || searchChips.length > 0"
-        :filters="controls.filters"
-        :values="query.filters"
-        :endpoint="table.endpoint"
-        :open="filtersOpen"
-        :extra="searchChips"
-        :panel-id="filtersPanelId"
-        @emptied="focusToolbar"
-        @change="changeFilter"
-        @clear="clearAllNarrowing"
-        @remove-extra="removeSearchField"
-      />
-    </div>
-    <div
-      v-if="showIgnored"
-      class="px-4"
-      :class="hasToolbar ? undefined : 'pt-4'"
-    >
-      <UAlert
-        color="neutral"
-        variant="subtle"
-        icon="i-lucide-info"
-        :title="t('ui.table.ignored.title')"
-        :close="{ 'aria-label': t('ui.action.close') }"
-        data-xk="table-ignored"
-        @update:open="(open: boolean) => { if (!open) dismissedIgnored = ignoredKey }"
-      >
-        <template #description>
-          <ul class="list-disc ps-4">
-            <li
-              v-for="(entry, index) in ignored"
-              :key="index"
-              :data-xk-ignored-reason="entry.reason"
-            >
-              {{ t(`ui.table.ignored.${entry.reason}`, { param: entry.label }) }}
-            </li>
-          </ul>
-        </template>
-      </UAlert>
-    </div>
-    <div
-      v-if="messages && messages.length > 0"
-      class="px-4"
-    >
-      <UAlert
-        color="error"
-        variant="subtle"
-        icon="i-lucide-triangle-alert"
-        :title="t('ui.state.error')"
-        role="alert"
-        data-xk="table-messages"
-      >
-        <template #description>
-          <ul class="list-disc ps-4">
-            <li
-              v-for="(message, index) in messages"
-              :key="index"
-            >
-              {{ message }}
-            </li>
-          </ul>
-        </template>
-      </UAlert>
-    </div>
-    <UTable
-      :data="rows"
-      :columns="columns"
-      :empty="empty"
-      :loading="loading"
-      :ui="{ tbody: [motion(MOTION.dim), loading ? 'opacity-60 delay-150' : ''].filter(Boolean).join(' '), tr: 'odd:bg-elevated/70' }"
-      :meta="tableMeta"
-      :data-xk-table="table.id"
-      @dragover="onDragOver"
-      @drop="onDrop"
-    >
-      <template #empty>
-        <div
-          class="flex flex-col items-center gap-2 py-6 text-muted"
-          data-xk="table-empty"
-        >
-          <UIcon
-            :name="isNarrowed(query) ? 'i-lucide-search-x' : 'i-lucide-inbox'"
-            class="size-8 text-dimmed"
-            aria-hidden="true"
-          />
-          <span class="text-sm">{{ empty }}</span>
-        </div>
-      </template>
-    </UTable>
-    <CommandConfirm
-      :confirm="runner.confirming.value?.command.confirm"
-      :icon="runner.confirming.value?.command.icon"
-      @confirm="runner.confirm"
-      @cancel="runner.cancel"
-    />
-    <ModalCommandDialog
-      :request="modalRequest"
-      @close="runner.closeModal"
-      @refresh="modalSaved"
-    />
-    <BulkAside
-      v-if="selectionOn"
-      v-model:open="asideOpen"
-      :selection="selection.state.value"
-      :total="paging?.total"
-      :commands="bulkList"
-      :busy="selectionBusy"
-      :running="bulk.running.value"
-      :progress="bulk.progress.value"
-      :asking="asking"
-      :ask-errors="askErrors"
-      :endpoint="table.endpoint"
-      :blocked="fieldsBlocked"
-      @select-all="selection.selectAll"
-      @clear="selection.clear"
-      @toggle-show-selected="selection.toggleShowSelected"
-      @run="startBulk"
-      @submit-fields="submitFields"
-      @back="asking = undefined"
-    />
-    <CommandConfirm
-      v-if="selectionOn"
-      :confirm="confirmingRun?.command.confirm"
-      :icon="confirmingRun?.command.icon"
-      @confirm="confirmRun"
-      @cancel="confirmingRun = undefined"
-    />
-    <div
-      v-if="controls.pagination && paging"
-      class="flex flex-wrap items-center justify-between gap-3 px-4 pb-4"
-      data-xk="table-pagination"
-      :data-xk-page="paging.page"
-      :data-xk-last-page="paging.lastPage"
-    >
-      <span
-        class="text-sm text-muted"
-        data-xk="table-range"
-      >{{ range }}</span>
-      <div class="flex flex-wrap items-center gap-3">
-        <label
-          v-if="perPageItems.length > 1"
-          class="flex items-center gap-2 text-sm text-muted"
-        >
-          {{ t('ui.pagination.per_page') }}
-          <USelect
-            :model-value="paging.perPage"
-            :items="perPageItems"
-            size="sm"
-            class="w-20"
-            data-xk="table-per-page"
-            @update:model-value="changePerPage"
-          />
-        </label>
-        <div
-          v-if="controls.simple"
-          class="flex items-center gap-2"
-        >
+            <UFieldGroup class="w-full">
+              <UInput
+                v-model="term"
+                type="search"
+                name="search"
+                icon="i-lucide-search"
+                :placeholder="controls.searchPlaceholder ?? t('ui.search.placeholder')"
+                :aria-label="t('ui.action.search')"
+                class="flex-1"
+                data-xk="table-search"
+                @update:model-value="scheduleSearch"
+              />
+              <UButton
+                v-if="controls.strict"
+                type="button"
+                icon="i-lucide-whole-word"
+                :label="t('ui.search.strict')"
+                :color="strict ? 'primary' : 'neutral'"
+                :variant="strict ? 'soft' : 'outline'"
+                :aria-pressed="strict"
+                :title="t('ui.search.strict')"
+                :aria-label="t('ui.search.strict')"
+                :ui="{ label: 'hidden sm:inline' }"
+                data-xk="table-strict"
+                @click="toggleStrict"
+              />
+            </UFieldGroup>
+          </form>
           <UButton
-            :label="t('ui.pagination.previous')"
-            icon="i-lucide-chevron-left"
+            v-if="controls.filters.length > 0"
+            type="button"
+            icon="i-lucide-sliders-horizontal"
+            :label="t('ui.action.filters')"
+            :aria-label="activeFilterCount > 0 ? `${t('ui.action.filters')} (${activeFilterCount})` : t('ui.action.filters')"
+            :ui="{ label: 'hidden sm:inline' }"
             color="neutral"
-            variant="outline"
-            size="sm"
-            :disabled="paging.page <= 1"
-            data-xk="table-prev"
-            @click="goTo(paging.page - 1)"
-          />
-          <span class="text-sm text-muted">{{ t('ui.pagination.page', { page: paging.page, pages: paging.lastPage }) }}</span>
+            :variant="filtersOpen ? 'soft' : 'outline'"
+            :aria-expanded="filtersOpen"
+            :aria-controls="filtersPanelId"
+            data-xk="table-filters-toggle"
+            @click="filtersOpen = !filtersOpen"
+          >
+            <template
+              v-if="activeFilterCount > 0"
+              #trailing
+            >
+              <UBadge
+                :label="String(activeFilterCount)"
+                size="sm"
+                data-xk="table-filters-count"
+              />
+            </template>
+          </UButton>
           <UButton
-            :label="t('ui.pagination.next')"
-            trailing-icon="i-lucide-chevron-right"
-            color="neutral"
-            variant="outline"
-            size="sm"
-            :disabled="paging.page >= paging.lastPage"
-            data-xk="table-next"
-            @click="goTo(paging.page + 1)"
-          />
+            v-if="bulkButtonShown"
+            type="button"
+            icon="i-lucide-list-checks"
+            :label="t('ui.table.bulk_actions')"
+            :aria-label="selection.state.value.count > 0 ? `${t('ui.table.bulk_actions')} (${selection.state.value.count})` : t('ui.table.bulk_actions')"
+            :ui="{ label: 'hidden sm:inline' }"
+            color="primary"
+            variant="soft"
+            :loading="bulk.progress.value !== undefined && !bulk.progress.value.finished"
+            aria-haspopup="dialog"
+            :aria-expanded="asideOpen"
+            data-xk="table-bulk-open"
+            @click="asideOpen = true"
+          >
+            <template
+              v-if="selection.state.value.count > 0"
+              #trailing
+            >
+              <UBadge
+                :label="String(selection.state.value.count)"
+                size="sm"
+                variant="solid"
+                data-xk="table-bulk-count"
+              />
+            </template>
+          </UButton>
         </div>
-        <UPagination
-          v-else-if="paging.lastPage > 1"
-          :page="paging.page"
-          :total="paging.total"
-          :items-per-page="paging.perPage"
-          :sibling-count="1"
-          show-edges
-          size="sm"
-          data-xk="table-pages"
-          @update:page="goTo"
+        <TableFilters
+          v-if="controls.filters.length > 0 || searchChips.length > 0"
+          :filters="controls.filters"
+          :values="query.filters"
+          :endpoint="table.endpoint"
+          :open="filtersOpen"
+          :extra="searchChips"
+          :panel-id="filtersPanelId"
+          @emptied="focusToolbar"
+          @change="changeFilter"
+          @clear="clearAllNarrowing"
+          @remove-extra="removeSearchField"
         />
       </div>
-    </div>
+      <div
+        v-if="showIgnored"
+        class="px-4"
+        :class="hasToolbar ? undefined : 'pt-4'"
+      >
+        <UAlert
+          color="neutral"
+          variant="subtle"
+          icon="i-lucide-info"
+          :title="t('ui.table.ignored.title')"
+          :close="{ 'aria-label': t('ui.action.close') }"
+          data-xk="table-ignored"
+          @update:open="(open: boolean) => { if (!open) dismissedIgnored = ignoredKey }"
+        >
+          <template #description>
+            <ul class="list-disc ps-4">
+              <li
+                v-for="(entry, index) in ignored"
+                :key="index"
+                :data-xk-ignored-reason="entry.reason"
+              >
+                {{ t(`ui.table.ignored.${entry.reason}`, { param: entry.label }) }}
+              </li>
+            </ul>
+          </template>
+        </UAlert>
+      </div>
+      <div
+        v-if="messages && messages.length > 0"
+        class="px-4"
+      >
+        <UAlert
+          color="error"
+          variant="subtle"
+          icon="i-lucide-triangle-alert"
+          :title="t('ui.state.error')"
+          role="alert"
+          data-xk="table-messages"
+        >
+          <template #description>
+            <ul class="list-disc ps-4">
+              <li
+                v-for="(message, index) in messages"
+                :key="index"
+              >
+                {{ message }}
+              </li>
+            </ul>
+          </template>
+        </UAlert>
+      </div>
+      <UTable
+        :data="rows"
+        :columns="columns"
+        :empty="empty"
+        :loading="loading"
+        :ui="{ tbody: [motion(MOTION.dim), loading ? 'opacity-60 delay-150' : ''].filter(Boolean).join(' ') }"
+        :meta="tableMeta"
+        :data-xk-table="table.id"
+        @dragover="onDragOver"
+        @drop="onDrop"
+      >
+        <template #empty>
+          <div
+            class="flex flex-col items-center gap-2 py-6 text-muted"
+            data-xk="table-empty"
+          >
+            <UIcon
+              :name="isNarrowed(query) ? 'i-lucide-search-x' : 'i-lucide-inbox'"
+              class="size-8 text-dimmed"
+              aria-hidden="true"
+            />
+            <span class="text-sm">{{ empty }}</span>
+          </div>
+        </template>
+      </UTable>
+      <CommandConfirm
+        :confirm="runner.confirming.value?.command.confirm"
+        :icon="runner.confirming.value?.command.icon"
+        @confirm="runner.confirm"
+        @cancel="runner.cancel"
+      />
+      <ModalCommandDialog
+        :request="modalRequest"
+        @close="runner.closeModal"
+        @refresh="modalSaved"
+      />
+      <BulkAside
+        v-if="selectionOn"
+        v-model:open="asideOpen"
+        :selection="selection.state.value"
+        :total="paging?.total"
+        :commands="bulkList"
+        :busy="selectionBusy"
+        :running="bulk.running.value"
+        :progress="bulk.progress.value"
+        :asking="asking"
+        :ask-errors="askErrors"
+        :endpoint="table.endpoint"
+        :blocked="fieldsBlocked"
+        @select-all="selection.selectAll"
+        @clear="selection.clear"
+        @toggle-show-selected="selection.toggleShowSelected"
+        @run="startBulk"
+        @submit-fields="submitFields"
+        @back="asking = undefined"
+      />
+      <CommandConfirm
+        v-if="selectionOn"
+        :confirm="confirmingRun?.command.confirm"
+        :icon="confirmingRun?.command.icon"
+        @confirm="confirmRun"
+        @cancel="confirmingRun = undefined"
+      />
+      <div
+        v-if="controls.pagination && paging"
+        class="flex flex-wrap items-center justify-between gap-3 px-4 pb-4"
+        data-xk="table-pagination"
+        :data-xk-page="paging.page"
+        :data-xk-last-page="paging.lastPage"
+      >
+        <span
+          class="text-sm text-muted"
+          data-xk="table-range"
+        >{{ range }}</span>
+        <div class="flex flex-wrap items-center gap-3">
+          <label
+            v-if="perPageItems.length > 1"
+            class="flex items-center gap-2 text-sm text-muted"
+          >
+            {{ t('ui.pagination.per_page') }}
+            <USelect
+              :model-value="paging.perPage"
+              :items="perPageItems"
+              size="sm"
+              class="w-20"
+              data-xk="table-per-page"
+              @update:model-value="changePerPage"
+            />
+          </label>
+          <div
+            v-if="controls.simple"
+            class="flex items-center gap-2"
+          >
+            <UButton
+              :label="t('ui.pagination.previous')"
+              icon="i-lucide-chevron-left"
+              color="neutral"
+              variant="outline"
+              size="sm"
+              :disabled="paging.page <= 1"
+              data-xk="table-prev"
+              @click="goTo(paging.page - 1)"
+            />
+            <span class="text-sm text-muted">{{ t('ui.pagination.page', { page: paging.page, pages: paging.lastPage }) }}</span>
+            <UButton
+              :label="t('ui.pagination.next')"
+              trailing-icon="i-lucide-chevron-right"
+              color="neutral"
+              variant="outline"
+              size="sm"
+              :disabled="paging.page >= paging.lastPage"
+              data-xk="table-next"
+              @click="goTo(paging.page + 1)"
+            />
+          </div>
+          <UPagination
+            v-else-if="paging.lastPage > 1"
+            :page="paging.page"
+            :total="paging.total"
+            :items-per-page="paging.perPage"
+            :sibling-count="1"
+            show-edges
+            size="sm"
+            data-xk="table-pages"
+            @update:page="goTo"
+          />
+        </div>
+      </div>
+    </TooltipProvider>
   </div>
 </template>

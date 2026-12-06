@@ -3,10 +3,10 @@ import { useXitekitI18n } from '../context'
 import type { RunProgress, SelectionState } from './protocol'
 
 /**
- * The selection line of a `selectable` table: the server's count and the
- * run progress while a run is on its way. With nothing selected and no run
- * it is visually hidden, but stays as the live region that announces the
- * count.
+ * The live region of a `selectable` table, visually hidden: it announces
+ * the server's count and the run progress. On screen the count is the badge
+ * of the Bulk actions button, and the progress is in the aside (the button
+ * spins while a run is on its way).
  */
 defineProps<{
   selection: SelectionState
@@ -18,8 +18,7 @@ const { t } = useXitekitI18n()
 
 <template>
   <div
-    class="flex flex-wrap items-center gap-2"
-    :class="selection.count === 0 && !progress ? 'sr-only' : undefined"
+    class="sr-only"
     data-xk="table-selection"
     :data-xk-count="selection.count"
   >
