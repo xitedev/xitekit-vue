@@ -771,18 +771,48 @@ describe('table page requests (Inertia partial visits of the page URL)', () => {
     expect(root().querySelector('[data-xk-layout]')?.getAttribute('data-xk-layout')).toBe('app')
   })
 
-  it('sends search[key] and strict=1 with the term, from page 1', async () => {
-    await renderTable(richTable(), data(['Alpha'], { page: 2, lastPage: 3, total: 60 }))
-    const sku = root().querySelector<HTMLInputElement>('[data-xk-search-field="sku"] input, input[data-xk-search-field="sku"]')
-    expect(sku).not.toBeNull()
-    sku!.value = 'AB-12'
-    sku!.dispatchEvent(new Event('input', { bubbles: true }))
-    await flush(2)
-    const strict = root().querySelector<HTMLButtonElement>('[data-xk="table-strict"] button, button[data-xk="table-strict"]')
-    expect(strict).not.toBeNull()
-    strict!.click()
+  it('shows only the global search; the exact-match toggle in its group sends strict=1, from page 1', async () => {
+    await renderTable(richTable(), data(['Alpha'], { page: 2, lastPage: 3, total: 60 }), () => ({ data: data(['Alpha'], { search: { term: '', fields: {}, strict: true } }) }))
+    expect(root().querySelector('[data-xk-search-field]')).toBeNull()
+    expect(root().querySelector('[data-xk="table-search-submit"]')).toBeNull()
+    const strict = root().querySelector<HTMLButtonElement>('button[data-xk="table-strict"]')!
+    expect(strict.getAttribute('aria-pressed')).toBe('false')
+    strict.click()
     await flush(15)
-    expect(requestUrls()).toEqual(['/items?search[sku]=AB-12&strict=1'])
+    expect(requestUrls()).toEqual(['/items?strict=1'])
+    expect(root().querySelector('button[data-xk="table-strict"]')!.getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('the filters panel starts closed; the button opens it and counts the active filters', async () => {
+    await renderTable(richTable(), data(['Alpha'], { filters: { status: 'published', tag: [1, 2], price: { from: '10', to: '' } } }))
+    const panel = root().querySelector<HTMLElement>('[data-xk="table-filters"]')!
+    const toggle = root().querySelector<HTMLButtonElement>('[data-xk="table-filters-toggle"]')!
+    expect(panel.style.display).toBe('none')
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    expect(root().querySelector('[data-xk="table-filters-count"]')?.textContent).toBe('3')
+    toggle.click()
+    await flush(2)
+    expect(panel.style.display).toBe('')
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    // Active filters show as chips with choice labels, list values joined, one-sided ranges.
+    const chips = [...root().querySelectorAll('[data-xk-chip]')].map((chip) => chip.textContent?.replace(/\s+/g, ' ').trim())
+    expect(chips).toEqual(['Status: Published', 'Tag: One, Two', 'Price: ≥ 10'])
+  })
+
+  it('a chip removes its filter', async () => {
+    await renderTable(richTable(), data(['Alpha'], { filters: { status: 'published', code: 'X1' } }))
+    root().querySelector<HTMLButtonElement>('[data-xk-chip="status"] [data-xk="table-filter-chip-remove"]')!.click()
+    await flush(15)
+    expect(requestUrls()).toEqual(['/items?filter[code]=X1'])
+  })
+
+  it('a search[key] value from the URL shows as a chip that removes it', async () => {
+    await renderTable(richTable(), data(['Alpha'], { search: { term: '', fields: { sku: 'AB-12' }, strict: false } }))
+    const chip = root().querySelector('[data-xk-chip="sku"]')!
+    expect(chip.textContent).toContain('AB-12')
+    chip.querySelector<HTMLButtonElement>('[data-xk="table-filter-chip-remove"]')!.click()
+    await flush(15)
+    expect(requestUrls()).toEqual(['/items'])
   })
 
   it('sorts by a column: ascending first, then descending', async () => {

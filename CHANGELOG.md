@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Table filters redraw, global search only (XIT-146)
+
+#### Changed
+
+- Search is one field group: the global search input and, when the table allows it, an "exact match" toggle button (`aria-pressed`). The Search button is gone: typing applies after a pause, Enter at once.
+- `search[field]` inputs are not rendered for now. A value the URL carries still applies and shows as a removable chip.
+- Filters sit in a panel behind a "Filters" button that shows the number of active filters. The panel is a responsive grid and starts closed.
+- Active filters show as chips under the toolbar, with choice labels, `from – to` ranges and joined lists. Each chip has a remove button, and "Clear all filters" follows the chips.
+
 ### Bulk actions in a right aside (XIT-145)
 
 #### Changed

@@ -17,17 +17,31 @@ import type { FilterChoice, FilterControl, FilterInput } from './query'
  * `optionsTarget`). A change emits the new value of one filter; the table
  * clears the filters it lists in `resetOnChange` and goes back to page 1.
  */
-const props = defineProps<{
-  filters: FilterControl[]
-  values: Readonly<Record<string, FilterInput>>
-  /** Table `endpoint`, for async options. */
-  endpoint: string
-}>()
+const props = withDefaults(
+  defineProps<{
+    filters: FilterControl[]
+    values: Readonly<Record<string, FilterInput>>
+    /** Table `endpoint`, for async options. */
+    endpoint: string
+    /** The panel with the controls is shown; active filters show as chips either way. */
+    open?: boolean
+    /** More chips to show before the filters' own (`search[key]` values), each removable. */
+    extra?: readonly FilterChip[]
+  }>(),
+  { open: true, extra: () => [] },
+)
 
 const emit = defineEmits<{
   change: [name: string, value: FilterInput | undefined]
   clear: []
+  removeExtra: [id: string]
 }>()
+
+export interface FilterChip {
+  id: string
+  label: string
+  value: string
+}
 
 const { t } = useXitekitI18n()
 const { options } = useXitekit()
@@ -286,116 +300,189 @@ function onChoice(control: FilterControl, value: unknown): void {
 }
 
 const active = computed(() => props.filters.some((control) => props.values[control.name] !== undefined))
+
+function labelOf(control: FilterControl, value: string): string {
+  return choicesOf(control).find((item) => item.value === value)?.label ?? labels[control.name]?.[value] ?? value
+}
+
+/** The applied value as chip text: choice labels, `from – to`, lists joined. */
+function chipText(control: FilterControl, value: FilterInput): string {
+  if (Array.isArray(value)) {
+    return value.map((item) => (isChoice(control) ? labelOf(control, item) : item)).join(', ')
+  }
+  if (typeof value === 'object') {
+    if (value.from !== '' && value.to !== '') {
+      return `${value.from} – ${value.to}`
+    }
+    return value.from !== '' ? `≥ ${value.from}` : `≤ ${value.to}`
+  }
+  return isChoice(control) ? labelOf(control, value) : value
+}
+
+const chips = computed<FilterChip[]>(() => [
+  ...props.extra,
+  ...props.filters.flatMap((control) => {
+    const value = props.values[control.name]
+    return value === undefined ? [] : [{ id: control.name, label: control.label, value: chipText(control, value) }]
+  }),
+])
+
+function removeChip(chip: FilterChip): void {
+  if (props.extra.some((item) => item.id === chip.id)) {
+    emit('removeExtra', chip.id)
+    return
+  }
+  const control = props.filters.find((item) => item.name === chip.id)
+  if (control) {
+    for (const reset of control.resetOnChange) {
+      dropTyped(reset)
+    }
+    drafts[control.name] = draftOf(control, undefined)
+    emit('change', control.name, undefined)
+  }
+}
 </script>
 
 <template>
-  <div
-    class="flex flex-wrap items-end gap-3"
-    data-xk="table-filters"
-  >
-    <UFormField
-      v-for="control in filters"
-      :key="control.name"
-      :label="control.label"
-      size="sm"
-      :data-xk-filter="control.name"
-      :data-xk-filter-type="control.type"
+  <div class="space-y-3">
+    <div
+      v-show="open && filters.length > 0"
+      id="xk-filters-panel"
+      class="grid grid-cols-1 gap-x-4 gap-y-3 rounded-lg bg-elevated/40 p-4 ring ring-default sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+      data-xk="table-filters"
     >
-      <USelectMenu
-        v-if="isChoice(control)"
-        :model-value="drafts[control.name] as never"
-        :items="choicesOf(control)"
-        value-key="value"
-        label-key="label"
-        :multiple="control.shape === 'list'"
-        :placeholder="control.placeholder ?? t('ui.filter.any')"
-        :search-input="control.type === 'async_select' ? { placeholder: t('ui.search.placeholder') } : false"
-        :ignore-filter="control.type === 'async_select'"
-        :loading="loading[control.name] === true"
-        :clear="true"
-        class="min-w-40"
-        :aria-label="control.label"
-        @update:search-term="(term: string) => onSearchTerm(control, term)"
-        @update:open="(open: boolean) => onOpen(control, open)"
-        @update:model-value="(value: unknown) => onChoice(control, value)"
-      >
-        <template
-          v-if="cursors[control.name] !== undefined"
-          #content-bottom
-        >
-          <p
-            v-if="moreFailed[control.name]"
-            class="px-2 pt-1 text-xs text-error"
-            role="status"
-            data-xk="filter-options-more-error"
-          >
-            {{ moreFailed[control.name] }}
-          </p>
-          <UButton
-            color="neutral"
-            variant="ghost"
-            size="sm"
-            block
-            :loading="loading[control.name] === true"
-            :disabled="loading[control.name] === true"
-            data-xk="filter-options-more"
-            @click="loadChoices(control, true)"
-          >
-            {{ t('ui.form.load_more') }}
-          </UButton>
-        </template>
-        <template
-          v-if="failed[control.name]"
-          #empty
-        >
-          {{ throttled[control.name]?.message ?? t('ui.state.error') }}
-        </template>
-      </USelectMenu>
-      <div
-        v-else-if="control.shape === 'range'"
-        class="flex items-center gap-2"
-      >
-        <UInput
-          v-model="(drafts[control.name] as { from: string; to: string }).from"
-          :type="inputType(control)"
-          :inputmode="isNumberFilter(control) ? 'decimal' : undefined"
-          :placeholder="t('ui.filter.from')"
-          :aria-label="`${control.label}: ${t('ui.filter.from')}`"
-          data-xk-range="from"
-          size="sm"
-          @change="emitValue(control)"
-        />
-        <UInput
-          v-model="(drafts[control.name] as { from: string; to: string }).to"
-          :type="inputType(control)"
-          :inputmode="isNumberFilter(control) ? 'decimal' : undefined"
-          :placeholder="t('ui.filter.to')"
-          :aria-label="`${control.label}: ${t('ui.filter.to')}`"
-          data-xk-range="to"
-          size="sm"
-          @change="emitValue(control)"
-        />
-      </div>
-      <UInput
-        v-else
-        v-model="drafts[control.name] as string"
-        :type="inputType(control)"
-        :inputmode="isNumberFilter(control) ? 'decimal' : undefined"
-        :placeholder="control.placeholder"
-        :aria-label="control.label"
+      <UFormField
+        v-for="control in filters"
+        :key="control.name"
+        :label="control.label"
         size="sm"
-        @change="emitValue(control)"
-      />
-    </UFormField>
-    <UButton
-      v-if="active"
-      :label="t('ui.filter.clear_all')"
-      color="neutral"
-      variant="ghost"
-      size="sm"
-      icon="i-lucide-x"
-      data-xk="table-filters-clear"
-      @click="clearAll"
-    />
+        :data-xk-filter="control.name"
+        :data-xk-filter-type="control.type"
+      >
+        <USelectMenu
+          v-if="isChoice(control)"
+          :model-value="drafts[control.name] as never"
+          :items="choicesOf(control)"
+          value-key="value"
+          label-key="label"
+          :multiple="control.shape === 'list'"
+          :placeholder="control.placeholder ?? t('ui.filter.any')"
+          :search-input="control.type === 'async_select' ? { placeholder: t('ui.search.placeholder') } : false"
+          :ignore-filter="control.type === 'async_select'"
+          :loading="loading[control.name] === true"
+          :clear="true"
+          class="w-full"
+          :aria-label="control.label"
+          @update:search-term="(term: string) => onSearchTerm(control, term)"
+          @update:open="(open: boolean) => onOpen(control, open)"
+          @update:model-value="(value: unknown) => onChoice(control, value)"
+        >
+          <template
+            v-if="cursors[control.name] !== undefined"
+            #content-bottom
+          >
+            <p
+              v-if="moreFailed[control.name]"
+              class="px-2 pt-1 text-xs text-error"
+              role="status"
+              data-xk="filter-options-more-error"
+            >
+              {{ moreFailed[control.name] }}
+            </p>
+            <UButton
+              color="neutral"
+              variant="ghost"
+              size="sm"
+              block
+              :loading="loading[control.name] === true"
+              :disabled="loading[control.name] === true"
+              data-xk="filter-options-more"
+              @click="loadChoices(control, true)"
+            >
+              {{ t('ui.form.load_more') }}
+            </UButton>
+          </template>
+          <template
+            v-if="failed[control.name]"
+            #empty
+          >
+            {{ throttled[control.name]?.message ?? t('ui.state.error') }}
+          </template>
+        </USelectMenu>
+        <div
+          v-else-if="control.shape === 'range'"
+          class="flex items-center gap-2"
+        >
+          <UInput
+            v-model="(drafts[control.name] as { from: string; to: string }).from"
+            :type="inputType(control)"
+            :inputmode="isNumberFilter(control) ? 'decimal' : undefined"
+            :placeholder="t('ui.filter.from')"
+            :aria-label="`${control.label}: ${t('ui.filter.from')}`"
+            class="min-w-0 flex-1"
+            data-xk-range="from"
+            size="sm"
+            @change="emitValue(control)"
+          />
+          <UInput
+            v-model="(drafts[control.name] as { from: string; to: string }).to"
+            :type="inputType(control)"
+            :inputmode="isNumberFilter(control) ? 'decimal' : undefined"
+            :placeholder="t('ui.filter.to')"
+            :aria-label="`${control.label}: ${t('ui.filter.to')}`"
+            class="min-w-0 flex-1"
+            data-xk-range="to"
+            size="sm"
+            @change="emitValue(control)"
+          />
+        </div>
+        <UInput
+          v-else
+          v-model="drafts[control.name] as string"
+          :type="inputType(control)"
+          :inputmode="isNumberFilter(control) ? 'decimal' : undefined"
+          :placeholder="control.placeholder"
+          :aria-label="control.label"
+          size="sm"
+          @change="emitValue(control)"
+        />
+      </UFormField>
+    </div>
+    <ul
+      v-if="chips.length > 0"
+      class="flex flex-wrap items-center gap-2"
+      :aria-label="t('ui.filter.active')"
+      data-xk="table-filter-chips"
+    >
+      <li
+        v-for="chip in chips"
+        :key="chip.id"
+        class="inline-flex max-w-full items-center gap-1 rounded-full bg-primary/10 py-0.5 ps-3 pe-1 text-sm text-highlighted ring ring-primary/25"
+        :data-xk-chip="chip.id"
+      >
+        <span class="truncate"><span class="text-muted">{{ chip.label }}:</span> {{ chip.value }}</span>
+        <UButton
+          icon="i-lucide-x"
+          color="neutral"
+          variant="link"
+          size="xs"
+          class="rounded-full"
+          :aria-label="t('ui.filter.remove', { label: chip.label })"
+          data-xk="table-filter-chip-remove"
+          @click="removeChip(chip)"
+        />
+      </li>
+      <!-- One "clear all" for filters and chips: it sits after the chips, so it is there whether the panel is open or not. -->
+      <li v-if="active || chips.length > 1">
+        <UButton
+          :label="t('ui.filter.clear_all')"
+          color="neutral"
+          variant="link"
+          size="xs"
+          data-xk="table-filters-clear"
+          @click="clearAll"
+        />
+      </li>
+    </ul>
   </div>
 </template>

@@ -24,8 +24,9 @@ test.describe('dashboard screens', () => {
     await expect(widget.locator('tbody tr')).toHaveCount(5)
 
     const searched = page.waitForRequest((request) => request.url().includes('/_xk/dashboard/') && new URL(request.url()).searchParams.get('search') === 'ORD-0099')
-    await widget.locator('[data-xk="table-search"] input, input[data-xk="table-search"]').first().fill('ORD-0099')
-    await widget.locator('[data-xk="table-search-submit"]').click()
+    const search = widget.locator('[data-xk="table-search"] input, input[data-xk="table-search"]').first()
+    await search.fill('ORD-0099')
+    await search.press('Enter')
     await searched
     await expect(widget.locator('tbody tr')).toHaveCount(1)
     await expect(widget.locator('tbody')).toContainText('ORD-0099')
