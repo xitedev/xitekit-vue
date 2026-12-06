@@ -84,6 +84,24 @@ describe('chart widget (D78)', () => {
     expect(line.querySelector('[data-xk="chart-toggle"]')?.getAttribute('aria-pressed')).toBe('true')
   })
 
+  it('heads the table view with dictionary words, the chart labels winning (D83)', async () => {
+    stubFetch(() => json(200, {}))
+    const gauge = VALID.gauge!
+    const scatter: Record<string, unknown> = { ...VALID.scatter!, xLabel: undefined, yLabel: 'Price' }
+    const line: Record<string, unknown> = { ...VALID.line!, xLabel: undefined }
+    await render([gauge, scatter, line])
+    const tableOf = async (id: string): Promise<HTMLTableElement> => {
+      widgetEl(id).querySelector<HTMLButtonElement>('[data-xk="chart-toggle"]')!.click()
+      await flush()
+      return widgetEl(id).querySelector<HTMLTableElement>('[data-xk="chart-table"] table')!
+    }
+    const rowLabels = [...(await tableOf(gauge.id as string)).querySelectorAll('tbody tr')].map((row) => row.firstElementChild?.textContent?.trim())
+    expect(rowLabels).toEqual(['Value', 'Minimum', 'Maximum'])
+    const scatterHead = [...(await tableOf(scatter.id as string)).querySelectorAll('thead th')].map((cell) => cell.textContent?.trim())
+    expect(scatterHead.slice(1)).toEqual(['X', 'Price'])
+    expect((await tableOf(line.id as string)).querySelector('thead th')?.textContent?.trim()).toBe('Label')
+  })
+
   it('shows money and long decimals digit for digit in the table view', async () => {
     stubFetch(() => json(200, {}))
     const gauge = VALID['precise-gauge']!
@@ -288,7 +306,7 @@ describe('tooltips', () => {
     const hostile = '<img src=x onerror=alert(1)>'
     const view = chartView({ type: 'chart', id: 'x', title: 'T', chart: 'bar', data: { labels: [hostile], series: [{ key: 's', label: hostile, values: [1] }] } })
     if (view.source !== 'embedded') throw new Error('expected embedded')
-    const option = chartOption(view.spec, view.data, { locale: 'en', theme: FALLBACK_THEME, still: true, narrow: false })
+    const option = chartOption(view.spec, view.data, { locale: 'en', theme: FALLBACK_THEME, still: true, narrow: false, axisNames: { x: 'X', y: 'Y' } })
     const formatter = (option.tooltip as { formatter: (params: unknown) => HTMLElement }).formatter
     const box = formatter([{ seriesIndex: 0, dataIndex: 0 }])
     expect(box.querySelector('img')).toBeNull()

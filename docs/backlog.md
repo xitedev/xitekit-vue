@@ -82,6 +82,7 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-13 | Table footer: pagination, total, page size | P1 | — | Done (XIT-159, vue#51) |
 | VUE-14 | Forms design pass: every field type, modal and edit page | P1 | — | Done (XIT-160, vue#52) |
 | VUE-15 | Detail page from standard blocks | P1 | Part B: spec D77 (XIT-168), rs (XIT-169) | Done: part A (XIT-161, vue#54), part B (XIT-170) |
+| VUE-21 | Renderer side of spec D79–D84 (palette search, fillOnCreate, generate, realtime, chart keys, rule vocabulary) | P1 | spec 0.6.0-alpha.10 (XIT-178) | In progress (XIT-180) |
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 
@@ -568,6 +569,38 @@ Not in scope: column totals (a sums row) are not in the spec yet; they need a sp
 - Tests: locale-formatted total, compact phone pager wired to the same navigation, page size select, `simple` mode.
 
 ---
+
+## VUE-21 — Renderer side of spec D79–D84
+
+> **Status:** In progress. XIT-180. Part 1: pin 0.6.0-alpha.10, D83, D80.
+
+- **Priority:** P1
+- **Dependencies:** spec 0.6.0-alpha.10 (spec #31, XIT-178).
+
+### Context
+
+Spec D79–D84 closed gaps the coverage audit of 0.6.0-alpha.9 found. The renderer duties are in the spec's `docs/decisions.md` (D79–D84, "Behaviour to adopt"). Split into several PRs.
+
+### Scope
+
+1. Pin 0.6.0-alpha.10. D83: chart table view and tooltips use `ui.chart.value`/`min`/`max`/`x`/`y`/`label`.
+2. D80: `createForm`/`editForm` show nothing (already the case); while a `fillOnCreate` filter is applied (`meta.filters` of the latest data answer), every `global` `modal` command of the same table loads with `fill[<name>]` (scalars and lists; ranges and `null` not sent), over `formRef.fill`. Never row, bulk or link commands or child forms.
+3. D84: `rulesClient` and field `rules` vocabulary on blur and submit; only `required` blocks the submit, the rest only show their message.
+4. D79: palette server search `GET /_xk/palette` when `xk.palette.search` (app layout only): `minLength`, 200 ms pause, one request in flight, modules after the local groups, "load more" per module, 429 pauses silently, 403 hides until the next visit, nothing stored.
+5. D81: generate button on `text` fields with `generator`: `POST {endpoint}/generate/{name}` without passwords, masked, sensitive, hidden or locked values; `X-Xitekit-Parent` in child forms; a password value shown, never stored.
+6. D82: realtime through a host-given client (`createXitekit` option): run progress on `private-xk.run.{runId}`, notifications on `settings.channel`; polling stays, HTTP is the authority.
+
+### Security
+
+- D80 fills only the actor's applied filters (already in the URL) and only global modal forms; the server's fill allowlist decides.
+- D84 rules are UX only; the renderer never adds blocking beyond `required`.
+- D79 results and D81 values are never stored (no storage, URL or logs); 401/419 go to session expiry; palette answers from before a visit or user change are dropped.
+- D81 never sends secrets: passwords and their confirmation, masked, `sensitive`, hidden and locked values stay out of the request.
+- D82 payloads are signals only; every result is fetched over HTTP; subscriptions end on sign-out and user change.
+
+### Acceptance criteria
+
+- Tests per item against the spec fixtures named in D79–D84; screenshots of the visible parts (palette modules, generate button, rule messages).
 
 ## VUE-18 — Column format options and header icons
 

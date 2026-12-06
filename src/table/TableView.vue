@@ -26,11 +26,11 @@ import type { Column, NormalizedErrors, Row, Table, TableData } from '../spec'
 import BulkAside from './BulkAside.vue'
 import CommandConfirm from './CommandConfirm.vue'
 import ModalCommandDialog from '../form/ModalCommandDialog.vue'
-import type { ModalRequest } from '../form/modal'
+import { fillOnCreate, type FillValue, type ModalRequest } from '../form/modal'
 import { globalCommands, rowCommands, tableCommands } from './commands'
 import { usePaletteCommands } from '../layouts/palette'
 import { readIgnored } from './ignored'
-import { isNarrowed, type FilterInput, type TableControls, type TableQuery } from './query'
+import { isNarrowed, maskedNames, type FilterInput, type TableControls, type TableQuery } from './query'
 import { bulkCommands, isRevealable, isSelectableRow, keyId, revealedText, type BulkCommand } from './protocol'
 import RowCommands from './RowCommands.vue'
 import SelectionBar from './SelectionBar.vue'
@@ -335,9 +335,13 @@ const busy = computed(() => runner.locked.value || runner.confirming.value !== u
 /** The open modal command as a load request: the row key (none in the toolbar), and the search text for `$q`. */
 // The search text as it was when the command was clicked: rows reloading under the dialog do not reload the form.
 const openedSearch = ref('')
+// D80: the applied `fillOnCreate` filters of the latest data answer when the command was clicked.
+const openedFill = ref<Record<string, FillValue>>({})
 watch(runner.opened, (item) => {
   if (item !== undefined) {
     openedSearch.value = props.query.search
+    openedFill.value = {}
+    openedFill.value = item.rowKey === undefined ? fillOnCreate(props.table.filters, props.data.meta, maskedNames(props.table)) : {}
   }
 }, { flush: 'sync' })
 const modalRequest = computed<ModalRequest | undefined>(() => {
@@ -348,6 +352,8 @@ const modalRequest = computed<ModalRequest | undefined>(() => {
   const request: ModalRequest = { ref: item.command.modal, search: openedSearch.value, title: item.command.title }
   if (item.rowKey !== undefined) {
     request.key = item.rowKey
+  } else if (Object.keys(openedFill.value).length > 0) {
+    request.fill = openedFill.value
   }
   return request
 })

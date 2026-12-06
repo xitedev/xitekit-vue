@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+### Spec 0.6.0-alpha.10, chart keys and fillOnCreate (XIT-180, part 1)
+
+#### Added
+
+- `filter.fillOnCreate` (D80): while such a filter is applied (in `meta.filters` of the latest data answer, defaults included), every `global` `modal` command of the same table loads its form with `fill[<filter name>]` set to the applied value, replacing a `formRef.fill` entry of the same name. Ranges and `null` are not sent; row and bulk commands are never filled.
+
+#### Changed
+
+- Pinned spec 0.6.0-alpha.10 (D79–D84).
+- Chart table view and tooltips use the dictionary keys of D83 (`ui.chart.value`, `min`, `max`, `x`, `y`, `label`) instead of untranslated words.
+
 ### Page header: Back on the right, user menu links (XIT-179)
 
 #### Added
