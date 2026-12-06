@@ -13,10 +13,16 @@ const props = defineProps<{
 }>()
 
 const { options } = useXitekit()
-const { t } = useXitekitI18n()
+const { t, translator } = useXitekitI18n()
+
+// Host links (`createXitekit({ userMenu })`), checked at start-up; a label is a dictionary key or text.
+const links = computed<DropdownMenuItem[]>(() =>
+  options.userMenu.map((item) => ({ label: translator.value.has(item.label) ? t(item.label) : item.label, icon: item.icon, to: item.href, 'data-xk-user-link': item.href })),
+)
 
 const items = computed<DropdownMenuItem[][]>(() => [
   [{ type: 'label', label: props.user.name, description: props.user.email, avatar: avatar.value }],
+  ...(links.value.length > 0 ? [links.value] : []),
   [
     {
       label: t('auth.logout'),

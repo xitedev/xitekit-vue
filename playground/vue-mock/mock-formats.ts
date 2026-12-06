@@ -35,6 +35,9 @@ export function formatsTablePage(): JsonObject {
     id: 'mock.formats',
     title: 'Column formats',
     endpoint: '/_xk/table/mock.formats',
+    back: { href: '/table/full' },
+    breadcrumbs: [{ title: 'Items', href: '/table/full' }, { title: 'Column formats' }],
+    buttons: { global: [{ key: 'create', kind: 'link', scope: 'global', href: '/mock/form-all', target: '_self', title: 'Add new', icon: 'i-lucide-plus' }] },
     columns: [
       { type: 'media', name: 'photo', title: 'Photo', innerClass: 'rounded-full ring-1 ring-default' },
       { type: 'text', name: 'name', title: 'Product', titleIcon: 'i-lucide-package' },

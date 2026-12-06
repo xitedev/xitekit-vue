@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### Page header: Back on the right, user menu links (XIT-178)
+
+#### Added
+
+- `createXitekit({ userMenu })`: account links (profile, password) in the user dropdown, above Sign out. Labels are dictionary keys or text; links must be same-origin paths or `createXitekit` throws; bad icons are left out. A host fallback until the spec carries a server user menu.
+
+#### Changed
+
+- The page Back button sits on the right of the page header, after the page commands ("Add new"), instead of before the breadcrumbs.
+
 ### Column format options and header icons (XIT-175)
 
 #### Added

@@ -33,6 +33,18 @@ export interface ResolvedXitekitOptions {
   auth: XitekitAuthOptions
   /** Enter animations of rows, values, errors and auth pages (`useMotion`). */
   motion: boolean
+  /** Links of the user menu, above Sign out (checked same-origin paths). */
+  userMenu: readonly XitekitUserMenuItem[]
+}
+
+/** A link in the user menu (the header avatar dropdown). */
+export interface XitekitUserMenuItem {
+  /** A dictionary key (`auth.profile.title`) or plain text. */
+  label: string
+  /** A same-origin path (`/profile`); anything else throws in `createXitekit`. */
+  href: string
+  /** An icon token (`i-lucide-user`); an invalid one is left out. */
+  icon?: string
 }
 
 /** The brand panel of the auth layout (sign-in, sign-up, password reset, 2FA). */
