@@ -87,7 +87,11 @@ describe('detail page (D54)', () => {
     expect(mounted!.warnings).toEqual([])
     const root = mounted!.root
     expect(root.querySelector('[data-xk="detail"]')?.getAttribute('data-xk-detail')).toBe('admin.items.show')
-    expect(root.querySelector('[data-xk="detail-title"]')?.textContent?.trim()).toBe('Alpha Widget')
+    // The layout shows the title as the last breadcrumb (and the <h1>); the header does not repeat it.
+    expect(root.querySelector('[data-xk="detail-title"]')).toBeNull()
+    expect(root.querySelector('h1')?.textContent?.trim()).toBe('Alpha Widget')
+    // The record's commands sit in the layout's page-actions area, next to the breadcrumbs.
+    expect(root.querySelector('[data-xk="page-actions"] [data-xk="detail-commands"]')).not.toBeNull()
     expect([...root.querySelectorAll('[data-xk-section]')].map((section) => section.getAttribute('data-xk-section'))).toEqual(['main', 'contact'])
     expect(item('name')?.querySelector('dt')?.textContent?.trim()).toBe('Name')
     expect(item('name')?.querySelector('dd')?.textContent?.trim()).toBe('Alpha Widget')

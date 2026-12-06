@@ -1,3 +1,4 @@
+import type { CellView } from '../dashboard/cells'
 import type { Cell, Column, Detail } from '../spec'
 
 /**
@@ -39,7 +40,8 @@ export interface DetailSectionView {
 /** The column a detail value is formatted with: the cell decides, as the list's column would. */
 export function itemColumn(name: string, cell: JsonRecord): DetailItemView['column'] {
   if (Array.isArray(cell.media)) {
-    return { name, type: 'media' }
+    // Several images show as a gallery (up to the media column's limit of 12), one as a single image.
+    return cell.media.length > 1 ? ({ name, type: 'media', display: 'gallery', count: Math.min(cell.media.length, 12) } as DetailItemView['column']) : { name, type: 'media' }
   }
   if (cell.color !== undefined) {
     return { name, type: 'badge' }
@@ -116,4 +118,25 @@ export function sectionClass(columns: number): string {
 
 export function itemClass(span: number): string {
   return ITEM_SPANS[span] ?? ITEM_SPANS[1]!
+}
+
+/** Reveal of masked values in a fields block: the caller owns the request and the revealed text (memory only). */
+export interface FieldsReveal {
+  /** The revealed text of an item, if shown. */
+  shown: (item: DetailItemView) => string | undefined
+  loading: (item: DetailItemView) => boolean
+  toggle: (item: DetailItemView) => void
+}
+
+/** A value with nothing to show (the block shows a dash): no text, link, items, media or icon. */
+export function isEmptyView(view: CellView): boolean {
+  return (
+    !view.masked &&
+    view.text === '' &&
+    view.href === undefined &&
+    !(view.items !== undefined && view.items.length > 0) &&
+    !(view.more !== undefined && view.more > 0) &&
+    !(view.media !== undefined && view.media.length > 0) &&
+    view.icon === undefined
+  )
 }

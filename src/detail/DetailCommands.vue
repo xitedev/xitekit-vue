@@ -1,0 +1,63 @@
+<script setup lang="ts">
+import UButton from '@nuxt/ui/components/Button.vue'
+import type { RowCommand } from '../table/commands'
+import { commandId } from '../table/useTableCommands'
+
+/** The record's commands as buttons; `compact` hides labels of icon buttons on phones (the page-actions area). */
+defineProps<{
+  commands: readonly RowCommand[]
+  disabled?: boolean
+  running?: string
+  compact?: boolean
+}>()
+const emit = defineEmits<{ activate: [item: RowCommand] }>()
+</script>
+
+<template>
+  <div
+    class="flex flex-wrap items-center justify-end gap-2"
+    data-xk="detail-commands"
+  >
+    <template
+      v-for="item in commands"
+      :key="`${item.kind}:${item.command.key}`"
+    >
+      <!-- An action, or a link with confirm, is a button: nothing opens a confirmed link without the confirmation. -->
+      <UButton
+        v-if="item.kind !== 'link' || item.command.confirm"
+        type="button"
+        :label="item.command.title"
+        :icon="item.command.icon"
+        :title="item.command.description"
+        :class="item.command.className"
+        :color="item.command.color ?? 'primary'"
+        :disabled="disabled"
+        :loading="item.kind === 'action' && running === commandId(item)"
+        :aria-label="compact ? item.command.title : undefined"
+        :ui="compact && item.command.icon ? { label: 'hidden sm:inline' } : undefined"
+        size="sm"
+        :data-xk-command="item.command.key"
+        :data-xk-command-kind="item.kind"
+        @click="emit('activate', item)"
+      />
+      <UButton
+        v-else
+        :to="item.href"
+        :target="item.command.newTab ? '_blank' : undefined"
+        :rel="item.command.newTab ? 'noopener noreferrer' : undefined"
+        :label="item.command.title"
+        :icon="item.command.icon"
+        :title="item.command.description"
+        :class="item.command.className"
+        :color="item.command.color ?? 'neutral'"
+        variant="outline"
+        :disabled="disabled"
+        :aria-label="compact ? item.command.title : undefined"
+        :ui="compact && item.command.icon ? { label: 'hidden sm:inline' } : undefined"
+        size="sm"
+        :data-xk-command="item.command.key"
+        data-xk-command-kind="link"
+      />
+    </template>
+  </div>
+</template>

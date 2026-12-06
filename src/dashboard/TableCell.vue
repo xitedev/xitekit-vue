@@ -71,7 +71,8 @@ defineProps<{
       </template>
     </template>
     <template v-else-if="view.items">
-      <template
+      <!-- Each item keeps its comma: the cell's gap goes after it, not before. -->
+      <span
         v-for="(item, index) in view.items"
         :key="index"
       >
@@ -85,7 +86,7 @@ defineProps<{
           v-else
           data-xk="cell-item"
         >{{ item.label }}</span><span v-if="index < view.items.length - 1">,</span>
-      </template>
+      </span>
     </template>
     <UBadge
       v-else-if="view.badge && view.text !== ''"
