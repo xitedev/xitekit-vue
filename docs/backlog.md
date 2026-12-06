@@ -74,6 +74,10 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-5 | Notifications inbox, translatable fields, dependent fields, `kind: "modal"` commands, decorations | P2 | Widget polling is still open (spec still-open item 5) | Done: translatable and dependent fields (XIT-090), inbox and modal commands (XIT-093), `component` columns, decorations, row/column/cell `class` and CLDR patterns (XIT-123). command `class`, `description` and `size`, inline help text (XIT-128); async filter `cursor` (XIT-129); opt-in live `/validate` (XIT-132, record key XIT-138); translatable for every D71 type (XIT-137); datetime display patterns (XIT-136); gradient primary theme (XIT-139); polished auth pages and theme switch (XIT-142); default icons, offline icon set (XIT-143); motion for base interactions (XIT-140) |
 | VUE-6 | Bulk actions in a right aside | P2 | — | Done (XIT-145, vue#43) |
 | VUE-7 | Table filters redraw, global search only | P2 | — | Done (XIT-146) |
+| VUE-8 | Several tables on one page, each with its own query in the URL | P1 | Spec decision (namespaced table query) and rs helpers | Planned |
+| VUE-9 | Child forms: open, prefill, return the created record, unsaved-changes guard | P1 | Spec decision (`parent` context, created-record answer, page leave guard) and rs helpers | Planned |
+| VUE-10 | Main menu redesign on the server menu builder | P2 | rs builder exists (`Menu`, `MenuItem::can`); spec check for live badges | Planned |
+| VUE-11 | Secure-by-default renderer audit for untrusted users (client cabinet) | P0 | Coordinated with spec and rs | Planned |
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 
@@ -346,3 +350,139 @@ Listed in README "Not built in yet": notifications inbox and polling; `translata
 Pick one slice, request an id, implement it completely with tests and `docs/inertia-compat.md` notes, follow the process and checklist. Prefer: (1) modal commands that open an existing form kind, (2) `/resolve` and `dependsOn`, (3) notifications inbox without inventing a new poll rule, (4) the rest.
 
 `notificationHref` already applies the D21 `localHref` rule — keep it.
+
+---
+
+## VUE-8 — Several tables on one page, each with its own query in the URL
+
+> **Status:** Planned. Needs a spec decision first.
+
+- **Priority:** P1
+- **Dependencies:** a spec decision; rs parsing helpers.
+
+### Context
+
+Owner, 2026-12-06: placing several tables with their own filters, search, sort and pagination on one page must be supported in the core. Today a `table` page has one table and its query uses the bare keys (`filter[x]`, `sort`, `page`, `search`, …). Dashboard and detail pages can hold several **lazy** table widgets with their own features (D14), but their query lives only in memory: a reload, a shared link or the back button loses it. Embedded widgets enable only selection.
+
+### What the spec must decide (gap)
+
+- A per-table query namespace in the page URL, for example `{tableId}[filter][x]=…` / `{tableId}[page]=2`, or an explicit `queryKey` on the table or widget. The bare keys stay for a page with one table (no breaking change).
+- Which page kinds may hold several URL-backed tables (dashboard, detail, and a new multi-table page, or only widgets).
+- That the server reads only its own namespace, ignores the others, and answers each table's partial reload with only that table's data.
+
+### Scope (vue)
+
+1. Parse and build the namespaced query per table; a change of one table never touches another table's keys.
+2. Lazy widget tables keep their state in the URL (history `replace` for typing, `push` for page and sort), and restore it on reload and back.
+3. Independent selection, bulk aside, filters panel and chips per table (ids already unique per table since XIT-146).
+4. Mobile: each table's toolbar stays one line; the filter panels and asides never overlap.
+
+### Security
+
+- Every key read from the URL is hostile: unknown namespaces and keys are dropped, and values are validated as today (D68, D25). No key from one table ever reaches another table's endpoint.
+- The server re-checks scope and ability on every load (spec and rs tests); the renderer never infers access from the URL.
+
+### Acceptance criteria
+
+- Unit and e2e tests with two tables on one page: independent filters, sort, pagination, reload and back.
+- Hostile URL tests: foreign namespaces, oversized keys, duplicated keys.
+
+---
+
+## VUE-9 — Child forms: open, prefill, return the created record, unsaved-changes guard
+
+> **Status:** Planned. Needs a spec decision first.
+
+- **Priority:** P1
+- **Dependencies:** a spec decision; rs helpers.
+
+### Context
+
+Owner, 2026-12-06: moving from a form to a child form (creating a related record) and back, with parameters passed, plus a confirmation before closing a form with changes. Today:
+- `async_select` `create` / `edit` (a `formRef`) opens a nested modal (XIT-126), and D59 gives modal loads `fill[...]`.
+- `parent` is explicitly not part of the contract (D59 item 2), so a child form cannot know which parent it belongs to.
+- How the created record comes back into the parent field is renderer behaviour, not contract.
+- `confirmDirtyClose` exists for modals only; a form **page** has no leave guard.
+
+### What the spec must decide (gap)
+
+- A `parent` context for a child form load and save. It must be an opaque, server-issued reference (bound to actor, form and record, like the D66 lockedState), never a raw id the client could swap.
+- The created-record answer of a child save (`{key, label}`) and how the parent field takes it.
+- A page-level unsaved-changes guard (Inertia navigation and `beforeunload`), opt-in or default for form pages.
+- The depth limit of nested forms.
+
+### Scope (vue)
+
+1. A form stack: parent → child (modal or slideover) → back, the parent keeping its unsaved values.
+2. The child gets its `fill` and `parent`; after save, the parent field receives the created record and the child closes.
+3. An unsaved-changes confirmation on modal close (exists) and on page leave: Inertia `before` event plus `beforeunload`.
+4. Mobile: the child opens as a full-height slideover; back is one tap.
+
+### Security
+
+- `fill` values pass the server's fill allowlist (§6a.6). The renderer never trusts a returned label as markup.
+- The parent reference is opaque and checked by the server on load and save; the renderer never builds it.
+- The leave guard never stores the unsaved values outside memory (no localStorage, no history state with secrets; D20 passwords stay empty).
+
+### Acceptance criteria
+
+- Tests for: create a child from an `async_select`, the value returns, the parent values survive, nested depth limit, dirty guard on close and on page leave, refused (403/404/422) child loads and saves.
+
+---
+
+## VUE-10 — Main menu redesign on the server menu builder
+
+> **Status:** Planned.
+
+- **Priority:** P2
+- **Dependencies:** none in vue; the rs builder already exists (`Menu`, `MenuGroup`, `MenuItem::can`, D68 links). Spec check: live badge counts (poll or lazy) are not defined.
+
+### Context
+
+Owner, 2026-12-06: the main menu should be a xitekit builder component that each project fills. The server side already is one: rs builds `shared.menu` with groups, items, icons, badges and permission gating (`can`), and leaves out what the actor may not see. The vue side renders it with `UNavigationMenu` and needs the redesign.
+
+### Scope (vue)
+
+1. Sidebar: groups with headings, collapsible sub-menus, icons, badges, the active item and its parents highlighted; collapsed (icons only) mode with tooltips.
+2. Mobile first: a drawer with a large tap target per item, closing on navigation; the command palette lists the same items.
+3. A `defineRegistry` slot for project-specific header and footer content (brand, user menu), no app names in the library.
+
+### Security
+
+- Hidden items are absent from `shared.menu` (server builder); the renderer adds nothing and never shows an item it did not get. Routes keep their own server checks; the menu is not an access control.
+- Menu `href`s follow D68 (`localHref` unless `external`); external links open as plain anchors with `noopener noreferrer`.
+
+### Acceptance criteria
+
+- Tests for groups, active state, collapsed mode, the drawer on a phone viewport, hostile `href`s refused.
+- Screenshots light, dark, mobile.
+
+---
+
+## VUE-11 — Secure-by-default renderer audit for untrusted users
+
+> **Status:** Planned.
+
+- **Priority:** P0
+- **Dependencies:** coordinated with spec and rs (secure defaults on the server side).
+
+### Context
+
+Owner, 2026-12-06: this UI goes into a client cabinet used by ordinary, untrusted users. Key leaks and access checks must be rock-solid, and the guarantees must live in the core (spec + rs + vue defaults), so other projects migrate with less pain.
+
+### Scope (vue)
+
+1. Audit every place a secret could leak: page props kept in history state, `localStorage` / `sessionStorage` (palette recent ids, color mode only), logs and `console`, URLs (no tokens or keys in query strings), error toasts echoing server bodies.
+2. Tests that fail if a password, a lockedState token, a revealed value or an upload token reaches history state, storage, a URL or the console.
+3. Check every request goes only to a validated `localHref` / endpoint (D25), with `X-Xitekit` (D24), and that a 401/419 never retries with stale credentials.
+4. Document the client-side guarantees and the server-side duties in the README ("Security model"), so a project knows what the renderer does not do (authorization stays on the server).
+
+### Security (spec and rs parts, for their own tasks)
+
+- spec: a "security model" chapter: what the client may never receive (secrets, raw keys of masked values), opaque tokens for every client-held reference (D66 style), required server checks per endpoint.
+- rs: secure defaults in the builders (masked by default for secret-like fields, no raw ids where a token is required, scope check helpers mandatory in handlers).
+
+### Acceptance criteria
+
+- The audit list with a test per item; no `v-html` with server data (lint rule), Fable review focused on security.
+
