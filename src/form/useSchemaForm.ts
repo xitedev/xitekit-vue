@@ -12,8 +12,9 @@ import { FORM_UPLOADS, fileItems, fileValue, isFileField } from './upload'
 import { useFormChild } from './child'
 import { passVisit, registerLeaveGuard } from './leaveGuard'
 import { parentHeaders } from './modal'
-import { editableSnapshot, initialValues, interpretSaveResponse, saveRequest, saveTarget, sensitiveNames, isFieldlessErrorKey, isLockVersion, type SaveLock, type SaveOutcome } from './model'
+import { editableSnapshot, fieldLabel, initialValues, interpretSaveResponse, saveRequest, saveTarget, sensitiveNames, isFieldlessErrorKey, isLockVersion, type SaveLock, type SaveOutcome } from './model'
 import { hasDependents, patchedFields, readResolveResponse, resolveRequest, resolveTarget } from './resolve'
+import { fieldRules, ruleFailure, ruleFields, type RuleFailure } from './rules'
 import { isFieldKey, readValidateAnswer, validateRequest, validateTarget, validatesLive } from './validate'
 
 export interface FormAlert {
@@ -61,10 +62,12 @@ export interface SchemaFormOptions {
    * closes the dialog and refreshes where the command was.
    */
   onSaved?: (outcome: Extract<SaveOutcome, { type: 'saved' }>) => void
+  /** Names of fields kept in the values but not shown now (D76 toggle): their client rules never apply. */
+  hidden?: () => readonly string[]
 }
 
 export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<string, string | string[]> | undefined>, settings: SchemaFormOptions = {}) {
-  const { t } = useXitekitI18n()
+  const { t, translator } = useXitekitI18n()
   const toast = useToast()
   const feedback = useCallFeedback()
   const values = reactive<Record<string, unknown>>(initialValues(schema.value))
@@ -393,8 +396,59 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
     }
   }
 
+  /** Messages the client rules put under a field (D84), so a passing check removes only its own. */
+  const ruleMessages = new Map<string, string>()
+
+  function ruleFailureOf(field: Field): RuleFailure | undefined {
+    const rules = fieldRules(view.value, field)
+    return rules.length === 0 ? undefined : ruleFailure(field, rules, values[field.name], fieldLabel(field, translator.value))
+  }
+
+  function showRule(name: string, failure: RuleFailure | undefined, bag: NormalizedErrors): NormalizedErrors {
+    const own = ruleMessages.get(name)
+    const current = bag[name]
+    if (failure === undefined) {
+      ruleMessages.delete(name)
+      if (own !== undefined && current?.length === 1 && current[0] === own) {
+        const rest = { ...bag }
+        delete rest[name]
+        return rest
+      }
+      return bag
+    }
+    // A server message for this field stays until the value changes.
+    if (current !== undefined && current.length > 0 && current[0] !== own) {
+      return bag
+    }
+    const message = t(failure.key, failure.params)
+    ruleMessages.set(name, message)
+    return { ...bag, [name]: [message] }
+  }
+
+  /** D84: the client rules of one field, on blur. */
+  function blur(name: string): void {
+    const field = ruleFields(view.value, settings.hidden?.() ?? []).find((entry) => entry.name === name)
+    if (field !== undefined) {
+      errors.value = showRule(name, ruleFailureOf(field), errors.value)
+    }
+  }
+
+  /** D84: the client rules of every shown field before a save; true when a `required` rule blocks it. */
+  function rulesBlock(): boolean {
+    let bag = errors.value
+    let blocked = false
+    for (const field of ruleFields(view.value, settings.hidden?.() ?? [])) {
+      const failure = ruleFailureOf(field)
+      blocked ||= failure?.blocks === true
+      bag = showRule(field.name, failure, bag)
+    }
+    errors.value = bag
+    return blocked
+  }
+
   function setValue(name: string, value: unknown): void {
     values[name] = value
+    ruleMessages.delete(name)
     const stale = Object.keys(errors.value).filter((key) => key === name || key.startsWith(`${name}.`))
     if (stale.length > 0) {
       const rest = { ...errors.value }
@@ -552,6 +606,9 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
       alert.value = { color: 'warning', title: t('ui.form.files_stale') }
       return
     }
+    if (rulesBlock()) {
+      return
+    }
     alert.value = undefined
     if (settings.onSaved) {
       void submitJson(method, url)
@@ -645,7 +702,7 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
     }),
   )
 
-  return { schema: view, values, errors, processing, resolving, uploading, dirty, wait, alert, update, submit, apply, clearSensitive, throttle }
+  return { schema: view, values, errors, processing, resolving, uploading, dirty, wait, alert, update, blur, submit, apply, clearSensitive, throttle }
 }
 
 function parseBody(data: unknown): unknown {
