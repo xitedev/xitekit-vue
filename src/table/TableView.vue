@@ -764,8 +764,9 @@ function header(column: Column): string | (() => ReturnType<typeof h>) {
       label: title,
       ...(titleIcon === undefined ? {} : { leadingIcon: titleIcon }),
       trailingIcon: current ? SORT_ICONS[current] : 'i-lucide-arrow-up-down',
-      // The header cell's own type (size, weight, colour): a sortable title looks like any other, the arrow aside.
-      class: '-mx-2.5 text-sm font-semibold text-highlighted',
+      // Same quiet type as a plain title; only the column sorted now stands out.
+      class: ['-mx-2.5 text-sm font-medium', current ? 'text-highlighted' : 'text-muted hover:text-highlighted'],
+      ui: { trailingIcon: current ? 'text-highlighted' : 'text-dimmed opacity-60' },
       'aria-label': `${title}: ${t(current === 'asc' ? 'ui.table.sort_desc' : 'ui.table.sort_asc')}`,
       'data-xk-sort': column.name,
       'data-xk-sort-dir': current ?? '',
@@ -1142,7 +1143,7 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
         :columns="columns"
         :empty="empty"
         :loading="loading"
-        :ui="{ tbody: [motion(MOTION.dim), loading ? 'opacity-60 delay-150' : ''].filter(Boolean).join(' ') }"
+        :ui="{ th: 'font-medium text-muted', tbody: [motion(MOTION.dim), loading ? 'opacity-60 delay-150' : ''].filter(Boolean).join(' ') }"
         :meta="tableMeta"
         :data-xk-table="table.id"
         @dragover="onDragOver"
