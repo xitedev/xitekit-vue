@@ -74,10 +74,10 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-5 | Notifications inbox, translatable fields, dependent fields, `kind: "modal"` commands, decorations | P2 | Widget polling is still open (spec still-open item 5) | Done: translatable and dependent fields (XIT-090), inbox and modal commands (XIT-093), `component` columns, decorations, row/column/cell `class` and CLDR patterns (XIT-123). command `class`, `description` and `size`, inline help text (XIT-128); async filter `cursor` (XIT-129); opt-in live `/validate` (XIT-132, record key XIT-138); translatable for every D71 type (XIT-137); datetime display patterns (XIT-136); gradient primary theme (XIT-139); polished auth pages and theme switch (XIT-142); default icons, offline icon set (XIT-143); motion for base interactions (XIT-140) |
 | VUE-6 | Bulk actions in a right aside | P2 | — | Done (XIT-145, vue#43) |
 | VUE-7 | Table filters redraw, global search only | P2 | — | Done (XIT-146) |
-| VUE-8 | Several tables on one page, each with its own query in the URL | P1 | Spec decision (namespaced table query) and rs helpers | Planned |
-| VUE-9 | Child forms: open, prefill, return the created record, unsaved-changes guard | P1 | Spec decision (`parent` context, created-record answer, page leave guard) and rs helpers | Planned |
-| VUE-10 | Main menu redesign on the server menu builder | P2 | rs builder exists (`Menu`, `MenuItem::can`); spec check for live badges | Planned |
-| VUE-11 | Secure-by-default renderer audit for untrusted users (client cabinet) | P0 | Coordinated with spec and rs | Planned |
+| VUE-8 | Several tables on one page, each with its own query in the URL | P1 | Spec decision (namespaced table query) and rs helpers | Planned (XIT-147 (spec XIT-151 first)) |
+| VUE-9 | Child forms: open, prefill, return the created record, unsaved-changes guard | P1 | Spec decision (`parent` context, created-record answer, page leave guard) and rs helpers | Planned (XIT-148 (spec XIT-152 first)) |
+| VUE-10 | Main menu redesign on the server menu builder | P2 | rs builder exists (`Menu`, `MenuItem::can`); spec check for live badges | Planned (XIT-149) |
+| VUE-11 | Secure-by-default renderer audit for untrusted users (client cabinet) | P0 | Coordinated with spec and rs | Planned (XIT-150) |
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 
@@ -355,7 +355,7 @@ Pick one slice, request an id, implement it completely with tests and `docs/iner
 
 ## VUE-8 — Several tables on one page, each with its own query in the URL
 
-> **Status:** Planned. Needs a spec decision first.
+> **Status:** Planned (XIT-147 (spec XIT-151 first)).
 
 - **Priority:** P1
 - **Dependencies:** a spec decision; rs parsing helpers.
@@ -391,7 +391,7 @@ Owner, 2026-12-06: placing several tables with their own filters, search, sort a
 
 ## VUE-9 — Child forms: open, prefill, return the created record, unsaved-changes guard
 
-> **Status:** Planned. Needs a spec decision first.
+> **Status:** Planned (XIT-148 (spec XIT-152 first)).
 
 - **Priority:** P1
 - **Dependencies:** a spec decision; rs helpers.
@@ -432,7 +432,7 @@ Owner, 2026-12-06: moving from a form to a child form (creating a related record
 
 ## VUE-10 — Main menu redesign on the server menu builder
 
-> **Status:** Planned.
+> **Status:** Planned (XIT-149).
 
 - **Priority:** P2
 - **Dependencies:** none in vue; the rs builder already exists (`Menu`, `MenuGroup`, `MenuItem::can`, D68 links). Spec check: live badge counts (poll or lazy) are not defined.
@@ -461,7 +461,7 @@ Owner, 2026-12-06: the main menu should be a xitekit builder component that each
 
 ## VUE-11 — Secure-by-default renderer audit for untrusted users
 
-> **Status:** Planned.
+> **Status:** Planned (XIT-150).
 
 - **Priority:** P0
 - **Dependencies:** coordinated with spec and rs (secure defaults on the server side).
