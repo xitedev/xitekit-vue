@@ -7,6 +7,8 @@ import { useXitekit, useXitekitI18n } from '../../context'
 import { safeHref } from '../../security/href'
 import { isMasked } from '../../security/masked'
 import FieldShell from '../FieldShell.vue'
+import { useFormChild } from '../child'
+import { parentHeaders } from '../modal'
 import type { FieldComponentEmits, FieldComponentProps } from '../types'
 import {
   acceptsFile,
@@ -45,6 +47,7 @@ const emit = defineEmits<FieldComponentEmits>()
 const { t } = useXitekitI18n()
 const { options } = useXitekit()
 const busyFields = inject(FORM_UPLOADS, undefined)
+const child = useFormChild()
 const busyKey = Symbol(props.field.name)
 
 interface Pending {
@@ -262,7 +265,7 @@ async function drain(): Promise<void> {
       let result
       const signal = controller.signal
       try {
-        result = await uploadFile(url, entry.file, props.field.name, { signal })
+        result = await uploadFile(url, entry.file, props.field.name, { signal, headers: parentHeaders(child.parent) })
       } catch {
         return
       }

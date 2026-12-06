@@ -223,13 +223,13 @@ function bodyMessage(body: unknown): string | undefined {
  * multipart `Content-Type`), no redirect followed. `target` must already be
  * checked (`uploadTarget`).
  */
-export async function uploadFile(target: string, file: File, name: string, options: { signal?: AbortSignal; fetch?: typeof fetch } = {}): Promise<UploadResult> {
+export async function uploadFile(target: string, file: File, name: string, options: { signal?: AbortSignal; fetch?: typeof fetch; headers?: Readonly<Record<string, string>> } = {}): Promise<UploadResult> {
   const request = options.fetch ?? fetch
   const body = new FormData()
   body.append('file', file)
   let response: Response
   try {
-    response = await request(target, { method: 'POST', credentials: 'same-origin', redirect: 'error', headers: xitekitHeaders(), body, signal: options.signal })
+    response = await request(target, { method: 'POST', credentials: 'same-origin', redirect: 'error', headers: xitekitHeaders(options.headers), body, signal: options.signal })
   } catch (error) {
     if (options.signal?.aborted) {
       throw error

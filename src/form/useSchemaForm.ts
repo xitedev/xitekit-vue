@@ -9,7 +9,10 @@ import { postJson, readRetryAfter, throttleMessage } from '../http'
 import { normalizeErrors, schemaIdentity, type Field, type Form, type NormalizedErrors } from '../spec'
 import { useCallFeedback } from '../table/callFeedback'
 import { FORM_UPLOADS, fileItems, fileValue, isFileField } from './upload'
-import { initialValues, interpretSaveResponse, saveRequest, saveTarget, sensitiveNames, isFieldlessErrorKey, isLockVersion, type SaveLock, type SaveOutcome } from './model'
+import { useFormChild } from './child'
+import { passVisit, registerLeaveGuard } from './leaveGuard'
+import { parentHeaders } from './modal'
+import { editableSnapshot, initialValues, interpretSaveResponse, saveRequest, saveTarget, sensitiveNames, isFieldlessErrorKey, isLockVersion, type SaveLock, type SaveOutcome } from './model'
 import { hasDependents, patchedFields, readResolveResponse, resolveRequest, resolveTarget } from './resolve'
 import { isFieldKey, readValidateAnswer, validateRequest, validateTarget, validatesLive } from './validate'
 
@@ -80,6 +83,8 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
   let controller: AbortController | undefined
   const errors = ref<NormalizedErrors>(normalizeErrors(inertiaErrors.value))
   const plugin = inject(XITEKIT_KEY, undefined)
+  // D73: a child form sends its parent handle on every call to its own endpoints.
+  const child = useFormChild()
   const live = plugin?.options.liveValidation === true
   type Check = { timer?: ReturnType<typeof setTimeout>; controller?: AbortController }
   const checks = new Map<string, Check>()
@@ -88,6 +93,8 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
   let liveOff = false
   const processing = ref(false)
   const alert = ref<FormAlert>()
+  // D73 item 9: the editable values as loaded, or as of the last save that kept the form open.
+  const baseline = ref(editableSnapshot(view.value, values))
   // Lock tokens from the last JSON `saveResponse.model` (`updatedAt`, and the
   // D67 `version`): the next PUT must carry them, not the (older) ones of
   // `schema.model` the page came with.
@@ -148,6 +155,7 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
       dropResolves()
       patches.value = {}
       replaceValues(initialValues(schema.value))
+      baseline.value = editableSnapshot(view.value, values)
       errors.value = normalizeErrors(inertiaErrors.value)
       alert.value = undefined
       lock.value = {}
@@ -256,7 +264,7 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
     const current = new AbortController()
     check.controller = current
     try {
-      const answer = await postJson(target, validateRequest(form, values, name), { signal: current.signal })
+      const answer = await postJson(target, validateRequest(form, values, name), { signal: current.signal, headers: parentHeaders(child.parent) })
       if (current.signal.aborted || sentIn !== generation || answer === 'network') {
         return
       }
@@ -341,7 +349,7 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
     const current = new AbortController()
     controller = current
     try {
-      const answer = await postJson(target, resolveRequest(form, values, changed), { signal: current.signal })
+      const answer = await postJson(target, resolveRequest(form, values, changed), { signal: current.signal, headers: parentHeaders(child.parent) })
       if (sentIn !== generation) {
         return
       }
@@ -417,7 +425,7 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
     if (message) {
       toast.add({ title: message, color: 'success', icon: TOAST_ICONS.success })
     }
-    router.visit(target)
+    passVisit(() => router.visit(target))
     return true
   }
 
@@ -453,6 +461,7 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
         } else if (outcome.updatedAt) {
           lock.value = { updatedAt: outcome.updatedAt }
         }
+        baseline.value = editableSnapshot(view.value, values)
         if (settings.onSaved) {
           settings.onSaved(outcome)
           return
@@ -488,7 +497,7 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
   async function submitJson(method: 'post' | 'put', url: string): Promise<void> {
     processing.value = true
     try {
-      const answer = await postJson(url, saveRequest(view.value, values, lock.value), { method: method === 'put' ? 'PUT' : 'POST' })
+      const answer = await postJson(url, saveRequest(view.value, values, lock.value), { method: method === 'put' ? 'PUT' : 'POST', headers: parentHeaders(child.parent) })
       if (answer === 'network') {
         clearSensitive()
         dropUploads()
@@ -548,7 +557,7 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
       void submitJson(method, url)
       return
     }
-    router.visit(url, {
+    passVisit(() => router.visit(url, {
       method,
       data: saveRequest(form, values, lock.value) as never,
       preserveScroll: true,
@@ -617,10 +626,26 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
         apply(interpretSaveResponse(response.status, parseBody(response.data), view.value))
         return false
       },
-    })
+    }))
   }
 
-  return { schema: view, values, errors, processing, resolving, uploading, wait, alert, update, submit, apply }
+  // D69 item 9: files saved but not yet reloaded count as unsaved too.
+  const dirty = computed(() => uploading.value || staleFiles.value || editableSnapshot(view.value, values) !== baseline.value)
+
+  // D73 items 10 and 11; a save on its way is not asked about until its answer.
+  onScopeDispose(
+    registerLeaveGuard({
+      get page() {
+        return settings.onSaved !== undefined ? undefined : !isAuthPreset(schema.value.preset) && schema.value.page?.confirmDirtyLeave !== false
+      },
+      get confirmClose() {
+        return settings.onSaved !== undefined && schema.value.modal?.confirmDirtyClose === true
+      },
+      dirty: () => dirty.value && !processing.value,
+    }),
+  )
+
+  return { schema: view, values, errors, processing, resolving, uploading, dirty, wait, alert, update, submit, apply }
 }
 
 function parseBody(data: unknown): unknown {

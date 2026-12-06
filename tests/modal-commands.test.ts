@@ -25,12 +25,13 @@ afterEach(() => {
 })
 
 describe('modal commands: reading and URLs (D59)', () => {
-  it.each(fixtureDir('common/defs/formRef/valid'))('reads the valid formRef %s', (_path, ref) => {
-    expect(readFormRef(ref)).toBeDefined()
+  it.each(fixtureDir('common/defs/formRef/valid'))('reads the valid formRef %s (as a child ref)', (_path, ref) => {
+    expect(readFormRef(ref, true)).toBeDefined()
   })
 
   it.each(fixtureDir('common/defs/formRef/invalid'))('refuses the invalid formRef %s', (_path, ref) => {
     expect(readFormRef(ref)).toBeUndefined()
+    expect(readFormRef(ref, true)).toBeUndefined()
   })
 
   it('loads from /_xk/form/{form} without an endpoint, and from the endpoint when it has one', () => {

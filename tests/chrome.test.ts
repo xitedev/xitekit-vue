@@ -122,7 +122,7 @@ describe('navigationItems', () => {
           defaultOpen: true,
           children: [
             { label: 'Items', value: 'catalog.items', badge: { label: '3', color: 'primary', variant: 'soft' }, active: false, to: '/admin/items' },
-            { label: 'Docs', value: 'catalog.docs', active: false, to: 'https://example.com/docs', external: true, target: '_blank' },
+            { label: 'Docs', value: 'catalog.docs', active: false, to: 'https://example.com/docs', external: true, target: '_blank', rel: 'noopener noreferrer' },
           ],
         },
       ],
@@ -176,7 +176,7 @@ describe('unsafe server links', () => {
   it('keeps safe links, external ones marked external', () => {
     expect(clientActionTarget({ url: '/admin/help?x=1' })).toEqual({ to: '/admin/help?x=1' })
     expect(navigationItems([{ type: 'item', id: 'm', title: 'M', href: 'mailto:help@example.com', external: true }] as Menu)).toEqual([
-      [{ label: 'M', value: 'm', active: false, to: 'mailto:help@example.com', external: true }],
+      [{ label: 'M', value: 'm', active: false, to: 'mailto:help@example.com', external: true, rel: 'noopener noreferrer' }],
     ])
   })
 

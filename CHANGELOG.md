@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+### Child forms and spec 0.6.0-alpha.6 (XIT-148)
+
+#### Added
+
+- Child forms (D73): `async_select` `create` / `edit` refs may carry `fillFrom` (values of key-like parent fields, sent as `fill[...]`, winning over `fill`) and a `parent` handle, sent only as the `X-Xitekit-Parent` header on every call of the child (load, options, resolve, validate, upload, save). The stack stops at three child levels. `fillFrom` and `parent` on any other ref drop it.
+- Page forms guard leaving the page with unsaved changes (`page.confirmDirtyLeave`, on by default, never on `auth.*` presets): Inertia visits away ask "Stay" / "Leave", closing or reloading the tab gets the browser prompt. A dirty modal with `confirmDirtyClose` guards a page without a page form the same way.
+- A created secret in a save answer (`saveResponse.secret`, D74) is shown once in a dialog with a copy button, before the redirect or the answer back to a parent form; only its close button closes it.
+- Live menu badges (D75): `menuBadges` in the notifications answer update the menu badges until the next full visit.
+
+#### Changed
+
+- "Dirty" counts only the values a user can change (not readonly, disabled, masked or hidden inputs), compared as canonical JSON; a save that keeps the form open makes it clean again. The unsaved-changes question now offers "Stay" and "Leave".
+- Masked and `sensitive` fields are no longer sent as `dependsOn` values with options requests (D74). External and new-tab menu links get `rel="noopener noreferrer"`.
+- Spec pin 0.6.0-alpha.6 (`5339fc0`); the `parentHandle` fixtures are vendored.
+
 ### Forms design pass (XIT-160)
 
 #### Changed

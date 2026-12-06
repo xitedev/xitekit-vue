@@ -15,7 +15,14 @@ export interface FormRef {
   endpoint?: string
   mode?: 'modal' | 'slideover' | 'page'
   fill?: Readonly<Record<string, string | number | boolean | null>>
+  /** D73, child refs only: child field name → name of a field of the opening form whose current value goes as `fill`. */
+  fillFrom?: Readonly<Record<string, string>>
+  /** D73, child refs only: the opaque handle sent as `X-Xitekit-Parent` on every call to the child form. */
+  parent?: string
 }
+
+/** A `fill` value computed by the client (`fillFrom`, D73): a scalar or a list, in the D58 encoding. */
+export type FillValue = string | number | boolean | null | readonly (string | number | boolean)[]
 
 /** A modal command ready to open: the form reference, the record it edits, and the search text for `$q`. */
 export interface ModalRequest {
@@ -26,6 +33,19 @@ export interface ModalRequest {
   search?: string
   /** The command's title, shown while the form loads. */
   title: string
+  /** `fillFrom` values of the opening form (D73); on the same name they win over `ref.fill`. */
+  fill?: Readonly<Record<string, FillValue>>
+}
+
+/** The request header of the D73 `parent` handle. */
+export const PARENT_HEADER = 'X-Xitekit-Parent'
+
+/** `common.schema.json#/$defs/parentHandle`. */
+const PARENT_HANDLE = /^[A-Za-z0-9._~-]{22,256}$/
+
+/** The headers of a call to a child form's endpoint: the parent handle, when the ref has one. */
+export function parentHeaders(parent: string | undefined): Record<string, string> {
+  return parent === undefined ? {} : { [PARENT_HEADER]: parent }
 }
 
 const IDENTIFIER = /^[a-z0-9][a-z0-9_.-]*$/
@@ -35,9 +55,17 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-/** Reads a `formRef`; `undefined` when it breaks its definition (the command is then dropped). */
-export function readFormRef(value: unknown): FormRef | undefined {
-  if (!isRecord(value) || Object.keys(value).some((key) => key !== 'form' && key !== 'endpoint' && key !== 'mode' && key !== 'fill')) {
+const REF_KEYS = new Set(['form', 'endpoint', 'mode', 'fill'])
+const CHILD_REF_KEYS = new Set([...REF_KEYS, 'fillFrom', 'parent'])
+
+/**
+ * Reads a `formRef`; `undefined` when it breaks its definition (the command
+ * is then dropped). `child`: the `create` / `edit` ref of an `async_select`,
+ * the only place `fillFrom` and `parent` are allowed (D73 item 1).
+ */
+export function readFormRef(value: unknown, child = false): FormRef | undefined {
+  const allowed = child ? CHILD_REF_KEYS : REF_KEYS
+  if (!isRecord(value) || Object.keys(value).some((key) => !allowed.has(key))) {
     return undefined
   }
   if (typeof value.form !== 'string' || value.form.length > 191 || !IDENTIFIER.test(value.form)) {
@@ -72,6 +100,25 @@ export function readFormRef(value: unknown): FormRef | undefined {
     }
     ref.fill = fill
   }
+  if (value.fillFrom !== undefined) {
+    if (!isRecord(value.fillFrom) || Object.keys(value.fillFrom).length === 0) {
+      return undefined
+    }
+    const fillFrom: Record<string, string> = {}
+    for (const [name, source] of Object.entries(value.fillFrom)) {
+      if (name.length > 128 || !NAME.test(name) || typeof source !== 'string' || source.length > 128 || !NAME.test(source)) {
+        return undefined
+      }
+      fillFrom[name] = source
+    }
+    ref.fillFrom = fillFrom
+  }
+  if (value.parent !== undefined) {
+    if (typeof value.parent !== 'string' || !PARENT_HANDLE.test(value.parent)) {
+      return undefined
+    }
+    ref.parent = value.parent
+  }
   return ref
 }
 
@@ -82,13 +129,14 @@ export function readFormRef(value: unknown): FormRef | undefined {
  * `$q` replaced by the search text. `undefined` when the endpoint, the key
  * or the whole URL breaks its rule.
  */
-export function modalLoadTarget(request: Pick<ModalRequest, 'ref' | 'key' | 'search'>): string | undefined {
+export function modalLoadTarget(request: Pick<ModalRequest, 'ref' | 'key' | 'search' | 'fill'>): string | undefined {
   const base = request.ref.endpoint ?? safeEndpoint(`/_xk/form/${encodeURIComponent(request.ref.form)}`)
   if (base === undefined || (request.key !== undefined && !isSafeKey(request.key))) {
     return undefined
   }
   const pairs: [string, string][] = request.key === undefined ? [] : [['key', String(request.key)]]
-  const fill = Object.fromEntries(Object.entries(request.ref.fill ?? {}).map(([name, value]) => [name, value === '$q' ? (request.search ?? '') : value]))
+  const fill: Record<string, unknown> = Object.fromEntries(Object.entries(request.ref.fill ?? {}).map(([name, value]) => [name, value === '$q' ? (request.search ?? '') : value]))
+  Object.assign(fill, request.fill ?? {})
   pairs.push(...bracketPairs('fill', fill))
   return withQuery(base, pairs)
 }
@@ -129,12 +177,12 @@ export type ModalLoad =
   | { state: 'throttled'; notBefore: number; message?: string }
 
 /** Loads a modal form (D59 §3). Throws only when `signal` aborts. */
-export async function loadModalForm(request: Pick<ModalRequest, 'ref' | 'key' | 'search'>, signal?: AbortSignal): Promise<ModalLoad> {
+export async function loadModalForm(request: Pick<ModalRequest, 'ref' | 'key' | 'search' | 'fill'>, signal?: AbortSignal): Promise<ModalLoad> {
   const target = modalLoadTarget(request)
   if (target === undefined) {
     return { state: 'error' }
   }
-  const answer = await getJson(target, { signal })
+  const answer = await getJson(target, { signal, headers: parentHeaders(request.ref.parent) })
   if (answer === 'network') {
     return { state: 'error' }
   }

@@ -14,6 +14,7 @@ import AuthLinks from './AuthLinks.vue'
 import FormBody from './FormBody.vue'
 import { duplicateInputNames, formTitle, hasWellFormedFields, submitLabel } from './model'
 import { useSchemaForm } from './useSchemaForm'
+import LeaveConfirm from './LeaveConfirm.vue'
 
 /**
  * Page component for `kind: "form"`. `mode: "page"` renders the form in a
@@ -181,6 +182,7 @@ const cancelHref = computed(() => {
       :form="schema"
       class="mt-6"
     />
+    <LeaveConfirm />
   </UCard>
   <div
     v-else
@@ -242,5 +244,6 @@ const cancelHref = computed(() => {
         </div>
       </template>
     </XitekitDialog>
+    <LeaveConfirm />
   </div>
 </template>

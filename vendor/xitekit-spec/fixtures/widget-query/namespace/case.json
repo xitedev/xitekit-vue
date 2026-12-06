@@ -728,6 +728,102 @@
       },
       "note": "history with only selection writes nothing but still owns its prefix",
       "op": "write"
+    },
+    {
+      "expected": [
+        [
+          "search",
+          "a&b=c #d %e+f"
+        ],
+        [
+          "filter[x&y]",
+          "1"
+        ],
+        [
+          "filter[status]",
+          "paid&orders[page]=9"
+        ]
+      ],
+      "input": {
+        "features": {
+          "filters": true,
+          "history": true,
+          "pagination": true,
+          "search": true,
+          "sort": true
+        },
+        "page": [
+          [
+            "orders[search]",
+            "a&b=c #d %e+f"
+          ],
+          [
+            "orders[filter][x&y]",
+            "1"
+          ],
+          [
+            "orders[filter][status]",
+            "paid&orders[page]=9"
+          ]
+        ],
+        "widget": "orders"
+      },
+      "note": "keys and values with & = # % + and spaces stay whole once decoded",
+      "op": "read"
+    },
+    {
+      "expected": "orders%5Bsearch%5D=a%26b%3Dc+%23d+%25e%2Bf&orders%5Bfilter%5D%5Bx%26y%5D=1&orders%5Bfilter%5D%5Bstatus%5D=paid%26orders%5Bpage%5D%3D9",
+      "input": {
+        "features": {
+          "filters": true,
+          "history": true,
+          "pagination": true,
+          "search": true,
+          "sort": true
+        },
+        "page": [
+          [
+            "orders[search]",
+            "a&b=c #d %e+f"
+          ],
+          [
+            "orders[filter][x&y]",
+            "1"
+          ],
+          [
+            "orders[filter][status]",
+            "paid&orders[page]=9"
+          ]
+        ],
+        "widget": "orders"
+      },
+      "note": "every key and value is percent-encoded, so nothing injects a parameter",
+      "op": "serialize"
+    },
+    {
+      "expected": "tab=%D0%BE%D0%B3%D0%BB%D1%8F%D0%B4&orders%5Bfilter%5D%5Btag%5D%5B%5D=1",
+      "input": {
+        "features": {
+          "filters": true,
+          "history": true,
+          "pagination": true,
+          "search": true,
+          "sort": true
+        },
+        "page": [
+          [
+            "tab",
+            "огляд"
+          ],
+          [
+            "orders[filter][tag][]",
+            "1"
+          ]
+        ],
+        "widget": "orders"
+      },
+      "note": "non-ASCII and brackets",
+      "op": "serialize"
     }
   ]
 }
