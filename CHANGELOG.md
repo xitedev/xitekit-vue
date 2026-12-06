@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Bulk actions in a right aside (XIT-145)
+
+#### Changed
+
+- The selection toolbar is one compact line: the selected count, the run progress while a run is on its way, and a "Bulk actions" button with the count as a badge.
+- The button opens a right-side panel with the selection controls (select all matching rows, clear selection, show selected only), the bulk commands as full-width rows with their icon, title and description, and the run progress as a bar. A command's `fields` are asked in a step of the panel with a back button, instead of a separate dialog; `size` widens the panel for that step. Confirmations stay a dialog.
+- `BulkFieldsDialog` is now `BulkFieldsForm` (internal).
+
 ### Command palette (XIT-144)
 
 #### Added

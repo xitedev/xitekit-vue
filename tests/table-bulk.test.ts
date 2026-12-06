@@ -121,6 +121,15 @@ function root(): HTMLElement {
   return mounted!.root
 }
 
+/** The element in the bulk aside, opening the aside first. */
+async function inAside<T extends Element = HTMLElement>(selector: string): Promise<T | null> {
+  if (!document.querySelector('[data-xk="bulk-selection"], [data-xk="bulk-fields"]')) {
+    root().querySelector<HTMLButtonElement>('[data-xk="table-bulk-open"]')!.click()
+    await settle()
+  }
+  return document.querySelector<T>(selector)
+}
+
 function toasts(): [string, string | undefined][] {
   return useToast().toasts.value.map((toast) => [String(toast.title), toast.description === undefined ? undefined : String(toast.description)])
 }
@@ -215,11 +224,11 @@ describe('selection (POST {endpoint}/selection)', () => {
     click(rowBox(1))
     await settle()
     count = 40
-    click(root().querySelector('[data-xk="table-select-all"]'))
+    click(await inAside('[data-xk="table-select-all"]'))
     await settle()
     expect(calls[1]!.body).toEqual({ op: 'all' })
     expect([1, 2, 3].map((key) => checked(rowBox(key)))).toEqual(['true', 'true', 'true'])
-    expect(root().querySelector('[data-xk="table-select-all"]')).toBeNull()
+    expect(document.querySelector('[data-xk="table-select-all"]')).toBeNull()
     click(rowBox(2))
     await settle()
     expect(calls[2]!.body).toEqual({ op: 'remove', keys: [2] })
@@ -233,11 +242,11 @@ describe('selection (POST {endpoint}/selection)', () => {
     click(rowBox(1))
     await settle()
     next = 0
-    click(root().querySelector('[data-xk="table-clear-selection"]'))
+    click(await inAside('[data-xk="table-clear-selection"]'))
     await settle()
     expect(calls[1]!.body).toEqual({ op: 'clear' })
     expect(checked(rowBox(1))).toBe('false')
-    expect(root().querySelector('[data-xk="table-clear-selection"]')).toBeNull()
+    expect(document.querySelector('[data-xk="table-clear-selection"]')).toBeNull()
   })
 
   it('show selected only: `toggleShowSelected`, then the rows load again (a partial reload of `data`)', async () => {
@@ -248,7 +257,7 @@ describe('selection (POST {endpoint}/selection)', () => {
       return data(['Beta'], { selection: { count: 2, showSelected: true } })
     })
     reloads = 0
-    click(root().querySelector('[data-xk="table-show-selected"]'))
+    click(await inAside('[data-xk="table-show-selected"]'))
     await settle(25)
     expect(reloads).toBe(1)
     expect(server!.requests.at(-1)!.headers['x-inertia-partial-data']).toBe('data')
@@ -280,9 +289,10 @@ describe('bulk commands (POST {endpoint}/actions/{key})', () => {
   it('are disabled without a selection; a command with a field type nobody renders is not shown', async () => {
     stubFetch(() => selectionAnswer(1))
     await render()
-    const keys = [...root().querySelectorAll('[data-xk-bulk]')].map((button) => button.getAttribute('data-xk-bulk'))
+    await inAside('[data-xk="table-bulk"]')
+    const keys = [...document.querySelectorAll('[data-xk-bulk]')].map((button) => button.getAttribute('data-xk-bulk'))
     expect(keys).toEqual(['publish', 'archive', 'label'])
-    expect(root().querySelector<HTMLButtonElement>('[data-xk-bulk="publish"]')!.disabled).toBe(true)
+    expect((await inAside<HTMLButtonElement>('[data-xk-bulk="publish"]'))!.disabled).toBe(true)
   })
 
   it('a foreground run that finishes at once: one POST with the locked state, a toast, the rows reload', async () => {
@@ -297,7 +307,7 @@ describe('bulk commands (POST {endpoint}/actions/{key})', () => {
       return data()
     })
     await selectOne(calls)
-    root().querySelector<HTMLButtonElement>('[data-xk-bulk="publish"]')!.click()
+    ;(await inAside<HTMLButtonElement>('[data-xk-bulk="publish"]'))!.click()
     await settle(25)
     expect(calls[1]!.url).toBe(`${ENDPOINT}/actions/publish`)
     expect(calls[1]!.body).toEqual({ fields: {}, background: false, state: { token: TOKEN } })
@@ -318,7 +328,7 @@ describe('bulk commands (POST {endpoint}/actions/{key})', () => {
       return data()
     })
     await selectOne(calls)
-    root().querySelector<HTMLButtonElement>('[data-xk-bulk="publish"]')!.click()
+    ;(await inAside<HTMLButtonElement>('[data-xk-bulk="publish"]'))!.click()
     await settle(25)
     expect(reloads).toBe(1)
     expect(calls.filter((call) => call.url.endsWith('/actions/publish'))).toHaveLength(1)
@@ -340,26 +350,26 @@ describe('bulk commands (POST {endpoint}/actions/{key})', () => {
     })
     await render()
     await selectOne(calls)
-    root().querySelector<HTMLButtonElement>('[data-xk-bulk="publish"]')!.click()
+    ;(await inAside<HTMLButtonElement>('[data-xk-bulk="publish"]'))!.click()
     await settle()
     expect(polls).toBe(0)
     await new Promise((resolve) => setTimeout(resolve, 1100))
     await settle()
     expect(calls.at(-1)!.url).toBe(`${ENDPOINT}/actions/runs/run_2`)
     expect(calls.at(-1)!.method).toBe('GET')
-    expect(root().querySelector('[data-xk="table-run-progress"]')?.textContent).toBe('Processed 1 of 2')
+    expect(document.querySelector('[data-xk="table-run-progress"]')?.textContent).toBe('Processed 1 of 2')
     await new Promise((resolve) => setTimeout(resolve, 1100))
     await settle()
     expect(polls).toBe(2)
     expect(toasts()).toEqual([['Done', 'Failed: 1']])
-    expect(root().querySelector('[data-xk="table-run-progress"]')).toBeNull()
+    expect(document.querySelector('[data-xk="table-run-progress"]')).toBeNull()
   }, 10000)
 
   it('polling stops when the table unmounts', async () => {
     const calls = stubFetch((call) => (call.url.endsWith('/selection') ? selectionAnswer(1) : json(200, { runId: 'run-3' })))
     await render()
     await selectOne(calls)
-    root().querySelector<HTMLButtonElement>('[data-xk-bulk="publish"]')!.click()
+    ;(await inAside<HTMLButtonElement>('[data-xk-bulk="publish"]'))!.click()
     await settle()
     const sent = calls.length
     mounted!.unmount()
@@ -374,25 +384,25 @@ describe('bulk commands (POST {endpoint}/actions/{key})', () => {
     )
     await render()
     await selectOne(calls)
-    root().querySelector<HTMLButtonElement>('[data-xk-bulk="archive"]')!.click()
+    ;(await inAside<HTMLButtonElement>('[data-xk-bulk="archive"]'))!.click()
     await settle()
     expect(document.body.textContent).toContain('Archive them?')
     document.querySelector<HTMLButtonElement>('[data-xk="command-confirm-cancel"]')!.click()
     await settle()
     expect(calls).toHaveLength(1)
-    root().querySelector<HTMLButtonElement>('[data-xk-bulk="archive"]')!.click()
+    ;(await inAside<HTMLButtonElement>('[data-xk-bulk="archive"]'))!.click()
     await settle()
     document.querySelector<HTMLButtonElement>('[data-xk="command-confirm-ok"]')!.click()
     await settle()
     expect(calls[1]!.url).toBe(`${ENDPOINT}/actions/archive`)
   })
 
-  it('with fields: a dialog asks them; the values are sent; a 422 keeps the dialog with the messages', async () => {
+  it('with fields: the aside asks them in a step; the values are sent; a 422 keeps the step with the messages', async () => {
     let answer = json(422, { message: 'Invalid.', errors: { label: ['The label is too long.'] } })
     const calls = stubFetch((call) => (call.url.endsWith('/selection') ? selectionAnswer(1) : answer))
     await render()
     await selectOne(calls)
-    const button = root().querySelector<HTMLButtonElement>('[data-xk-bulk="label"]')!
+    const button = (await inAside<HTMLButtonElement>('[data-xk-bulk="label"]'))!
     expect(button.className).toContain('tracking-wide')
     expect(button.getAttribute('title')).toBe('Adds a label. x<img src=x>')
     button.click()
@@ -401,7 +411,8 @@ describe('bulk commands (POST {endpoint}/actions/{key})', () => {
     expect(description.querySelector('b')?.textContent).toBe('label')
     expect(description.querySelector('a')).toBeNull()
     expect(description.querySelector('img')).toBeNull()
-    expect(document.querySelector('[data-xk="dialog"]')?.className).toContain('sm:max-w-3xl')
+    // `size` widens the aside for this step.
+    expect(document.querySelector('[data-xk="bulk-aside"]')?.className).toContain('sm:max-w-3xl')
     const input = document.querySelector<HTMLInputElement>('[data-xk="bulk-fields"] input[name="label"]')!
     input.value = 'Sale'
     input.dispatchEvent(new Event('input', { bubbles: true }))
@@ -422,7 +433,7 @@ describe('bulk commands (POST {endpoint}/actions/{key})', () => {
     const calls = stubFetch((call) => (call.url.endsWith('/selection') ? selectionAnswer(1) : json(422, { message: 'x', errors: { pin: ['Wrong PIN.'] } })))
     await render(schema)
     await selectOne(calls)
-    root().querySelector<HTMLButtonElement>('[data-xk-bulk="secure"]')!.click()
+    ;(await inAside<HTMLButtonElement>('[data-xk-bulk="secure"]'))!.click()
     await settle()
     const input = document.querySelector<HTMLInputElement>('[data-xk="bulk-fields"] input[name="pin"]')!
     expect(input.value).toBe('')
@@ -446,7 +457,7 @@ describe('bulk commands (POST {endpoint}/actions/{key})', () => {
     const calls = stubFetch((call) => (call.url.endsWith('/selection') ? selectionAnswer(1) : json(status, body)))
     await render()
     await selectOne(calls)
-    root().querySelector<HTMLButtonElement>('[data-xk-bulk="publish"]')!.click()
+    ;(await inAside<HTMLButtonElement>('[data-xk-bulk="publish"]'))!.click()
     await settle()
     expect(toasts()).toEqual([toast])
     await new Promise((resolve) => setTimeout(resolve, 1100))
@@ -460,7 +471,7 @@ describe('bulk commands (POST {endpoint}/actions/{key})', () => {
     )
     await render(schema)
     await selectOne(calls)
-    root().querySelector<HTMLButtonElement>('[data-xk-bulk="export"]')!.click()
+    ;(await inAside<HTMLButtonElement>('[data-xk-bulk="export"]'))!.click()
     await settle()
     expect(calls[1]!.body).toEqual({ fields: {}, background: true })
   })
@@ -645,5 +656,37 @@ describe('dashboard widgets', () => {
     expect(root().querySelector('[data-xk="row-select"]')).toBeNull()
     // Reveal works regardless of the flags (D14).
     expect(root().querySelectorAll('[data-xk="cell-reveal-toggle"]')).toHaveLength(3)
+  })
+})
+
+describe('bulk aside', () => {
+  it('the toolbar keeps only the count and the button; the aside holds the selection and the commands', async () => {
+    stubFetch(() => selectionAnswer(1))
+    await render()
+    const bar = root().querySelector('[data-xk="table-selection"]')!
+    expect(bar.querySelector('[data-xk-bulk], [data-xk="table-show-selected"]')).toBeNull()
+    const open = bar.querySelector<HTMLButtonElement>('[data-xk="table-bulk-open"]')!
+    expect(open.getAttribute('aria-expanded')).toBe('false')
+    open.click()
+    await settle()
+    expect(open.getAttribute('aria-expanded')).toBe('true')
+    const aside = document.querySelector('[data-xk="bulk-aside"]')!
+    expect(aside.querySelector('[data-xk="table-show-selected"]')).not.toBeNull()
+    expect(aside.querySelectorAll('[data-xk-bulk]').length).toBe(3)
+  })
+
+  it('back from the fields step sends nothing and shows the commands again', async () => {
+    const calls = stubFetch(() => selectionAnswer(1))
+    await render()
+    click(rowBox(1))
+    await settle()
+    ;(await inAside<HTMLButtonElement>('[data-xk-bulk="label"]'))!.click()
+    await settle()
+    expect(document.querySelector('[data-xk="bulk-fields"]')).not.toBeNull()
+    document.querySelector<HTMLButtonElement>('[data-xk="bulk-fields-cancel"]')!.click()
+    await settle()
+    expect(document.querySelector('[data-xk="bulk-fields"]')).toBeNull()
+    expect(document.querySelector('[data-xk-bulk="label"]')).not.toBeNull()
+    expect(calls.every((call) => call.url.endsWith('/selection'))).toBe(true)
   })
 })

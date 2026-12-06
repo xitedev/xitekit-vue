@@ -113,7 +113,7 @@ Owner, 2026-12-06: the selection toolbar puts everything in one row (count, sele
 
 ### Files and modules to start from
 
-- `src/table/SelectionBar.vue`, `src/table/BulkFieldsDialog.vue`, `src/table/TableView.vue`, `tests/table-bulk.test.ts`, `e2e/table.spec.ts`.
+- `src/table/SelectionBar.vue`, `src/table/BulkFieldsDialog.vue` (now `BulkFieldsForm.vue`), `src/table/TableView.vue`, `tests/table-bulk.test.ts`, `e2e/table.spec.ts`.
 
 ---
 

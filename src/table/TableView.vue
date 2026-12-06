@@ -20,7 +20,7 @@ import { resolveField } from '../registry'
 import { isSafeKey } from '../security/href'
 import { isMasked } from '../security/masked'
 import type { Column, NormalizedErrors, Row, Table, TableData } from '../spec'
-import BulkFieldsDialog from './BulkFieldsDialog.vue'
+import BulkAside from './BulkAside.vue'
 import CommandConfirm from './CommandConfirm.vue'
 import ModalCommandDialog from '../form/ModalCommandDialog.vue'
 import type { ModalRequest } from '../form/modal'
@@ -346,6 +346,13 @@ const selectionBusy = computed(() => selection.busy.value || runner.locked.value
 /** The command whose fields are asked, and the 422 errors of its last run. */
 const asking = shallowRef<BulkCommand>()
 const askErrors = shallowRef<NormalizedErrors>({})
+/** The bulk aside; a 422 on a command's fields opens it again on that step. */
+const asideOpen = ref(false)
+watch(asking, (command) => {
+  if (command !== undefined) {
+    asideOpen.value = true
+  }
+})
 /** The run waiting for its confirmation. */
 const confirmingRun = shallowRef<{ command: BulkCommand; fields: Record<string, unknown> }>()
 
@@ -820,15 +827,9 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
       <SelectionBar
         v-if="selectionOn"
         :selection="selection.state.value"
-        :total="paging?.total"
-        :commands="bulkList"
-        :busy="selectionBusy"
-        :running="bulk.running.value"
         :progress="bulk.progress.value"
-        @select-all="selection.selectAll"
-        @clear="selection.clear"
-        @toggle-show-selected="selection.toggleShowSelected"
-        @run="startBulk"
+        :open="asideOpen"
+        @open="asideOpen = true"
       />
       <form
         v-if="controls.search"
@@ -970,14 +971,24 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
       @close="runner.closeModal"
       @refresh="modalSaved"
     />
-    <BulkFieldsDialog
+    <BulkAside
       v-if="selectionOn"
-      :command="asking"
-      :errors="askErrors"
-      :processing="bulk.running.value !== undefined"
+      v-model:open="asideOpen"
+      :selection="selection.state.value"
+      :total="paging?.total"
+      :commands="bulkList"
+      :busy="selectionBusy"
+      :running="bulk.running.value"
+      :progress="bulk.progress.value"
+      :asking="asking"
+      :ask-errors="askErrors"
       :endpoint="table.endpoint"
-      @submit="(fields) => asking && confirmOrRun(asking, fields)"
-      @cancel="asking = undefined"
+      @select-all="selection.selectAll"
+      @clear="selection.clear"
+      @toggle-show-selected="selection.toggleShowSelected"
+      @run="startBulk"
+      @submit-fields="(fields) => asking && confirmOrRun(asking, fields)"
+      @back="asking = undefined"
     />
     <CommandConfirm
       v-if="selectionOn"
