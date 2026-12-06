@@ -5,6 +5,7 @@ import { computed, inject } from 'vue'
 import { PAGE_ACTIONS_KEY, useXitekitI18n } from '../../context'
 import type { PageChrome } from '../../spec'
 import { breadcrumbItems, compactBreadcrumbItems } from '../chrome'
+import { CONTENT_ID } from './SkipLink.vue'
 
 const props = defineProps<{
   chrome?: PageChrome
@@ -41,6 +42,8 @@ const crumbUi = { item: 'max-w-48 sm:max-w-64' }
         <!-- The title is the trail's last crumb; the heading itself is for assistive technology. -->
         <h1
           v-if="title"
+          :id="CONTENT_ID"
+          tabindex="-1"
           class="sr-only"
         >
           {{ title }}
@@ -64,7 +67,9 @@ const crumbUi = { item: 'max-w-48 sm:max-w-64' }
       </template>
       <h1
         v-else-if="title"
-        class="truncate text-base font-semibold text-highlighted"
+        :id="CONTENT_ID"
+        tabindex="-1"
+        class="truncate text-base font-semibold text-highlighted outline-none"
         data-xk="page-title"
       >
         {{ title }}

@@ -26,7 +26,10 @@ function xitekitWarnings(spy: ReturnType<typeof vi.spyOn>): string[] {
 }
 
 function labelOf(name: string): string | undefined {
-  return document.querySelector(`[data-xk-field="${name}"] label`)?.textContent?.trim()
+  // The words said only to screen readers (Required, Hidden value) are not part of the label text.
+  const label = document.querySelector(`[data-xk-field="${name}"] label`)?.cloneNode(true) as HTMLElement | undefined
+  label?.querySelector('[data-xk="field-spoken"]')?.remove()
+  return label?.textContent?.trim()
 }
 
 const withoutLabel = {

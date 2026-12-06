@@ -173,6 +173,19 @@ createXitekit({
 
 Labels are dictionary keys or text. Links must be same-origin paths (`createXitekit` throws otherwise). The server still authorizes the pages they open.
 
+### Accessibility helpers
+
+- Every layout starts with a "Skip to content" link (visible on focus) that moves focus past the header and menu.
+- A "You are offline" notice shows while the browser reports no network (read from `navigator.onLine`; nothing is sent).
+- Masked field labels tell screen readers "Hidden value"; masked table and detail cells say it before the mask.
+- Password inputs say "Caps Lock is on" under the input while it has focus (from key events; nothing leaves the page).
+- Textareas with `maxLength` show the characters left; text inputs (not passwords) show them within the last fifth. Lengths count code points, as JSON Schema does.
+- A form says "Saving…" in a live region while it saves.
+- A chosen descending sort offers "Remove sorting" (back to the table default) as its next step, unless the default sorts the same column.
+- "Skip to content" focuses the page heading (or the `<main>` of the auth and guest layouts).
+- Money amount and phone number inputs are named with their field label ("Price: Amount").
+- The theme toggle is a switch named "Dark" (on while the dark theme is on), with "Toggle theme" as its tooltip.
+
 ### Command palette
 
 The app layout renders the server's menu (`shared.xk.menu`, built per project, for example with the xitekit-rs `Menu` builder) in a sidebar. Below `lg` it is a drawer behind the menu button, closed after each visit, with larger tap targets; the header then keeps only the command palette and the notifications bell, and topbar items, the locale switcher and the theme toggle move into the drawer (a dot on the menu button stands for a topbar badge). An entry is active when the server says so; when the server marks no entry, the one whose local link best matches the current URL is active (whole path segments, the longest match, `/` only on itself, never an external link), and its groups open. That is display only: it grants nothing, and the server still checks every route. The page title is the last breadcrumb rather than a second heading in the header, a table page's global commands sit at the end of that row, the command palette's search sits on the header's left, the user menu in its right corner, and the light/dark switch at the foot of the sidebar next to the collapse button. Breadcrumbs truncate long titles, and on phones a trail longer than two shows the last two after an ellipsis that links one level up.

@@ -27,6 +27,8 @@ const sizes = computed(() =>
     : { track: 'h-7 w-14', knob: 'size-5', shift: 'translate-x-7', icon: 'size-3.5' },
 )
 const motion = useMotion()
+// A switch named for what it turns on: "Dark", checked while the dark theme is on.
+const switchName = computed(() => t('ui.theme.dark'))
 </script>
 
 <template>
@@ -35,7 +37,7 @@ const motion = useMotion()
     type="button"
     role="switch"
     :aria-checked="dark === true"
-    :aria-label="t('ui.a11y.toggle_theme')"
+    :aria-label="switchName"
     :title="t('ui.a11y.toggle_theme')"
     class="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted transition-colors hover:bg-elevated hover:text-highlighted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
     data-xk="theme-toggle"
@@ -52,7 +54,7 @@ const motion = useMotion()
     type="button"
     role="switch"
     :aria-checked="dark === true"
-    :aria-label="t('ui.a11y.toggle_theme')"
+    :aria-label="switchName"
     :class="[
       'relative inline-flex shrink-0 cursor-pointer items-center rounded-full bg-elevated p-1 ring-1 ring-default ring-inset',
       'shadow-[inset_0_1px_2px_rgb(0_0_0/0.12)] transition-colors duration-300 hover:bg-accented/60 motion-reduce:transition-none',

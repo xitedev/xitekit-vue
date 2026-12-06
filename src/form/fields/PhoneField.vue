@@ -195,6 +195,7 @@ function onRegion(next: unknown): void {
         <UInput
           v-bind="extraAttrs"
           :id="`xk-${form.id}-${field.name}`"
+          :aria-label="label ? `${label}: ${t('ui.phone.number')}` : t('ui.phone.number')"
           :model-value="text"
           :name="`${field.name}[number]`"
           type="tel"

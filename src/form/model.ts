@@ -707,3 +707,8 @@ export function itemErrorKeys(name: string, errors: Readonly<Record<string, unkn
     .sort((a, b) => a - b)
   return [name, ...indexes.map((index) => `${name}.${index}`)]
 }
+
+/** Unicode code points in `value` (JSON Schema `maxLength` counts code points, not UTF-16 units). */
+export function codePoints(value: unknown): number {
+  return typeof value === 'string' ? [...value].length : 0
+}

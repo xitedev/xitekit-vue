@@ -763,6 +763,10 @@ function header(column: Column): string | (() => ReturnType<typeof h>) {
   }
   return () => {
     const current = direction(column.name)
+    // asc → desc → the table default: a chosen descending sort is cleared next. Not when it is the
+    // default itself, nor when the default sorts this column (clearing would only flip it).
+    const defaultKey = props.controls.sortDefault.split(',')[0]?.replace(/^-/, '')
+    const clears = current === 'desc' && props.query.sort !== '' && props.query.sort !== props.controls.sortDefault && defaultKey !== props.controls.sortKeys[column.name]
     return h(UButton, {
       color: 'neutral',
       variant: 'ghost',
@@ -773,10 +777,10 @@ function header(column: Column): string | (() => ReturnType<typeof h>) {
       // Same quiet type as a plain title; only the column sorted now stands out.
       class: ['-mx-2.5 text-sm font-medium', current ? 'text-highlighted' : 'text-muted hover:text-highlighted'],
       ui: { trailingIcon: current ? 'text-highlighted' : 'text-dimmed opacity-60' },
-      'aria-label': `${title}: ${t(current === 'asc' ? 'ui.table.sort_desc' : 'ui.table.sort_asc')}`,
+      'aria-label': `${title}: ${t(clears ? 'ui.table.sort_clear' : current === 'asc' ? 'ui.table.sort_desc' : 'ui.table.sort_asc')}`,
       'data-xk-sort': column.name,
       'data-xk-sort-dir': current ?? '',
-      onClick: () => toggleSort(column.name),
+      onClick: () => (clears ? emit('change', next({ page: 1, sort: '' })) : toggleSort(column.name)),
     })
   }
 }

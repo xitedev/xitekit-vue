@@ -5,12 +5,14 @@ import UIcon from '@nuxt/ui/components/Icon.vue'
 import ULink from '@nuxt/ui/components/Link.vue'
 import type { CellFilter, CellView } from './cells'
 import CellDecorations from './CellDecorations.vue'
+import { useXitekitI18n } from '../context'
 
 /**
  * One table cell: escaped text, a badge, a safe display link, relation
  * items, media or a link button, with its decorations (prefix, suffix,
  * icon, tooltip, a copy button, a popover and a quick filter). A masked
- * cell renders its mask only (and its server `class`).
+ * cell renders its mask only (and its server `class`), said to screen
+ * readers as a hidden value.
  *
  * `quickFilter` is given only where the cell's filter can be applied (a
  * table page with that filter); without it the quick filter is not offered.
@@ -19,6 +21,7 @@ defineProps<{
   view: CellView
   quickFilter?: (filter: CellFilter) => void
 }>()
+const { t } = useXitekitI18n()
 
 </script>
 
@@ -28,6 +31,7 @@ defineProps<{
     :class="view.className"
     data-xk-masked=""
   >
+    <span class="sr-only">{{ `${t('ui.a11y.masked_value')}: ` }}</span>
     <UBadge
       v-if="view.badge && view.text !== ''"
       :color="view.color"

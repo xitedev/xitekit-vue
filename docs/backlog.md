@@ -82,6 +82,11 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-13 | Table footer: pagination, total, page size | P1 | — | Done (XIT-159, vue#51) |
 | VUE-14 | Forms design pass: every field type, modal and edit page | P1 | — | Done (XIT-160, vue#52) |
 | VUE-15 | Detail page from standard blocks | P1 | Part B: spec D77 (XIT-168), rs (XIT-169) | Done: part A (XIT-161, vue#54), part B (XIT-170) |
+| VUE-16 | Two-factor sign-in challenge and settings (D76) | P1 | Spec D76 | Done (XIT-172) |
+| VUE-17 | Chart widget (D78) | P1 | Spec D78 | Done (XIT-167, vue#57) |
+| VUE-18 | Column format options and header icons | P1 | — | Done (XIT-175, vue#58) |
+| VUE-19 | Accessibility and form helper strings | P1 | — | In progress (XIT-176) |
+| VUE-20 | Reorder in dashboard widget tables (D34) | P2 | — | Planned (XIT-177) |
 | VUE-21 | Renderer side of spec D79–D84 (palette search, fillOnCreate, generate, realtime, chart keys, rule vocabulary) | P1 | spec 0.6.0-alpha.10 (XIT-178) | In progress (XIT-180) |
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
@@ -604,7 +609,7 @@ Spec D79–D84 closed gaps the coverage audit of 0.6.0-alpha.9 found. The render
 
 ## VUE-18 — Column format options and header icons
 
-> **Status:** In progress. XIT-175.
+> **Status:** Done. XIT-175.
 
 - **Priority:** P1
 - **Dependencies:** none (spec `column.schema.json`, already pinned).
@@ -631,7 +636,7 @@ Coverage audit against spec 0.6.0-alpha.9 (coordinator, 2026-12-06 22:05 Kyiv): 
 
 ## VUE-19 — Accessibility and form helper strings
 
-> **Status:** Planned. XIT-176.
+> **Status:** In progress. XIT-176.
 
 - **Priority:** P1
 - **Dependencies:** none (spec dictionary keys already pinned).
@@ -645,8 +650,8 @@ The spec dictionary has renderer strings that nothing uses yet: `ui.a11y.skip_to
 1. A skip link to the main content in every layout.
 2. Masked values (cells, detail values, masked fields) carry `ui.a11y.masked_value` for screen readers.
 3. Password inputs warn about Caps Lock while focused.
-4. Text inputs with `maxLength` show the characters left; `rulesClient` `max:N` and `required` hints feed the same counter and the required marker (the server stays the judge).
-5. Required fields announce `ui.form.required`; the submit button says `ui.state.saving` while it saves; an offline notice while the browser reports no network.
+4. Text inputs with `maxLength` show the characters left. (`rulesClient` moved to XIT-180: spec D84 defines its vocabulary and client messages.)
+5. The submit button says `ui.state.saving` while it saves; an offline notice while the browser reports no network.
 6. Sort menus offer `ui.table.sort_clear`; money and phone sub-inputs get their accessible names; the theme toggle names light and dark.
 
 ### Security

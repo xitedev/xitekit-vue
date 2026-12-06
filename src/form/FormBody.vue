@@ -185,6 +185,12 @@ const motion = useMotion()
     :data-xk-form="schema.id"
     @submit="emit('submit')"
   >
+    <!-- First child, out of flow: the form's space-y spacing does not change. -->
+    <span
+      class="sr-only"
+      role="status"
+      data-xk="form-saving"
+    >{{ processing ? t('ui.state.saving') : '' }}</span>
     <UAlert
       v-for="(entry, index) in alerts"
       :key="index"

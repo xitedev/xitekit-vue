@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import UTextarea from '@nuxt/ui/components/Textarea.vue'
 import { computed } from 'vue'
+import { useXitekitI18n } from '../../context'
 import type { Field } from '../../spec'
 import { fieldAttrs } from '../../security/attrs'
 import { isMasked } from '../../security/masked'
 import FieldShell from '../FieldShell.vue'
+import { codePoints } from '../model'
 import type { FieldComponentEmits, FieldComponentProps } from '../types'
 
 type TextareaFieldSpec = Extract<Field, { type: 'textarea' }>
@@ -15,6 +17,15 @@ const emit = defineEmits<FieldComponentEmits>()
 // Allowlisted server attrs (`fieldAttrs`), never a UTextarea prop, none on
 // a masked field. Bound before the explicit bindings so those win.
 const extraAttrs = computed(() => fieldAttrs(props.field))
+const { t } = useXitekitI18n()
+// A textarea with `maxLength` always shows what is left (code points, as JSON Schema counts).
+const charactersLeft = computed(() => {
+  const max = props.field.maxLength
+  if (typeof max !== 'number' || max <= 0 || props.field.readonly || isMasked(props.field.masked)) {
+    return undefined
+  }
+  return t('ui.form.characters_left', { count: Math.max(0, max - codePoints(props.values[props.field.name])) })
+})
 </script>
 
 <template>
@@ -23,6 +34,7 @@ const extraAttrs = computed(() => fieldAttrs(props.field))
     :field="field"
     :label="label"
     :errors="errors"
+    :hint="charactersLeft"
   >
     <UTextarea
       v-bind="extraAttrs"
