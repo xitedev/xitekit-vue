@@ -569,6 +569,40 @@ Not in scope: column totals (a sums row) are not in the spec yet; they need a sp
 
 ---
 
+## VUE-17 — Chart widget (D78)
+
+> **Status:** Done. XIT-167.
+
+- **Priority:** P1
+- **Dependencies:** spec D78 (0.6.0-alpha.9, XIT-165). rs data builder XIT-166 (rs #40).
+
+### Context
+
+Owner, 2026-12-06 18:41 Kyiv: a set of charts with a good render and live updates, fed by a standard backend data builder; ten base types. Owner chose Apache ECharts (SVG renderer) over hand-drawn SVG (decision card, 21:31 Kyiv).
+
+### Scope
+
+1. Repin spec 0.6.0-alpha.9. `chart` widgets on dashboards and detail pages (D77 block type; an embedded empty chart block is left out).
+2. Ten kinds through ECharts with the SVG renderer, tree-shaken (`echarts/core`), exact pin, external in the library build: `line`, `area`, `bar`, `bar_horizontal`, `radar`, `pie`, `donut`, `funnel`, `scatter`, `gauge`. `stacked` (nulls count as 0, negatives stack down), lines break at `null`, bars and areas from zero, pie and donut tooltips with the share.
+3. Data checked against the kind before drawing (the spec's `chartProblems` rules, figures as safe integers or canonical decimal strings); an embedded chart that breaks them shows the error state, a lazy answer that does not fit too.
+4. Formatting: `valueFormat` (`number`, `percent`, `money` with currency) through `Intl.NumberFormat` in the interface locale, exact for decimal strings in tooltips and the table, compact on axes; `date` labels without conversion, `datetime` in the browser zone, label format by `xUnit`.
+5. Look: theme colors from the CSS tokens (series `color` tokens, otherwise a palette from primary), light and dark, legend by the D78 default, `height` sm/md/lg, responsive (resize observer), phones first.
+6. Accessibility: `title` as the accessible name, series told apart without color (markers and dash patterns on lines, decal patterns on bars, labels on slices), a table view toggle (`ui.chart.show_table` / `show_chart`), `ui.chart.empty`.
+7. Lazy and live: `url` loads like a lazy stat; `refreshMs` re-requests while the page is visible, one request per chart, at most 4 widget requests in flight across the page with refreshes behind first loads, backoff doubling to `min(10 × refreshMs, 1 h)` and never before `Retry-After`, data kept and marked `ui.chart.stale` on failures, dropped on 403/404 (state shown) and 401/419 (session expiry), stopped on unmount, user change and in guest/auth layouts.
+8. Playground page with every kind, screenshots light, dark and phone.
+
+### Security
+
+- Values only: labels, series labels and axis titles are drawn as SVG text or escaped in the tooltip formatter; no server text reaches HTML unescaped. Colors are tokens resolved to theme colors, never raw CSS from the server.
+- Nothing remote: ECharts is bundled by the host, no fonts or scripts from another origin; the CSP baseline stays.
+- Lazy URLs pass `safeWidgetUrl`; no redirect is followed; refused data is dropped from the screen at once.
+- Polling stops on hidden tabs, sign-out and user change, so an unattended tab does not keep asking.
+
+### Acceptance criteria
+
+- Tests: every valid chart fixture renders, every invalid one is refused; formatting (exact decimals, money, percent, dates); refresh scheduler (cap, order, backoff, Retry-After, 401/403/404 handling, visibility, stop on user change); detail chart block.
+- Screenshots light, dark and phone; owner feedback before merge.
+
 ## VUE-16 — Two-factor sign-in challenge and settings (D76)
 
 > **Status:** Done. XIT-172.

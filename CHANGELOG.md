@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+### Charts and spec 0.6.0-alpha.9 (XIT-167)
+
+#### Added
+
+- Spec pin 0.6.0-alpha.9 (D78). `chart` widgets and detail blocks in ten kinds: line, area, bar, horizontal bar, radar, pie, donut, funnel, scatter and gauge, drawn with Apache ECharts (SVG renderer). Widgets and lazy answers are checked against the spec's rules before anything is drawn; a chart that breaks them shows the error state.
+- Value formats (number, percent, money), date and time axes by `xUnit`, legends by the spec default, theme colors from the CSS variables with markers, dashes and fill patterns so series differ without color, and escaped tooltips built from text nodes.
+- A table view of every chart, the empty state, and an embedded empty chart block left out of a detail page.
+- Live charts (`refreshMs`): refresh while the tab is visible in the `app` layout, at most four widget requests in flight on the page, a stale marker and backoff on failures (never before `Retry-After`), stop on 401/403/404/419, navigation, sign-out and user change.
+- Dependency `echarts` 6.1.0 (Apache-2.0, exact pin, external in the build).
+- Exported: `XitekitChart`, `chartView`, `readChartData`, `isEmptyChart`, `showsLegend`, `compareFigures`, `loadChartWidget`, `chartOption`, `readChartTheme`, `refreshDelay`, `MAX_WIDGET_REQUESTS`.
+
+#### Changed
+
+- `getJson` also reads `Retry-After` on a 503.
+
 ### Two-factor authentication (XIT-172)
 
 #### Added

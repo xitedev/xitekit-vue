@@ -37,9 +37,9 @@ export default defineConfig({
     rollupOptions: {
       // Peer dependencies stay external, including deep imports such as
       // `@nuxt/ui/components/Button.vue`: the host compiles Nuxt UI with its
-      // own `ui()` Vite plugin and theme. `libphonenumber-js` and `uqr` (dependencies)
+      // own `ui()` Vite plugin and theme. `libphonenumber-js`, `uqr` and `echarts` (dependencies)
       // stay external too, so the host keeps one copy of each.
-      external: (id) => /^(vue|@inertiajs\/(core|vue3)|@nuxt\/ui|reka-ui|@iconify\/vue|tailwindcss|libphonenumber-js|uqr)(\/|$)/.test(id),
+      external: (id) => /^(vue|@inertiajs\/(core|vue3)|@nuxt\/ui|reka-ui|@iconify\/vue|tailwindcss|libphonenumber-js|uqr|echarts|zrender)(\/|$)/.test(id),
     },
   },
   test: {

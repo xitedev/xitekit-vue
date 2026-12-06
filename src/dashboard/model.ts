@@ -165,6 +165,8 @@ export type WidgetView =
   | { type: 'table'; source: 'lazy'; url: unknown; features: TableWidgetFeatures }
   /** A table widget that breaks the contract: shown as an error, nothing is fetched. */
   | { type: 'table'; source: 'invalid' }
+  /** A chart (D78); `ChartWidget` checks it and shows its error state when it breaks the contract. */
+  | { type: 'chart'; widget: unknown }
   /** A widget type the renderer does not know (invalid per spec). */
   | { type: 'unknown'; widgetType: string }
 
@@ -207,6 +209,9 @@ export function widgetView(widget: unknown): WidgetView {
       return { type: 'table', source: 'embedded', table: widget.table, data: widget.data, features: embedded }
     }
     return { type: 'table', source: 'invalid' }
+  }
+  if (widget.type === 'chart') {
+    return { type: 'chart', widget }
   }
   return { type: 'unknown', widgetType: typeof widget.type === 'string' ? widget.type : '' }
 }

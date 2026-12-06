@@ -1,3 +1,4 @@
+import { readChartData } from '../src/chart/model'
 import { readdirSync } from 'node:fs'
 import { createServer, request, type IncomingHttpHeaders, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -272,9 +273,13 @@ describe('inertia mock host', () => {
       '/_xk/dashboard/admin.dashboard/widgets/revenue',
       '/_xk/dashboard/admin.dashboard/widgets/revenue-year',
       '/_xk/dashboard/admin.sales/widgets/top-products',
+      '/_xk/dashboard/widgets/requests',
       '/_xk/items/12/widgets/orders',
       '/_xk/items/12/widgets/revenue',
+      '/_xk/mock/charts/live-requests',
     ])
+    const chart = handleWidget('GET', '/_xk/mock/charts/live-requests')!
+    expect(readChartData(JSON.parse(chart.body!), { kind: 'line', xType: 'datetime' })?.group).toBe('category')
     const ok = handleWidget('GET', '/_xk/dashboard/admin.sales/widgets/top-products?page=2')!
     expect(ok.status).toBe(200)
     const body = JSON.parse(ok.body!) as { table: { id: string; columns: unknown[] }; data: { rows: unknown[]; meta: { page: number } } }

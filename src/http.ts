@@ -48,7 +48,7 @@ export interface JsonAnswer {
   body: unknown
   /** The body parsed as JSON. */
   json: boolean
-  /** A 429's `Retry-After`, in whole seconds (D26, D50), when the header is a number of seconds. */
+  /** The `Retry-After` of a 429 (D26, D50) or a 503, in whole seconds, when the header is a number of seconds. */
   retryAfter?: number
   /** `postJson`: a readable answer without a body (a 204, or an empty 2xx). */
   empty?: boolean
@@ -92,7 +92,7 @@ export function retryNotBefore(answer: JsonAnswer | 'network', now = Date.now())
 
 function answerOf(response: Response, body: unknown, json: boolean): JsonAnswer {
   const answer: JsonAnswer = { status: response.status, body, json }
-  if (response.status === 429) {
+  if (response.status === 429 || response.status === 503) {
     const retryAfter = readRetryAfter(response.headers.get('Retry-After'))
     if (retryAfter !== undefined) {
       answer.retryAfter = retryAfter

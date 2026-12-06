@@ -5,6 +5,7 @@ import type { DashboardWidget } from '../spec'
 import { gridClass, spanClass, widgetSpan, widgetView } from './model'
 import StatWidget from './StatWidget.vue'
 import TableWidget from './TableWidget.vue'
+import ChartWidget from '../chart/ChartWidget.vue'
 
 /**
  * Widgets in display order on a grid of `cols` columns, one column on
@@ -54,6 +55,10 @@ const entries = computed(() =>
         :id="entry.id"
         :view="entry.view"
         :title="entry.title"
+      />
+      <ChartWidget
+        v-else-if="entry.view.type === 'chart'"
+        :widget="entry.view.widget"
       />
       <UAlert
         v-else

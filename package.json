@@ -84,6 +84,7 @@
     "vue-demi@0.14.10": true
   },
   "dependencies": {
+    "echarts": "6.1.0",
     "libphonenumber-js": "1.13.18",
     "uqr": "0.1.3"
   }
