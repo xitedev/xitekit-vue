@@ -10,6 +10,9 @@ import { useXitekitI18n } from '../../context'
 import { useMotion, useMotionEnabled } from '../../motion'
 import { PALETTE_KEY, paletteCommands, palettePages, readRecent, rememberRecent, type PalettePage } from '../palette'
 
+/** Pages listed before a search starts, recent ones included. */
+const OPEN_PAGES = 5
+
 const props = defineProps<{
   navigation: NavigationMenuItem[][]
 }>()
@@ -88,12 +91,14 @@ const groups = computed<CommandPaletteGroup[]>(() => {
     })
   }
   if (pages.value.length > 0) {
-    // The whole menu only once a search starts: on open it would bury the recent pages and commands.
+    // On open, a few pages only (recent ones first, then the menu's first entries); the whole menu once a search starts.
+    const shown = new Set(recentPages.map((page) => `page:${page.id}`))
+    const room = Math.max(0, OPEN_PAGES - recentPages.length)
     out.push({
       id: 'pages',
       label: t('ui.palette.pages'),
       items: pages.value.map((page) => pageItem(page, 'page')),
-      postFilter: (term, items) => (term ? items : []),
+      postFilter: (term, items) => (term ? items : items.filter((item) => !shown.has(String(item.id))).slice(0, room)),
     })
   }
   return out
@@ -222,7 +227,7 @@ const paletteUi = computed(() => ({
           @update:open="open = $event"
         >
           <template #empty>
-            <span role="status">{{ searchTerm.trim() === '' ? t('ui.palette.hint') : t('ui.state.no_results') }}</span>
+            <span role="status">{{ t('ui.state.no_results') }}</span>
           </template>
         </UCommandPalette>
       </template>

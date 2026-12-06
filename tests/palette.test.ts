@@ -89,10 +89,9 @@ describe('command palette', () => {
     const dialog = document.body.querySelector('[role="dialog"]')!
     expect(dialog.outerHTML).toContain('animate-[scale-in')
     expect(palette()!.innerHTML).toContain('motion-safe:data-highlighted:not-data-disabled:translate-x-0.5')
-    // On open: page commands, no menu pages yet.
     const opened = palette()!.textContent ?? ''
     expect(opened).toContain(table.buttons!.global![0]!.title)
-    expect(opened).not.toContain('Docs')
+    expect(opened).toContain('Dashboard')
     await search('d')
     const text = palette()!.textContent ?? ''
     for (const label of ['Dashboard', 'Docs']) {
@@ -148,19 +147,21 @@ describe('command palette', () => {
     expect(visit).toHaveBeenCalledWith(create.href)
   })
 
-  it('lists no menu pages before a search and says how to find one', async () => {
+  it('lists at most five pages before a search, recent ones first', async () => {
+    const many = Array.from({ length: 8 }, (_, index) => ({ type: 'item' as const, id: `p${index}`, title: `Page ${index}`, href: `/admin/p${index}` }))
+    rememberRecent('p6')
     mounted = await mount(
       XitekitPage,
-      { schema: { $v: 1, kind: 'dashboard', id: 'home', title: 'Home', widgets: [] }, xk: app, errors: {} },
+      { schema: { $v: 1, kind: 'dashboard', id: 'home', title: 'Home', widgets: [] }, xk: { ...app, menu: many }, errors: {} },
       createXitekit(),
       '/admin',
     )
     await flush(5)
     await press({ key: 'k', ctrlKey: true })
-    expect(document.body.querySelectorAll('[data-xk="palette"] [data-slot="item"]')).toHaveLength(0)
-    expect(palette()!.querySelector('[role="status"]')?.textContent).toBe('Type to find a page')
-    await search('items')
-    expect(item('Items')).toBeDefined()
+    const labels = () => [...document.body.querySelectorAll('[data-xk="palette"] [data-slot="item"]')].map((el) => el.textContent?.trim())
+    expect(labels()).toEqual(['Page 6', 'Page 0', 'Page 1', 'Page 2', 'Page 3'])
+    await search('page')
+    expect(labels()).toHaveLength(8)
     await search('zzzz')
     expect(palette()!.querySelector('[role="status"]')?.textContent).toBe('No results')
   })
