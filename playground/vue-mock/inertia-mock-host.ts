@@ -1041,6 +1041,36 @@ function json(status: number, body: unknown, headers: Record<string, string> = {
   }
 }
 
+/**
+ * D76 settings endpoints of the `profile.twofactor` fixtures: an empty
+ * password or `wrong-password` fails re-authentication, the code `000000`
+ * fails the confirm, anything else succeeds with the spec's answer fixtures.
+ */
+export function handleTwoFactor(method: string, url: string, body: unknown): MockResponse | undefined {
+  const path = pathOf(url)
+  if (method !== 'POST' || !path.startsWith('/_xk/profile/two-factor/')) {
+    return undefined
+  }
+  const values = (body !== null && typeof body === 'object' ? (body as { values?: JsonObject }).values : undefined) ?? {}
+  const action = path.slice('/_xk/profile/two-factor/'.length)
+  const noStore = { 'Cache-Control': 'no-store' }
+  if (action === 'confirm') {
+    return values.code === '000000' || typeof values.code !== 'string' || values.code.trim() === ''
+      ? json(422, { message: 'The given data was invalid.', errors: { code: ['The code is not valid.'] } }, noStore)
+      : json(200, readFixture('auth/defs/twoFactorResponse/valid/recovery-codes.json'), noStore)
+  }
+  if (!['enable', 'recovery-codes', 'disable'].includes(action)) {
+    return json(404, { message: 'Not found.' })
+  }
+  if (values.current_password === undefined || values.current_password === '' || values.current_password === MOCK_WRONG_PASSWORD) {
+    return json(422, { message: 'The given data was invalid.', errors: { current_password: ['The password is incorrect.'] } }, noStore)
+  }
+  if (action === 'enable') {
+    return json(200, readFixture('auth/defs/twoFactorResponse/valid/setup.json'), noStore)
+  }
+  return json(200, action === 'disable' ? { status: 'disabled' } : readFixture('auth/defs/twoFactorResponse/valid/recovery-codes.json'), noStore)
+}
+
 /** `POST /_xk/locale {locale}` (§8.11): 204 and a cookie, or 422. */
 export function handleLocale(body: unknown): MockResponse {
   const locale = (body as { locale?: unknown } | null)?.locale
@@ -1483,6 +1513,7 @@ export function mockHostMiddleware(html: HtmlSource) {
                   handleModalForm(method, url, body) ??
                   handleChildForm(method, url, body, req.headers) ??
                   handleDependent(method, url, body) ??
+                  handleTwoFactor(method, url, body) ??
                   handleFormOptions(method, url) ??
                   handleTableButton(method, url, body, req.headers) ??
                   handleDetail(method, url, body, req.headers) ??

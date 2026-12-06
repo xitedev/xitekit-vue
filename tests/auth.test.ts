@@ -407,3 +407,47 @@ describe('auth brand panel and theme toggle', () => {
     expect(toggle.getAttribute('aria-checked')).toBe('true')
   })
 })
+
+describe('two-factor challenge (D76)', () => {
+  function type(page: Mounted, name: string, value: string): void {
+    const input = page.root.querySelector<HTMLInputElement>(`input[name="${name}"]`)!
+    input.value = value
+    input.dispatchEvent(new Event('input'))
+  }
+
+  it('shows one input at a time, sends the hidden one as "" and remember_device false in recovery mode', async () => {
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
+    const page = await render({ schema: fixture<Form>('auth/valid/twofactor-recovery-remember.json'), xk: authXk, errors: {} })
+    const field = (name: string) => page.root.querySelector(`[data-xk-field="${name}"]`)
+    const toggle = () => page.root.querySelector<HTMLButtonElement>('[data-xk="twofactor-toggle"]')!
+    expect(field('code')).not.toBeNull()
+    expect(field('recovery_code')).toBeNull()
+    expect(field('remember_device')).not.toBeNull()
+    expect(toggle().textContent).toContain(en['auth.twofactor.use_recovery'])
+
+    type(page, 'code', '123456')
+    toggle().click()
+    await flush()
+    expect(field('code')).toBeNull()
+    expect(field('recovery_code')).not.toBeNull()
+    expect(field('remember_device')).toBeNull()
+    expect(toggle().textContent).toContain(en['auth.twofactor.use_code'])
+    type(page, 'recovery_code', 'abcd-efgh')
+    page.root.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    await flush()
+    expect(visit.mock.calls[0]?.[1]?.data).toEqual({ values: { code: '', recovery_code: 'abcd-efgh', remember_device: false } })
+
+    toggle().click()
+    await flush()
+    expect(field('code')).not.toBeNull()
+    expect(page.root.querySelector<HTMLInputElement>('input[name="code"]')!.value).toBe('')
+    page.root.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    await flush()
+    expect((visit.mock.calls[1]?.[1]?.data as { values: { recovery_code: string } }).values.recovery_code).toBe('')
+  })
+
+  it('has no toggle when the server sends only the code field', async () => {
+    const page = await render({ schema: fixture<Form>('auth/valid/twofactor.json'), xk: authXk, errors: {} })
+    expect(page.root.querySelector('[data-xk="twofactor-toggle"]')).toBeNull()
+  })
+})

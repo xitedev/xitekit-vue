@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Two-factor authentication (XIT-172)
+
+#### Added
+
+- `auth.twofactor` challenge (D76): with both `code` and `recovery_code`, one input at a time and a toggle link; the hidden one is sent as `""`, and `remember_device` is hidden and sent as `false` while the recovery input shows.
+- `profile.twofactor` settings (D76): status, recovery codes left (warning at 3 or fewer), one button per listed action, no generic submit. Enrollment draws the QR code locally as inline SVG, shows the setup key in groups of four and confirms the code; recovery codes are shown once in a dialog with copy and download; `disable` asks first; the page reloads after the codes dialog closes and after `disable`.
+- Dependency `uqr` 0.1.3 (MIT, exact pin, external in the build like `libphonenumber-js`) for the QR code.
+- `FormBody` `hidden` prop: fields kept in the values but not shown.
+
 ### Detail blocks and spec 0.6.0-alpha.8 (XIT-170)
 
 #### Added

@@ -175,6 +175,7 @@ A page component of your own offers commands with `usePaletteCommands(() => [{ i
 Every icon the renderer and Nuxt UI draw by themselves comes from a bundled Lucide subset (`lucideIcons`, under 100 icons, about 22 KB). It is registered with Iconify on install, so these icons render offline, under SSR and without calls to the Iconify API. This needs the host to have one copy of `@iconify/vue`, the one Nuxt UI uses.
 
 Where the server sends no `icon`, the renderer adds a default:
+- **Two-factor (D76):** the `auth.twofactor` challenge shows `code` or `recovery_code` with a toggle link. The `profile.twofactor` page shows the status and the codes left, and runs its actions as plain-JSON calls: enrollment with a QR code drawn locally (inline SVG through `uqr`, no network), the setup key and a code check; recovery codes shown once with copy and download. Secrets stay in component memory only.
 - **Submit buttons:** by preset (sign in, register, password reset, two-factor, verification, profile), otherwise save. This covers page, modal and bulk-field forms.
 - **Commands** (toolbar, row and bulk): the first unambiguous verb among the key's words (`create`, `add`, `edit`, `delete`, `export`, `import`, `view`, `duplicate`, `restore`, `archive`, `refresh`, `send`, `approve`, `publish`, `reject`, `print`). Words are split on `_`, `-` and camelCase, so `bulk_delete`, `archive-selected` and `exportCsv` match. The confirm button of a command shows the command's icon.
 - **Toasts and alerts:** by type.

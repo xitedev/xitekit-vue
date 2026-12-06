@@ -3,7 +3,7 @@ import { submitIcon } from '../icons/defaults'
 import UAlert from '@nuxt/ui/components/Alert.vue'
 import UButton from '@nuxt/ui/components/Button.vue'
 import UCard from '@nuxt/ui/components/Card.vue'
-import { computed, inject, ref, toRef, watch } from 'vue'
+import { computed, inject, nextTick, ref, toRef, watch } from 'vue'
 import { LAYOUT_HEADING_KEY, usePageContext, usePageHeadingTag, useXitekitI18n } from '../context'
 import { isDevBuild } from '../dev'
 import InlineText from '../components/InlineText.vue'
@@ -15,6 +15,7 @@ import FormBody from './FormBody.vue'
 import { duplicateInputNames, formTitle, hasWellFormedFields, submitLabel } from './model'
 import { useSchemaForm } from './useSchemaForm'
 import LeaveConfirm from './LeaveConfirm.vue'
+import TwoFactorSettings from './TwoFactorSettings.vue'
 
 /**
  * Page component for `kind: "form"`. `mode: "page"` renders the form in a
@@ -64,6 +65,25 @@ const title = computed(() => formTitle(props.schema, translator.value))
 // `auth.*` presets sit on the auth layout's open page, not in a card.
 const authPreset = computed(() => isAuthPreset(props.schema.preset))
 const description = computed(() => props.schema.description)
+
+// D76 sign-in challenge: with both `code` and `recovery_code` one input shows
+// at a time, starting with `code`; the hidden one is sent as "", and while the
+// recovery input shows, `remember_device` is hidden and sent as false.
+const fieldNames = computed(() => new Set(props.schema.fields?.map((field) => field.name) ?? []))
+const twoFactorToggle = computed(() => props.schema.preset === 'auth.twofactor' && fieldNames.value.has('code') && fieldNames.value.has('recovery_code'))
+const useRecovery = ref(false)
+const hiddenFields = computed(() => (!twoFactorToggle.value ? [] : useRecovery.value ? ['code', 'remember_device'] : ['recovery_code']))
+function toggleRecovery(): void {
+  useRecovery.value = !useRecovery.value
+  form.update(useRecovery.value ? 'code' : 'recovery_code', '')
+  if (useRecovery.value && fieldNames.value.has('remember_device')) {
+    form.update('remember_device', false)
+  }
+  const shown = useRecovery.value ? 'recovery_code' : 'code'
+  void nextTick(() => document.querySelector<HTMLInputElement>(`[data-xk-form="${CSS.escape(String(props.schema.id))}"] input[name="${shown}"]`)?.focus())
+}
+// D76 settings: no generic submit; the actions post their own JSON calls.
+const twoFactorSettings = computed(() => props.schema.preset === 'profile.twofactor')
 const open = ref(true)
 const canSave = computed(() => props.schema.can?.save !== false)
 const formId = computed(() => `xk-form-${props.schema.id}`)
@@ -133,8 +153,19 @@ const cancelHref = computed(() => {
       :processing="form.processing.value"
       :wait="form.wait.value"
       :alert="form.alert.value"
+      :hidden="hiddenFields"
       @update="form.update"
       @submit="form.submit"
+    />
+    <UButton
+      v-if="twoFactorToggle"
+      type="button"
+      variant="link"
+      color="primary"
+      class="px-0"
+      :label="t(useRecovery ? 'auth.twofactor.use_code' : 'auth.twofactor.use_recovery')"
+      data-xk="twofactor-toggle"
+      @click="toggleRecovery"
     />
     <AuthLinks
       :form="schema"
@@ -166,7 +197,29 @@ const cancelHref = computed(() => {
         <InlineText :text="description" />
       </p>
     </template>
+    <TwoFactorSettings
+      v-if="twoFactorSettings"
+      :schema="form.schema.value"
+      :values="form.values"
+      :wait="form.wait.value"
+      :set-errors="(errors) => (form.errors.value = errors)"
+      :set-alert="(alert) => (form.alert.value = alert)"
+      :clear-sensitive="form.clearSensitive"
+      :throttle="form.throttle"
+    >
+      <FormBody
+        :schema="form.schema.value"
+        :values="form.values"
+        :errors="form.errors.value"
+        :processing="form.processing.value"
+        :wait="form.wait.value"
+        :alert="form.alert.value"
+        :actions="false"
+        @update="form.update"
+      />
+    </TwoFactorSettings>
     <FormBody
+      v-else
       :schema="form.schema.value"
       :values="form.values"
       :errors="form.errors.value"
