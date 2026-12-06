@@ -820,6 +820,14 @@ const paging = computed(() => {
  * emphasis. The dictionary text is split at stand-in markers, so its wording
  * and order stay the translation's own.
  */
+const numberFormat = computed(() => {
+  try {
+    return new Intl.NumberFormat(locale.value)
+  } catch {
+    return new Intl.NumberFormat('en')
+  }
+})
+
 const range = computed(() => {
   const paged = paging.value
   if (!paged || paged.total === 0) {
@@ -830,19 +838,26 @@ const range = computed(() => {
   if (from > to) {
     return undefined
   }
-  let format: Intl.NumberFormat
-  try {
-    format = new Intl.NumberFormat(locale.value)
-  } catch {
-    format = new Intl.NumberFormat('en')
-  }
-  const values: Record<string, string> = { '\uE001': format.format(from), '\uE002': format.format(to), '\uE003': format.format(paged.total) }
+  const format = numberFormat.value
+  const values = new Map([['\uE001', format.format(from)], ['\uE002', format.format(to)], ['\uE003', format.format(paged.total)]])
   const text = t('ui.pagination.range', { from: '\uE001', to: '\uE002', total: '\uE003' })
   return text
     .split(/([\uE001-\uE003])/)
     .filter((part) => part !== '')
-    .map((part) => (part in values ? { text: values[part]!, strong: true } : { text: part, strong: false }))
+    .map((part) => (values.has(part) ? { text: values.get(part)!, strong: true } : { text: part, strong: false }))
 })
+
+const rangeText = computed(() => range.value?.map((part) => part.text).join('') ?? '')
+
+/** The current page pill of the phone pager: focus lands there when the button just used disappears at an end. */
+const currentPageEl = ref<HTMLElement | null>(null)
+function goToNeighbour(page: number): void {
+  const paged = paging.value
+  goTo(page)
+  if (paged && (page === 1 || page === paged.lastPage)) {
+    void nextTick(() => currentPageEl.value?.focus())
+  }
+}
 
 function goTo(page: number): void {
   const paged = paging.value
@@ -1176,22 +1191,26 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
       />
       <div
         v-if="controls.pagination && paging"
-        class="-mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-b-[inherit] border-t border-default bg-elevated/40 px-4 py-3"
+        class="-mt-3 flex items-center justify-between gap-x-4 gap-y-3 rounded-b-[inherit] sm:flex-wrap border-t border-default bg-elevated/40 px-4 py-3"
         data-xk="table-pagination"
         :data-xk-page="paging.page"
         :data-xk-last-page="paging.lastPage"
       >
-        <div class="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
+        <div class="flex min-w-0 items-center gap-x-4 gap-y-2 sm:flex-wrap">
+          <!-- One string for screen readers (announced on page changes); the emphasised parts are visual only. -->
           <span
-            class="text-sm text-muted tabular-nums"
+            class="truncate text-sm text-muted tabular-nums"
             data-xk="table-range"
-          ><template
+          ><span
+            class="sr-only"
+            aria-live="polite"
+          >{{ rangeText }}</span><span aria-hidden="true"><template
             v-for="(part, index) in range ?? []"
             :key="index"
-          ><span
+          ><bdi
             v-if="part.strong"
             class="font-semibold text-highlighted"
-          >{{ part.text }}</span><template v-else>{{ part.text }}</template></template></span>
+          >{{ part.text }}</bdi><template v-else>{{ part.text }}</template></template></span></span>
           <!-- Phones keep the footer to one row: the page size is a desktop control. -->
           <label
             v-if="perPageItems.length > 1"
@@ -1211,39 +1230,37 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
         </div>
         <!-- The neighbouring pages around the current one: the whole pager of `simple` tables, and the phone pager of full ones. -->
         <nav
-          v-if="controls.simple || paging.lastPage > 1"
-          :aria-label="t('ui.pagination.page', { page: paging.page, pages: paging.lastPage })"
-          :class="['flex items-center gap-1', controls.simple ? undefined : 'sm:hidden']"
+          v-if="paging.lastPage > 1"
+          :aria-label="t('ui.a11y.pagination')"
+          :class="['flex shrink-0 items-center gap-1.5', controls.simple ? undefined : 'sm:hidden']"
           data-xk="table-pager-compact"
         >
           <UButton
             v-if="paging.page > 1"
-            :label="String(paging.page - 1)"
+            :label="numberFormat.format(paging.page - 1)"
             :aria-label="t('ui.pagination.go_to', { page: paging.page - 1 })"
             color="neutral"
             variant="ghost"
-            class="size-10 justify-center tabular-nums"
+            class="h-11 min-w-11 justify-center px-2 tabular-nums"
             data-xk="table-prev"
-            @click="goTo(paging.page - 1)"
+            @click="goToNeighbour(paging.page - 1)"
           />
-          <UButton
-            :label="String(paging.page)"
-            aria-current="page"
+          <span
+            ref="currentPageEl"
             tabindex="-1"
-            color="primary"
-            variant="solid"
-            class="pointer-events-none size-10 justify-center tabular-nums"
+            aria-current="page"
+            class="inline-flex h-11 min-w-11 items-center justify-center rounded-md bg-primary px-2 text-sm font-medium text-inverted tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
             data-xk="table-page"
-          />
+          ><span class="sr-only">{{ t('ui.pagination.page', { page: paging.page, pages: paging.lastPage }) }}</span><span aria-hidden="true">{{ numberFormat.format(paging.page) }}</span></span>
           <UButton
             v-if="paging.page < paging.lastPage"
-            :label="String(paging.page + 1)"
+            :label="numberFormat.format(paging.page + 1)"
             :aria-label="t('ui.pagination.go_to', { page: paging.page + 1 })"
             color="neutral"
             variant="ghost"
-            class="size-10 justify-center tabular-nums"
+            class="h-11 min-w-11 justify-center px-2 tabular-nums"
             data-xk="table-next"
-            @click="goTo(paging.page + 1)"
+            @click="goToNeighbour(paging.page + 1)"
           />
         </nav>
         <UPagination
@@ -1258,6 +1275,7 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
           active-variant="solid"
           active-color="primary"
           class="max-sm:hidden"
+          :aria-label="t('ui.a11y.pagination')"
           :ui="{ list: 'gap-0.5', item: 'tabular-nums min-w-8 justify-center' }"
           data-xk="table-pages"
           @update:page="goTo"
