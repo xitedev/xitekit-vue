@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import UButton from '@nuxt/ui/components/Button.vue'
+import UBadge from '@nuxt/ui/components/Badge.vue'
+import UFieldGroup from '@nuxt/ui/components/FieldGroup.vue'
 import UInput from '@nuxt/ui/components/Input.vue'
 import { computed, ref } from 'vue'
 import { useXitekitI18n } from '../../context'
@@ -8,6 +10,8 @@ import { fieldAttrs } from '../../security/attrs'
 import { numberInputValue } from '../../number'
 import { isMasked } from '../../security/masked'
 import FieldShell from '../FieldShell.vue'
+import NumberInput from '../NumberInput.vue'
+import { useShownNumber } from '../numberInput'
 import { confirmationName, hasConfirmation, inputAutocomplete, isPasswordField } from '../model'
 import type { FieldComponentEmits, FieldComponentProps } from '../types'
 
@@ -25,6 +29,33 @@ const inputMode = computed(() => (inputType.value === 'number' ? 'decimal' : und
 const autocomplete = computed(() => inputAutocomplete(props.field))
 const revealed = ref(false)
 const readonly = computed(() => props.field.readonly === true || isMasked(props.field.masked))
+
+// A number the float spells back exactly goes in Nuxt UI's number input;
+// anything else (a long integer, a masked value) stays a decimal text input.
+const stepNumber = computed(() => {
+  const step = Number(props.field.step)
+  return Number.isFinite(step) && step > 0 ? step : undefined
+})
+const stepDecimals = computed(() => {
+  const step = props.field.step
+  const text = typeof step === 'number' || typeof step === 'string' ? String(step) : ''
+  if (/^[0-9]+$/.test(text)) {
+    return 0
+  }
+  return /^[0-9]*\.([0-9]+)$/.exec(text)?.[1]?.length
+})
+
+// Not shown as a number: other input types and readonly or masked fields.
+const NOT_A_NUMBER = Symbol('not a number')
+const numberId = computed(() => `xk-${props.form.id}-${props.field.name}`)
+const shownNumber = useShownNumber(
+  () => (inputType.value === 'number' && !readonly.value ? props.values[props.field.name] : NOT_A_NUMBER),
+  () => stepDecimals.value ?? 10,
+  () => numberId.value,
+)
+function onNumber(text: string | null): void {
+  emit('update', props.field.name, text === null ? null : numberInputValue(text))
+}
 
 // Server attrs: only allowlisted plain input attributes (`fieldAttrs`), never
 // a UInput prop, none on a masked field. Bound before the explicit
@@ -56,7 +87,42 @@ function onInput(name: string, value: unknown): void {
       :label="label"
       :errors="errors"
     >
+      <UFieldGroup
+        v-if="shownNumber !== undefined"
+        class="w-full"
+      >
+        <UBadge
+          v-if="field.prepend"
+          color="neutral"
+          variant="outline"
+          size="lg"
+          :label="field.prepend"
+        />
+        <NumberInput
+          v-bind="extraAttrs"
+          :id="`xk-${form.id}-${field.name}`"
+          :value="shownNumber"
+          :step="stepNumber"
+          :max-fraction="stepDecimals ?? 10"
+          steppers
+          :placeholder="field.placeholder ?? undefined"
+          :required="field.required"
+          :disabled="field.disabled"
+          :invalid="invalid"
+          class="min-w-0 flex-1"
+          data-xk="number-input"
+          @commit="onNumber"
+        />
+        <UBadge
+          v-if="field.append"
+          color="neutral"
+          variant="outline"
+          size="lg"
+          :label="field.append"
+        />
+      </UFieldGroup>
       <UInput
+        v-else
         v-bind="extraAttrs"
         :id="`xk-${form.id}-${field.name}`"
         :model-value="stringValue(values[field.name])"

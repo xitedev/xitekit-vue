@@ -30,8 +30,12 @@ const props = withDefaults(defineProps<{
   actions?: boolean
   /** Seconds before a throttled save may be sent again (D50): the submit button waits. */
   wait?: number
+  /** A page form's action bar sticks to the bottom of the viewport, with a Cancel link to `cancelHref`. */
+  sticky?: boolean
+  cancelHref?: string
 }>(), {
   alert: undefined,
+  cancelHref: undefined,
   wait: 0,
   actions: true,
 })
@@ -254,8 +258,22 @@ const motion = useMotion()
     </div>
     <div
       v-if="actions && !readonly"
-      class="flex justify-end"
+      :class="
+        sticky
+          ? 'sticky -bottom-4 z-10 -mx-4 -mb-4 flex items-center justify-end gap-2 rounded-b-[calc(var(--ui-radius)*2)] border-t border-default bg-default/90 px-4 py-3 backdrop-blur sm:-bottom-6 sm:-mx-6 sm:-mb-6 sm:px-6 max-sm:[&>*]:flex-1 max-sm:[&>*]:justify-center'
+          : 'flex justify-end'
+      "
+      data-xk="form-actions"
     >
+      <UButton
+        v-if="sticky && cancelHref"
+        :to="cancelHref"
+        color="neutral"
+        variant="ghost"
+        :label="t('ui.action.cancel')"
+        :disabled="processing"
+        data-xk="form-cancel"
+      />
       <UButton
         type="submit"
         :label="wait > 0 ? t('ui.form.retry_in', { seconds: wait }) : submitText"

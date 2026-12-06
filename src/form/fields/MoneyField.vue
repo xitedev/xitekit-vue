@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import UBadge from '@nuxt/ui/components/Badge.vue'
+import UFieldGroup from '@nuxt/ui/components/FieldGroup.vue'
 import UInput from '@nuxt/ui/components/Input.vue'
 import USelectMenu from '@nuxt/ui/components/SelectMenu.vue'
 import { computed, ref, watch } from 'vue'
@@ -7,6 +9,8 @@ import { fieldAttrs } from '../../security/attrs'
 import { isMasked } from '../../security/masked'
 import type { Field } from '../../spec'
 import FieldShell from '../FieldShell.vue'
+import NumberInput from '../NumberInput.vue'
+import { useShownNumber } from '../numberInput'
 import { amountBound, currencyScale, isCurrency, isPartialAmount, maxScale, normalizeAmount, readMoney } from '../money'
 import type { FieldComponentEmits, FieldComponentProps } from '../types'
 
@@ -101,20 +105,45 @@ const maskText = computed(() => {
   return typeof raw === 'string' ? raw : ''
 })
 
+function currencySymbol(code: string): string | undefined {
+  try {
+    const symbol = new Intl.NumberFormat(locale.value, { style: 'currency', currency: code, currencyDisplay: 'narrowSymbol' })
+      .formatToParts(0)
+      .find((part) => part.type === 'currency')?.value
+    return symbol && symbol !== code ? symbol : undefined
+  } catch {
+    // An unknown code has no symbol.
+    return undefined
+  }
+}
+
 const currencyItems = computed(() =>
   choices.value.map((code) => {
-    let label = code
-    try {
-      const symbol = new Intl.NumberFormat(locale.value, { style: 'currency', currency: code, currencyDisplay: 'narrowSymbol' })
-        .formatToParts(0)
-        .find((part) => part.type === 'currency')?.value
-      label = symbol && symbol !== code ? `${code} (${symbol})` : code
-    } catch {
-      // An unknown code stays as it is.
-    }
-    return { label, value: code }
+    const symbol = currencySymbol(code)
+    return { label: symbol ? `${code} (${symbol})` : code, symbol, value: code }
   }),
 )
+const fixedCurrency = computed(() => {
+  const code = currency.value
+  if (code === undefined) {
+    return undefined
+  }
+  const symbol = currencySymbol(code)
+  return symbol ? `${symbol} ${code}` : code
+})
+
+// The amount in Nuxt UI's number input when the float spells it back exactly
+// (amounts up to about 15 digits); a longer one stays a decimal text input.
+const shownAmount = useShownNumber(
+  () => (value.value === undefined ? null : value.value.amount),
+  () => scale.value,
+  () => `xk-${props.form.id}-${props.field.name}`,
+)
+
+function onAmount(next: string | null): void {
+  text.value = next ?? ''
+  commit()
+}
 
 function commit(): void {
   if (currency.value === undefined) {
@@ -174,6 +203,62 @@ function onCurrency(next: unknown): void {
       class="w-full"
       data-xk-masked=""
     />
+    <UFieldGroup
+      v-else-if="shownAmount !== undefined"
+      class="w-full"
+      :data-xk-money="field.name"
+      :data-xk-currency="currency"
+    >
+      <UBadge
+        v-if="field.prepend"
+        color="neutral"
+        variant="outline"
+        size="lg"
+        :label="field.prepend"
+      />
+      <NumberInput
+        v-bind="extraAttrs"
+        :id="`xk-${form.id}-${field.name}`"
+        :value="shownAmount"
+        :min-fraction="canonical"
+        :max-fraction="scale"
+        :lazy="field.lazy === true"
+        :placeholder="field.placeholder ?? undefined"
+        :disabled="field.disabled || unusable"
+        :readonly="field.readonly || undefined"
+        :required="field.required"
+        :invalid="invalid"
+        class="min-w-0 flex-1"
+        data-xk="money-amount"
+        @commit="onAmount"
+      />
+      <USelectMenu
+        v-if="choices.length > 1"
+        :model-value="currency"
+        :items="currencyItems"
+        value-key="value"
+        label-key="label"
+        :search-input="false"
+        :name="`${field.name}[currency]`"
+        :disabled="field.disabled || field.readonly"
+        :aria-label="`${label}: ${t('ui.money.currency')}`"
+        class="w-28 shrink-0 sm:w-36"
+        data-xk="money-currency"
+        @update:model-value="onCurrency"
+      >
+        <template #default>
+          <span class="truncate">{{ fixedCurrency }}</span>
+        </template>
+      </USelectMenu>
+      <UBadge
+        v-else-if="field.append || fixedCurrency"
+        color="neutral"
+        variant="outline"
+        size="lg"
+        :label="field.append ?? fixedCurrency"
+        data-xk="money-fixed-currency"
+      />
+    </UFieldGroup>
     <div
       v-else
       class="flex w-full items-center gap-2"

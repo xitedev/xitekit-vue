@@ -56,14 +56,34 @@ describe('phone field', () => {
     expect(Object.keys(defaultRegistry.fields)).toContain('phone')
   })
 
-  it('renders the spec fixture: the number in international form and a country picker', async () => {
+  it('renders the spec fixture: the picker shows the calling code, the number goes without it', async () => {
     const page = await render(form([PHONE], { phone: fixture('phone/valid/ua.json') }))
     expect(page.errors).toEqual([])
     expect(page.root.querySelector('[data-xk="unsupported-field"]')).toBeNull()
-    expect(input().value).toBe('+380 50 123 4567')
+    expect(input().value).toBe('50 123 4567')
     expect(input().type).toBe('tel')
+    expect(page.root.querySelector('[data-xk="phone-valid"]')).not.toBeNull()
     const picker = page.root.querySelector<HTMLElement>('[data-xk="phone-country"]')!
     expect(picker.textContent).toContain('Ukraine (+380)')
+  })
+
+  it('typed back without the calling code, the shown number is the same number', async () => {
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
+    await render(form([PHONE], { phone: null }))
+    await type('50 123 4567')
+    expect(await saved(visit)).toEqual({ phone: { number: '+380501234567', country: 'UA' } })
+  })
+
+  it('a fixed region shows its calling code in the group and the number without it', async () => {
+    await render(form([{ type: 'phone', name: 'phone', label: 'Phone', country: 'UA' } as Form['fields'][number]], { phone: { number: '+380501234567', country: 'UA' } }))
+    expect(mounted!.root.querySelector('[data-xk="phone-prefix"]')?.textContent).toContain('+380')
+    expect(input().value).toBe('50 123 4567')
+  })
+
+  it('a fixed region shows no prefix next to a number of another calling code', async () => {
+    await render(form([{ type: 'phone', name: 'phone', label: 'Phone', country: 'UA' } as Form['fields'][number]], { phone: { number: '+12025550143', country: 'US' } }))
+    expect(mounted!.root.querySelector('[data-xk="phone-prefix"]')).toBeNull()
+    expect(input().value).toBe('+1 202 555 0143')
   })
 
   it('national input uses the default region; the value carries the region of the number', async () => {

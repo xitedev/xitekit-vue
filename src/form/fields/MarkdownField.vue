@@ -9,7 +9,7 @@ import { computed, ref } from 'vue'
 import { useXitekitI18n } from '../../context'
 import type { Field } from '../../spec'
 import { isMasked } from '../../security/masked'
-import { EDITOR_SIZE_CLASS, editorAttributes, editorSizeStyle, editorText, markdownToolbar, previewAttributes, unsupportedMarkdown } from '../editor'
+import { EDITOR_BASE_CLASS, EDITOR_SIZE_CLASS, EDITOR_TOOLBAR_CLASS, editorAttributes, editorSizeStyle, editorText, markdownToolbar, previewAttributes, unsupportedMarkdown } from '../editor'
 import FieldShell from '../FieldShell.vue'
 import type { FieldComponentEmits, FieldComponentProps } from '../types'
 import { EDITOR_STARTER_KIT, guardEditorLinks, useFieldEditor } from '../useFieldEditor'
@@ -156,7 +156,7 @@ function toggleVisual(): void {
         :placeholder="field.placeholder ?? undefined"
         v-bind="attrs"
         class="w-full rounded-md border border-default"
-        :ui="{ base: EDITOR_SIZE_CLASS }"
+        :ui="{ base: EDITOR_BASE_CLASS }"
         data-xk="markdown-editor"
         @update:model-value="updateVisual"
       >
@@ -164,7 +164,7 @@ function toggleVisual(): void {
           v-if="items.length > 0"
           :editor="editor"
           :items="items"
-          class="border-b border-default px-1 py-1"
+          :class="EDITOR_TOOLBAR_CLASS"
           data-xk="editor-toolbar"
         />
       </UEditor>
@@ -198,7 +198,7 @@ function toggleVisual(): void {
           :mention="false"
           v-bind="preview"
           class="w-full rounded-md border border-default"
-          :ui="{ base: EDITOR_SIZE_CLASS }"
+          :ui="{ base: EDITOR_BASE_CLASS }"
           data-xk="markdown-rendered"
         />
       </div>

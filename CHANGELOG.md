@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+### Forms design pass (XIT-160)
+
+#### Changed
+
+- A page form's actions are a bar stuck to the bottom of the screen while the form scrolls: Save, and Cancel to the page's back link (else the nearest linked breadcrumb). On phones both buttons share the width. Auth and profile forms keep their plain submit row.
+- A page form under a layout that shows the title (the last breadcrumb) no longer repeats it in the card; the description stays.
+- Rich text and Markdown editors: even inner padding on phones too, tighter block spacing, a minimum height of 8rem unless the schema sets one, and the toolbar on a tinted band.
+- Upload fields: a roomier drop zone with an icon, Choose file, and the accepted types and size limit under the button ("PDF · Up to 10.0 MB", read as the button's description).
+- Phone field: the country picker (or, for a fixed region, its calling code) and the number are one input group. The number is shown without the calling code the group already shows ("50 123 4567" next to "UA +380"); when the input is left, a valid number moves the picker to its own region if offered. A valid number gets a check mark; validation stays libphonenumber (max metadata). On phones the picker shows the region and calling code only.
+- Date, date-time and time fields: the clear button sits inside the field.
+- Number inputs (`text` with `inputType: number`) use Nuxt UI's number input: digits grouped in the interface locale, its decimal symbol, up/down steppers and arrow keys. The value stays exact (D68): what is sent is built from the typed text, never from a float, and a value a float cannot spell (a long integer, too many digits) stays in the plain decimal text input.
+- Model selects (`async_select`): a `multiple` value is a tags input (Nuxt UI `UInputMenu`): each picked record is a tag with a remove button, and the search is typed in the field itself. A `tree` list indents each level with a connector line and emphasises the roots.
+- Money: the amount uses the same number input, always showing the currency's decimals ("1,249.00"), with the currency (symbol and code) or the currency picker joined to it in one group. Keystrokes past the allowed decimals are refused; amounts too long for a float stay in the exact text input. The amount is now read in the interface locale (in English a comma groups digits).
+
 ### Table footer (XIT-159)
 
 #### Changed

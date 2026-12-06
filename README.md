@@ -241,6 +241,8 @@ What the server sends:
 
 `XitekitPage` picks the component for `schema.kind` from the registry (an unknown kind shows a visible error, it does not throw) and a layout: `auth` for forms with an `auth.*` preset, always (D18; development builds warn when the server sends another layout kind for one), otherwise `shared.xk.layout.kind` (`app`, `guest` or `auth`). Texts come from the spec dictionaries (`en`, `uk`, `ru`, `ka`), overridden by `xk.i18n` from the server. Layers, lowest first: built-in `en`, app `en` (`createXitekit({ messages })`), built-in locale, app locale, `xk.i18n`.
 
+A page form's actions stick to the bottom of the screen: Save, and Cancel to the page's back link, else the nearest linked breadcrumb (auth and profile presets keep a plain submit row). Under a layout that shows the title as the last breadcrumb, the form card does not repeat it.
+
 Page forms save with an Inertia visit; the canonical answer is a 303 redirect, with `props.errors` (keys relative to `values`: `email`, not `values.email`) when validation fails or the submit is over a rate limit (D26; the message under `email` on `auth.*` presets). Details, the tolerated plain-JSON fallback and what the renderer refuses (unsafe links and redirects, `field.attrs` outside an allowlist) are in [`docs/inertia-compat.md`](docs/inertia-compat.md).
 
 Plain-JSON requests the renderer makes itself (lazy widgets, async filter options, the locale switch, selection, bulk runs, reorder, reveal) carry `Accept: application/json` and `X-Xitekit: 1` (D24). When one answers 401 or 419, `createXitekit({ onSessionExpired })` is called; the default is `router.reload()`, which the backend answers with its login redirect.

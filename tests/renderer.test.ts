@@ -265,10 +265,29 @@ describe('layouts', () => {
     const page = await render({ schema: fixture('auth/valid/profile-password.json'), xk: app })
     expectClean(page)
     expect(page.root.querySelectorAll('h1').length).toBe(1)
-    expect(page.root.querySelector('[data-xk-mode] h2')?.textContent).toBe(dictionary('en')['auth.profile.password'])
+    // The layout heading names the page, so the form card does not repeat it.
+    expect(page.root.querySelector('h1')?.textContent).toContain(dictionary('en')['auth.profile.password'])
+    expect(page.root.querySelector('[data-xk-mode] h2')).toBeNull()
     const navs = [...page.root.querySelectorAll('nav')].filter((nav) => nav.querySelector('[data-xk="menu"]') || nav.matches('[data-xk="menu"]'))
     expect(navs.length).toBe(1)
     expect(navs[0]?.getAttribute('aria-label')).toBe(dictionary('en')['ui.a11y.main_navigation'])
+  })
+
+  it('pins a page form\'s actions with Cancel to the back link, else the nearest linked crumb', async () => {
+    const crumbs = { breadcrumbs: [{ title: 'Catalog', href: '/catalog' }, { title: 'Items', href: '/items' }, { title: 'New item' }] }
+    const schema = { ...fixture<Form>('form/valid/create.json'), mode: 'page' }
+    let page = await render({ schema, xk: { ...app, page: crumbs } })
+    const bar = page.root.querySelector('[data-xk="form-actions"]')!
+    expect(bar.className).toContain('sticky')
+    expect(bar.querySelector('[data-xk="form-cancel"]')?.getAttribute('href')).toBe('/items')
+    page.unmount()
+    page = await render({ schema, xk: { ...app, page: { ...crumbs, back: { href: '/back' } } } })
+    expect(page.root.querySelector('[data-xk="form-cancel"]')?.getAttribute('href')).toBe('/back')
+    page.unmount()
+    // Auth presets keep a plain submit row.
+    page = await render({ schema: fixture('auth/valid/profile-password.json'), xk: { ...app, page: crumbs } })
+    expect(page.root.querySelector('[data-xk="form-actions"]')?.className).not.toContain('sticky')
+    expect(page.root.querySelector('[data-xk="form-cancel"]')).toBeNull()
   })
 
   it('makes the inputs readonly when the form cannot be saved', async () => {

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import UButton from '@nuxt/ui/components/Button.vue'
 import UInput from '@nuxt/ui/components/Input.vue'
+import UInputMenu from '@nuxt/ui/components/InputMenu.vue'
 import USelectMenu from '@nuxt/ui/components/SelectMenu.vue'
 import { computed, defineAsyncComponent, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue'
 import { useXitekit, useXitekitI18n } from '../../context'
@@ -110,6 +111,16 @@ const items = computed(() => {
   }
   return list
 })
+
+// A searchable `multiple` value reads as tags with a remove button each,
+// searched in the field itself; otherwise the select (with its search box
+// when searchable).
+const tags = computed(() => multiple.value && searchable.value)
+const menuProps = computed(() =>
+  tags.value
+    ? { openOnClick: true, 'data-xk': 'async-select-tags' }
+    : { searchInput: searchable.value ? { placeholder: t('ui.search.placeholder') } : false },
+)
 
 const clearable = computed(() => props.field.nullable === true && props.field.disabled !== true && props.field.readonly !== true && values.value.length > 0)
 const maskText = computed(() => {
@@ -293,8 +304,9 @@ onBeforeUnmount(() => {
       v-else
       class="flex w-full items-center gap-1"
     >
-      <USelectMenu
-        v-bind="selectAttrs(field)"
+      <component
+        :is="tags ? UInputMenu : USelectMenu"
+        v-bind="{ ...selectAttrs(field), ...menuProps }"
         :id="`xk-${form.id}-${field.name}`"
         :model-value="current as never"
         :items="items"
@@ -302,7 +314,6 @@ onBeforeUnmount(() => {
         label-key="label"
         description-key="description"
         :multiple="multiple"
-        :search-input="searchable ? { placeholder: t('ui.search.placeholder') } : false"
         :ignore-filter="true"
         :loading="loading"
         :placeholder="field.placeholder ?? t('ui.form.select_placeholder')"
@@ -317,7 +328,21 @@ onBeforeUnmount(() => {
         @update:model-value="onUpdate"
       >
         <template #item-label="{ item }">
-          <span :style="item.depth > 0 ? { paddingInlineStart: `${item.depth}rem` } : undefined">{{ item.label }}</span>
+          <span
+            v-if="field.tree === true"
+            class="flex min-w-0 items-center gap-1.5"
+            :style="item.depth > 0 ? { paddingInlineStart: `${(item.depth - 1) * 1.25}rem` } : undefined"
+          >
+            <span
+              v-if="item.depth > 0"
+              class="mb-1.5 size-2.5 shrink-0 rounded-es-sm border-b border-s border-accented"
+              aria-hidden="true"
+            />
+            <span :class="['truncate', item.depth === 0 ? 'font-medium text-highlighted' : undefined]">{{ item.label }}</span>
+          </span>
+          <template v-else>
+            {{ item.label }}
+          </template>
         </template>
         <template #empty>
           {{ failed ? (throttled?.message ?? t('ui.state.error')) : t('ui.form.no_options') }}
@@ -347,7 +372,7 @@ onBeforeUnmount(() => {
             {{ t('ui.form.load_more') }}
           </UButton>
         </template>
-      </USelectMenu>
+      </component>
       <UButton
         v-if="editRef"
         icon="i-lucide-pencil"

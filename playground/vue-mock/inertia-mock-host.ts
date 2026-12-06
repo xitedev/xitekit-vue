@@ -1,3 +1,4 @@
+import { ALL_FIELDS_PATH, FORM_OPTIONS, allFieldsForm } from './mock-forms'
 import { readFileSync, readdirSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { basename, join, resolve } from 'node:path'
@@ -379,7 +380,11 @@ export function handleDependent(method: string, url: string, body: unknown): Moc
   return undefined
 }
 
-const routes = [...fixtureRoutes(), { path: DEPENDENT_FORM_PATH, fixture: '(synthetic)', schema: dependentForm() }]
+const routes = [
+  ...fixtureRoutes(),
+  { path: DEPENDENT_FORM_PATH, fixture: '(synthetic)', schema: dependentForm() },
+  { path: ALL_FIELDS_PATH, fixture: '(synthetic)', schema: allFieldsForm() },
+]
 const pageRoutes = xitekitPageRoutes()
 
 /**
@@ -738,7 +743,7 @@ export function handleTableOptions(method: string, url: string): MockResponse | 
 
 /**
  * `GET {endpoint}/options/{name}` of the `async_select` fields of the form
- * pages (every one lists the brands).
+ * pages (the brands, unless `FORM_OPTIONS` has a list for the field).
  */
 export function handleFormOptions(method: string, url: string): MockResponse | undefined {
   if (method !== 'GET') {
@@ -752,7 +757,7 @@ export function handleFormOptions(method: string, url: string): MockResponse | u
     for (const field of (route.schema.fields as JsonObject[] | undefined) ?? []) {
       const source = field.source as JsonObject | undefined
       if (field.type === 'async_select' && typeof source?.options === 'string' && `${String(route.schema.endpoint)}/options/${encodeURIComponent(source.options)}` === path) {
-        const answer = answerOptions(BRANDS, url)
+        const answer = answerOptions(FORM_OPTIONS[source.options] ?? BRANDS, url)
         return json(answer.status, answer.body)
       }
     }

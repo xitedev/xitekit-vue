@@ -218,10 +218,26 @@ function onClear(): void {
         :required="field.required"
         :aria-invalid="invalid || invalidText.single !== undefined || undefined"
         class="w-full"
+        :ui="clearable ? { trailing: 'pe-1' } : undefined"
         @update:model-value="onSingle"
-      />
+      >
+        <template
+          v-if="clearable"
+          #trailing
+        >
+          <UButton
+            icon="i-lucide-x"
+            color="neutral"
+            variant="link"
+            size="sm"
+            :aria-label="t('ui.action.clear')"
+            data-xk="datetime-clear"
+            @click="onClear"
+          />
+        </template>
+      </UInput>
       <UButton
-        v-if="clearable"
+        v-if="clearable && range"
         icon="i-lucide-x"
         color="neutral"
         variant="ghost"

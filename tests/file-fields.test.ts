@@ -163,6 +163,13 @@ describe('file and media_gallery fields', () => {
     expect(logged.text()).not.toContain(TOKEN_A)
   })
 
+  it('names the accepted types and the size limit under the choose button', async () => {
+    await render(form([{ ...attachment, accept: ['.pdf', 'application/pdf', 'image/*'] } as FileField], {}))
+    const limits = mounted!.root.querySelector('[data-xk="file-limits"]')!
+    expect(limits.textContent).toBe('PDF, image/* · Up to 1.0 MB')
+    expect(mounted!.root.querySelector('[data-xk="file-choose"]')?.getAttribute('aria-describedby')).toBe(limits.id)
+  })
+
   it('refuses a wrong type before uploading and shows why', async () => {
     const fetch = vi.fn()
     vi.stubGlobal('fetch', fetch)

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import UBadge from '@nuxt/ui/components/Badge.vue'
+import UFieldGroup from '@nuxt/ui/components/FieldGroup.vue'
+import UIcon from '@nuxt/ui/components/Icon.vue'
 import UInput from '@nuxt/ui/components/Input.vue'
 import USelectMenu from '@nuxt/ui/components/SelectMenu.vue'
 import { computed, ref, watch } from 'vue'
@@ -7,7 +10,7 @@ import { fieldAttrs } from '../../security/attrs'
 import { isMasked } from '../../security/masked'
 import type { Field } from '../../spec'
 import FieldShell from '../FieldShell.vue'
-import { callingCode, isRegion, parsePhone, readPhone } from '../phone'
+import { callingCode, isRegion, localNumber, parsePhone, readPhone } from '../phone'
 import type { FieldComponentEmits, FieldComponentProps } from '../types'
 
 /**
@@ -18,8 +21,11 @@ import type { FieldComponentEmits, FieldComponentProps } from '../types'
  * `{number, country}` with the region of the number itself; empty input
  * sends `null`; text that is not a valid phone number (or a non-geographic
  * one) sends `null` too and the field says so (`ui.phone.invalid`), so an
- * old number is never kept behind new text. The shown text is the number
- * in international form. A masked field shows its mask, readonly.
+ * old number is never kept behind new text. The region picker (or the fixed
+ * region's calling code) and the number are one input group; the number is
+ * shown without the calling code the group already shows (`localNumber`),
+ * and a valid number gets a check mark. A masked field shows its mask,
+ * readonly.
  */
 type PhoneFieldSpec = Extract<Field, { type: 'phone' }>
 
@@ -36,6 +42,10 @@ const picked = ref<string>()
 const region = computed(() => {
   if (picked.value !== undefined) {
     return picked.value
+  }
+  const own = value.value?.country
+  if (own !== undefined && regions.value.includes(own)) {
+    return own
   }
   if (isRegion(props.field.country)) {
     return props.field.country
@@ -60,13 +70,32 @@ watch(
     }
     const parsed = parsePhone(text.value, region.value)
     if (!parsed.ok || parsed.value.number !== next.number) {
-      const shown = parsePhone(next.number)
-      text.value = shown.ok ? shown.international : next.number
+      // A new number from outside: its own region wins over an earlier pick.
+      picked.value = undefined
+      text.value = localNumber(next.number, region.value)
     }
     invalid.value = false
   },
   { immediate: true },
 )
+
+const valid = computed(() => props.field.disabled !== true && props.field.readonly !== true && text.value.trim() !== '' && parsePhone(text.value, region.value).ok)
+// A number of another calling code is shown in full, so the fixed prefix would mislead.
+const prefix = computed(() => (regions.value.length > 1 || region.value === undefined || text.value.trim().startsWith('+') ? undefined : callingCode(region.value)))
+
+// Once the input is left, a valid number moves the picker to its own region
+// (when offered) and drops the calling code the group shows.
+function onLeave(): void {
+  left.value = true
+  const parsed = parsePhone(text.value, region.value)
+  if (!parsed.ok) {
+    return
+  }
+  if (regions.value.includes(parsed.value.country) && parsed.value.country !== region.value) {
+    picked.value = parsed.value.country
+  }
+  text.value = localNumber(parsed.value.number, region.value)
+}
 
 const maskText = computed(() => {
   const raw = props.values[props.field.name]
@@ -131,8 +160,8 @@ function onRegion(next: unknown): void {
       v-else
       class="w-full"
     >
-      <div
-        class="flex w-full items-center gap-2"
+      <UFieldGroup
+        class="w-full"
         :data-xk-phone="field.name"
         :data-xk-region="region"
       >
@@ -145,9 +174,23 @@ function onRegion(next: unknown): void {
           :search-input="{ placeholder: t('ui.phone.search_country') }"
           :disabled="field.disabled || field.readonly"
           :aria-label="`${label}: ${t('ui.phone.country')}`"
-          class="w-56"
+          class="w-[7.5rem] shrink-0 sm:w-56"
           data-xk="phone-country"
           @update:model-value="onRegion"
+        >
+          <!-- On phones the trigger shows the region and calling code only; the list keeps the full names. -->
+          <template #default="{ item }">
+            <span class="truncate sm:hidden">{{ region }} {{ callingCode(region) }}</span>
+            <span class="hidden truncate sm:inline">{{ (item as { label?: string } | undefined)?.label ?? region }}</span>
+          </template>
+        </USelectMenu>
+        <UBadge
+          v-else-if="prefix"
+          color="neutral"
+          variant="outline"
+          size="lg"
+          :label="prefix"
+          data-xk="phone-prefix"
         />
         <UInput
           v-bind="extraAttrs"
@@ -156,17 +199,29 @@ function onRegion(next: unknown): void {
           :name="`${field.name}[number]`"
           type="tel"
           inputmode="tel"
-          autocomplete="tel"
+          :autocomplete="regions.length > 1 || prefix ? 'tel-national' : 'tel'"
           :placeholder="field.placeholder ?? undefined"
           :disabled="field.disabled"
           :readonly="field.readonly || undefined"
           :required="field.required"
-          :aria-invalid="serverInvalid || invalid || undefined"
+          :aria-invalid="serverInvalid || (invalid && left) || undefined"
           class="min-w-0 flex-1"
           @update:model-value="onInput"
-          @blur="left = true"
-        />
-      </div>
+          @blur="onLeave"
+        >
+          <template
+            v-if="valid"
+            #trailing
+          >
+            <UIcon
+              name="i-lucide-check"
+              class="size-4 text-success"
+              data-xk="phone-valid"
+            />
+            <span class="sr-only">{{ t('ui.phone.valid') }}</span>
+          </template>
+        </UInput>
+      </UFieldGroup>
       <p
         v-if="invalid && left"
         class="mt-1 text-sm text-error"

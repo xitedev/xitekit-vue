@@ -72,7 +72,8 @@ async function render(schema: Form, errors: Record<string, string> = {}, onSessi
 }
 
 function trigger(name: string): HTMLElement {
-  return mounted!.root.querySelector<HTMLElement>(`[data-xk-field="${name}"] button`)!
+  const field = mounted!.root.querySelector<HTMLElement>(`[data-xk-field="${name}"]`)!
+  return field.querySelector<HTMLElement>('input[role="combobox"]') ?? field.querySelector<HTMLElement>('button')!
 }
 
 async function open(name: string): Promise<HTMLElement[]> {
@@ -195,6 +196,35 @@ describe('async select field', () => {
     mounted!.root.querySelector<HTMLButtonElement>('[data-xk="select-clear"]')!.click()
     await flush(10)
     expect(await saved(visit)).toEqual({ brand_id: [] })
+  })
+
+  it('multiple: shows the picked records as tags with a remove button each', async () => {
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
+    stubFetch(() => answer({ items: [], hasMore: false }))
+    const selected = ['One', '<b>Two</b>'].map((label, index) => ({ value: index + 1, label }))
+    await render(form([{ ...BRAND, multiple: true, selected } as Form['fields'][number]], { brand_id: [1, 2] }))
+    const tags = [...mounted!.root.querySelectorAll<HTMLElement>('[data-xk-field="brand_id"] [data-slot="tagsItem"]')]
+    expect(tags.map((tag) => tag.textContent?.trim())).toEqual(['One', '<b>Two</b>'])
+    expect(tags[1]!.querySelector('b')).toBeNull()
+    tags[0]!.querySelector<HTMLElement>('[data-slot="tagsItemDelete"]')!.click()
+    await flush(10)
+    expect(await saved(visit)).toEqual({ brand_id: [2] })
+  })
+
+  it('multiple without search keeps the select: no text input sends searches', async () => {
+    stubFetch(() => answer({ items: [], hasMore: false }))
+    await render(form([{ ...BRAND, multiple: true, searchable: false, selected: [] } as Form['fields'][number]], { brand_id: [] }))
+    expect(mounted!.root.querySelector('[data-xk-field="brand_id"] input[role="combobox"]')).toBeNull()
+  })
+
+  it('tree: indents by depth with a connector, roots emphasised', async () => {
+    stubFetch(() => answer({ items: [{ value: 1, label: 'Brakes', depth: 0 }, { value: 2, label: 'Pads', depth: 1 }, { value: 3, label: 'Front', depth: 2 }], hasMore: false }))
+    await render(form([{ ...BRAND, tree: true } as Form['fields'][number]], {}))
+    const options = await open('brand_id')
+    const front = options.find((element) => element.textContent?.includes('Front'))!
+    expect(front.querySelector<HTMLElement>('[style]')?.style.paddingInlineStart).toBe('1.25rem')
+    expect(front.querySelector('[aria-hidden="true"].border-s')).not.toBeNull()
+    expect(options.find((element) => element.textContent?.includes('Brakes'))!.querySelector('.font-medium')).not.toBeNull()
   })
 
   it('escapes labels and shows the error under the field', async () => {
