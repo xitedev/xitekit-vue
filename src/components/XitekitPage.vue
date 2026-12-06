@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { usePage } from '@inertiajs/vue3'
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import { useXitekit } from '../context'
 import { pageChrome, pickLayout } from '../layouts/chrome'
+import { forgetRecent } from '../layouts/palette'
 import { resolveKind } from '../registry'
 import { isPageSchema, readSharedProps, schemaIdentity, schemaValue } from '../spec'
 import UnknownKind from './UnknownKind.vue'
@@ -32,6 +33,9 @@ const schema = computed(() => (isPageSchema(props.schema) ? props.schema : undef
 const shared = computed(() => readSharedProps(props.xk))
 const component = computed(() => resolveKind(registry, schema.value?.kind))
 const layout = computed(() => pickLayout(schema.value, shared.value))
+// An auth page (sign-in, reset, 2FA) means the account may change: on a
+// shared device the next person must not see what the previous one opened.
+watch(layout, (name) => name === 'auth' && forgetRecent(), { immediate: true })
 const chrome = computed(() => pageChrome(schema.value, shared.value))
 // An empty title counts as none, so the layout falls back to `titleKey`.
 const title = computed(() => {

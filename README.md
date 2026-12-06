@@ -287,6 +287,31 @@ Not built in yet (deferred to later releases):
 
 Validation errors that no rendered field shows (a hidden input such as a reset `token`, a hidden field, an unknown key) are listed in the form's error alert.
 
+## Security model
+
+xitekit pages may serve untrusted users, such as a client cabinet. The renderer is one layer of defence. **Authorization always stays on the server**: every page, load, save, options, selection, command, reveal and upload call must check the session, the actor's scope and the ability again. Never rely on what the renderer hides.
+
+### What the renderer guarantees
+
+- **No markup from the server.** Server text is rendered as escaped text. Inline help and descriptions allow only `<b>`, `<i>` and `<a href>` with a safe link, through a tokenizer, not HTML. Lint forbids `v-html`, `innerHTML`, `insertAdjacentHTML`, `document.write`, `eval` and `new Function` in `src/` (`eslint.config.js`). `tests/security-model.test.ts` scans the tree for the same patterns.
+- **Same-origin requests only.** Every request and navigation target is checked as a whole before use (D25: `localHref`, `endpoint`, widget URLs, options and command targets). A refused URL is never requested. Redirects in JSON answers are followed only when they are a `localHref`. Plain-JSON calls carry `X-Xitekit: 1` (D24) and Inertia's CSRF header, and use `redirect: "error"`.
+- **Secrets stay out of URLs, storage and logs.**
+  - Password inputs start empty, are cleared after every answer, and never go into preserved state.
+  - Passwords are left out of `/resolve` and `/validate` bodies. They are never sent as `values[...]` in an options URL, because GET queries land in server and proxy logs.
+  - Revealed values live only in the view: never in history state, storage or the URL, and they are dropped on new rows.
+  - The lockedState tokens of D66 travel only in request bodies.
+  - Browser storage holds only the colour mode, the ids of recent palette pages and the ids of toasts already shown. A sign-in page forgets the recent pages, so the next person on a shared device does not see them.
+  - Cookies are only read (`XSRF-TOKEN`).
+  - The library logs only development warnings about invalid payloads.
+- **Hidden means absent.** A field, column, command or menu item the server leaves out is not rendered, and nothing is invented in its place. Masked values are rendered as masks, attributes included.
+
+### What the server must do
+
+- Check access on every call (above), and leave out what the actor may not see; do not just mark it hidden.
+- Send no secret in page props. Inertia keeps page props in the browser history, so use masks and `reveal` for sensitive values. Set Inertia's `encryptHistory` on authenticated pages, and `clearHistory` on sign-out.
+- Keep every client-held reference opaque and bound to the actor (lockedState, D66). A raw id the client could swap is not enough.
+- Answer `401` / `419` on an expired session. The renderer then calls `onSessionExpired` and never retries with old credentials.
+
 ## Scripts
 
 ```bash

@@ -169,4 +169,21 @@ describe('dependent fields in a form', () => {
     const options = calls.find((call) => call.url.includes('/options/model_id'))
     expect(options?.url).toBe(`${ENDPOINT}/options/model_id?limit=25&values[brand_id]=3`)
   })
+
+  it('never puts a password it depends on into the options URL (a GET query lands in logs)', async () => {
+    const calls = stubFetch((url) => (url.includes('/options/') ? json(200, { items: [], hasMore: false }) : json(200, { fields: [], values: {} })))
+    const pin = { type: 'text', inputType: 'password', name: 'pin' } as Field
+    const dependent = { ...model, dependsOn: ['brand_id', 'pin'] } as Field
+    await render(form([brand, pin, dependent], { brand_id: 3, pin: '', model_id: null }))
+    type('pin', 's3cret-pin')
+    await wait(320)
+    mounted!.root.querySelector<HTMLButtonElement>('[data-xk-field="model_id"] button')!.click()
+    await flush(10)
+    const options = calls.filter((call) => call.url.includes('/options/model_id'))
+    expect(options.length).toBeGreaterThan(0)
+    for (const call of calls) {
+      expect(call.url).not.toContain('s3cret-pin')
+    }
+    expect(options[0]!.url).toBe(`${ENDPOINT}/options/model_id?limit=25&values[brand_id]=3`)
+  })
 })

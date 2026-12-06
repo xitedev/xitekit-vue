@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { XitekitPage, XitekitThemeToggle, createXitekit, defineRegistry, type Form, type Layout, type SharedProps } from '../src/index.ts'
 import { authLinks } from '../src/form/authLinks.ts'
 import { dictionary, fixture, fixtureDir } from './helpers/fixtures.ts'
+import { keptAnywhere } from './helpers/leaks.ts'
 import { flush, mount, type Mounted } from './helpers/mount.ts'
 
 const en = dictionary('en')
@@ -255,6 +256,7 @@ describe('failed auth submits (D20, D23)', () => {
       await flush()
       expect((page.root.querySelector('input[name="password"]') as HTMLInputElement).value).toBe('')
       expect(page.root.innerHTML).not.toContain('typed-secret')
+      expect(keptAnywhere('typed-secret')).toEqual([])
       page.unmount()
       mounted = undefined
       vi.restoreAllMocks()

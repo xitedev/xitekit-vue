@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+### Security model, secure defaults audit (XIT-150)
+
+#### Fixed
+
+- An `async_select` that depends on a password field no longer sends that password as `values[...]` in its options URL.
+
+#### Added
+
+- On a shared device, a sign-in, reset or 2FA page (the `auth` layout) forgets the command palette's recent pages.
+- Lint rules for `src/` forbid `v-html`, `innerHTML` and the like, `eval` and `new Function`, and every `console` call except warnings.
+- `tests/security-model.test.ts` checks the source tree for storage, cookie, logging and markup use.
+- Leak checks: a revealed value, a typed password and a lockedState token never reach history state, web storage, the URL or the title.
+- A README "Security model" section: what the renderer guarantees and what the server must do.
+
 ### Table rows, row commands and bulk button (XIT-145 follow-up)
 
 #### Changed
