@@ -695,7 +695,9 @@ export function handleDetail(
     const schema = route.page.props.schema as JsonObject
     const endpoint = String(schema.endpoint)
     if (path === `${endpoint}/reveal`) {
-      const items = ((schema.sections as JsonObject[] | undefined) ?? []).flatMap((section) => (section.items as JsonObject[] | undefined) ?? [])
+      // Items of the sections (D54), of the fields blocks and of the header meta (D77).
+      const groups = [...((schema.sections as JsonObject[] | undefined) ?? []), ...((schema.blocks as JsonObject[] | undefined) ?? []).filter((block) => block.type === 'fields')]
+      const items = [...groups.flatMap((group) => (group.items as JsonObject[] | undefined) ?? []), ...((schema.meta as JsonObject[] | undefined) ?? [])]
       const item = items.find((entry) => entry.name === record.column)
       const masked = (item?.value as JsonObject | undefined)?.masked === true
       return record.key === (schema.model as JsonObject).key && masked ? json(200, { value: DETAIL_REVEALED }) : json(404, { message: 'Not Found' })

@@ -17,6 +17,7 @@ const PRESET_ICONS: Readonly<Record<FormPreset, string>> = {
   'auth.verify': 'i-lucide-send',
   'profile.edit': 'i-lucide-save',
   'profile.password': 'i-lucide-key-round',
+  'profile.twofactor': 'i-lucide-shield-check',
 }
 
 /** The submit button's icon: `submit.icon`, else by preset, else save (the default label is "Save"). */

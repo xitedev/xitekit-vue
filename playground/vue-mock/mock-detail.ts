@@ -42,24 +42,24 @@ export function allBlocksDetail(): { url: string; props: JsonObject } {
       { key: 'cancel', scope: 'global', kind: 'action', title: 'Cancel order', icon: 'i-lucide-ban', color: 'error', confirm: { message: 'Cancel this order?', danger: true } },
     ],
     grid: { cols: 12 },
-    sections: [
+    status: { text: 'Paid', color: 'success' },
+    meta: [
+      { name: 'total', label: 'Total', value: money('1284.50', '$1,284.50') },
+      { name: 'placed_at', label: 'Placed', value: { format: 'datetime', v: '2026-12-04T14:32:00Z' } },
+      { name: 'channel', label: 'Channel', value: { v: 'Website' } },
+      { name: 'manager', label: 'Manager', value: { v: 'Dana Smith', href: '/table/full' } },
+    ],
+    blocks: [
+      { type: 'stat', id: 'items', label: 'Items', value: 14 },
+      { type: 'stat', id: 'paid', label: 'Paid', value: { amount: '1284.50', currency: 'USD' } },
+      { type: 'stat', id: 'margin', label: 'Margin', value: '18.4', delta: { direction: 'up', tone: 'success', unit: 'percent', value: '2.1' } },
+      { type: 'stat', id: 'delivered', label: 'Delivery by', value: '2026-12-09', valueType: 'date' },
       {
-        id: 'overview',
-        title: 'Overview',
-        columns: 3,
-        items: [
-          { name: 'status', label: 'Status', value: { v: 'paid', text: 'Paid', color: 'success' } },
-          { name: 'total', label: 'Total', value: money('1284.50', '$1,284.50') },
-          { name: 'placed_at', label: 'Placed', value: { format: 'datetime', v: '2026-12-04T14:32:00Z' } },
-          { name: 'channel', label: 'Channel', value: { v: 'web', text: 'Website', color: 'info' } },
-          { name: 'manager', label: 'Manager', value: { v: 'Dana Smith', href: '/table/full' } },
-          { name: 'tags', label: 'Tags', value: { items: [{ label: 'Priority', color: 'warning' }, { label: 'Wholesale', color: 'neutral' }, { label: 'Repeat buyer', color: 'primary' }] } },
-        ],
-      },
-      {
+        type: 'fields',
         id: 'customer',
         title: 'Customer',
         description: 'Contact details are visible to the order’s managers.',
+        span: 8,
         columns: 2,
         items: [
           { name: 'customer', label: 'Name', value: { v: 'Northwind Traders', href: '/table/full' } },
@@ -67,11 +67,27 @@ export function allBlocksDetail(): { url: string; props: JsonObject } {
           { name: 'phone', label: 'Phone', value: { v: '•••• •• 4567', masked: true } },
           { name: 'tax_id', label: 'Tax ID', value: { v: null } },
           { name: 'address', label: 'Shipping address', span: 2, value: { v: '12 Harbour Street, Unit 4, Portsmouth PO1 2AB, United Kingdom' } },
+          { name: 'tags', label: 'Tags', span: 2, value: { items: [{ label: 'Priority' }, { label: 'Wholesale' }, { label: 'Repeat buyer' }] } },
         ],
       },
       {
+        type: 'activity',
+        id: 'history',
+        title: 'History',
+        span: 4,
+        href: '/table/full',
+        items: [
+          { at: '2026-12-06T09:12:00Z', actor: 'Dana Smith', text: 'Marked as paid', icon: 'i-lucide-check', color: 'success' },
+          { at: '2026-12-05T16:40:00Z', actor: 'Warehouse bot', text: 'Packed, 3 photos added', color: 'info' },
+          { at: '2026-12-04T15:02:00Z', actor: 'Dana Smith', text: 'Changed delivery to DHL Express' },
+          { at: '2026-12-04T14:32:00Z', text: 'Order placed on the website' },
+        ],
+      },
+      {
+        type: 'fields',
         id: 'delivery',
         title: 'Delivery',
+        span: 6,
         columns: 2,
         items: [
           { name: 'carrier', label: 'Carrier', value: { v: 'DHL Express' } },
@@ -81,34 +97,22 @@ export function allBlocksDetail(): { url: string; props: JsonObject } {
         ],
       },
       {
-        id: 'photos',
-        title: 'Photos',
-        columns: 1,
+        type: 'media',
+        id: 'files',
+        title: 'Photos and files',
+        span: 6,
         items: [
-          {
-            name: 'photos',
-            label: 'Packing photos',
-            value: {
-              media: [
-                { id: 1, url: '/mock-media/photo-1.svg', thumbnail: '/mock-media/photo-1.svg', name: 'Box, top' },
-                { id: 2, url: '/mock-media/photo-2.svg', thumbnail: '/mock-media/photo-2.svg', name: 'Box, side' },
-                { id: 3, url: '/mock-media/photo-3.svg', thumbnail: '/mock-media/photo-3.svg', name: 'Label' },
-              ],
-            },
-          },
+          { id: 1, url: '/mock-media/photo-1.png', name: 'Box, top', mime: 'image/png' },
+          { id: 2, url: '/mock-media/photo-2.png', name: 'Box, side', mime: 'image/png' },
+          { id: 3, url: '/mock-media/photo-3.png', name: 'Label', mime: 'image/png' },
+          { id: 4, url: '/mock-media/invoice.pdf', name: 'Invoice ORD-10234.pdf', mime: 'application/pdf', size: 184320 },
         ],
       },
-    ],
-    widgets: [
-      { type: 'stat', id: 'items', label: 'Items', value: 14, span: 3 },
-      { type: 'stat', id: 'paid', label: 'Paid', value: { amount: '1284.50', currency: 'USD' }, span: 3 },
-      { type: 'stat', id: 'margin', label: 'Margin', value: '18.4', delta: { direction: 'up', tone: 'success', unit: 'percent', value: '2.1' }, span: 3 },
-      { type: 'stat', id: 'delivered', label: 'Delivery by', value: '2026-12-09', valueType: 'date', span: 3 },
       {
         type: 'table',
         id: 'lines',
         title: 'Order lines',
-        span: 12,
+        span: 8,
         table: {
           $v: 1,
           kind: 'table',
@@ -133,6 +137,7 @@ export function allBlocksDetail(): { url: string; props: JsonObject } {
           ],
         },
       },
+      { type: 'component', id: 'price-trend', title: 'Price trend, 30 days', span: 4, component: 'PriceSparkline', props: { points: ['1180.00', '1215.40', '1199.90', '1250.00', '1238.10', '1284.50'], currency: 'USD' } },
     ],
   }
   return { url: DETAIL_ALL_PATH, props: { schema, errors: {} } }

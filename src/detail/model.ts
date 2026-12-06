@@ -1,4 +1,6 @@
-import type { CellView } from '../dashboard/cells'
+import { badgeColor, isIconToken, mediaUrl, type BadgeColor, type CellView } from '../dashboard/cells'
+import { gridCols, isIdentifier, widgetSpan, widgetView, type WidgetView } from '../dashboard/model'
+import { safeLocalHref } from '../security/href'
 import type { Cell, Column, Detail } from '../spec'
 
 /**
@@ -58,6 +60,40 @@ function columnsOf(section: JsonRecord, count: number): number {
   return count > 1 ? 2 : 1
 }
 
+type Names = Set<string>
+
+/** Items of a section, a fields block or the header meta; `undefined` when a name repeats one already on the page. */
+function readItems(raw: unknown[], columns: number, names: Names, spans: boolean): DetailItemView[] | undefined {
+  const items: DetailItemView[] = []
+  for (const item of raw.filter(isRecord)) {
+    const name = plainText(item.name)
+    const label = plainText(item.label)
+    if (name === undefined || label === undefined || !isRecord(item.value)) {
+      continue
+    }
+    if (names.has(name)) {
+      return undefined
+    }
+    names.add(name)
+    const span = spans && typeof item.span === 'number' && Number.isInteger(item.span) && item.span >= 1 ? Math.min(item.span, columns) : 1
+    items.push({ name, label, span, column: itemColumn(name, item.value), cell: item.value as Cell, masked: item.value.masked === true })
+  }
+  return items
+}
+
+/** A section or a `fields` block as a section view; `null` when skipped, `undefined` on a repeated name. */
+function readSection(section: unknown, names: Names): DetailSectionView | null | undefined {
+  if (!isRecord(section) || plainText(section.id) === undefined || !Array.isArray(section.items)) {
+    return null
+  }
+  const columns = columnsOf(section, section.items.filter(isRecord).length)
+  const items = readItems(section.items, columns, names, true)
+  if (items === undefined) {
+    return undefined
+  }
+  return items.length > 0 ? { id: section.id as string, title: plainText(section.title), description: plainText(section.description), columns, items } : null
+}
+
 /**
  * The sections to show, or `undefined` when the payload breaks a rule the
  * renderer depends on: a `sections` list is missing, or two items share a
@@ -65,34 +101,18 @@ function columnsOf(section: JsonRecord, count: number): number {
  * A malformed section or item is skipped; a section left without items is
  * not shown.
  */
-export function detailSections(schema: Detail): DetailSectionView[] | undefined {
+export function detailSections(schema: Detail, names: Names = new Set()): DetailSectionView[] | undefined {
   if (!Array.isArray(schema.sections)) {
     return undefined
   }
-  const names = new Set<string>()
   const out: DetailSectionView[] = []
   for (const section of schema.sections as unknown[]) {
-    if (!isRecord(section) || plainText(section.id) === undefined || !Array.isArray(section.items)) {
-      continue
+    const view = readSection(section, names)
+    if (view === undefined) {
+      return undefined
     }
-    const raw = section.items.filter(isRecord)
-    const columns = columnsOf(section, raw.length)
-    const items: DetailItemView[] = []
-    for (const item of raw) {
-      const name = plainText(item.name)
-      const label = plainText(item.label)
-      if (name === undefined || label === undefined || !isRecord(item.value)) {
-        continue
-      }
-      if (names.has(name)) {
-        return undefined
-      }
-      names.add(name)
-      const span = typeof item.span === 'number' && Number.isInteger(item.span) && item.span >= 1 ? Math.min(item.span, columns) : 1
-      items.push({ name, label, span, column: itemColumn(name, item.value), cell: item.value as Cell, masked: item.value.masked === true })
-    }
-    if (items.length > 0) {
-      out.push({ id: section.id as string, title: plainText(section.title), description: plainText(section.description), columns, items })
+    if (view !== null) {
+      out.push(view)
     }
   }
   return out
@@ -139,4 +159,167 @@ export function isEmptyView(view: CellView): boolean {
     !(view.media !== undefined && view.media.length > 0) &&
     view.icon === undefined
   )
+}
+
+// ---- D77: blocks, header status and meta ------------------------------------
+
+export interface DetailMediaView {
+  /** Raster images show inline; every other file is a download link with its name and size. */
+  kind: 'image' | 'file'
+  url: string
+  /** The picture shown for an image: its checked thumbnail, else the image itself. */
+  src: string
+  name: string
+  size?: number
+}
+
+export interface DetailActivityView {
+  at: string
+  text: string
+  actor?: string
+  icon?: string
+  color: BadgeColor
+}
+
+interface BlockBase {
+  id: string
+  /** Grid columns the block covers (D77 item 3). */
+  span: number
+}
+
+interface HeadedBlock extends BlockBase {
+  title?: string
+  description?: string
+}
+
+export type DetailBlockView =
+  | (BlockBase & { type: 'fields'; section: DetailSectionView })
+  | (BlockBase & { type: 'widget'; widget: WidgetView; title?: string })
+  | (HeadedBlock & { type: 'media'; items: DetailMediaView[] })
+  | (HeadedBlock & { type: 'activity'; items: DetailActivityView[]; href?: string })
+  | (HeadedBlock & { type: 'component'; component: string; props: Record<string, unknown>; block: Record<string, unknown> })
+
+export interface DetailBody {
+  /** The header's status badge (D77 item 4). */
+  status?: { text: string; color: BadgeColor }
+  /** The header's labelled values, without spans. */
+  meta: DetailItemView[]
+  /** Exactly one of `sections` (D54) and `blocks` (D77). */
+  sections?: DetailSectionView[]
+  blocks?: DetailBlockView[]
+}
+
+// Shown inline: the raster types the server may serve inline (docs/security.md §4).
+const RASTER_MIME = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif'])
+// The lists' bounds (D77): longer lists are cut, not refused.
+const MAX_ITEMS = 100
+const MAX_META = 6
+
+function mediaView(item: unknown): DetailMediaView | undefined {
+  if (!isRecord(item)) {
+    return undefined
+  }
+  const url = mediaUrl(item.url)
+  if (url === undefined) {
+    return undefined
+  }
+  const name = typeof item.name === 'string' ? item.name : ''
+  // Only a declared raster type shows inline; without `mime` the item is a file link.
+  const raster = typeof item.mime === 'string' && RASTER_MIME.has(item.mime)
+  const size = typeof item.size === 'number' && Number.isSafeInteger(item.size) && item.size >= 0 ? item.size : undefined
+  return { kind: raster ? 'image' : 'file', url, src: (raster ? mediaUrl(item.thumbnail) : undefined) ?? url, name, ...(size === undefined ? {} : { size }) }
+}
+
+function activityView(entry: unknown): DetailActivityView | undefined {
+  if (!isRecord(entry) || typeof entry.at !== 'string' || plainText(entry.text) === undefined) {
+    return undefined
+  }
+  return {
+    at: entry.at,
+    text: entry.text as string,
+    ...(plainText(entry.actor) === undefined ? {} : { actor: entry.actor as string }),
+    ...(isIconToken(entry.icon) ? { icon: entry.icon } : {}),
+    color: badgeColor(entry.color),
+  }
+}
+
+function jsonCopy(value: unknown): Record<string, unknown> {
+  return isRecord(value) ? (JSON.parse(JSON.stringify(value)) as Record<string, unknown>) : {}
+}
+
+/** One block as a view; `null` when skipped (malformed or empty), `undefined` on a repeated item name. */
+function blockView(block: unknown, cols: number, names: Names): DetailBlockView | null | undefined {
+  if (!isRecord(block) || !isIdentifier(block.id)) {
+    return null
+  }
+  const id = block.id as string
+  const span = widgetSpan(block, cols)
+  const head = { id, span, title: plainText(block.title), description: plainText(block.description) }
+  switch (block.type) {
+    case 'fields': {
+      const section = readSection(block, names)
+      return section === undefined ? undefined : section === null ? null : { type: 'fields', id, span, section }
+    }
+    case 'stat':
+    case 'table':
+      return { type: 'widget', id, span, widget: widgetView(block), title: plainText(block.title) }
+    case 'media': {
+      const items = (Array.isArray(block.items) ? block.items.slice(0, MAX_ITEMS) : []).map(mediaView).filter((item) => item !== undefined)
+      return items.length > 0 ? { ...head, type: 'media', items } : null
+    }
+    case 'activity': {
+      const items = (Array.isArray(block.items) ? block.items.slice(0, MAX_ITEMS) : []).map(activityView).filter((item) => item !== undefined)
+      const href = safeLocalHref(block.href)
+      return items.length > 0 ? { ...head, type: 'activity', items, ...(href === undefined ? {} : { href }) } : null
+    }
+    case 'component':
+      return plainText(block.component) === undefined ? null : { ...head, type: 'component', component: block.component as string, props: jsonCopy(block.props), block: jsonCopy(block) }
+    default:
+      // `chart` is reserved (XIT-165) and every other type is invalid: nothing to show.
+      return null
+  }
+}
+
+/**
+ * The page body: header status and meta, then either the sections (D54) or
+ * the blocks (D77). `undefined` when the page breaks a rule the renderer
+ * depends on: neither or both layouts, a repeated block id, or an item name
+ * repeated across the meta, sections and fields blocks (the reveal `column`).
+ */
+export function detailBody(schema: Detail): DetailBody | undefined {
+  const raw = schema as unknown as Record<string, unknown>
+  const hasBlocks = Array.isArray(raw.blocks)
+  const hasSections = Array.isArray(raw.sections)
+  if (hasBlocks === hasSections || (hasBlocks && raw.widgets !== undefined)) {
+    return undefined
+  }
+  const names: Names = new Set()
+  const meta = Array.isArray(raw.meta) ? readItems(raw.meta.slice(0, MAX_META), 1, names, false) : []
+  if (meta === undefined) {
+    return undefined
+  }
+  const statusText = isRecord(raw.status) ? plainText(raw.status.text) : undefined
+  const status = statusText === undefined ? undefined : { text: statusText, color: badgeColor((raw.status as Record<string, unknown>).color) }
+  const head = { meta, ...(status === undefined ? {} : { status }) }
+  if (hasSections) {
+    const sections = detailSections(schema, names)
+    return sections === undefined ? undefined : { ...head, sections }
+  }
+  const cols = gridCols(schema as never)
+  const blocks: DetailBlockView[] = []
+  const ids = new Set<string>()
+  for (const block of (raw.blocks as unknown[]).slice(0, MAX_ITEMS)) {
+    const view = blockView(block, cols, names)
+    // A repeated block id would share a DOM id and a history namespace (D72): refuse the page.
+    if (view === undefined || (view !== null && ids.has(view.id))) {
+      return undefined
+    }
+    if (view !== null) {
+      ids.add(view.id)
+    }
+    if (view !== null) {
+      blocks.push(view)
+    }
+  }
+  return { ...head, blocks }
 }

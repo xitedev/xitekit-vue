@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { useToast } from '@nuxt/ui/composables/useToast'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { XitekitPage, createXitekit, detailSections, type Detail, type SharedProps } from '../src/index.ts'
+import { defineComponent, h } from 'vue'
+import { XitekitPage, createXitekit, defineRegistry, detailBody, detailSections, type Detail, type SharedProps } from '../src/index.ts'
 import { pageChrome } from '../src/layouts/chrome.ts'
 import { dictionary, fixture, fixtureDir } from './helpers/fixtures.ts'
 import { installInertiaServer, type StubRequest, type StubServer } from './helpers/inertia-server.ts'
@@ -15,6 +16,7 @@ interface PageFixture {
 const en = dictionary('en')
 const page = fixture<PageFixture>('page/valid/detail.json')
 const refused = fixture<PageFixture>('page/valid/detail-command-error.json')
+const blocksPage = fixture<PageFixture>('page/valid/detail-blocks.json')
 const RAW_PHONE = '+1 555 010 4567'
 
 let mounted: Mounted | undefined
@@ -128,7 +130,7 @@ describe('detail page (D54)', () => {
 
   it('shows ui.state.error and no value for two items of the same name', async () => {
     const schema = structuredClone(page.props.schema)
-    schema.sections[1]!.items[0]!.name = 'name'
+    schema.sections![1]!.items[0]!.name = 'name'
     expect(detailSections(schema)).toBeUndefined()
     stubFetch(widgetAnswer)
     await render(page, schema)
@@ -245,5 +247,88 @@ describe('detail reveal (D54)', () => {
     expect(item('phone')?.querySelector('[data-xk="cell-revealed"]')).toBeNull()
     expect(item('phone')?.querySelector('[data-xk-masked]')?.textContent).toBe('•••• •• 4567')
     expect(useToast().toasts.value.length).toBeGreaterThan(0)
+  })
+})
+
+describe('detail page blocks (D77)', () => {
+  const Sparkline = defineComponent({
+    props: { props: { type: Object, required: true }, block: { type: Object, required: true } },
+    setup: (props) => () => h('span', { 'data-xk': 'sparkline' }, (props.props.points as string[]).join(' ')),
+  })
+
+  async function renderBlocks(registered: boolean): Promise<Mounted> {
+    stubFetch(widgetAnswer)
+    server = installInertiaServer()
+    mounted = await mount(XitekitPage, blocksPage.props, createXitekit(registered ? { registry: defineRegistry({ blockComponents: { PriceSparkline: Sparkline } }) } : {}), blocksPage.url)
+    await flush(10)
+    return mounted
+  }
+
+  it('renders every block in order on the grid, with the header status and meta', async () => {
+    const root = (await renderBlocks(true)).root
+    expect(mounted!.errors).toEqual([])
+    expect(mounted!.warnings).toEqual([])
+    const blocks = [...root.querySelectorAll('[data-xk-block]')]
+    expect(blocks.map((block) => block.getAttribute('data-xk-block'))).toEqual(['main', 'orders-total', 'orders', 'photos', 'history', 'price-history'])
+    expect(blocks.map((block) => block.className.match(/lg:col-span-\d+/)?.[0])).toEqual(['lg:col-span-8', 'lg:col-span-4', 'lg:col-span-12', 'lg:col-span-6', 'lg:col-span-6', 'lg:col-span-12'])
+    expect(root.querySelector('[data-xk="detail-status"]')?.textContent?.trim()).toBe('Active')
+    expect(root.querySelector('[data-xk="detail-meta"][data-xk-item="sku"] dd')?.textContent?.trim()).toBe('AW-0012')
+    expect(root.querySelector('[data-xk-block="main"] [data-xk-item="phone"] [data-xk="cell-reveal-toggle"]')).not.toBeNull()
+    expect(root.querySelector('[data-xk-block="orders-total"] [data-xk="stat-value"]')?.textContent?.trim()).toBe('7')
+    expect(root.querySelector('[data-xk-block="orders"] [data-xk="table-widget"]')?.getAttribute('data-xk-state')).toBe('ready')
+    expect([...root.querySelectorAll<HTMLAnchorElement>('[data-xk="detail-media-image"]')].map((link) => link.getAttribute('href'))).toEqual(['/media/5/photo.jpg'])
+    expect(root.querySelector('[data-xk="detail-media-image"] img')?.getAttribute('src')).toBe('/media/5/photo-thumb.jpg')
+    const file = root.querySelector<HTMLAnchorElement>('[data-xk="detail-media-file"]')!
+    expect([file.getAttribute('href'), file.textContent?.trim(), file.rel]).toEqual(['/media/6/manual.pdf', 'manual.pdf', 'noopener noreferrer'])
+    expect(file.parentElement?.textContent).toMatch(/1(\.0)?\s?MB/)
+    const entries = [...root.querySelectorAll('[data-xk="detail-activity-entry"]')]
+    expect(entries.map((entry) => entry.querySelector('p')?.textContent?.trim())).toEqual(['Changed status to Active', 'Created'])
+    expect(entries[0]!.textContent).toContain('Dana')
+    expect(root.querySelector('[data-xk="detail-activity-all"]')?.getAttribute('href')).toBe('/items/12/history')
+    expect(root.querySelector('[data-xk="detail-activity-all"]')?.textContent?.trim()).toBe(en['ui.detail.activity_all'])
+    expect(root.querySelector('[data-xk-block="price-history"] [data-xk="sparkline"]')?.textContent).toBe('19.90 21.00 20.50')
+    expect(root.querySelector('[data-xk-block="price-history"] h2')?.textContent?.trim()).toBe('Price history')
+  })
+
+  it('leaves out a component block whose component is not registered, heading included', async () => {
+    const root = (await renderBlocks(false)).root
+    expect(root.querySelector('[data-xk-block="price-history"]')).toBeNull()
+    expect(root.textContent).not.toContain('Price history')
+  })
+
+  it('reveals a masked value of a fields block with the item name as the column', async () => {
+    const calls = stubFetch((url) => (url.endsWith('/reveal') ? json(200, { value: RAW_PHONE }) : widgetAnswer(url)))
+    server = installInertiaServer()
+    mounted = await mount(XitekitPage, blocksPage.props, createXitekit(), blocksPage.url)
+    await flush(10)
+    mounted.root.querySelector<HTMLButtonElement>('[data-xk-item="phone"] [data-xk="cell-reveal-toggle"]')!.click()
+    await flush(10)
+    const reveal = calls.find((call) => call.url.endsWith('/_xk/items/12/reveal'))!
+    expect(JSON.parse(String(reveal.init.body))).toEqual({ key: 12, column: 'phone' })
+    expect(mounted.root.querySelector('[data-xk-item="phone"] [data-xk="cell-revealed"]')?.textContent).toBe(RAW_PHONE)
+  })
+
+  it('refuses a page with both layouts, or a meta name repeated in a fields block', async () => {
+    const both = { ...structuredClone(blocksPage.props.schema), sections: structuredClone(page.props.schema.sections) } as Detail
+    stubFetch(widgetAnswer)
+    await render(blocksPage, both)
+    expect(mounted!.root.querySelector('[data-xk="detail-invalid"]')).not.toBeNull()
+    mounted!.unmount()
+    server!.restore()
+    const repeated = structuredClone(blocksPage.props.schema) as Detail & { meta: { name: string }[] }
+    repeated.meta[0]!.name = 'name'
+    await render(blocksPage, repeated)
+    expect(mounted!.root.querySelector('[data-xk="detail-invalid"]')).not.toBeNull()
+  })
+
+  it('refuses a repeated block id; a media item without mime is a file link, not an inline image', () => {
+    const twice = structuredClone(blocksPage.props.schema) as Detail & { blocks: { id: string }[] }
+    twice.blocks[1]!.id = 'main'
+    expect(detailBody(twice)).toBeUndefined()
+    const noMime = structuredClone(blocksPage.props.schema)
+    const photos = (noMime.blocks as unknown as { id: string; items?: { mime?: string }[] }[]).find((block) => block.id === 'photos')!
+    delete photos.items![0]!.mime
+    const media = detailBody(noMime)!.blocks!.find((block) => block.id === 'photos')
+    expect(media?.type === 'media' ? media.items.map((item) => item.kind) : []).toEqual(['file', 'file'])
   })
 })

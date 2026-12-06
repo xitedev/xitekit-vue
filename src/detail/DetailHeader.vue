@@ -2,10 +2,15 @@
 import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue'
 import { LAYOUT_HEADING_KEY, PAGE_ACTIONS_KEY, usePageHeadingTag } from '../context'
 import type { RowCommand } from '../table/commands'
+import UBadge from '@nuxt/ui/components/Badge.vue'
+import type { BadgeColor } from '../dashboard/cells'
 import DetailCommands from './DetailCommands.vue'
+import DetailValue from './DetailValue.vue'
+import type { DetailItemView, FieldsReveal } from './model'
 
 /**
- * The header block of a record page: title, description and the record's
+ * The header block of a record page: title, description, the record's
+ * status badge and a few key facts (D77 `status`, `meta`), and the record's
  * commands. Usable on its own in a custom page.
  *
  * With `page` (the header of the page itself, as `DetailRenderer` uses it):
@@ -30,6 +35,10 @@ const props = defineProps<{
   running?: string
   /** The page's own header: defer the title to the layout and claim its page-actions area. */
   page?: boolean
+  status?: { text: string; color: BadgeColor }
+  meta?: readonly DetailItemView[]
+  /** Reveal of masked meta values, as in the fields block. */
+  reveal?: FieldsReveal
 }>()
 const emit = defineEmits<{ activate: [item: RowCommand] }>()
 
@@ -54,7 +63,9 @@ onBeforeUnmount(() => {
 })
 const actionsTarget = computed(() => (ownsActionsArea.value ? (actionsArea?.target.value ?? null) : null))
 const inPageNav = computed(() => actionsTarget.value !== null)
-const hasHeader = computed(() => shownTitle.value !== undefined || props.description !== undefined || (items.value.length > 0 && !inPageNav.value))
+const facts = computed(() => props.meta ?? [])
+const hasFacts = computed(() => props.status !== undefined || facts.value.length > 0)
+const hasHeader = computed(() => shownTitle.value !== undefined || props.description !== undefined || hasFacts.value || (items.value.length > 0 && !inPageNav.value))
 </script>
 
 <template>
@@ -80,6 +91,42 @@ const hasHeader = computed(() => shownTitle.value !== undefined || props.descrip
       >
         {{ description }}
       </p>
+      <div
+        v-if="hasFacts"
+        :class="['flex flex-wrap items-center gap-x-6 gap-y-2', shownTitle || description ? 'mt-3' : undefined]"
+        data-xk="detail-facts"
+      >
+        <UBadge
+          v-if="status"
+          :color="status.color"
+          variant="subtle"
+          data-xk="detail-status"
+        >
+          {{ status.text }}
+        </UBadge>
+        <dl
+          v-if="facts.length > 0"
+          class="flex flex-wrap items-center gap-x-6 gap-y-2"
+        >
+          <div
+            v-for="item in facts"
+            :key="item.name"
+            class="flex min-w-0 items-baseline gap-1.5"
+            :data-xk-item="item.name"
+            data-xk="detail-meta"
+          >
+            <dt class="shrink-0 text-xs font-medium text-muted">
+              {{ item.label }}
+            </dt>
+            <dd class="min-w-0 text-sm text-highlighted break-words">
+              <DetailValue
+                :item="item"
+                :reveal="reveal"
+              />
+            </dd>
+          </div>
+        </dl>
+      </div>
     </div>
     <DetailCommands
       v-if="items.length > 0 && !inPageNav"

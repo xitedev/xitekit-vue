@@ -580,6 +580,7 @@ const PRESET_TITLES: Record<FormPreset, string> = {
   'auth.twofactor': 'auth.twofactor.title',
   'profile.edit': 'auth.profile.title',
   'profile.password': 'auth.profile.password',
+  'profile.twofactor': 'auth.profile.twofactor',
 }
 
 /** Form title: `title`, else the preset title from the dictionaries. */
@@ -600,6 +601,8 @@ const PRESET_SUBMITS: Record<FormPreset, string> = {
   'auth.twofactor': 'auth.twofactor.submit',
   'profile.edit': 'auth.profile.save',
   'profile.password': 'auth.profile.update_password',
+  // No generic submit on this preset (D76): its actions are their own buttons.
+  'profile.twofactor': 'ui.action.save',
 }
 
 /** Submit label: `submit.label`, else the preset's dictionary label (D15), else `ui.action.save`. */
