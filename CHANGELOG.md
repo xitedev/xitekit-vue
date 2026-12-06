@@ -7,11 +7,12 @@
 #### Changed
 
 - The sidebar menu has a new look, built from theme tokens only: the active entry is a tinted pill with the highlight bar (the theme gradient where one is set), separators are quieter, child items sit on a guide line, icons are a little smaller and dimmer until hover, and badges are soft pills (neutral unless the server gives a colour). The sidebar has a lightly tinted surface.
-- With `layout.collapsibleSidebar`, the collapse button now sits in the sidebar footer ("Collapse menu", an icon in the rail) instead of the page header.
+- With `layout.collapsibleSidebar`, the collapse button now sits in the sidebar footer (an icon named "Collapse menu") instead of the page header.
+- The light/dark switch moved from the header to the sidebar footer, beside the collapse button; the collapsed rail shows it as a sun/moon icon switch. On phones it stays in the drawer.
 - The page title is no longer repeated in the header: it is the last breadcrumb (the page keeps one `h1`, visually hidden). Pages without breadcrumbs show the title in the same row.
 - A table page's global commands (Create and the like) sit at the end of the breadcrumb row; on phones a command with an icon shows only the icon and keeps its title as the accessible name. Embedded widget tables keep their own toolbar.
 - The command palette trigger moved to the header's left side, where the title was: a search field look ("Search and commands" with the ⌘/Ctrl K hint) from `lg` up, a search icon next to the menu button on phones.
-- The user menu moved from the sidebar into the header's right corner, after the bell, locale and theme controls: the avatar, plus the name from `lg` up. Its accessible name includes the user's name.
+- The user menu moved from the sidebar into the header's right corner, after the bell and the locale switcher: the avatar, plus the name from `lg` up. Its accessible name includes the user's name.
 
 ### Several tables on one page keep their state in the URL (XIT-147)
 

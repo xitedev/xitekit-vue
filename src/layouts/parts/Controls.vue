@@ -49,8 +49,9 @@ const flags = computed(() => layoutFlags(layout.value, shared.value?.locales?.le
         v-if="flags.showLocaleSwitcher"
         :size="part === 'drawer' ? 'xl' : 'md'"
       />
+      <!-- The app layout shows the theme switch at the foot of the sidebar instead. -->
       <ThemeToggle
-        v-if="flags.showThemeToggle"
+        v-if="flags.showThemeToggle && part !== 'header'"
         :size="part === 'drawer' ? 'md' : 'sm'"
       />
     </div>

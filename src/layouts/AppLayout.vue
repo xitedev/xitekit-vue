@@ -5,6 +5,7 @@ import UDashboardPanel from '@nuxt/ui/components/DashboardPanel.vue'
 import UDashboardSidebar from '@nuxt/ui/components/DashboardSidebar.vue'
 import UDashboardSidebarCollapse from '@nuxt/ui/components/DashboardSidebarCollapse.vue'
 import UDashboardSidebarToggle from '@nuxt/ui/components/DashboardSidebarToggle.vue'
+import UButton from '@nuxt/ui/components/Button.vue'
 import UChip from '@nuxt/ui/components/Chip.vue'
 import UNavigationMenu from '@nuxt/ui/components/NavigationMenu.vue'
 import { router, usePage } from '@inertiajs/vue3'
@@ -17,6 +18,9 @@ import Brand from './parts/Brand.vue'
 import CommandPalette from './parts/CommandPalette.vue'
 import Controls from './parts/Controls.vue'
 import PageNav from './parts/PageNav.vue'
+import ThemeIcon from './parts/ThemeIcon.vue'
+import ThemeToggle from './parts/ThemeToggle.vue'
+import { useDarkMode } from './colorMode'
 import UserMenu from './parts/UserMenu.vue'
 
 defineProps<{
@@ -26,6 +30,7 @@ defineProps<{
 
 const { shared } = usePageContext()
 const { t } = useXitekitI18n()
+const { dark, set: setDark } = useDarkMode()
 const layout = computed(() => shared.value?.layout)
 const flags = computed(() => layoutFlags(layout.value, shared.value?.locales?.length ?? 0))
 const page = usePage()
@@ -109,7 +114,7 @@ provide(PALETTE_KEY, createPaletteRegistry())
         />
       </template>
       <template
-        v-if="flags.collapsibleSidebar || sidebarOpen"
+        v-if="flags.collapsibleSidebar || flags.showThemeToggle || sidebarOpen"
         #footer="{ collapsed }"
       >
         <!-- Only while the drawer is open, so the desktop sidebar holds no hidden copy. -->
@@ -119,14 +124,43 @@ provide(PALETTE_KEY, createPaletteRegistry())
           class="lg:hidden"
           @click="closeOnPick"
         />
-        <UDashboardSidebarCollapse
-          v-if="flags.collapsibleSidebar"
-          :label="collapsed ? undefined : t('ui.menu.collapse')"
-          :square="collapsed"
-          block
-          class="hidden justify-start text-muted lg:flex"
-          data-xk="sidebar-collapse"
-        />
+        <!-- Desktop: the theme switch lives at the foot of the menu, next to the collapse button; the rail keeps an icon switch. -->
+        <div
+          v-if="flags.collapsibleSidebar || flags.showThemeToggle"
+          :class="['hidden items-center gap-2 lg:flex', collapsed ? 'flex-col' : 'justify-between']"
+          data-xk="sidebar-footer"
+        >
+          <template v-if="flags.showThemeToggle">
+            <UButton
+              v-if="collapsed"
+              type="button"
+              role="switch"
+              color="neutral"
+              variant="ghost"
+              square
+              :aria-checked="dark === true"
+              :aria-label="t('ui.a11y.toggle_theme')"
+              :title="t('ui.a11y.toggle_theme')"
+              class="text-muted"
+              data-xk="theme-toggle"
+              @click="setDark(!dark)"
+            >
+              <ThemeIcon
+                :name="dark ? 'moon' : 'sun'"
+                class="size-5"
+              />
+            </UButton>
+            <ThemeToggle v-else />
+          </template>
+          <UDashboardSidebarCollapse
+            v-if="flags.collapsibleSidebar"
+            :aria-label="t('ui.menu.collapse')"
+            :title="t('ui.menu.collapse')"
+            square
+            class="text-muted"
+            data-xk="sidebar-collapse"
+          />
+        </div>
       </template>
     </UDashboardSidebar>
 

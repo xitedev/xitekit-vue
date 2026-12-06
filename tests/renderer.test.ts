@@ -166,9 +166,14 @@ describe('layouts', () => {
     const root = page.root
     expect(root.querySelector('[data-xk="menu-toggle"]')?.closest('.lg\\:hidden')).not.toBeNull()
     const header = root.querySelector('[data-xk="controls"]')!
-    for (const selector of ['[data-xk-topbar="inbox"]', '[data-xk="locale-switcher"]', '[data-xk="theme-toggle"]']) {
+    for (const selector of ['[data-xk-topbar="inbox"]', '[data-xk="locale-switcher"]']) {
       expect(header.querySelector(selector)?.closest('.hidden.lg\\:flex'), selector).not.toBeNull()
     }
+    // The theme switch sits at the foot of the sidebar on desktop, in the drawer on phones.
+    expect(header.querySelector('[data-xk="theme-toggle"]')).toBeNull()
+    const foot = root.querySelector('[data-xk="sidebar-footer"]')!
+    expect(foot.classList.contains('lg:flex')).toBe(true)
+    expect(foot.querySelector('[data-xk="theme-toggle"]')).not.toBeNull()
     expect(document.querySelector('[data-xk="controls-drawer"]')).toBeNull()
     root.querySelector<HTMLButtonElement>('[data-xk="menu-toggle"]')!.click()
     await flush(20)
