@@ -581,10 +581,11 @@ Owner, 2026-12-06, after the table was approved: check every field type, especia
 5. Rich text and Markdown: no stray indent, a sensible minimum height, a toolbar band.
 6. Upload fields: a clearer drop zone (icon and "Drop files here" from `sm` up, Choose file, then the accepted types and size limit as the button's description).
 7. Spacing: help texts, switches, radios and checkboxes aligned to one rhythm; light, dark and phone.
+8. Owner, 2026-12-06 17:02 Kyiv: number inputs on Nuxt UI `UInputNumber` and a polished money field with its currency. The value path stays exact (D68): the wire value comes from the typed text, the float only shows it, and values a float cannot spell keep the decimal text input.
 
 ### Security
 
-- Display only: values, names, upload and save protocols do not change. Date/time conversion keeps the existing validation (an unparsable stored value shows empty and sends what the server sent, never a guessed date). Accepted-type and size hints are text from the schema, escaped as today.
+- Values, names, upload and save protocols do not change; number and money values stay exact decimal strings (tests cover 2^53+1 and long amounts). Date/time conversion keeps the existing validation (an unparsable stored value shows empty and sends what the server sent, never a guessed date). Accepted-type and size hints are text from the schema, escaped as today.
 
 ### Acceptance criteria
 

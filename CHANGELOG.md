@@ -12,6 +12,8 @@
 - Upload fields: a roomier drop zone with an icon, Choose file, and the accepted types and size limit under the button ("PDF · Up to 10.0 MB", read as the button's description).
 - Phone field: on phones the country picker shows the region and calling code ("UA +380") so the number keeps the width.
 - Date, date-time and time fields: the clear button sits inside the field.
+- Number inputs (`text` with `inputType: number`) use Nuxt UI's number input: digits grouped in the interface locale, its decimal symbol, up/down steppers and arrow keys. The value stays exact (D68): what is sent is built from the typed text, never from a float, and a value a float cannot spell (a long integer, too many digits) stays in the plain decimal text input.
+- Money: the amount uses the same number input, always showing the currency's decimals ("1,249.00"), with the currency (symbol and code) or the currency picker joined to it in one group. Keystrokes past the allowed decimals are refused; amounts too long for a float stay in the exact text input. The amount is now read in the interface locale (in English a comma groups digits).
 
 ### Table footer (XIT-159)
 
