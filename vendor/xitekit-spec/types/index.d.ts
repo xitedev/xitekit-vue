@@ -1,4 +1,4 @@
-/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.6.0-alpha.14. Do not edit. */
+/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.6.0-alpha.15. Do not edit. */
 
 /**
  * Auth and profile pages (§8.6): an ordinary `kind: "form"` page form with a `preset` (`auth.*` or `profile.*`). This schema is the form schema plus a required `preset`; the preset rules (page mode, no model, `/_xk/auth|profile/*` endpoint, `autocomplete` on password and email inputs) live in form.schema.json and apply to every form that carries a preset.
@@ -1447,7 +1447,7 @@ export type FilterValue2 =
  */
 export type SortKey = string;
 /**
- * `POST {endpoint}/reorder` (exactly `endpoint + "/reorder"`, D25) for `sortableRows` tables (§8.3.2). `up` and `down` (moveUp, moveDown) swap the order value of `key` with its neighbour among the rows the actor can see (actor scope, ordered by the order column, then key); at the edge nothing changes. `order` (drag and drop) gives the new order of `keys`: the server takes the order values those rows already hold, sorts them ascending and assigns them to `keys` in the given order. Checks, in this order (D52): `X-Xitekit: 1` missing is 400 (D24); a body that breaks this definition, or names one row twice by `String(key)` (`[1, "1"]`), is 400 with `{message}` (not 422, the input never quoted); a table without `sortableRows` is 404; every key is loaded through the actor scope (any key outside it is 404 and nothing changes); then the reorder ability is checked (403). Success is 204 without a body. At most 500 `keys` (`maxItems`, D68; more is a 400 like any body that breaks this definition); string keys are compared exactly as sent, never trimmed.
+ * `POST {endpoint}/reorder` (exactly `endpoint + "/reorder"`, D25) for `sortableRows` tables (§8.3.2). `up` and `down` (moveUp, moveDown) swap the order value of `key` with its neighbour among the rows the actor can see (actor scope, ordered by the order column, then key); at the edge nothing changes. `order` (drag and drop) gives the new order of `keys`: the server takes the order values those rows already hold, sorts them ascending and assigns them to `keys` in the given order. Checks, in this order (D52): `X-Xitekit: 1` missing is 400 (D24); a body that breaks this definition, or names one row twice by `String(key)` (`[1, "1"]`), is 400 with `{message}` (not 422, the input never quoted); a table without `sortableRows` is 404; every key is loaded through the actor scope (any key outside it is 404 and nothing changes); then the reorder ability is checked (403). Success is 204 without a body. At most 500 `keys` (`maxItems`, D68; more is a 400 like any body that breaks this definition); string keys are compared exactly as sent, never trimmed. Since D92/D93 renderers send only `order`, naming rows on screen, in the default order; servers keep accepting `up` and `down`.
  *
  * This interface was referenced by `Table`'s JSON-Schema
  * via the `definition` "reorderRequest".
@@ -4034,7 +4034,7 @@ export interface Table {
   })[];
   selectable?: boolean;
   /**
-   * The table accepts `POST {endpoint}/reorder` (`#/$defs/reorderRequest`). A declared property of the table, never derived from the actor's reorder ability: a reorder call to a table without it is 404, an actor without the ability gets 403 (D34, D52).
+   * The table accepts `POST {endpoint}/reorder` (`#/$defs/reorderRequest`). A declared property of the table, never derived from the actor's reorder ability: a reorder call to a table without it is 404, an actor without the ability gets 403 (D34, D52). A server sets it only when the table's default order (no `sort` parameter) is the order column ascending, then key, with distinct values; renderers enable reordering only in that default order (no filters, no search) and send every move as `{op: "order", keys}` naming only rows on screen (D92, D93).
    */
   sortableRows?: boolean;
   breadcrumbs?: Breadcrumb[];

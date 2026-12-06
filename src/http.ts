@@ -68,7 +68,12 @@ export function readRetryAfter(value: string | null): number | undefined {
  * body without a usable message.
  */
 export function throttleMessage(answer: JsonAnswer | 'network'): string | undefined {
-  if (answer === 'network' || answer.status !== 429 || typeof answer.body !== 'object' || answer.body === null || Array.isArray(answer.body)) {
+  return answer === 'network' || answer.status !== 429 ? undefined : answerMessage(answer)
+}
+
+/** The `{message}` of a read answer body (plain text, at most 4000 characters), whatever the status. */
+export function answerMessage(answer: JsonAnswer | 'network'): string | undefined {
+  if (answer === 'network' || typeof answer.body !== 'object' || answer.body === null || Array.isArray(answer.body)) {
     return undefined
   }
   const message = (answer.body as Record<string, unknown>).message

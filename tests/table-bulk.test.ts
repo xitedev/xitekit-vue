@@ -560,7 +560,7 @@ describe('bulk commands (POST {endpoint}/actions/{key})', () => {
   })
 })
 
-describe('reorder (POST {endpoint}/reorder, D34)', () => {
+describe('reorder (POST {endpoint}/reorder, D34, D93)', () => {
   function deferred(): { promise: Promise<Response>; resolve: (response: Response) => void } {
     let resolve!: (response: Response) => void
     const promise = new Promise<Response>((done) => {
@@ -569,7 +569,7 @@ describe('reorder (POST {endpoint}/reorder, D34)', () => {
     return { promise, resolve }
   }
 
-  it('move down: the row moves at once, `{op: "down", key}` is sent, then the rows reload', async () => {
+  it('move down: the row moves at once, `{op: "order", keys}` of the two rows is sent, then the rows reload', async () => {
     const answer = deferred()
     const calls = stubFetch(() => answer.promise)
     let reloads = 0
@@ -580,7 +580,7 @@ describe('reorder (POST {endpoint}/reorder, D34)', () => {
     root().querySelectorAll<HTMLButtonElement>('[data-xk="row-move-down"]')[0]!.click()
     await settle()
     expect(calls[0]!.url).toBe(`${ENDPOINT}/reorder`)
-    expect(calls[0]!.body).toEqual({ op: 'down', key: 1 })
+    expect(calls[0]!.body).toEqual({ op: 'order', keys: [2, 1] })
     expect(rowNames()).toEqual(['Beta', 'Alpha', 'Gamma'])
     answer.resolve(new Response(null, { status: 204 }))
     await settle(25)
@@ -588,7 +588,7 @@ describe('reorder (POST {endpoint}/reorder, D34)', () => {
     expect(rowNames()).toEqual(['Beta', 'Alpha', 'Gamma'])
   })
 
-  it.each([403, 404, 422, 429, 500])('a %i rolls the move back, shows an error and reloads the rows', async (status) => {
+  it.each([403, 404, 422, 500])('a %i rolls the move back, shows an error and reloads the rows', async (status) => {
     stubFetch(() => json(status, { message: 'No.' }))
     let reloads = 0
     await render(table(), data(), () => {
@@ -600,6 +600,44 @@ describe('reorder (POST {endpoint}/reorder, D34)', () => {
     expect(rowNames()).toEqual(['Alpha', 'Beta', 'Gamma'])
     expect(toasts()).toHaveLength(1)
     expect(reloads).toBe(1)
+  })
+
+  it('a 429 rolls the move back and does not reload; a 403 keeps the controls off after the reload', async () => {
+    let status = 429
+    stubFetch(() => json(status, { message: 'No.' }))
+    let reloads = 0
+    await render(table(), data(), () => {
+      reloads += 1
+      return data()
+    })
+    root().querySelectorAll<HTMLButtonElement>('[data-xk="row-move-up"]')[2]!.click()
+    await settle(25)
+    expect(rowNames()).toEqual(['Alpha', 'Beta', 'Gamma'])
+    expect(reloads).toBe(0)
+    expect(root().querySelectorAll<HTMLButtonElement>('[data-xk="row-move-up"]')[2]!.disabled).toBe(true)
+    mounted?.unmount()
+    status = 403
+    await render(table(), data(), () => {
+      reloads += 1
+      return data()
+    })
+    root().querySelectorAll<HTMLButtonElement>('[data-xk="row-move-up"]')[2]!.click()
+    await settle(25)
+    expect(reloads).toBe(1)
+    expect(root().querySelectorAll<HTMLButtonElement>('[data-xk="row-move-up"]')[2]!.disabled).toBe(true)
+  })
+
+  it('moves only within the rows on screen, on any page', async () => {
+    await render(table(), data(['Alpha', 'Beta', 'Gamma'], { page: 2, lastPage: 3, total: 60 }))
+    expect(root().querySelectorAll<HTMLButtonElement>('[data-xk="row-move-up"]')[0]!.disabled).toBe(true)
+    expect(root().querySelectorAll<HTMLButtonElement>('[data-xk="row-move-down"]')[2]!.disabled).toBe(true)
+  })
+
+  it('offers nothing without a drag_handle column', async () => {
+    const schema = table()
+    schema.columns = schema.columns.filter((column) => column.type !== 'drag_handle') as Table['columns']
+    await render(schema)
+    expect(root().querySelector('[data-xk="row-reorder"]')).toBeNull()
   })
 
   it('drag and drop sends every key of the page in the new order', async () => {
@@ -628,6 +666,7 @@ describe('reorder (POST {endpoint}/reorder, D34)', () => {
     ['a filter', { filters: { code: 'x' } }],
     ['another sort', { sort: '-name' }],
     ['show selected only', { selection: { count: 1, showSelected: true } }],
+    ['field search', { search: { term: '', fields: { name: 'a' }, strict: false } }],
   ])('is disabled while the rows are narrowed or reordered: %s', async (_name, meta) => {
     const calls = stubFetch(() => new Response(null, { status: 204 }))
     await render(table(), data(['Alpha', 'Beta', 'Gamma'], meta))

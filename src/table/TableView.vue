@@ -99,10 +99,8 @@ const props = defineProps<{
   noCommands?: boolean
   /** The owner allows selection and bulk commands (a page; a widget with `features.selection`). */
   selection?: boolean
-  /** The owner allows reorder (a page; a lazy widget with `features.reorder`, D92). */
+  /** The owner allows reorder (a page, D93; a lazy widget with `features.reorder`, D92). */
   reorder?: boolean
-  /** D92: reorder in a lazy widget: only in its `drag_handle` column, only in the default order of the last answer, moves within the rows on screen. */
-  widgetReorder?: boolean
   /** A table page: global commands go to the layout's page-actions area, opposite the breadcrumbs. */
   pageActions?: boolean
   /** How actions travel: Inertia visits for a page table (the default), plain JSON for a widget (D40). */
@@ -239,7 +237,7 @@ function applySearch(): void {
   if (!searchChanged()) {
     return
   }
-  emit('change', next({ page: 1 }))
+  emitChange(next({ page: 1 }))
 }
 
 /** Typing applies the search after a pause; Enter or the button at once. */
@@ -277,7 +275,7 @@ function changeFilter(name: string, value: FilterInput | undefined): void {
   for (const reset of control.resetOnChange) {
     clear(reset)
   }
-  emit('change', next({ page: 1, filters, cleared: [...cleared] }))
+  emitChange(next({ page: 1, filters, cleared: [...cleared] }))
 }
 
 /**
@@ -313,7 +311,7 @@ function canQuickFilter(name: string | undefined): boolean {
 
 function clearFilters(): void {
   const cleared = props.controls.filters.filter((filter) => filter.hasDefault).map((filter) => filter.name)
-  emit('change', next({ page: 1, filters: {}, cleared }))
+  emitChange(next({ page: 1, filters: {}, cleared }))
 }
 
 // ---- sort -----------------------------------------------------------------
@@ -337,7 +335,7 @@ function toggleSort(name: string): void {
   if (key === undefined) {
     return
   }
-  emit('change', next({ page: 1, sort: direction(name) === 'asc' ? `-${key}` : key }))
+  emitChange(next({ page: 1, sort: direction(name) === 'asc' ? `-${key}` : key }))
 }
 
 const SORT_ICONS = { asc: 'i-lucide-arrow-up-narrow-wide', desc: 'i-lucide-arrow-down-wide-narrow' } as const
@@ -506,21 +504,26 @@ function confirmRun(): void {
 // ---- reorder --------------------------------------------------------------
 const reorderOn = computed(() => !props.noCommands && props.reorder === true && props.table.sortableRows === true)
 /** Rows are in the default order: no search, filter, other sort, or "show selected only". */
-const reorderActive = computed(() => {
-  if (!reorderOn.value || selection.state.value.showSelected) {
-    return false
-  }
-  if (props.widgetReorder === true) {
-    return !props.loading && props.pending !== true && widgetDefaultOrder(props.data.meta, props.controls.sortDefault)
-  }
-  return !isNarrowed(props.query) && (props.query.sort === '' || props.query.sort === props.controls.sortDefault)
-})
+/** D92/D93: the rows on screen are in the table's default order (from the last answer's `meta`). */
+const defaultOrder = computed(() => defaultOrderOf(props.data.meta, props.controls.sortDefault))
+/** Moves are possible now: default order, nothing in flight, no refusal or throttle pending. */
+const reorderActive = computed(
+  () =>
+    reorderOn.value &&
+    defaultOrder.value &&
+    !selection.state.value.showSelected &&
+    !props.loading &&
+    props.pending !== true &&
+    !reorder.busy.value &&
+    !reorder.refused.value &&
+    !reorder.throttled.value,
+)
 
 /**
- * D92 item 3: the widget's last answer lists the rows in the table's default
- * order: its `sort.default` (never a descending one), no filter and no search.
+ * D92 item 3, D93 item 2: `meta.sort` is the table's `sort.default` (never a
+ * descending one: that fails closed), and there is no filter and no search.
  */
-function widgetDefaultOrder(meta: unknown, sortDefault: string): boolean {
+function defaultOrderOf(meta: unknown, sortDefault: string): boolean {
   if (typeof meta !== 'object' || meta === null || sortDefault.startsWith('-')) {
     return false
   }
@@ -529,7 +532,38 @@ function widgetDefaultOrder(meta: unknown, sortDefault: string): boolean {
   const term = typeof search === 'object' && search !== null ? (search as { term?: unknown; fields?: unknown }) : undefined
   return sort === sortDefault && empty(filters) && term !== undefined && term.term === '' && empty(term.fields)
 }
-const reorder = useReorder({ endpoint: () => props.table.endpoint, data: () => props.data, onEnd: () => emit('refresh'), widget: () => props.widgetReorder === true })
+
+/** A query change made while a move is on its way waits for it (D93 item 4), then replaces the reload. */
+let queuedChange: TableQuery | undefined
+
+function emitChange(query: TableQuery): void {
+  if (reorder.busy.value) {
+    queuedChange = query
+    return
+  }
+  emit('change', query)
+}
+
+const reorder = useReorder({
+  endpoint: () => props.table.endpoint,
+  data: () => props.data,
+  onEnd: (reload) => {
+    const queued = queuedChange
+    queuedChange = undefined
+    if (queued !== undefined) {
+      emit('change', queued)
+    } else if (reload) {
+      emit('refresh')
+    }
+  },
+})
+// A refusal (403/404) holds until the table itself is answered again, not only its rows (D93 item 4).
+watch(
+  () => props.table,
+  () => {
+    reorder.refused.value = false
+  },
+)
 const rows = computed(() => reorder.rows.value ?? props.data.rows)
 const motion = useMotion()
 // Rows whose record was not on the page before this reload. Only they rise
@@ -550,6 +584,13 @@ function rowMotion(row: Row): string {
   return riseClass !== undefined && isSafeKey(row.key) && freshRows.value.has(keyId(row.key)) ? riseClass : ''
 }
 let dragFrom: number | undefined
+// New rows mid-drag: the index no longer names the row that was picked up.
+watch(
+  () => props.data,
+  () => {
+    dragFrom = undefined
+  },
+)
 
 function rowIndexAt(target: EventTarget | null): number | undefined {
   const tr = target instanceof Element ? target.closest('tr') : null
@@ -579,7 +620,7 @@ function onDrop(event: DragEvent): void {
   const from = dragFrom
   dragFrom = undefined
   const to = rowIndexAt(event.target)
-  if (from === undefined || to === undefined) {
+  if (from === undefined || to === undefined || !reorderActive.value || runner.locked.value) {
     return
   }
   event.preventDefault()
@@ -599,7 +640,6 @@ watch(
 
 // ---- columns --------------------------------------------------------------
 const SELECT_COLUMN = '_xk_select'
-const HANDLE_COLUMN = '_xk_reorder'
 
 /**
  * Columns of the view: `actions` only when a row command exists; the first
@@ -630,10 +670,7 @@ function viewColumns(table: Table): Column[] {
       out.push(column)
     }
   }
-  // A widget offers reorder only in its own `drag_handle` column (D92).
-  if (reorderOn.value && !handle && props.widgetReorder !== true) {
-    out.unshift({ type: 'drag_handle', name: HANDLE_COLUMN } as Column)
-  }
+
   if (selectionOn.value && !checkbox) {
     out.unshift({ type: 'checkbox', name: SELECT_COLUMN } as Column)
   }
@@ -653,13 +690,11 @@ function renderCheckbox(row: Row): ReturnType<typeof h> {
 }
 
 function renderHandle(index: number): ReturnType<typeof h> {
-  const paged = paging.value
   const disabled = !reorderActive.value || runner.locked.value
-  const widget = props.widgetReorder === true
-  // A widget never moves a row past the rows on screen (D92 item 4).
-  const first = index === 0 && (widget || paged === undefined || paged.page <= 1)
-  const last = index === rows.value.length - 1 && (widget || paged === undefined || paged.page >= paged.lastPage)
-  const hint = widget && !reorderActive.value ? t('ui.table.reorder_default_order') : undefined
+  // A row moves only within the rows on screen (D92 item 4, D93 item 3).
+  const first = index === 0
+  const last = index === rows.value.length - 1
+  const hint = defaultOrder.value ? undefined : t('ui.table.reorder_default_order')
   return h('div', { class: 'flex items-center gap-0.5', 'data-xk': 'row-reorder', 'data-xk-row-index': index, title: hint }, [
     h(
       'span',
@@ -683,6 +718,7 @@ function renderHandle(index: number): ReturnType<typeof h> {
       disabled: disabled || first,
       'aria-label': t('ui.table.move_up'),
       'data-xk': 'row-move-up',
+      'aria-description': hint,
       onClick: () => reorder.move(index, 'up'),
     }),
     h(UButton, {
@@ -694,6 +730,7 @@ function renderHandle(index: number): ReturnType<typeof h> {
       disabled: disabled || last,
       'aria-label': t('ui.table.move_down'),
       'data-xk': 'row-move-down',
+      'aria-description': hint,
       onClick: () => reorder.move(index, 'down'),
     }),
   ])
@@ -963,7 +1000,7 @@ function goTo(page: number): void {
   if (!paged || !Number.isSafeInteger(page) || page < 1 || page > paged.lastPage || page === props.query.page) {
     return
   }
-  emit('change', next({ page }))
+  emitChange(next({ page }))
 }
 
 const perPageItems = computed(() => {
@@ -978,7 +1015,7 @@ function changePerPage(value: unknown): void {
   if (typeof value !== 'number' || !perPageItems.value.some((item) => item.value === value)) {
     return
   }
-  emit('change', next({ page: 1, perPage: value === props.controls.perPage ? undefined : value }))
+  emitChange(next({ page: 1, perPage: value === props.controls.perPage ? undefined : value }))
 }
 
 // ---- states ---------------------------------------------------------------

@@ -205,7 +205,8 @@ function change(next: TableQuery): void {
 
 /** Rows changed on the server (a bulk run, a reorder, "show selected only"): load them again. */
 function refresh(): void {
-  router.reload({ only: ['data'] })
+  // D93 item 4: a partial visit of the current URL with its query, replacing the history entry (a reload keeps state and scroll).
+  router.reload({ only: ['data'], replace: true })
 }
 
 function retry(): void {

@@ -134,37 +134,70 @@ describe('reorder in lazy table widgets (D92)', () => {
     expect(widget().querySelector('[data-xk="row-reorder"]')).toBeNull()
   })
 
-  it.each([
-    [403, en['ui.state.forbidden']],
-    [404, en['ui.state.not_found']],
-    [400, en['ui.state.error']],
-  ])('rolls back a %i, shows the server message as text, then re-requests', async (status, title) => {
+  it.each([403, 404, 400])('rolls back a %i, shows the server message as text, then re-requests', async (status) => {
     const calls = stub(() => json(200, answer()), () => json(status, { message: 'No <b>way</b>' }))
     await render()
     up(1).click()
     await flush(10)
     expect(titles()).toEqual(['Home', 'Catalog', 'Contacts'])
-    expect(document.body.textContent).toContain(title)
     expect(document.body.textContent).toContain('No <b>way</b>')
     expect(document.body.querySelector('b')).toBeNull()
     expect(gets(calls)).toHaveLength(2)
   })
 
-  it('does not re-request after a 429 or a session expiry', async () => {
+  it.each([
+    [403, en['ui.state.forbidden']],
+    [404, en['ui.state.not_found']],
+    [400, en['ui.state.error']],
+  ])('shows the state text for a %i without a message; the re-requested table lifts a refusal', async (status, text) => {
+    stub(() => json(200, answer()), () => new Response('', { status }))
+    await render()
+    up(1).click()
+    await flush(10)
+    expect(document.body.textContent).toContain(text)
+    // The re-request answers the table in full again, so a 403/404 refusal does not outlive it.
+    expect(up(1).disabled).toBe(false)
+  })
+
+  it('does not re-request after a 429 and holds the controls until Retry-After', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const calls = stub(() => json(200, answer()), () => json(429, { message: 'Slow down' }, { 'Retry-After': '30' }))
+      await render()
+      up(1).click()
+      await flush(10)
+      expect(titles()).toEqual(['Home', 'Catalog', 'Contacts'])
+      expect(document.body.textContent).toContain('Slow down')
+      expect(gets(calls)).toHaveLength(1)
+      expect(up(1).disabled).toBe(true)
+      await vi.advanceTimersByTimeAsync(31_000)
+      await flush()
+      expect(up(1).disabled).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it.each([401, 419])('does not re-request after a %i and hands it to the session-expiry handler', async (status) => {
     const onSessionExpired = vi.fn()
-    let status = 429
-    const calls = stub(() => json(200, answer()), () => json(status, { message: 'Slow down' }, { 'Retry-After': '30' }))
+    const calls = stub(() => json(200, answer()), () => json(status, {}))
     await render(undefined, createXitekit({ onSessionExpired }))
     up(1).click()
     await flush(10)
-    expect(titles()).toEqual(['Home', 'Catalog', 'Contacts'])
-    expect(document.body.textContent).toContain('Slow down')
+    expect(onSessionExpired).toHaveBeenCalledWith(status)
     expect(gets(calls)).toHaveLength(1)
-    status = 419
+  })
+
+  it.each([
+    ['a 500', () => json(500, {})],
+    ['a network failure', () => Promise.reject(new TypeError('Failed to fetch'))],
+  ])('shows an error after %s, then re-requests', async (_name, fail) => {
+    const calls = stub(() => json(200, answer()), fail as () => Promise<Response>)
+    await render()
     up(1).click()
     await flush(10)
-    expect(onSessionExpired).toHaveBeenCalledWith(419)
-    expect(gets(calls)).toHaveLength(1)
+    expect(document.body.textContent).toContain(en['ui.state.error'])
+    expect(gets(calls)).toHaveLength(2)
   })
 
   it('keeps the controls disabled while the move is on its way', async () => {

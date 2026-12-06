@@ -1,36 +1,29 @@
-import { onBeforeUnmount, shallowRef, watch } from 'vue'
-import { postJson } from '../http'
+import { onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { useXitekitI18n } from '../context'
+import { answerMessage, postJson, retryNotBefore } from '../http'
 import { safeLocalHref } from '../security/href'
 import type { Row, TableData } from '../spec'
-import { useXitekitI18n } from '../context'
 import { useCallFeedback } from './callFeedback'
 import { useCommandLock } from './commandLock'
 import { moveRow, reorderRequest, reorderTarget, type ReorderRequest } from './protocol'
 
-const WIDGET_MESSAGES = [400, 403, 404] as const
+/** Statuses whose `{message}` a refused move shows (D92, D93). */
+const MESSAGE_STATUSES = [400, 403, 404] as const
 
 /**
- * Row reorder for `sortableRows` tables (§8.3.2, D34): `POST {endpoint}/reorder`
- * with `{op: "up" | "down", key}` (the move buttons) or `{op: "order", keys}`
- * (drag and drop: every key of the page in its new order), success 204.
+ * Row reorder for `sortableRows` tables, pages (D93) and lazy widgets (D92)
+ * alike: every move is `POST {endpoint}/reorder` with `{op: "order", keys}`
+ * naming only rows on screen (two adjacent keys for move up / down, every
+ * row on screen for a drag), success 204.
  *
- * The move is shown at once (`rows`) and rolled back on any failure, with an
- * error toast; the rows are loaded again after every call, so the order on
- * screen is the server's. A move past the edge of the page is sent without
- * an optimistic step (the neighbour is on another page). The call holds the
- * app's command lock, like a row action: one at a time.
+ * The move is shown at once (`rows`) and rolled back on any failure. Then
+ * `onEnd(reload)`: the rows are loaded again, except after a session expiry
+ * (401/419) and a 429 (`throttled` until `Retry-After` passes). A 400, 403 or
+ * 404 shows the server's `{message}`, else the state text; after a 403 or
+ * 404 the controls stay off (`refused`) until the owner resets it (the next
+ * full answer). The call holds the app's command lock: one at a time.
  */
-export function useReorder(options: {
-  endpoint: () => unknown
-  data: () => TableData
-  onEnd: () => void
-  /**
-   * A lazy widget (D92): moves send `{op: "order", keys}` of the two rows on
-   * screen, the rows are re-requested after every call except 401/419 and 429,
-   * and a 400/403/404 shows the server's `{message}`.
-   */
-  widget?: () => boolean
-}) {
+export function useReorder(options: { endpoint: () => unknown; data: () => TableData; onEnd: (reload: boolean) => void }) {
   const { fail, failAnswer, failGeneric } = useCallFeedback()
   const { t } = useXitekitI18n()
   const lock = useCommandLock()
@@ -38,7 +31,14 @@ export function useReorder(options: {
 
   /** The rows in their optimistic order while a call is on its way. */
   const rows = shallowRef<Row[]>()
+  /** A call is on its way. */
+  const busy = ref(false)
+  /** A 403 or 404 refused a move: no more until the table is answered in full again. */
+  const refused = ref(false)
+  /** A 429: no move before `Retry-After` has passed. */
+  const throttled = ref(false)
   let controller: AbortController | undefined
+  let throttleTimer: ReturnType<typeof setTimeout> | undefined
 
   watch(
     () => options.data(),
@@ -47,8 +47,12 @@ export function useReorder(options: {
     },
   )
 
-  async function send(request: ReorderRequest | undefined, optimistic?: Row[]): Promise<void> {
-    if (lock.current.value !== undefined) {
+  function stateText(status: number): string {
+    return t(status === 403 ? 'ui.state.forbidden' : status === 404 ? 'ui.state.not_found' : 'ui.state.error')
+  }
+
+  async function send(request: ReorderRequest | undefined, optimistic: Row[]): Promise<void> {
+    if (lock.current.value !== undefined || busy.value) {
       return
     }
     const target = safeLocalHref(reorderTarget(options.endpoint()))
@@ -58,71 +62,61 @@ export function useReorder(options: {
     }
     const claim = { owner, id: 'reorder' }
     lock.current.value = claim
+    busy.value = true
     rows.value = optimistic
     controller = new AbortController()
+    let reload = true
     try {
-      const answer = await postJson(target, request, { signal: controller.signal, readStatuses: options.widget?.() === true ? WIDGET_MESSAGES : undefined })
-      const failed = answer === 'network' || answer.status < 200 || answer.status >= 300
-      if (failed) {
+      const answer = await postJson(target, request, { signal: controller.signal, readStatuses: MESSAGE_STATUSES })
+      if (answer === 'network' || answer.status < 200 || answer.status >= 300) {
         rows.value = undefined
-      }
-      if (options.widget?.() !== true) {
-        if (failed) {
+        if (answer !== 'network' && (MESSAGE_STATUSES as readonly number[]).includes(answer.status)) {
+          fail(answerMessage(answer) ?? stateText(answer.status))
+          refused.value = answer.status !== 400
+        } else {
           failAnswer(answer)
         }
-        options.onEnd()
-        return
-      }
-      if (failed && answer !== 'network' && (answer.status === 400 || answer.status === 403 || answer.status === 404)) {
-        const message = bodyMessage(answer.body)
-        fail(t(answer.status === 403 ? 'ui.state.forbidden' : answer.status === 404 ? 'ui.state.not_found' : 'ui.state.error'), message === undefined ? [] : [message])
-      } else if (failed) {
-        failAnswer(answer)
-      }
-      // D92: no re-request after a session expiry or a 429 (the rollback already shows the old order).
-      if (!failed || answer === 'network' || (answer.status !== 401 && answer.status !== 419 && answer.status !== 429)) {
-        options.onEnd()
+        if (answer !== 'network' && (answer.status === 401 || answer.status === 419)) {
+          reload = false
+        }
+        const notBefore = retryNotBefore(answer)
+        if (notBefore !== undefined) {
+          reload = false
+          throttled.value = true
+          clearTimeout(throttleTimer)
+          throttleTimer = setTimeout(() => (throttled.value = false), Math.max(0, notBefore - Date.now()))
+        }
       }
     } catch {
       // Aborted: the table unmounted.
+      return
     } finally {
       controller = undefined
+      busy.value = false
       if (lock.current.value === claim) {
         lock.current.value = undefined
       }
     }
-  }
-
-  function bodyMessage(body: unknown): string | undefined {
-    const message = typeof body === 'object' && body !== null && !Array.isArray(body) ? (body as Record<string, unknown>).message : undefined
-    return typeof message === 'string' && message.length <= 4000 && message.trim() !== '' ? message : undefined
+    options.onEnd(reload)
   }
 
   function current(): Row[] {
     return rows.value ?? options.data().rows
   }
 
-  /** The move buttons. */
+  /** Move up / down: the row and its neighbour on screen, in their new order; never past the rows on screen. */
   function move(index: number, op: 'up' | 'down'): void {
     const list = current()
-    const row = list[index]
-    if (row === undefined) {
-      return
-    }
     const to = op === 'up' ? index - 1 : index + 1
-    if (options.widget?.() === true) {
-      // D92: the two adjacent rows on screen in their new order; never past the rows on screen.
-      const neighbour = list[to]
-      if (neighbour === undefined) {
-        return
-      }
-      void send(reorderRequest('order', op === 'up' ? [row.key, neighbour.key] : [neighbour.key, row.key]), moveRow(list, index, to))
+    const row = list[index]
+    const neighbour = list[to]
+    if (row === undefined || neighbour === undefined) {
       return
     }
-    void send(reorderRequest(op, [row.key]), to >= 0 && to < list.length ? moveRow(list, index, to) : undefined)
+    void send(reorderRequest('order', op === 'up' ? [row.key, neighbour.key] : [neighbour.key, row.key]), moveRow(list, index, to))
   }
 
-  /** Drag and drop: the row at `from` dropped at `to`. */
+  /** Drag and drop: the row at `from` dropped at `to`; every row on screen in the new order. */
   function drop(from: number, to: number): void {
     const list = current()
     if (from === to || list[from] === undefined || list[to] === undefined) {
@@ -138,7 +132,10 @@ export function useReorder(options: {
     )
   }
 
-  onBeforeUnmount(() => controller?.abort())
+  onBeforeUnmount(() => {
+    controller?.abort()
+    clearTimeout(throttleTimer)
+  })
 
-  return { rows, move, drop }
+  return { rows, busy, refused, throttled, move, drop }
 }
