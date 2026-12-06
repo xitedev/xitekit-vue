@@ -97,20 +97,6 @@ function submit(): void {
     class="space-y-4"
     data-xk="bulk-fields"
   >
-    <div class="flex items-center gap-2">
-      <UButton
-        icon="i-lucide-arrow-left"
-        color="neutral"
-        variant="ghost"
-        size="sm"
-        :aria-label="t('ui.action.back')"
-        data-xk="bulk-fields-cancel"
-        @click="emit('cancel')"
-      />
-      <h3 class="truncate font-semibold text-highlighted">
-        {{ command.title }}
-      </h3>
-    </div>
     <p
       v-if="command.description"
       class="text-sm text-muted"
@@ -130,8 +116,10 @@ function submit(): void {
     <div class="flex justify-end gap-2">
       <UButton
         :label="t('ui.action.back')"
+        icon="i-lucide-arrow-left"
         color="neutral"
         variant="outline"
+        data-xk="bulk-fields-cancel"
         @click="emit('cancel')"
       />
       <UButton
