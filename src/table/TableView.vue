@@ -12,7 +12,7 @@ import UPagination from '@nuxt/ui/components/Pagination.vue'
 import USelect from '@nuxt/ui/components/Select.vue'
 import UTable from '@nuxt/ui/components/Table.vue'
 import { router } from '@inertiajs/vue3'
-import { computed, h, inject, nextTick, onBeforeUnmount, reactive, ref, shallowRef, useId, watch } from 'vue'
+import { computed, h, inject, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, useId, watch } from 'vue'
 import { TooltipProvider } from 'reka-ui'
 import { PAGE_ACTIONS_KEY, useXitekit, useXitekitI18n } from '../context'
 import { cellView, cssClass, type CellFilter, type CellLabels } from '../dashboard/cells'
@@ -366,9 +366,21 @@ function modalSaved(): void {
   }
 }
 const toolbarCommands = computed(() => globalCommands(props.table.endpoint, commands.value.global))
-const layoutActions = inject(PAGE_ACTIONS_KEY, false)
-/** Global commands sit next to the breadcrumbs (a table page in a layout that has the area), else in the toolbar. */
-const commandsInPageNav = computed(() => props.pageActions === true && layoutActions)
+const actionsArea = inject(PAGE_ACTIONS_KEY, undefined)
+const actionsOwner = Symbol('table-page-actions')
+const ownsActionsArea = ref(false)
+onMounted(() => {
+  if (props.pageActions === true && actionsArea && actionsArea.owner === undefined) {
+    actionsArea.owner = actionsOwner
+    ownsActionsArea.value = true
+  }
+})
+onBeforeUnmount(() => {
+  if (actionsArea?.owner === actionsOwner) actionsArea.owner = undefined
+})
+/** Global commands sit next to the breadcrumbs (the table page that claimed the layout's area), else in the toolbar. */
+const actionsTarget = computed(() => (ownsActionsArea.value ? (actionsArea?.target.value ?? null) : null))
+const commandsInPageNav = computed(() => actionsTarget.value !== null)
 usePaletteCommands(() =>
   toolbarCommands.value.map((item) => ({
     id: `${String(props.table.endpoint)}:${item.kind}:${item.command.key}`,
@@ -868,8 +880,7 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
         :progress="bulk.progress.value"
       />
       <Teleport
-        to="#xk-page-actions"
-        defer
+        :to="actionsTarget ?? 'body'"
         :disabled="!commandsInPageNav"
       >
         <div
@@ -921,7 +932,7 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
       </Teleport>
       <div
         v-if="hasFilterBar"
-        class="space-y-3 px-4 pt-4"
+        :class="['space-y-3 px-4', toolbarCommands.length > 0 && !commandsInPageNav ? undefined : 'pt-4']"
       >
         <div
           v-if="controls.search || controls.filters.length > 0 || bulkButtonShown"

@@ -139,8 +139,18 @@ describe('layouts', () => {
     expect(title?.classList.contains('sr-only')).toBe(true)
     const crumbs = page.root.querySelectorAll('[data-xk="breadcrumbs"] li')
     expect(crumbs[crumbs.length - 1]?.textContent?.trim()).toBe(title?.textContent?.trim())
+    expect(crumbs[crumbs.length - 1]?.querySelector('[aria-current="page"]')).not.toBeNull()
     expect(page.root.querySelector('[data-xk="page-title"]')).toBeNull()
     expect(page.root.querySelectorAll('h1')).toHaveLength(1)
+  })
+
+  it('lets the page title replace a server crumb of the same name, linked or not', async () => {
+    const schema = fixture<Form>('auth/valid/profile-password.json')
+    const title = String((schema as { title?: unknown }).title ?? '')
+    const linked = { ...schema, page: { ...(schema as { page?: object }).page, breadcrumbs: [{ title: 'Home', href: '/' }, { title, href: '/profile' }] } }
+    const page = await render({ schema: linked, xk: app })
+    const crumbs = [...page.root.querySelectorAll('[data-xk="breadcrumbs"] li')].map((li) => li.textContent?.trim()).filter(Boolean)
+    expect(crumbs.filter((text) => text === title)).toHaveLength(1)
   })
 
   it('puts the user menu in the header\'s right corner, after the functional icons', async () => {

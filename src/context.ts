@@ -1,4 +1,4 @@
-import { computed, inject, provide, type ComputedRef, type InjectionKey, type Component } from 'vue'
+import { computed, inject, provide, type ComputedRef, type InjectionKey, type Component, type ShallowRef } from 'vue'
 import { createPageTranslator, type Translator } from './i18n/translator'
 import type { Registry } from './registry'
 import type { I18NDictionary, SharedProps } from './spec'
@@ -116,8 +116,17 @@ export function useXitekitI18n(): {
  */
 export const LAYOUT_HEADING_KEY: InjectionKey<boolean> = Symbol('xitekit-layout-heading')
 
-/** The layout has a page-actions area (`#xk-page-actions`, next to the breadcrumbs) for a page's global commands. */
-export const PAGE_ACTIONS_KEY: InjectionKey<boolean> = Symbol('xitekit-page-actions')
+/**
+ * The layout's page-actions area, next to the breadcrumbs. Only the first
+ * table page that claims it moves its global commands there; any other table,
+ * or any table while the area is not mounted (SSR included), keeps them in
+ * its own toolbar.
+ */
+export interface PageActionsArea {
+  target: ShallowRef<HTMLElement | null>
+  owner: symbol | undefined
+}
+export const PAGE_ACTIONS_KEY: InjectionKey<PageActionsArea> = Symbol('xitekit-page-actions')
 
 /** Heading tag for a page title inside the current layout. */
 export function usePageHeadingTag(): 'h1' | 'h2' {

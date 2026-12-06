@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import UBreadcrumb from '@nuxt/ui/components/Breadcrumb.vue'
 import UButton from '@nuxt/ui/components/Button.vue'
-import { computed } from 'vue'
-import { useXitekitI18n } from '../../context'
+import { computed, inject } from 'vue'
+import { PAGE_ACTIONS_KEY, useXitekitI18n } from '../../context'
 import type { PageChrome } from '../../spec'
 import { breadcrumbItems, compactBreadcrumbItems } from '../chrome'
 
@@ -14,25 +14,29 @@ const props = defineProps<{
 
 const { t } = useXitekitI18n()
 const trail = computed(() => breadcrumbItems(props.chrome?.breadcrumbs ?? []))
-// The current page closes the trail, unless the server's last crumb already names it.
+// The current page closes the trail (`aria-current="page"`); a server crumb with the same title gives way to it.
 const items = computed(() => {
   const title = props.title?.trim() ?? ''
+  if (title === '' || trail.value.length === 0) return trail.value
   const last = trail.value[trail.value.length - 1]
-  if (title === '' || trail.value.length === 0 || (last?.label === title && last.to === undefined)) {
-    return trail.value
-  }
-  return [...trail.value, { label: title }]
+  const before = last?.label === title ? trail.value.slice(0, -1) : trail.value
+  return [...before, { label: title, active: true }]
 })
+const actionsArea = inject(PAGE_ACTIONS_KEY, undefined)
+function setActionsTarget(el: unknown): void {
+  if (actionsArea) actionsArea.target.value = el instanceof HTMLElement ? el : null
+}
 const compact = computed(() => compactBreadcrumbItems(items.value))
 const crumbUi = { item: 'max-w-48 sm:max-w-64' }
 </script>
 
 <template>
   <div
-    class="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2"
+    class="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 [&:not(:has(a,button,h1,nav))]:hidden"
     data-xk="page-nav"
   >
-    <div class="flex min-w-0 flex-1 items-center gap-3">
+    <!-- A floor for the trail on phones, so page commands wrap below it rather than squeeze it away. -->
+    <div class="flex min-w-0 flex-1 basis-40 items-center gap-3 sm:basis-0">
       <UButton
         v-if="chrome?.back"
         :to="chrome.back.href"
@@ -79,9 +83,12 @@ const crumbUi = { item: 'max-w-48 sm:max-w-64' }
         {{ title }}
       </h1>
     </div>
-    <!-- Page-level commands (a table page's global commands) are teleported here. -->
+    <!-- A table page's global commands are teleported here (only in a layout that offers the area). -->
     <div
-      id="xk-page-actions"
+      v-if="actionsArea"
+      :ref="setActionsTarget"
+      role="group"
+      :aria-label="t('ui.a11y.page_actions')"
       class="flex shrink-0 flex-wrap items-center justify-end gap-2 empty:hidden"
       data-xk="page-actions"
     />

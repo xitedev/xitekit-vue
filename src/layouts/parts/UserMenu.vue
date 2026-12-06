@@ -43,7 +43,7 @@ const avatar = computed(() => ({ src: safeHref(props.user.avatar), alt: props.us
       variant="ghost"
       trailing-icon="i-lucide-chevron-down"
       :ui="{ label: 'hidden lg:inline max-w-40 truncate', trailingIcon: 'hidden lg:inline size-4 text-dimmed' }"
-      class="ms-1 max-lg:p-1"
+      class="ms-1 max-lg:p-2"
       data-xk="user-menu"
     />
   </UDropdownMenu>

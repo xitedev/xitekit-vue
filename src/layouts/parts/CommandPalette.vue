@@ -180,12 +180,11 @@ const paletteUi = computed(() => ({
       icon="i-lucide-search"
       :label="t('ui.palette.open')"
       :aria-label="t('ui.palette.open')"
-      :title="t('ui.palette.open')"
       aria-haspopup="dialog"
       :aria-expanded="open"
       aria-keyshortcuts="Control+K Meta+K"
       :ui="searchUi"
-      class="lg:w-full lg:max-w-sm lg:bg-elevated/50 lg:ring lg:ring-inset lg:ring-default lg:text-dimmed lg:hover:bg-elevated"
+      class="lg:w-full lg:max-w-sm lg:bg-elevated/50 lg:ring lg:ring-inset lg:ring-default lg:text-muted lg:hover:bg-elevated"
       data-xk="palette-button"
       @click="toggle"
     >
