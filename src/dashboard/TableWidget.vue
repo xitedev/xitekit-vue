@@ -415,6 +415,9 @@ function refresh(): void {
 /** Selection and bulk commands are used only with `features.selection: true` (D14). */
 const selection = computed(() => props.view.source !== 'invalid' && props.view.features.selection === true)
 
+/** D92: reorder in a lazy widget with `features.reorder: true` (the table must also have `sortableRows`). */
+const reorderOn = computed(() => props.view.source === 'lazy' && props.view.features.reorder === true)
+
 function retryFailed(): void {
   if (failure.value?.retry) {
     void reload(failure.value.retry)
@@ -513,6 +516,8 @@ const canRetry = computed(
         :messages="failure?.messages"
         :pending="pending !== undefined"
         :selection="selection"
+        :reorder="reorderOn"
+        widget-reorder
         transport="json"
         @change="change"
         @commanded="commanded"

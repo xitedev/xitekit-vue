@@ -175,7 +175,7 @@ function features(value: unknown): TableWidgetFeatures {
     return {}
   }
   const out: TableWidgetFeatures = {}
-  for (const flag of ['pagination', 'sort', 'filters', 'search', 'selection', 'history'] as const) {
+  for (const flag of ['pagination', 'sort', 'filters', 'search', 'selection', 'history', 'reorder'] as const) {
     if (value[flag] === true) {
       out[flag] = true
     }
@@ -203,9 +203,10 @@ export function widgetView(widget: unknown): WidgetView {
       return { type: 'table', source: 'lazy', url: widget.url, features: features(widget.features) }
     }
     if (!hasUrl && isTableSchema(widget.table) && isTableData(widget.data)) {
-      // `history` is for lazy widgets only (D72): an embedded widget never touches the page URL.
+      // `history` (D72) and `reorder` (D92) are for lazy widgets only: an embedded widget never touches the page URL and has no `url` to re-request.
       const embedded = features(widget.features)
       delete embedded.history
+      delete embedded.reorder
       return { type: 'table', source: 'embedded', table: widget.table, data: widget.data, features: embedded }
     }
     return { type: 'table', source: 'invalid' }

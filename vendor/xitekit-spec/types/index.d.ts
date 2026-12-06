@@ -1,4 +1,4 @@
-/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.6.0-alpha.12. Do not edit. */
+/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.6.0-alpha.14. Do not edit. */
 
 /**
  * Auth and profile pages (§8.6): an ordinary `kind: "form"` page form with a `preset` (`auth.*` or `profile.*`). This schema is the form schema plus a required `preset`; the preset rules (page mode, no model, `/_xk/auth|profile/*` endpoint, `autocomplete` on password and email inputs) live in form.schema.json and apply to every form that carries a preset.
@@ -667,6 +667,18 @@ export type CaseAggregate =
  */
 export type WidgetUrl = Endpoint;
 /**
+ * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
+ */
+export type LocalHref3 = string;
+/**
+ * Same-origin, app-relative endpoint path for protocol calls (submit, load, resolve, validate, generate, options, upload, selection, actions, reveal, reorder), e.g. `/_xk/table/admin.items`. One or more `/`-separated segments of unreserved characters (`A-Z a-z 0-9 . _ ~ -`); a segment is never empty (`//`), `.` or `..`. Schemes, absolute and protocol-relative URLs, percent-escapes, `\`, whitespace, control characters, query and fragment are rejected, so no encoding or URL-parser normalization can move the path elsewhere. An endpoint never ends with `/` and is never `/`. Computed targets (D25): `{endpoint}/{suffix}` is exactly `endpoint + "/" + suffix`. A fixed suffix (`resolve`, `validate`, `selection`, `reveal`, `reorder`) is appended as is; a path parameter (`{key}`, `{runId}`, `{name}`) is one segment `encodeURIComponent(String(param))` after its fixed prefix (`buttons/`, `actions/`, `actions/runs/`, `options/`, `upload/`, `generate/`). The client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `#/$defs/localHref`.
+ */
+export type Endpoint4 = string;
+/**
+ * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
+ */
+export type LocalHref4 = string;
+/**
  * This interface was referenced by `CaseProtocol`'s JSON-Schema
  * via the `definition` "step".
  */
@@ -675,7 +687,7 @@ export type CaseProtocolStep = {
 } & {
   id: string;
   status: 200 | 201 | 204 | 302 | 303 | 400 | 403 | 404 | 409 | 422 | 429;
-  location?: LocalHref3;
+  location?: LocalHref5;
   /**
    * Expected response headers, by name (compared case-insensitively). Only the listed headers are compared: a string value must equal the header's value exactly, `null` means the header must be absent. `Location` is not listed here; it is `location`. `Retry-After` is whole seconds (`"60"`), computed against the case's frozen `clock`; a 429 to a rate-limited plain-JSON call carries it, the 303 to an Inertia visit must not (`"Retry-After": null`, D26, D47).
    */
@@ -697,21 +709,42 @@ export type CaseProtocolStep = {
    */
   bodyFile?: string;
   ignore?: string[];
+  /**
+   * JSON pointers that must exist in the body of a 200 step that names only `schema` (no `body`): the content is the backend's own, and only these keys are pinned, e.g. `/props/errors/email` (D91).
+   *
+   * @minItems 1
+   */
+  has?: [string, ...string[]];
 };
 /**
  * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
  */
-export type LocalHref3 = string;
+export type LocalHref5 = string;
+/**
+ * What the second-factor value of the step body is (`values.code`, or `values.recovery_code`), so `check:cases` can verify it against the actor's `twoFactor` and the step time: `totp` with `offset` is the RFC 6238 code (HMAC-SHA1, 6 digits, 30-second steps) of the step `floor(time / 30) + offset`; `recovery` is the actor's recovery code at `index`; `wrong` is a code that is none of these. Runners send the body as written and ignore this key.
+ */
+export type CaseFactor =
+  | {
+      type: "totp";
+      offset: number;
+    }
+  | {
+      type: "recovery";
+      index: number;
+    }
+  | {
+      type: "wrong";
+    };
 /**
  * Manifest `case.json` of a conformance case (§7, docs/fixtures.md). `scenario` cases run requests per actor against `seed.sql` and `input.json`; `search` cases assert the set of matching ids; `money` and `phone` cases are codec vectors; `widgetQuery` cases are the D72 mapping between the page URL and the query of a lazy table widget.
  */
 export type ConformanceCase = ScenarioCase | SearchCase | MoneyCase | PhoneCase | WidgetQueryCase;
 /**
- * Files next to the manifest: `input.json`, `seed.sql`, `actor.json`, `request.json`, and per actor `expected.<actor>.protocol.json` plus optional `expected.<actor>.schema.json` and `expected.<actor>.rows.json`. A `dashboard` subject declares `dashboard` in `input.json`; its expected schema files are `kind: "dashboard"`.
+ * Files next to the manifest: `input.json`, `seed.sql`, `actor.json`, `request.json`, and per actor `expected.<actor>.protocol.json` plus optional `expected.<actor>.schema.json` and `expected.<actor>.rows.json`. A `dashboard` subject declares `dashboard` in `input.json`; its expected schema files are `kind: "dashboard"`. An `auth` subject declares `auth` in `input.json` and runs one actor with credentials (D76).
  */
 export type ScenarioCase = CaseHead & {
   kind?: "scenario";
-  subject: "table" | "form" | "dashboard";
+  subject: "table" | "form" | "dashboard" | "auth";
   /**
    * @minItems 1
    */
@@ -730,7 +763,17 @@ export type ScenarioCase = CaseHead & {
      */
     values: [string, ...string[]];
     reason: string;
+    /**
+     * Step ids whose answers the leak covers; absent means every step. Lets a sign-in case keep the account out of the guest steps while its signed-in pages show the user (D91).
+     *
+     * @minItems 1
+     */
+    steps?: [string, ...string[]];
   }[];
+  /**
+   * How the session starts: `actor` (default) signed in as the actor, `guest` signed out, so the steps sign in themselves with the actor's credentials (`subject: "auth"`, D76).
+   */
+  session?: "actor" | "guest";
 };
 /**
  * Publication date of the ISO 4217 List One the minor units come from.
@@ -1118,7 +1161,7 @@ export type Command = {
   description?: InlineText;
   color?: Color;
   class?: CssClass;
-  href?: LocalHref4;
+  href?: LocalHref6;
   target?: "_self" | "_blank";
   modal?: FormRef;
   confirm?: Confirm;
@@ -1136,7 +1179,7 @@ export type Command = {
 /**
  * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
  */
-export type LocalHref4 = string;
+export type LocalHref6 = string;
 /**
  * Confirmation shown before a command runs or a confirmed `link` navigates. A string is the message. `""` still shows the dialog (title only; D43). D87: an `action` command that runs without a form (every row and global `action`, and a bulk `action` without `fields`) is confirmed by default: without `confirm` the renderer shows the default dialog (`ui.confirm.title`, `ui.confirm.run` with the command title); only `confirm: false` runs it in one click. `false` on a `link` or `modal` command means the same as no `confirm`. A renderer drops a command whose `confirm` is malformed rather than run it unconfirmed (D43).
  *
@@ -1156,11 +1199,11 @@ export type Confirm =
 /**
  * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
  */
-export type LocalHref5 = string;
+export type LocalHref7 = string;
 /**
  * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
  */
-export type LocalHref6 = string;
+export type LocalHref8 = string;
 /**
  * Calendar date without time.
  *
@@ -1226,7 +1269,7 @@ export type StatWidget = {} & {
     url?: WidgetUrl1;
     delta?: StatDelta;
     icon?: Icon;
-    href?: LocalHref7;
+    href?: LocalHref9;
     span?: GridSize1;
   };
 /**
@@ -1316,7 +1359,7 @@ export type Tone = "success" | "danger" | "warning" | "neutral" | "info";
 /**
  * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
  */
-export type LocalHref7 = string;
+export type LocalHref9 = string;
 /**
  * Width on a 12-column grid.
  */
@@ -2114,7 +2157,7 @@ export type Identifier3 = string;
 /**
  * Same-origin, app-relative endpoint path for protocol calls (submit, load, resolve, validate, generate, options, upload, selection, actions, reveal, reorder), e.g. `/_xk/table/admin.items`. One or more `/`-separated segments of unreserved characters (`A-Z a-z 0-9 . _ ~ -`); a segment is never empty (`//`), `.` or `..`. Schemes, absolute and protocol-relative URLs, percent-escapes, `\`, whitespace, control characters, query and fragment are rejected, so no encoding or URL-parser normalization can move the path elsewhere. An endpoint never ends with `/` and is never `/`. Computed targets (D25): `{endpoint}/{suffix}` is exactly `endpoint + "/" + suffix`. A fixed suffix (`resolve`, `validate`, `selection`, `reveal`, `reorder`) is appended as is; a path parameter (`{key}`, `{runId}`, `{name}`) is one segment `encodeURIComponent(String(param))` after its fixed prefix (`buttons/`, `actions/`, `actions/runs/`, `options/`, `upload/`, `generate/`). The client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `#/$defs/localHref`.
  */
-export type Endpoint4 = string;
+export type Endpoint5 = string;
 /**
  * One cell. `v` is the raw value (scalar, money, phone, or null), already masked when the column is masked. `text` is server-formatted display text; `formatted` is the server display string for client formats (always present for money). A masked cell (`masked: true`) is `{v: mask}` plus at most `class`, `color` and `icon`; every key that could carry or rebuild the raw value (`formatted`, `text`, `href`, `tooltip`, `popover`, `copy`, `filter`, `highlight`, `items`, `media`, `props`, `id`, ...) is rejected (§6a.3).
  */
@@ -2197,7 +2240,7 @@ export type DetailBlock =
 /**
  * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
  */
-export type LocalHref8 = string;
+export type LocalHref10 = string;
 /**
  * `shared.xk.layout` (§8.5). `kind` picks the page chrome: `app` (signed-in shell with sidebar and topbar), `guest` (public pages that are not auth pages) and `auth` (sign-in, registration, password reset, email verification and two-factor pages: a centered card without app navigation). `auth` allows only `brand`, `showLocaleSwitcher` and `showThemeToggle`; `topbar`, `showNotifications` and `collapsibleSidebar` are invalid with it. A form with an `auth.*` preset is always rendered with `kind: "auth"`: the server must send it for those pages, overriding any global layout (docs/decisions.md, D18); without `shared.xk.layout` the client falls back to `auth` for them, and renders every other page in `guest`, never inferring `app` from `user` (D65). A server SHOULD send `layout` on every page. Page-level chrome (breadcrumbs, back) is `$defs/page`. Named slot zones: `brand`, `sidebar`, `headerLeft`, `topbar`, `breadcrumbs`, `actions`, `footer`.
  */
@@ -2215,7 +2258,7 @@ export type Layout = {
 /**
  * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
  */
-export type LocalHref9 = string;
+export type LocalHref11 = string;
 /**
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "slot".
@@ -2255,7 +2298,7 @@ export type Menu = MenuEntry[];
 export type XitekitPage = InertiaPageEnvelope & {
   component: "Xitekit";
   props: XitekitPageProps | XitekitPartialProps;
-  url: LocalHref10;
+  url: LocalHref12;
 };
 /**
  * This interface was referenced by `undefined`'s JSON-Schema
@@ -2548,7 +2591,7 @@ export type PaletteCursor = string;
 /**
  * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
  */
-export type LocalHref10 = string;
+export type LocalHref12 = string;
 /**
  * Opaque handle of a temporary upload (D69): a handle as in D66 item 1 (at least 128 bits from a CSPRNG, or a reference with a MAC of at least 128 bits under a server-only key covering its bindings), bound to the actor and login session, the form id and the field name (D66 item 2 terms), single-use and short-lived. The client sends it back unchanged in the field value only and never parses it, puts it in a URL, persists it beyond the Inertia page object, or logs it.
  *
@@ -3110,9 +3153,121 @@ export interface CaseActor {
   attributes: {
     [k: string]: string | number | boolean | null | undefined;
   };
+  /**
+   * Synthetic password of a sign-in case (`subject: "auth"`), provisioned by the runner through the backend's test adapter; never a real one.
+   */
+  password?: string;
+  /**
+   * A valid, unused password-reset token the runner provisions for this actor (D76 item 2, no bypass through a reset).
+   */
+  resetToken?: string;
+  /**
+   * The application's policy requires two-factor for this actor (D76 item 7): without a confirmed `twoFactor` the signed-in session is confined to the settings, and `disable` is never offered.
+   */
+  twoFactorRequired?: boolean;
+  twoFactor?: CaseTwoFactor;
 }
 /**
- * Language-neutral DSL `input.json` of a conformance case (§7): the resource, its row scope, and the table, form and/or dashboard as a backend would declare them, including server-only rules (abilities, masks, per-row policies) that never reach the client. Abilities are plain strings matched against `actor.json` abilities.
+ * Confirmed TOTP two-factor of the actor (D76), provisioned by the runner: the secret (RFC 4648 base32, at least 160 bits), the recovery codes in clear (the backend stores hashes) and the last accepted time step, if any. Synthetic values only; `check:cases` computes the codes a case submits from them.
+ */
+export interface CaseTwoFactor {
+  secret: string;
+  /**
+   * @minItems 8
+   * @maxItems 16
+   */
+  recoveryCodes:
+    | [string, string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string, string, string, string]
+    | [
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+      ]
+    | [
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+      ]
+    | [
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+      ]
+    | [
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+      ]
+    | [
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+      ];
+  /**
+   * Last accepted TOTP time step (`floor(unix seconds / 30)`).
+   */
+  lastStep?: number;
+}
+/**
+ * Language-neutral DSL `input.json` of a conformance case (§7): the resource, its row scope, and the table, form, dashboard and/or sign-in flow as a backend would declare them, including server-only rules (abilities, masks, per-row policies) that never reach the client. Abilities are plain strings matched against `actor.json` abilities.
  */
 export interface CaseInput {
   $v: SchemaVersion;
@@ -3121,6 +3276,7 @@ export interface CaseInput {
   table?: CaseTable;
   form?: CaseForm;
   dashboard?: CaseDashboard;
+  auth?: CaseAuth;
 }
 /**
  * This interface was referenced by `CaseInput`'s JSON-Schema
@@ -3425,7 +3581,7 @@ export interface CaseTableWidget {
   features?: TableWidgetFeatures;
 }
 /**
- * Opt-in interactive controls of a table widget; every flag defaults to `false`, and an absent `features` means all off. With a flag off the client MUST NOT render that control and the server MUST NOT require it: it serves the first page with the table's default sort, no filters and no search, and ignores the matching query parameters on the lazy `url` (`page` and `perPage`; `sort`; `filter[...]`; `search`, `search[...]` and `strict`), listing each in `meta.ignored` with reason `disabled`. With a flag on, the client sends that state as query parameters on the lazy `url` under the table URL contract (§8.1) and replaces the widget's page with the answer. Row links, row commands and reveal work regardless of the flags. Bulk commands, the row checkboxes and `meta.selection` are used only with `selection: true`; selection state stays keyed by `table.id` plus actor (Q17). With `history: true` (D72, lazy widgets only) that state is also kept in the page URL under the namespace `{id}[`, so it survives a reload and back/forward; without it the state lives only in the renderer.
+ * Opt-in interactive controls of a table widget; every flag defaults to `false`, and an absent `features` means all off. With a flag off the client MUST NOT render that control and the server MUST NOT require it: it serves the first page with the table's default sort, no filters and no search, and ignores the matching query parameters on the lazy `url` (`page` and `perPage`; `sort`; `filter[...]`; `search`, `search[...]` and `strict`), listing each in `meta.ignored` with reason `disabled`. With a flag on, the client sends that state as query parameters on the lazy `url` under the table URL contract (§8.1) and replaces the widget's page with the answer. Row links, row commands and reveal work regardless of the flags; row reordering needs `reorder: true` (D92). Bulk commands, the row checkboxes and `meta.selection` are used only with `selection: true`; selection state stays keyed by `table.id` plus actor (Q17). With `history: true` (D72, lazy widgets only) that state is also kept in the page URL under the namespace `{id}[`, so it survives a reload and back/forward; without it the state lives only in the renderer.
  *
  * This interface was referenced by `Dashboard`'s JSON-Schema
  * via the `definition` "tableFeatures".
@@ -3440,9 +3596,83 @@ export interface TableWidgetFeatures {
    * D72: keep the widget's state (page, perPage, sort, filters, search, strict of the enabled features) in the page URL under the namespace `{id}[` (the widget id), so a reload, back/forward or a shared link restores it. The renderer replaces the current history entry and the Inertia page `url` without a request to the page URL, and reads the namespaced keys back on load to send them on the lazy `url` as bare parameters. Off by default. Lazy widgets only.
    */
   history?: boolean;
+  /**
+   * D92: row reordering in a lazy widget whose table has `sortableRows`: the drag handle and move up/down, each sent as `POST {table.endpoint}/reorder` with `{op: "order", keys}` naming only rows on screen, as a plain JSON call (D34, D52). Active only while the rows are in the default order (`meta.sort` equals `sort.default`, `meta.filters` and `meta.search.fields` are `{}`, `meta.search.term` is empty, and `sort.default` is not descending); otherwise disabled with `ui.table.reorder_default_order`. After every answer except 401/419 the widget re-requests its `url` (not before `Retry-After`). A server sends it only when the default order is the order column. Off by default. Lazy widgets only.
+   */
+  reorder?: boolean;
 }
 /**
- * `expected.<actor>.protocol.json`: expected response of every request step for one actor, and the side effects after the last step. Bodies compare as canonical JSON, except values at the `ignore` JSON pointers (server-generated tokens, run ids, and the text of an error `{message}` that a step pins as a shape, D52), which only need to exist. A step without `body` and `bodyFile` expects no body: for 204, 302 and 303 the body is empty; for 400, 403 and 404 the body is empty or exactly `{message}` (common.schema.json#/$defs/errorBody), whose text is not compared; a 429 (a rate-limited plain-JSON call, docs/decisions.md D26, D50) always has that body, so a 429 step without a body expects exactly `{message}`. A step compares the response headers it lists in `headers` (names case-insensitively, values exactly; `null` means the header must be absent) and `Location` through `location`; other headers are not compared (D47). Runners apply the case `leaks` to the actual responses of every step, error bodies included.
+ * Sign-in flow with the TOTP two-factor challenge (D76) as a backend declares it, for `subject: "auth"` cases. `check:cases` replays the steps against this declaration, the actor's credentials (`actor.json` `password`, `twoFactor`) and the step times (`clock` plus `at`) and checks that every expected answer is the one D76 requires: the challenge opens only after a correct password and signs in only after a valid code; a code is valid for the steps `t-1`, `t` and `t+1` and only after the last accepted step, a recovery code once; a challenge dies after `lifetimeSeconds`, after `maxAttempts` failed codes, and when the credentials change (a password reset); the per-actor throttle refuses every second-factor check after `throttle.maxFailures` failures within `throttle.windowSeconds`, across challenges; a password reset and a remember-me cookie never sign the actor in; the `settings` actions are plain-JSON only, re-authenticated, refused with `403` when not offered now, and a session that must enroll is confined to them (D76 item 7). Storage and policy stay the backend's: a runner provisions the declared credentials through the backend's test adapter.
+ *
+ * This interface was referenced by `CaseInput`'s JSON-Schema
+ * via the `definition` "auth".
+ */
+export interface CaseAuth {
+  login: CaseAuthPage;
+  challenge: CaseAuthPage1;
+  reset?: CaseAuthReset;
+  settings?: CaseAuthPage2;
+  home: LocalHref4;
+  /**
+   * Lifetime of a challenge and of a pending setup; at most 15 minutes (D76 items 2, 3). A step exactly at the boundary is ambiguous and fails `check:cases`.
+   */
+  lifetimeSeconds: number;
+  /**
+   * Failed codes a challenge allows; the last one discards it (at most 5). The same cap applies to the confirms of a pending setup.
+   */
+  maxAttempts: number;
+  throttle: CaseTwoFactorThrottle;
+  /**
+   * Endpoints and pages the enrollment guard lets through besides the settings (sign-out, the locale switch; D76 item 7). A step on one of them is not checked against the guard.
+   */
+  exempt?: LocalHref[];
+}
+/**
+ * The `auth.login` page and its endpoint. A successful login answers the redirect to `challenge.url` while the actor has two-factor (D76 item 2).
+ */
+export interface CaseAuthPage {
+  url: LocalHref3;
+  endpoint: Endpoint4;
+}
+/**
+ * The `auth.twofactor` page and its endpoint.
+ */
+export interface CaseAuthPage1 {
+  url: LocalHref3;
+  endpoint: Endpoint4;
+}
+/**
+ * The `auth.reset` page and its endpoint; the actor's `resetToken` is valid there once. `endsAt` is where a successful reset of an actor with two-factor sends the actor: `login` (default) or a fresh `challenge` (D76 item 2 allows both); never signed in.
+ */
+export interface CaseAuthReset {
+  url: LocalHref;
+  endpoint: Endpoint;
+  endsAt?: "login" | "challenge";
+}
+/**
+ * The `profile.twofactor` page and its form endpoint; its actions are `{endpoint}/enable`, `/confirm`, `/recovery-codes` and `/disable`.
+ */
+export interface CaseAuthPage2 {
+  url: LocalHref3;
+  endpoint: Endpoint4;
+}
+/**
+ * Per-actor throttle of failed second-factor codes (at most 10 per 15 minutes): the challenge, `confirm` and code re-authentication share it.
+ */
+export interface CaseTwoFactorThrottle {
+  maxFailures: number;
+  windowSeconds: number;
+}
+/**
+ * This interface was referenced by `CaseInput`'s JSON-Schema
+ * via the `definition` "authPage".
+ */
+export interface CaseAuthPage3 {
+  url: LocalHref3;
+  endpoint: Endpoint4;
+}
+/**
+ * `expected.<actor>.protocol.json`: expected response of every request step for one actor, and the side effects after the last step. Bodies compare as canonical JSON, except values at the `ignore` JSON pointers (server-generated tokens, run ids, and the text of an error `{message}` that a step pins as a shape, D52), which only need to exist. A step without `body` and `bodyFile` expects no body: for 204, 302 and 303 the body is empty; for 400, 403 and 404 the body is empty or exactly `{message}` (common.schema.json#/$defs/errorBody), whose text is not compared; a 429 (a rate-limited plain-JSON call, docs/decisions.md D26, D50) always has that body, so a 429 step without a body expects exactly `{message}`. A 200 step with `schema: "page.schema.json"` and neither `body` nor `bodyFile` checks the body against that schema only, plus the pointers in `has` (a page whose content the backend chooses, such as the pages of a sign-in case). In a `subject: "auth"` case a step whose `schema` is `auth.schema.json#/$defs/response` compares only `/redirect` (the optional `message` is the server's), and a runner accepts 302 or 303 for a `GET` step that expects 302 (D91); a `POST` redirect is always 303. Besides the case `leaks`, a runner of an `auth` case treats the actor's `password`, `resetToken`, TOTP `secret`, `recoveryCodes` and every submitted `code` or `recovery_code` of a `totp` or `recovery` factor as leak values (D91). A step compares the response headers it lists in `headers` (names case-insensitively, values exactly; `null` means the header must be absent) and `Location` through `location`; other headers are not compared (D47). Runners apply the case `leaks` to the actual responses of every step, error bodies included.
  */
 export interface CaseProtocol {
   /**
@@ -3512,6 +3742,15 @@ export interface CaseRequestStep {
     [k: string]: string | undefined;
   };
   body?: unknown;
+  /**
+   * Seconds after the case `clock` at which the step runs; the server clock stands still in between. Never smaller than the previous step's `at`; absent means the previous step's time (0 on the first step).
+   */
+  at?: number;
+  /**
+   * Before this step the runner ends the browser session: it drops every cookie without `Expires` or `Max-Age` and keeps the persistent ones (a remember-me or remember-device cookie). Tests that no persistent cookie signs an actor in who never passed the second factor (D76 item 2).
+   */
+  restart?: true;
+  factor?: CaseFactor;
 }
 export interface CaseHead {
   $v: SchemaVersion;
@@ -3607,7 +3846,7 @@ export interface TextFormatOptions {
  */
 export interface RowCommandRequest {
   rowKey: Key;
-  return?: LocalHref5;
+  return?: LocalHref7;
 }
 /**
  * `POST {endpoint}/buttons/{key}` (the target rule of `#/$defs/buttonRequest`, D25) with no `rowKey`, for the case that resolves to a `scope: "global"`, `kind: "action"` command (D39). An optional `return` is the table page URL the 303 lands on (D40). A server MUST ignore any key in the body other than `return`. How a body with `rowKey` is routed is defined on `#/$defs/buttonRequest` and in D39. A key that resolves to no command is 404. Answers: D40 (`#/$defs/buttonResponse` for a JSON client).
@@ -3616,7 +3855,7 @@ export interface RowCommandRequest {
  * via the `definition` "globalButtonRequest".
  */
 export interface GlobalCommandRequest {
-  return?: LocalHref6;
+  return?: LocalHref8;
 }
 /**
  * Answer to a JSON client (`X-Xitekit: 1`, D24) of a row or global `action` command, including every row or global action of a dashboard widget table: `200` with `{redirect?, notify?}`, or `204` without a body, which a renderer reads as `{}` (D40). Bulk `actions/{key}` calls answer `runStarted` instead. The renderer applies `notify`, follows `redirect` when present, and otherwise reloads the table's rows (an embedded widget table by a full Inertia visit of the dashboard page). An Inertia visit gets `303 See Other` instead, with the toasts flashed into `xk.notify` of the next visit. Failures: 422 `validation-error.schema.json` (key `rowKey` or the command key), 403/404/409 `common.schema.json#/$defs/errorBody`, 429 with `Retry-After` and `errorBody` (D26).
@@ -3740,7 +3979,7 @@ export interface EmbeddedTableWidget {
   title?: PlainText;
   span?: GridSize2;
   /**
-   * Embedded widgets have no URL to re-query, so only `selection` may be switched on; `pagination`, `sort`, `filters`, `search` and `history` (D72) need a lazy widget.
+   * Embedded widgets have no URL to re-query, so only `selection` may be switched on; `pagination`, `sort`, `filters`, `search`, `history` (D72) and `reorder` (D92, whose re-request needs the lazy `url`) need a lazy widget.
    */
   features?: TableWidgetFeatures & {
     pagination?: false;
@@ -3748,6 +3987,7 @@ export interface EmbeddedTableWidget {
     filters?: false;
     search?: false;
     history?: false;
+    reorder?: false;
   };
   table: Table;
   data: TableData;
@@ -4041,7 +4281,7 @@ export interface Detail {
    */
   title: PlainText;
   description?: PlainText;
-  endpoint: Endpoint4;
+  endpoint: Endpoint5;
   model: DetailModel;
   /**
    * Back link of the page, a same-origin `localHref` (D68), as on a form page.
@@ -4287,7 +4527,7 @@ export interface DetailActivityBlock {
    * @maxItems 100
    */
   items: [DetailActivityEntry, ...DetailActivityEntry[]];
-  href?: LocalHref8;
+  href?: LocalHref10;
 }
 /**
  * One timeline entry: when (`at`, UTC), what (`text`), optionally who (`actor`, display text only, never an id or email the actor may not see), an icon and a color token. All plain text. An entry's `text` and `actor` never contain a value hidden from or masked for the actor (old or new): such an entry is absent or names the field only.
@@ -4403,7 +4643,7 @@ export interface I18NDictionary {
 export interface LayoutBrand {
   title: PlainText;
   logo?: Href;
-  href?: LocalHref9;
+  href?: LocalHref11;
   /**
    * D89: the application's version (`0.2.0`, `2026.12.1`, `0.2.0+81a1f5a`), plain text shown small and muted next to the brand in the `app` layout. Servers send it only on `app` pages to a signed-in actor (never in `guest` or `auth` layouts, where it would help fingerprint the deployment); a renderer ignores it elsewhere.
    */

@@ -182,6 +182,7 @@
   "ui.table.ignored.title": "Some parameters in the address were not applied",
   "ui.table.ignored.unknown": "{param}: not a column, filter or search field of this table",
   "ui.table.quick_filter": "Filter by {value}",
+  "ui.table.reorder_default_order": "Clear sorting, filters and search to reorder rows",
   "ui.table.run_done": "Done",
   "ui.table.run_failed": "Failed: {count}",
   "ui.table.run_progress": "Processed {done} of {total}",

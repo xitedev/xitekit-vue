@@ -19,6 +19,7 @@ import {
   parseQuery,
   positionItems,
   tagItems,
+  type MockItem,
   type MockTable,
   type TableFeatureGates,
 } from './mock-tables'
@@ -472,6 +473,29 @@ function withOpenLink(schema: JsonObject): JsonObject {
 
 const tables = tableRoutes()
 
+/** D92: the `menu-items` widget of `dashboard/valid/lazy-table-reorder.json`, reorderable in memory. */
+const MENU_WIDGET_URL = '/_xk/dashboard/admin.sales/widgets/menu-items'
+const MENU_FIXTURE = 'dashboard/defs/tableWidgetResponse/valid/sortable-rows.json'
+
+function menuTable(): MockTable {
+  const answer = readFixture<{ table: JsonObject; data: { rows: { key: number; cells: { title: { v: string } } }[] } }>(MENU_FIXTURE)
+  const titles = ['Home', 'Catalog', 'Contacts', 'Delivery', 'Payment', 'Blog']
+  const items: MockItem[] = titles.map((title, index) => {
+    const key = answer.data.rows[index]?.key ?? 20 + index
+    const values: Record<string, string | number> = { title, position: index + 1 }
+    return {
+      key,
+      values,
+      get row() {
+        return { key, cells: { title: { v: title }, position: { v: values.position } } }
+      },
+    }
+  })
+  return { path: MENU_WIDGET_URL, fixture: MENU_FIXTURE, schema: answer.table, items }
+}
+
+const menu = menuTable()
+
 /** The table pages this host serves (their rows and in-memory state are the ones requests see). */
 export function hostTables(): readonly MockTable[] {
   return tables
@@ -727,7 +751,7 @@ export function handleDetail(
 
 /** Selection, bulk runs, reorder and reveal of the table pages (`mock-bulk.ts`). */
 function tableExtras(method: string, url: string, body: unknown): MockResponse | undefined {
-  const answer = handleTableExtras(tables, method, pathOf(url), body)
+  const answer = handleTableExtras([...tables, menu], method, pathOf(url), body)
   if (answer === undefined) {
     return undefined
   }
@@ -1305,6 +1329,10 @@ export function handleWidget(method: string, url: string): MockResponse | undefi
   }
   if (lazy?.type === 'chart') {
     return json(200, liveChartAnswer())
+  }
+  if (path === MENU_WIDGET_URL) {
+    const answer = answerTable(menu, url, widgetGates(url))
+    return answer.status === 422 ? json(422, answer.body) : json(200, { table: menu.schema, data: answer.data })
   }
   if (lazy) {
     const fixture = readFixture<{ table: JsonObject }>('dashboard/defs/tableWidgetResponse/valid/recent-orders.json')

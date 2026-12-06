@@ -99,8 +99,10 @@ const props = defineProps<{
   noCommands?: boolean
   /** The owner allows selection and bulk commands (a page; a widget with `features.selection`). */
   selection?: boolean
-  /** The owner allows reorder (a page). */
+  /** The owner allows reorder (a page; a lazy widget with `features.reorder`, D92). */
   reorder?: boolean
+  /** D92: reorder in a lazy widget: only in its `drag_handle` column, only in the default order of the last answer, moves within the rows on screen. */
+  widgetReorder?: boolean
   /** A table page: global commands go to the layout's page-actions area, opposite the breadcrumbs. */
   pageActions?: boolean
   /** How actions travel: Inertia visits for a page table (the default), plain JSON for a widget (D40). */
@@ -504,14 +506,30 @@ function confirmRun(): void {
 // ---- reorder --------------------------------------------------------------
 const reorderOn = computed(() => !props.noCommands && props.reorder === true && props.table.sortableRows === true)
 /** Rows are in the default order: no search, filter, other sort, or "show selected only". */
-const reorderActive = computed(
-  () =>
-    reorderOn.value &&
-    !isNarrowed(props.query) &&
-    (props.query.sort === '' || props.query.sort === props.controls.sortDefault) &&
-    !selection.state.value.showSelected,
-)
-const reorder = useReorder({ endpoint: () => props.table.endpoint, data: () => props.data, onEnd: () => emit('refresh') })
+const reorderActive = computed(() => {
+  if (!reorderOn.value || selection.state.value.showSelected) {
+    return false
+  }
+  if (props.widgetReorder === true) {
+    return !props.loading && props.pending !== true && widgetDefaultOrder(props.data.meta, props.controls.sortDefault)
+  }
+  return !isNarrowed(props.query) && (props.query.sort === '' || props.query.sort === props.controls.sortDefault)
+})
+
+/**
+ * D92 item 3: the widget's last answer lists the rows in the table's default
+ * order: its `sort.default` (never a descending one), no filter and no search.
+ */
+function widgetDefaultOrder(meta: unknown, sortDefault: string): boolean {
+  if (typeof meta !== 'object' || meta === null || sortDefault.startsWith('-')) {
+    return false
+  }
+  const { sort, filters, search } = meta as { sort?: unknown; filters?: unknown; search?: unknown }
+  const empty = (value: unknown) => typeof value === 'object' && value !== null && !Array.isArray(value) && Object.keys(value).length === 0
+  const term = typeof search === 'object' && search !== null ? (search as { term?: unknown; fields?: unknown }) : undefined
+  return sort === sortDefault && empty(filters) && term !== undefined && term.term === '' && empty(term.fields)
+}
+const reorder = useReorder({ endpoint: () => props.table.endpoint, data: () => props.data, onEnd: () => emit('refresh'), widget: () => props.widgetReorder === true })
 const rows = computed(() => reorder.rows.value ?? props.data.rows)
 const motion = useMotion()
 // Rows whose record was not on the page before this reload. Only they rise
@@ -612,7 +630,8 @@ function viewColumns(table: Table): Column[] {
       out.push(column)
     }
   }
-  if (reorderOn.value && !handle) {
+  // A widget offers reorder only in its own `drag_handle` column (D92).
+  if (reorderOn.value && !handle && props.widgetReorder !== true) {
     out.unshift({ type: 'drag_handle', name: HANDLE_COLUMN } as Column)
   }
   if (selectionOn.value && !checkbox) {
@@ -636,9 +655,12 @@ function renderCheckbox(row: Row): ReturnType<typeof h> {
 function renderHandle(index: number): ReturnType<typeof h> {
   const paged = paging.value
   const disabled = !reorderActive.value || runner.locked.value
-  const first = index === 0 && (paged === undefined || paged.page <= 1)
-  const last = index === rows.value.length - 1 && (paged === undefined || paged.page >= paged.lastPage)
-  return h('div', { class: 'flex items-center gap-0.5', 'data-xk': 'row-reorder', 'data-xk-row-index': index }, [
+  const widget = props.widgetReorder === true
+  // A widget never moves a row past the rows on screen (D92 item 4).
+  const first = index === 0 && (widget || paged === undefined || paged.page <= 1)
+  const last = index === rows.value.length - 1 && (widget || paged === undefined || paged.page >= paged.lastPage)
+  const hint = widget && !reorderActive.value ? t('ui.table.reorder_default_order') : undefined
+  return h('div', { class: 'flex items-center gap-0.5', 'data-xk': 'row-reorder', 'data-xk-row-index': index, title: hint }, [
     h(
       'span',
       {

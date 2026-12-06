@@ -2,9 +2,12 @@ import { onBeforeUnmount, shallowRef, watch } from 'vue'
 import { postJson } from '../http'
 import { safeLocalHref } from '../security/href'
 import type { Row, TableData } from '../spec'
+import { useXitekitI18n } from '../context'
 import { useCallFeedback } from './callFeedback'
 import { useCommandLock } from './commandLock'
 import { moveRow, reorderRequest, reorderTarget, type ReorderRequest } from './protocol'
+
+const WIDGET_MESSAGES = [400, 403, 404] as const
 
 /**
  * Row reorder for `sortableRows` tables (§8.3.2, D34): `POST {endpoint}/reorder`
@@ -17,8 +20,19 @@ import { moveRow, reorderRequest, reorderTarget, type ReorderRequest } from './p
  * an optimistic step (the neighbour is on another page). The call holds the
  * app's command lock, like a row action: one at a time.
  */
-export function useReorder(options: { endpoint: () => unknown; data: () => TableData; onEnd: () => void }) {
-  const { failAnswer, failGeneric } = useCallFeedback()
+export function useReorder(options: {
+  endpoint: () => unknown
+  data: () => TableData
+  onEnd: () => void
+  /**
+   * A lazy widget (D92): moves send `{op: "order", keys}` of the two rows on
+   * screen, the rows are re-requested after every call except 401/419 and 429,
+   * and a 400/403/404 shows the server's `{message}`.
+   */
+  widget?: () => boolean
+}) {
+  const { fail, failAnswer, failGeneric } = useCallFeedback()
+  const { t } = useXitekitI18n()
   const lock = useCommandLock()
   const owner = Symbol('reorder')
 
@@ -47,12 +61,28 @@ export function useReorder(options: { endpoint: () => unknown; data: () => Table
     rows.value = optimistic
     controller = new AbortController()
     try {
-      const answer = await postJson(target, request, { signal: controller.signal })
-      if (answer === 'network' || answer.status < 200 || answer.status >= 300) {
+      const answer = await postJson(target, request, { signal: controller.signal, readStatuses: options.widget?.() === true ? WIDGET_MESSAGES : undefined })
+      const failed = answer === 'network' || answer.status < 200 || answer.status >= 300
+      if (failed) {
         rows.value = undefined
+      }
+      if (options.widget?.() !== true) {
+        if (failed) {
+          failAnswer(answer)
+        }
+        options.onEnd()
+        return
+      }
+      if (failed && answer !== 'network' && (answer.status === 400 || answer.status === 403 || answer.status === 404)) {
+        const message = bodyMessage(answer.body)
+        fail(t(answer.status === 403 ? 'ui.state.forbidden' : answer.status === 404 ? 'ui.state.not_found' : 'ui.state.error'), message === undefined ? [] : [message])
+      } else if (failed) {
         failAnswer(answer)
       }
-      options.onEnd()
+      // D92: no re-request after a session expiry or a 429 (the rollback already shows the old order).
+      if (!failed || answer === 'network' || (answer.status !== 401 && answer.status !== 419 && answer.status !== 429)) {
+        options.onEnd()
+      }
     } catch {
       // Aborted: the table unmounted.
     } finally {
@@ -61,6 +91,11 @@ export function useReorder(options: { endpoint: () => unknown; data: () => Table
         lock.current.value = undefined
       }
     }
+  }
+
+  function bodyMessage(body: unknown): string | undefined {
+    const message = typeof body === 'object' && body !== null && !Array.isArray(body) ? (body as Record<string, unknown>).message : undefined
+    return typeof message === 'string' && message.length <= 4000 && message.trim() !== '' ? message : undefined
   }
 
   function current(): Row[] {
@@ -75,6 +110,15 @@ export function useReorder(options: { endpoint: () => unknown; data: () => Table
       return
     }
     const to = op === 'up' ? index - 1 : index + 1
+    if (options.widget?.() === true) {
+      // D92: the two adjacent rows on screen in their new order; never past the rows on screen.
+      const neighbour = list[to]
+      if (neighbour === undefined) {
+        return
+      }
+      void send(reorderRequest('order', op === 'up' ? [row.key, neighbour.key] : [neighbour.key, row.key]), moveRow(list, index, to))
+      return
+    }
     void send(reorderRequest(op, [row.key]), to >= 0 && to < list.length ? moveRow(list, index, to) : undefined)
   }
 
