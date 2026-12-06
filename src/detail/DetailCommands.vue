@@ -36,6 +36,7 @@ const emit = defineEmits<{ activate: [item: RowCommand] }>()
         :aria-label="compact ? item.command.title : undefined"
         :ui="compact && item.command.icon ? { label: 'hidden sm:inline' } : undefined"
         size="sm"
+        class="max-sm:min-h-11 max-sm:min-w-11 max-sm:justify-center"
         :data-xk-command="item.command.key"
         :data-xk-command-kind="item.kind"
         @click="emit('activate', item)"
@@ -55,6 +56,7 @@ const emit = defineEmits<{ activate: [item: RowCommand] }>()
         :aria-label="compact ? item.command.title : undefined"
         :ui="compact && item.command.icon ? { label: 'hidden sm:inline' } : undefined"
         size="sm"
+        class="max-sm:min-h-11 max-sm:min-w-11 max-sm:justify-center"
         :data-xk-command="item.command.key"
         data-xk-command-kind="link"
       />

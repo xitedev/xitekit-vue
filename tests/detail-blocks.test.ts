@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h } from 'vue'
-import { XitekitDetailHeader, XitekitFieldsBlock, isEmptyView, type DetailSectionView, type RowCommand } from '../src/index.ts'
+import { defineComponent, h, provide, shallowRef } from 'vue'
+import { PAGE_ACTIONS_KEY } from '../src/context.ts'
+import { LAYOUT_HEADING_KEY, XitekitDetailHeader, XitekitFieldsBlock, isEmptyView, type DetailSectionView, type RowCommand } from '../src/index.ts'
 import { flush, mount, type Mounted } from './helpers/mount.ts'
 
 let mounted: Mounted | undefined
@@ -60,6 +61,21 @@ describe('detail blocks on their own (XIT-161)', () => {
     expect(root.querySelector('a[data-xk-command="edit"]')?.getAttribute('href')).toBe('/orders/1/edit')
     root.querySelector<HTMLButtonElement>('button[data-xk-command="archive"]')!.click()
     expect(activate).toHaveBeenCalledWith(commands[1])
+  })
+
+  it('a standalone header under a layout keeps its title and commands (no `page`)', async () => {
+    const area = { target: shallowRef<HTMLElement | null>(null), owner: undefined as symbol | undefined }
+    const Host = defineComponent(() => {
+      provide(LAYOUT_HEADING_KEY, true)
+      provide(PAGE_ACTIONS_KEY, area)
+      return () => [h('div', { ref: area.target, 'data-xk': 'page-actions' }), h(XitekitDetailHeader, { title: 'ORD-0100', commands })]
+    })
+    mounted = await mount(Host)
+    await flush()
+    expect(area.owner).toBeUndefined()
+    expect(mounted.root.querySelector('[data-xk="page-actions"]')?.children.length).toBe(0)
+    expect(mounted.root.querySelector('[data-xk="detail-title"]')?.textContent?.trim()).toBe('ORD-0100')
+    expect(mounted.root.querySelector('[data-xk="detail-header"] [data-xk="detail-commands"]')).not.toBeNull()
   })
 
   it('isEmptyView: only a value with nothing to show is empty', () => {

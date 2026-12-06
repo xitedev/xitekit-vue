@@ -21,6 +21,8 @@ import { isEmptyView, itemClass, sectionClass, type DetailItemView, type DetailS
 const props = defineProps<{
   section: DetailSectionView
   reveal?: FieldsReveal
+  /** The tag of the block title: `h2` on a record page, deeper when nested. */
+  headingTag?: 'h2' | 'h3' | 'h4'
 }>()
 
 const { t, locale } = useXitekitI18n()
@@ -43,12 +45,13 @@ const entries = computed(() => props.section.items.map((item) => ({ item, view: 
       v-if="section.title || section.description"
       #header
     >
-      <h2
+      <component
+        :is="headingTag ?? 'h2'"
         v-if="section.title"
         class="text-sm font-semibold text-highlighted"
       >
         {{ section.title }}
-      </h2>
+      </component>
       <p
         v-if="section.description"
         class="mt-0.5 text-sm text-muted"
@@ -88,6 +91,7 @@ const entries = computed(() => props.section.items.map((item) => ({ item, view: 
               variant="ghost"
               size="xs"
               square
+              class="max-sm:min-h-11 max-sm:min-w-11 max-sm:justify-center"
               :loading="reveal.loading(item)"
               :aria-label="t(reveal.shown(item) !== undefined ? 'ui.action.hide' : 'ui.action.reveal')"
               data-xk="cell-reveal-toggle"
@@ -103,7 +107,7 @@ const entries = computed(() => props.section.items.map((item) => ({ item, view: 
           <!-- Media get a real gallery here; the table keeps its small thumbnails. URLs passed the cell's media check. -->
           <div
             v-else-if="shown.media && shown.media.length > 0"
-            class="flex flex-wrap gap-2"
+            :class="['flex flex-wrap gap-2', shown.className]"
             data-xk="detail-media"
           >
             <template
@@ -124,7 +128,7 @@ const entries = computed(() => props.section.items.map((item) => ({ item, view: 
                 target="_blank"
                 rel="noopener noreferrer"
                 class="block overflow-hidden rounded-lg ring ring-default focus-visible:outline-2 focus-visible:outline-primary"
-                :aria-label="media.name || undefined"
+                :aria-label="media.name ? `${media.name}: ${t('ui.a11y.open_image', { index: index + 1 })}` : t('ui.a11y.open_image', { index: index + 1 })"
               >
                 <img
                   :src="media.src"

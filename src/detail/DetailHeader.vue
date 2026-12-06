@@ -8,10 +8,15 @@ import DetailCommands from './DetailCommands.vue'
  * The header block of a record page: title, description and the record's
  * commands. Usable on its own in a custom page.
  *
- * Under a layout that shows the title (the last breadcrumb, D54 `breadcrumbs`)
- * the title is not repeated, and the commands move next to the breadcrumbs
- * when the layout offers its page-actions area and no other page claimed it.
- * Otherwise they stay here. Wherever they render, an action or a confirmed
+ * With `page` (the header of the page itself, as `DetailRenderer` uses it):
+ * under a layout that shows the title (the last breadcrumb) the title is not
+ * repeated, and the commands move next to the breadcrumbs when the layout
+ * offers its page-actions area and nothing else claimed it. Without `page`
+ * (a block inside a custom page, a dialog or a drawer) the title and the
+ * commands stay here.
+ *
+ * `commands` must come from `detailCommands` / `globalCommands`, which check
+ * `localHref` and drop what may not render; the block does not re-check. Wherever they render, an action or a confirmed
  * link is a button that goes through `activate` (the confirmation stays the
  * caller's), and a plain link navigates.
  */
@@ -23,19 +28,23 @@ const props = defineProps<{
   disabled?: boolean
   /** The id of the action being run (`commandId`), shown as loading. */
   running?: string
+  /** The page's own header: defer the title to the layout and claim its page-actions area. */
+  page?: boolean
 }>()
 const emit = defineEmits<{ activate: [item: RowCommand] }>()
 
+// <h1>, or <h2> when the layout already shows the page title as the <h1>.
 const headingTag = usePageHeadingTag()
 const layoutShowsTitle = inject(LAYOUT_HEADING_KEY, false)
-const shownTitle = computed(() => (layoutShowsTitle || !props.title ? undefined : props.title))
+defineOptions({ inheritAttrs: false })
+const shownTitle = computed(() => ((props.page && layoutShowsTitle) || !props.title ? undefined : props.title))
 const items = computed(() => props.commands ?? [])
 
 const actionsArea = inject(PAGE_ACTIONS_KEY, undefined)
 const actionsOwner = Symbol('detail-page-actions')
 const ownsActionsArea = ref(false)
 onMounted(() => {
-  if (actionsArea && actionsArea.owner === undefined) {
+  if (props.page && actionsArea && actionsArea.owner === undefined) {
     actionsArea.owner = actionsOwner
     ownsActionsArea.value = true
   }
@@ -51,6 +60,7 @@ const hasHeader = computed(() => shownTitle.value !== undefined || props.descrip
 <template>
   <div
     v-if="hasHeader"
+    v-bind="$attrs"
     class="flex flex-wrap items-start justify-between gap-x-4 gap-y-3"
     data-xk="detail-header"
   >

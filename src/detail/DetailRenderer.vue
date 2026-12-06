@@ -114,6 +114,7 @@ const commandsDisabled = computed(() => runner.locked.value || runner.opened.val
     :data-xk-detail="schema.id"
   >
     <DetailHeader
+      page
       :title="title"
       :description="description"
       :commands="sections ? commands : []"

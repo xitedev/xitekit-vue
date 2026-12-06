@@ -41,7 +41,7 @@ export interface DetailSectionView {
 export function itemColumn(name: string, cell: JsonRecord): DetailItemView['column'] {
   if (Array.isArray(cell.media)) {
     // Several images show as a gallery (up to the media column's limit of 12), one as a single image.
-    return cell.media.length > 1 ? ({ name, type: 'media', display: 'gallery', count: Math.min(cell.media.length, 12) } as DetailItemView['column']) : { name, type: 'media' }
+    return cell.media.length > 1 ? { name, type: 'media', display: 'gallery', count: Math.min(cell.media.length, 12) } : { name, type: 'media' }
   }
   if (cell.color !== undefined) {
     return { name, type: 'badge' }

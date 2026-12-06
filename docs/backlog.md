@@ -582,9 +582,9 @@ Owner, 2026-12-06: after the forms, the view page of a record, "with blocks". Th
 
 ### Part A (vue only, no contract change)
 
-1. Standard blocks as exported components, each usable on its own in a custom page and by the detail renderer: `XitekitDetailHeader` (title, description, commands), `XitekitFieldsBlock` (a titled key-value section), and the existing stat and table widgets through `XitekitWidgetGrid`. The detail renderer only composes them.
+1. Standard blocks as exported components, each usable on its own in a custom page and by the detail renderer: `XitekitDetailHeader` (title, description, commands; `page` makes it the page's own header), `XitekitDetailCommands`, `XitekitFieldsBlock` (a titled key-value section), and the existing stat and table widgets through `XitekitWidgetGrid`. The detail renderer only composes them.
 2. Title once: under a layout whose breadcrumbs carry the title (as tables and forms), the header shows only the description; the record commands go to the page-actions area next to the breadcrumbs, else they stay in the header.
-3. Fields block look: label and value in a definition grid with a quiet label column on wide screens, hairline dividers between rows, empty values as the cell placeholder, long values spanning; one column on phones.
+3. Fields block look: a definition grid of label above value (quiet small label), no divider under the block title, an empty value as a dash, long values spanning, several media as a gallery of larger thumbnails; one column on phones. (A label column with row dividers was tried and dropped: stacked pairs read better in two and three columns.)
 4. Phones: every block one column, commands wrap without overflow, 44 px targets.
 5. A playground page with every block (`/mock/detail-all`), light, dark and phone screenshots before and after.
 
