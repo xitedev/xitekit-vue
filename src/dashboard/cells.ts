@@ -211,7 +211,7 @@ function formattedValue(column: Partial<Column>, cell: Record<string, unknown>, 
   if (format === 'time' && typeof v === 'string' && TIME.test(v)) {
     const date = new Date(`1970-01-01T${v.length === 5 ? `${v}:00` : v}Z`)
     const hourCycle = datetimeView().hourCycle
-    const cycled = hourCycle ? dateFormat(locale, { hour: 'numeric', minute: '2-digit', ...(v.length > 5 ? { second: '2-digit' } : {}), hourCycle, timeZone: 'UTC' }).format(date) : v
+    const cycled = hourCycle ? dateFormat(locale, { hour: hourCycle === 'h23' ? '2-digit' : 'numeric', minute: '2-digit', ...(v.length > 5 ? { second: '2-digit' } : {}), hourCycle, timeZone: 'UTC' }).format(date) : v
     return formatPattern(date, pattern, locale, 'UTC', TIME_LETTERS) ?? cycled
   }
   return scalarText(v, locale, labels)

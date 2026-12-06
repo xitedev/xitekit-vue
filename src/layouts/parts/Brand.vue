@@ -30,7 +30,7 @@ const version = computed(() => {
     v-if="brand && (brand.title || logo)"
     :to="href"
     :class="['flex min-w-0 items-center font-semibold text-highlighted', large ? 'gap-2.5 text-lg' : 'gap-2']"
-    :title="compact && version ? `${brand.title} ${version}` : undefined"
+    :title="compact && version ? [brand.title, version].filter(Boolean).join(' ') : undefined"
     data-xk="brand"
   >
     <img

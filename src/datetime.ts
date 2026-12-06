@@ -158,8 +158,12 @@ interface WallTime {
   second: number
 }
 
-function wallOf(time: number, zone: string): WallTime {
-  const parts = new Intl.DateTimeFormat('en-US', {
+const wallFormats = new Map<string, Intl.DateTimeFormat>()
+
+function wallFormat(zone: string): Intl.DateTimeFormat {
+  let format = wallFormats.get(zone)
+  if (format === undefined) {
+    format = new Intl.DateTimeFormat('en-US', {
     timeZone: zone,
     hourCycle: 'h23',
     year: 'numeric',
@@ -168,7 +172,14 @@ function wallOf(time: number, zone: string): WallTime {
     hour: 'numeric',
     minute: 'numeric',
     second: 'numeric',
-  }).formatToParts(new Date(time))
+    })
+    wallFormats.set(zone, format)
+  }
+  return format
+}
+
+function wallOf(time: number, zone: string): WallTime {
+  const parts = wallFormat(zone).formatToParts(new Date(time))
   const read = (type: Intl.DateTimeFormatPartTypes): number => Number(parts.find((part) => part.type === type)?.value ?? 0)
   return { year: read('year'), month: read('month'), day: read('day'), hour: read('hour') % 24, minute: read('minute'), second: read('second') }
 }

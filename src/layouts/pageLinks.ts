@@ -47,7 +47,7 @@ function readLink(value: unknown): (Omit<PageLink, 'current'> & { active: boolea
     link.icon = value.icon
   }
   const badge = value.badge
-  if (isRecord(badge) && typeof badge.text === 'string' && badge.text !== '') {
+  if (isRecord(badge) && typeof badge.text === 'string' && badge.text !== '' && badge.text.length <= 32) {
     link.badge = { text: badge.text, color: badgeColor(badge.color) }
   }
   return link

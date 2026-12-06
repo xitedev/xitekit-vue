@@ -201,6 +201,7 @@ describe('time zone and hour cycle (D88)', () => {
     expect(cell('14:05')).toBe('2:05 PM')
     setDatetimeSettings({ hourCycle: 'h23' })
     expect(cell('14:05:09')).toBe('14:05:09')
+    expect(cellView({ type: 'text', name: 't', format: 'time' } as never, { v: '09:05' } as never, 'uk').text).toBe('09:05')
   })
 
   it('draws datetime chart labels in the zone; date labels stay unconverted', () => {
@@ -223,7 +224,10 @@ describe('time zone and hour cycle (D88)', () => {
     mounted = await mount(XitekitPage, { schema: form, xk: { ...app, datetime: { timeZone: 'Europe/Kyiv' } } }, createXitekit(), '/events/1')
     await flush(10)
     expect(mounted.root.querySelector<HTMLInputElement>('input[name="starts_at"]')!.value).toBe('2026-07-01T12:00')
-    expect(mounted.root.querySelector('[data-xk="datetime-zone"]')?.textContent).toBe(zoneShortName(resolveTimeZone('Europe/Kyiv'), 'en', new Date()))
+    // The name at the edited value (summer time), not at today's date.
+    expect(mounted.root.querySelector('[data-xk="datetime-zone"]')?.textContent).toBe(zoneShortName(resolveTimeZone('Europe/Kyiv'), 'en', new Date('2026-07-01T09:00:00Z')))
+    expect(mounted.root.querySelector('[data-xk="datetime-formatted"]')?.textContent?.trim()).toContain('12:00')
+    expect(mounted.root.querySelector<HTMLInputElement>('input[name="starts_at"]')!.max).toBe('')
     mounted.unmount()
     mounted = await mount(XitekitPage, { schema: form, xk: { ...app } }, createXitekit(), '/events/1')
     await flush(10)

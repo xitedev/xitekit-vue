@@ -607,6 +607,12 @@ The owner's layout review: the profile area as tabs, "Profile" in the user dropd
 
 - Tests per item against the spec fixtures of D85–D89; screenshots of tabs, user menu, default confirmation, zone label and version (light, dark, phone); owner feedback before merge.
 
+### Known limits (follow-ups)
+
+- `xk.datetime` is held in one module-level ref per bundle, set by the page shell. One app per page is fine; concurrent SSR renders in one process could briefly format with another request's zone until hydration. A per-page view passed to every formatter is the follow-up.
+- Native `time` and `datetime-local` inputs follow the browser's 12/24-hour display; the datetime field shows the value in the app's zone and hour cycle on the line under the input, the `time` field does not yet.
+- D86 entries live in the header dropdown on phones too (reachable there); the phone drawer has no separate user section.
+
 ## VUE-21 — Renderer side of spec D79–D84
 
 > **Status:** In progress. XIT-180. Part 1 (vue#60, merged): pin 0.6.0-alpha.10, D83, D80. Part 2: the rest of D79–D84.

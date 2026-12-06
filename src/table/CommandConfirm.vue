@@ -61,8 +61,8 @@ const message = computed(() => {
 
 let openedAt = 0
 let answered = false
-/** A pointer press on the confirm button that began after the grace time. */
-let pressed = false
+/** A pointer press on the confirm button began within the grace time. */
+let earlyPress = false
 /** A key held since before the dialog (auto-repeat) reached the confirm button. */
 let keyHeld = false
 const cancelButton = ref<{ $el: HTMLElement } | null>(null)
@@ -74,7 +74,7 @@ watch(
     if (value) {
       openedAt = performance.now()
       answered = false
-      pressed = false
+      earlyPress = false
       keyHeld = false
     }
   },
@@ -86,7 +86,7 @@ function settled(): boolean {
 }
 
 function onPress(): void {
-  pressed = settled()
+  earlyPress = !settled()
 }
 
 function onKey(event: KeyboardEvent): void {
@@ -94,9 +94,9 @@ function onKey(event: KeyboardEvent): void {
 }
 
 function onConfirm(event: MouseEvent): void {
-  // `detail === 0`: a click made by the keyboard or by a script, which has no pointer press.
-  const fresh = event.detail === 0 ? settled() && !keyHeld : pressed && settled()
-  pressed = false
+  // `detail === 0`: a click made by the keyboard or by assistive technology, which has no pointer press.
+  const fresh = settled() && (event.detail === 0 ? !keyHeld : !earlyPress)
+  earlyPress = false
   if (!fresh || answered || !open.value) {
     return
   }
@@ -155,6 +155,7 @@ function focusStart(event: Event): void {
           data-xk="command-confirm-ok"
           @pointerdown="onPress"
           @keydown="onKey"
+          @keyup="keyHeld = false"
           @click="onConfirm"
         />
       </div>

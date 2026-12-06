@@ -42,7 +42,7 @@ const masked = computed(() => isMasked(props.field.masked))
 const locked = computed(() => props.field.disabled === true || props.field.readonly === true)
 const extraAttrs = computed(() => fieldAttrs(props.field))
 const inputType = computed(() => (withTime.value ? 'datetime-local' : 'date'))
-const bound = (value: unknown): string | undefined => (isDate(value) ? (withTime.value ? `${value}T00:00` : value) : undefined)
+const bound = (value: unknown, end = false): string | undefined => (isDate(value) ? (withTime.value ? `${value}T${end ? '23:59:59' : '00:00'}` : value) : undefined)
 
 /** Text in each input that did not parse (kept on screen, not sent). */
 const invalidText = reactive<{ single?: string; from?: string; to?: string }>({})
@@ -58,8 +58,17 @@ watch(
 const view = computed(() => datetimeView())
 /** D88: the zone wall times are edited in (absent: the browser's). */
 const zone = computed(() => (withTime.value ? view.value.timeZone : undefined))
-/** The zone's short name, shown whenever the server sent a zone (its own, or the browser's when it could not be resolved). */
-const zoneName = computed(() => (withTime.value && view.value.zoneSent ? zoneShortName(zone.value, locale.value) : undefined))
+/**
+ * The zone's short name at the edited value (else now), shown whenever the
+ * server sent a zone (its own, or the browser's when it could not be resolved).
+ */
+function zoneNameAt(value: unknown): string | undefined {
+  if (!withTime.value || !view.value.zoneSent) {
+    return undefined
+  }
+  return zoneShortName(zone.value, locale.value, isInstant(value) ? new Date(value) : new Date())
+}
+const zoneName = computed(() => zoneNameAt(range.value ? (parts.value.from ?? parts.value.to) : props.values[props.field.name]))
 
 const single = computed(() => invalidText.single ?? toInput(props.values[props.field.name], withTime.value, zone.value))
 const parts = computed(() => rangeParts(props.values[props.field.name]))
@@ -70,7 +79,10 @@ const maskText = computed(() => {
   return typeof value === 'string' ? value : ''
 })
 
-const hasPattern = computed(() => typeof props.field.format === 'string' || (withTime.value && typeof props.field.timeFormat === 'string'))
+// D88: with a server zone or hour cycle the line also shows the value as the app formats it (a native input follows the browser).
+const hasPattern = computed(
+  () => typeof props.field.format === 'string' || (withTime.value && (typeof props.field.timeFormat === 'string' || view.value.zoneSent || view.value.hourCycle !== undefined)),
+)
 
 /** One stored value by the field's patterns, or `undefined` (no value, or a pattern that cannot be applied). */
 function display(value: unknown): string | undefined {
@@ -192,7 +204,7 @@ function onClear(): void {
           :name="`${field.name}[from]`"
           :type="inputType"
           :min="bound(field.min)"
-          :max="bound(field.max)"
+          :max="bound(field.max, true)"
           :disabled="field.disabled"
           :readonly="field.readonly || undefined"
           :required="field.required"
@@ -207,7 +219,7 @@ function onClear(): void {
           :name="`${field.name}[to]`"
           :type="inputType"
           :min="bound(field.min)"
-          :max="bound(field.max)"
+          :max="bound(field.max, true)"
           :disabled="field.disabled"
           :readonly="field.readonly || undefined"
           :aria-label="`${label}: ${t('ui.filter.to')}`"
@@ -225,7 +237,7 @@ function onClear(): void {
         :name="field.name"
         :type="inputType"
         :min="bound(field.min)"
-        :max="bound(field.max)"
+        :max="bound(field.max, true)"
         :step="withTime ? 1 : undefined"
         :placeholder="field.placeholder ?? undefined"
         :disabled="field.disabled"

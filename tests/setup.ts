@@ -2,7 +2,7 @@ import { afterEach, vi } from 'vitest'
 import { forgetShownToasts } from '../src/layouts/toasts.ts'
 import { confirmGrace } from '../src/table/confirmGrace.ts'
 
-// D87's double-click guard is tested on its own (tests/command-confirm.test.ts).
+// D87's double-click guard is tested on its own (tests/table-commands.test.ts, "default confirmation (D87)").
 confirmGrace.ms = 0
 
 // Tests are offline. Iconify (behind UIcon) fetches icon data through the

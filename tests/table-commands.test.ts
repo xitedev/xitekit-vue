@@ -1562,4 +1562,28 @@ describe('commands: default confirmation (D87)', () => {
     ok.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
     expect(confirmed).toHaveBeenCalledTimes(1)
   })
+
+  it('accepts a click without a pointer press once settled, and a keyboard click after a held key is released', async () => {
+    confirmGrace.ms = 300
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000)
+    const confirmed = vi.fn()
+    const current = shallowRef(true)
+    const Host = defineComponent(() => () => h(CommandConfirmDialog, { confirm: current.value ? { message: 'Sure?', danger: false } : undefined, onConfirm: confirmed }))
+    mounted = await mount(Host)
+    await flush(10)
+    now.mockReturnValue(1400)
+    okButton()!.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
+    expect(confirmed).toHaveBeenCalledTimes(1)
+    current.value = false
+    await flush(10)
+    now.mockReturnValue(2000)
+    current.value = true
+    await flush(10)
+    now.mockReturnValue(2400)
+    const ok = okButton()!
+    ok.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true }))
+    ok.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', bubbles: true }))
+    ok.click()
+    expect(confirmed).toHaveBeenCalledTimes(2)
+  })
 })
