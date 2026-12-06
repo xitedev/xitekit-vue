@@ -195,4 +195,22 @@ describe('notifications bell', () => {
       vi.useRealTimers()
     }
   })
+
+  it('stops polling once the session expired: the old cookie is not sent again', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+    try {
+      let answer = (): Response => json(200, inbox)
+      const calls = stubFetch(() => answer())
+      await render({ ...full, notifications: { pollMs: 1000 } })
+      answer = () => json(401, {})
+      vi.advanceTimersByTime(1000)
+      await flush(10)
+      expect(calls).toHaveLength(2)
+      vi.advanceTimersByTime(5000)
+      await flush(10)
+      expect(calls).toHaveLength(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })

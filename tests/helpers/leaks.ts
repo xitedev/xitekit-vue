@@ -13,3 +13,12 @@ export function keptAnywhere(secret: string): string[] {
   ]
   return places.filter(([, text]) => text.includes(secret)).map(([name]) => name)
 }
+
+/**
+ * Records every console call from now on; `text()` is what was printed.
+ * Restore with `vi.restoreAllMocks()`.
+ */
+export function recordConsole(spyOn: (object: Console, method: 'log' | 'info' | 'warn' | 'error' | 'debug') => { mock: { calls: unknown[][] } }): { text: () => string } {
+  const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((method) => spyOn(console, method))
+  return { text: () => spies.flatMap((spy) => spy.mock.calls.map((args) => args.map((arg) => (typeof arg === 'string' ? arg : JSON.stringify(arg))).join(' '))).join('\n') }
+}

@@ -102,7 +102,7 @@ export function claimToast(id: string): boolean {
   return true
 }
 
-/** Forgets every shown toast id (memory and sessionStorage). For tests. */
+/** Forgets every shown toast id (memory and sessionStorage): on sign-out, and in tests. */
 export function forgetShownToasts(): void {
   shownToasts.clear()
   storageLoaded = false

@@ -22,6 +22,10 @@ async function onChange(code: unknown): Promise<void> {
   try {
     await switchLocale(options.endpoints.locale, code)
   } catch (error) {
+    if (error instanceof LocaleSwitchError && (error.status === 401 || error.status === 419)) {
+      options.onSessionExpired(error.status)
+      return
+    }
     // A 429's message (D50) is shown as escaped toast text.
     const description = error instanceof LocaleSwitchError ? error.serverMessage : undefined
     toast.add({ title: t('ui.state.error'), description, color: 'error', icon: TOAST_ICONS.error })
