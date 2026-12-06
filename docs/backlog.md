@@ -144,6 +144,10 @@ Owner, 2026-12-06: the selection toolbar puts everything in one row (count, sele
 - Screenshots of the toolbar and the aside (light, dark, mobile) in `/mnt/project-files/brand/xitekit-bulk/`.
 - README, CHANGELOG updated. Fable review fixed or answered.
 
+### Follow-up (owner, 2026-12-06)
+
+No "Bulk actions" button while nothing is selected. Once rows are selected (or a run is on its way, or the aside is open), the button sits in the search row right after "Filters". The selection count line shows only while there is a selection or a run; its live region stays for screen readers.
+
 ### Files and modules to start from
 
 - `src/table/SelectionBar.vue`, `src/table/BulkFieldsDialog.vue` (now `BulkFieldsForm.vue`), `src/table/TableView.vue`, `tests/table-bulk.test.ts`, `e2e/table.spec.ts`.
