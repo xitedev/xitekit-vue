@@ -815,6 +815,54 @@ describe('table page requests (Inertia partial visits of the page URL)', () => {
     expect(requestUrls()).toEqual(['/items'])
   })
 
+  it('a search[key] and a filter of the same name get their own chips', async () => {
+    const table = richTable()
+    table.search = { ...table.search!, fields: ['name', 'status'], allowlist: ['name', 'status'] } as never
+    await renderTable(table, data(['Alpha'], { filters: { status: 'draft' }, search: { term: '', fields: { status: 'x' }, strict: false } }))
+    const chips = [...root().querySelectorAll<HTMLElement>('[data-xk-chip="status"]')]
+    expect(chips.map((chip) => chip.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['Status: x', 'Status: Draft'])
+    chips[1]!.querySelector<HTMLButtonElement>('[data-xk="table-filter-chip-remove"]')!.click()
+    await flush(15)
+    expect(requestUrls()).toEqual(['/items?search[status]=x'])
+  })
+
+  it('a chip clears the filters its filter resets', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(fixture('options/valid/page.json')), { status: 200 })))
+    await renderTable(richTable(), data(['Alpha'], { filters: { brand_id: '1', tag: [1], code: 'x' } }))
+    root().querySelector<HTMLButtonElement>('[data-xk-chip="brand_id"] [data-xk="table-filter-chip-remove"]')!.click()
+    await flush(15)
+    expect(requestUrls()).toEqual(['/items?filter[code]=x'])
+  })
+
+  it('an async filter chip shows its label before the select is opened', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify(fixture('options/valid/page.json')), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+    await renderTable(richTable(), data(['Alpha'], { filters: { brand_id: '1' } }))
+    await flush(15)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(root().querySelector('[data-xk-chip="brand_id"]')?.textContent).toContain('Acme')
+  })
+
+  it('"Clear all" drops a search[key] chip too, and focus goes back to the toolbar', async () => {
+    await renderTable(richTable(), data(['Alpha'], { filters: { code: 'x' }, search: { term: '', fields: { sku: 'AB' }, strict: false } }), () => ({ data: data(['Alpha']) }))
+    const clear = root().querySelector<HTMLButtonElement>('[data-xk="table-filters-clear"]')!
+    clear.focus()
+    clear.click()
+    await flush(15)
+    expect(requestUrls()).toEqual(['/items'])
+    expect(root().querySelector('[data-xk="table-filter-chips"]')).toBeNull()
+    expect(document.activeElement?.getAttribute('data-xk')).toBe('table-filters-toggle')
+  })
+
+  it('focus moves to the next chip when a chip goes', async () => {
+    await renderTable(richTable(), data(['Alpha'], { filters: { status: 'draft', code: 'x' } }), () => ({ data: data(['Alpha'], { filters: { code: 'x' } }) }))
+    const remove = root().querySelector<HTMLButtonElement>('[data-xk-chip="status"] [data-xk="table-filter-chip-remove"]')!
+    remove.focus()
+    remove.click()
+    await flush(15)
+    expect(document.activeElement?.closest('[data-xk-chip]')?.getAttribute('data-xk-chip')).toBe('code')
+  })
+
   it('sorts by a column: ascending first, then descending', async () => {
     const table = richTable()
     let current = data(['Alpha', 'Beta'])

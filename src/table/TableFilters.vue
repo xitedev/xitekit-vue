@@ -3,7 +3,7 @@ import UButton from '@nuxt/ui/components/Button.vue'
 import UFormField from '@nuxt/ui/components/FormField.vue'
 import UInput from '@nuxt/ui/components/Input.vue'
 import USelectMenu from '@nuxt/ui/components/SelectMenu.vue'
-import { computed, onBeforeUnmount, reactive, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useXitekit, useXitekitI18n } from '../context'
 import { loadFilterOptions } from './options'
 import { canonicalNumberText } from '../number'
@@ -27,14 +27,18 @@ const props = withDefaults(
     open?: boolean
     /** More chips to show before the filters' own (`search[key]` values), each removable. */
     extra?: readonly FilterChip[]
+    /** `id` of the panel, for the toggle's `aria-controls`. */
+    panelId?: string
   }>(),
-  { open: true, extra: () => [] },
+  { open: true, extra: () => [], panelId: undefined },
 )
 
 const emit = defineEmits<{
   change: [name: string, value: FilterInput | undefined]
   clear: []
   removeExtra: [id: string]
+  /** The last chip went away while it had focus: the table puts focus back on its toolbar. */
+  emptied: []
 }>()
 
 export interface FilterChip {
@@ -143,6 +147,7 @@ function dropTyped(name: string): void {
 }
 
 function clearAll(): void {
+  refocusAt.value = 0
   for (const control of props.filters) {
     dropTyped(control.name)
   }
@@ -265,6 +270,27 @@ function onOpen(control: FilterControl, open: boolean): void {
   }
 }
 
+// An applied async value shows as a chip, so its label is wanted before the
+// select is ever opened: the first page of options is loaded once for it.
+const labelTried = new Set<string>()
+watch(
+  () => [props.filters, props.values] as const,
+  ([filters, values]) => {
+    for (const control of filters) {
+      const value = values[control.name]
+      if (control.type !== 'async_select' || value === undefined || labelTried.has(control.name) || loaded[control.name] !== undefined) {
+        continue
+      }
+      const wanted = Array.isArray(value) ? value : typeof value === 'string' ? [value] : []
+      if (wanted.some((item) => labels[control.name]?.[item] === undefined)) {
+        labelTried.add(control.name)
+        void loadChoices(control)
+      }
+    }
+  },
+  { immediate: true },
+)
+
 onBeforeUnmount(() => {
   for (const controller of controllers.values()) {
     controller.abort()
@@ -319,16 +345,23 @@ function chipText(control: FilterControl, value: FilterInput): string {
   return isChoice(control) ? labelOf(control, value) : value
 }
 
-const chips = computed<FilterChip[]>(() => [
-  ...props.extra,
+interface ShownChip extends FilterChip {
+  /** `search[key]` chips and filter chips may share a name: the key keeps them apart. */
+  key: string
+  extra: boolean
+}
+
+const chips = computed<ShownChip[]>(() => [
+  ...props.extra.map((chip) => ({ ...chip, key: `extra:${chip.id}`, extra: true })),
   ...props.filters.flatMap((control) => {
     const value = props.values[control.name]
-    return value === undefined ? [] : [{ id: control.name, label: control.label, value: chipText(control, value) }]
+    return value === undefined ? [] : [{ id: control.name, key: `filter:${control.name}`, extra: false, label: control.label, value: chipText(control, value) }]
   }),
 ])
 
-function removeChip(chip: FilterChip): void {
-  if (props.extra.some((item) => item.id === chip.id)) {
+function removeChip(chip: ShownChip, index: number): void {
+  refocusAt.value = index
+  if (chip.extra) {
     emit('removeExtra', chip.id)
     return
   }
@@ -337,17 +370,44 @@ function removeChip(chip: FilterChip): void {
     for (const reset of control.resetOnChange) {
       dropTyped(reset)
     }
-    drafts[control.name] = draftOf(control, undefined)
     emit('change', control.name, undefined)
   }
 }
+
+// A chip goes when the table's answer comes, which takes its focused
+// button with it: focus moves to the chip now at that place (or the one
+// before), or back to the toolbar when none is left.
+const chipList = ref<HTMLElement | null>(null)
+const refocusAt = ref<number | undefined>(undefined)
+watch(
+  () => chips.value.map((chip) => chip.key).join('\n'),
+  async () => {
+    const index = refocusAt.value
+    refocusAt.value = undefined
+    if (index === undefined) {
+      return
+    }
+    await nextTick()
+    const focused = document.activeElement
+    if (focused !== null && focused !== document.body && focused.isConnected) {
+      return
+    }
+    const buttons = chipList.value?.querySelectorAll<HTMLElement>('[data-xk="table-filter-chip-remove"]') ?? []
+    const target = buttons[Math.min(index, buttons.length - 1)]
+    if (target) {
+      target.focus()
+    } else {
+      emit('emptied')
+    }
+  },
+)
 </script>
 
 <template>
   <div class="space-y-3">
     <div
       v-show="open && filters.length > 0"
-      id="xk-filters-panel"
+      :id="panelId"
       class="grid grid-cols-1 gap-x-4 gap-y-3 rounded-lg bg-elevated/40 p-4 ring ring-default sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
       data-xk="table-filters"
     >
@@ -412,6 +472,8 @@ function removeChip(chip: FilterChip): void {
         <div
           v-else-if="control.shape === 'range'"
           class="flex items-center gap-2"
+          role="group"
+          :aria-label="control.label"
         >
           <UInput
             v-model="(drafts[control.name] as { from: string; to: string }).from"
@@ -450,13 +512,14 @@ function removeChip(chip: FilterChip): void {
     </div>
     <ul
       v-if="chips.length > 0"
+      ref="chipList"
       class="flex flex-wrap items-center gap-2"
       :aria-label="t('ui.filter.active')"
       data-xk="table-filter-chips"
     >
       <li
-        v-for="chip in chips"
-        :key="chip.id"
+        v-for="(chip, index) in chips"
+        :key="chip.key"
         class="inline-flex max-w-full items-center gap-1 rounded-full bg-primary/10 py-0.5 ps-3 pe-1 text-sm text-highlighted ring ring-primary/25"
         :data-xk-chip="chip.id"
       >
@@ -469,7 +532,7 @@ function removeChip(chip: FilterChip): void {
           class="rounded-full"
           :aria-label="t('ui.filter.remove', { label: chip.label })"
           data-xk="table-filter-chip-remove"
-          @click="removeChip(chip)"
+          @click="removeChip(chip, index)"
         />
       </li>
       <!-- One "clear all" for filters and chips: it sits after the chips, so it is there whether the panel is open or not. -->

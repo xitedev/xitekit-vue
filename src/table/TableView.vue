@@ -12,7 +12,7 @@ import UPagination from '@nuxt/ui/components/Pagination.vue'
 import USelect from '@nuxt/ui/components/Select.vue'
 import UTable from '@nuxt/ui/components/Table.vue'
 import { router } from '@inertiajs/vue3'
-import { computed, h, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue'
+import { computed, h, onBeforeUnmount, reactive, ref, shallowRef, useId, watch } from 'vue'
 import { useXitekit, useXitekitI18n } from '../context'
 import { cellView, cssClass, type CellFilter, type CellLabels } from '../dashboard/cells'
 import ComponentCell from '../dashboard/ComponentCell.vue'
@@ -181,6 +181,17 @@ function searchDraft(): Pick<TableQuery, 'search' | 'fields' | 'strict'> {
     }
   }
   return { search: term.value, fields: nextFields, strict: strict.value }
+}
+
+const toolbarEl = ref<HTMLElement | null>(null)
+const filtersPanelId = `xk-filters-${useId()}`
+
+/** Focus back on the toolbar once the last chip has gone. */
+function focusToolbar(): void {
+  const root = toolbarEl.value
+  const toggle = root?.querySelector<HTMLElement>('[data-xk="table-filters-toggle"]')
+  const search = root?.querySelector<HTMLElement>('[data-xk="table-search"]')
+  ;(toggle ?? (search instanceof HTMLInputElement ? search : search?.querySelector('input')))?.focus()
 }
 
 function toggleStrict(): void {
@@ -877,6 +888,7 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
       />
       <div
         v-if="controls.search || controls.filters.length > 0"
+        ref="toolbarEl"
         class="flex flex-wrap items-center gap-2"
       >
         <form
@@ -907,6 +919,7 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
               :variant="strict ? 'soft' : 'outline'"
               :aria-pressed="strict"
               :title="t('ui.search.strict')"
+              :aria-label="t('ui.search.strict')"
               :ui="{ label: 'hidden sm:inline' }"
               data-xk="table-strict"
               @click="toggleStrict"
@@ -921,7 +934,7 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
           color="neutral"
           :variant="filtersOpen ? 'soft' : 'outline'"
           :aria-expanded="filtersOpen"
-          aria-controls="xk-filters-panel"
+          :aria-controls="filtersPanelId"
           data-xk="table-filters-toggle"
           @click="filtersOpen = !filtersOpen"
         >
@@ -944,6 +957,8 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
         :endpoint="table.endpoint"
         :open="filtersOpen"
         :extra="searchChips"
+        :panel-id="filtersPanelId"
+        @emptied="focusToolbar"
         @change="changeFilter"
         @clear="clearAllNarrowing"
         @remove-extra="removeSearchField"

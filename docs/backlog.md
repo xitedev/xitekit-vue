@@ -73,7 +73,7 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-4 | Browser E2E of the table and dashboard screens | P2 | — | Done (XIT-083) |
 | VUE-5 | Notifications inbox, translatable fields, dependent fields, `kind: "modal"` commands, decorations | P2 | Widget polling is still open (spec still-open item 5) | Done: translatable and dependent fields (XIT-090), inbox and modal commands (XIT-093), `component` columns, decorations, row/column/cell `class` and CLDR patterns (XIT-123). command `class`, `description` and `size`, inline help text (XIT-128); async filter `cursor` (XIT-129); opt-in live `/validate` (XIT-132, record key XIT-138); translatable for every D71 type (XIT-137); datetime display patterns (XIT-136); gradient primary theme (XIT-139); polished auth pages and theme switch (XIT-142); default icons, offline icon set (XIT-143); motion for base interactions (XIT-140) |
 | VUE-6 | Bulk actions in a right aside | P2 | — | Done (XIT-145, vue#43) |
-| VUE-7 | Table filters redraw, global search only | P2 | — | In progress (XIT-146) |
+| VUE-7 | Table filters redraw, global search only | P2 | — | Done (XIT-146) |
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 
@@ -85,7 +85,7 @@ Global `action` commands, 429 handling, `meta.ignored` dictionary keys, and sele
 
 ## VUE-7 — Table filters redraw, global search only
 
-> **Status:** In progress (XIT-146).
+> **Status:** Done (XIT-146).
 
 - **Priority:** P2
 - **Dependencies:** none.
@@ -98,8 +98,8 @@ Owner, 2026-12-06: redraw the table filters; keep only the global search for now
 ### Scope
 
 1. Search: one field group, the global search input plus an "exact match" toggle button (`aria-pressed`) when the table has `strict`. No Search button: typing applies after a pause, Enter at once. Per-column `search[key]` inputs are not rendered for now; a value that arrives in the URL still applies and shows as a removable chip.
-2. Filters: a "Filters" button with the number of active filters toggles a panel (a card under the toolbar, responsive grid, label above each control, "Clear all" in it). The panel starts closed.
-3. Active filters show as chips under the toolbar ("Label: value", × clears that one filter; choice labels, ranges "from – to", lists joined), whether the panel is open or not. "Clear all" also sits at the end of the chips.
+2. Filters: a "Filters" button with the number of active filters toggles a panel (a card under the toolbar, responsive grid, label above each control). The panel starts closed.
+3. Active filters show as chips under the toolbar ("Label: value", × clears that one filter; choice labels, ranges "from – to", lists joined), whether the panel is open or not. "Clear all" sits at the end of the chips.
 4. The protocol does not change: same query keys, `resetOnChange`, async options, 429 handling.
 5. Embedded dashboard widgets get the same look.
 
