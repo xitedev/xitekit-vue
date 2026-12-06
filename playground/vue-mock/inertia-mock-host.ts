@@ -1,6 +1,7 @@
 import { DETAIL_ALL_PATH, allBlocksDetail } from './mock-detail'
 import { CHARTS_PATH, chartsDashboard, liveChartAnswer } from './mock-charts'
 import { FORMATS_PATH, formatsTablePage } from './mock-formats'
+import { VARIANTS_PATH, variantsTablePage } from './mock-variants'
 import { ALL_FIELDS_PATH, CHILD_PARENT_HANDLES, FORM_OPTIONS, allFieldsForm, childForm, generatedSku } from './mock-forms'
 import { readFileSync, readdirSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
@@ -391,6 +392,7 @@ const routes = [
 const pageRoutes = xitekitPageRoutes()
 pageRoutes.push({ path: DETAIL_ALL_PATH, fixture: '(synthetic)', page: { props: { ...allBlocksDetail().props, xk: sharedProps('app', 'en') } } })
 pageRoutes.push({ path: FORMATS_PATH, fixture: '(synthetic)', page: { props: { ...formatsTablePage(), xk: sharedProps('app', 'en') } } })
+pageRoutes.push({ path: VARIANTS_PATH, fixture: '(synthetic)', page: { props: { ...variantsTablePage(), xk: sharedProps('app', 'en') } } })
 pageRoutes.push({ path: CHARTS_PATH, fixture: '(synthetic)', page: { props: { schema: chartsDashboard(), xk: sharedProps('app', 'en'), errors: {} } } })
 
 /**
@@ -851,6 +853,7 @@ const RECORD_TABS = [
   { id: 'edit', title: 'Edit', href: ALL_FIELDS_PATH, icon: 'i-lucide-pencil' },
   { id: 'charts', title: 'Charts', href: CHARTS_PATH, icon: 'i-lucide-chart-line', badge: { text: '3', color: 'primary' } },
   { id: 'formats', title: 'Price history', href: FORMATS_PATH, icon: 'i-lucide-table' },
+  { id: 'variants', title: 'Car models', href: VARIANTS_PATH, icon: 'i-lucide-car' },
 ]
 
 export function lookupPage(url: string, locale: string = DEFAULT_LOCALE, flash: MockFlash = {}): MockPage | undefined {

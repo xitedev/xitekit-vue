@@ -841,7 +841,7 @@ const columns = computed<TableColumn<Row>[]>(() =>
 )
 
 /**
- * The actions column stays in view on wide tables (pinned right, sticky).
+ * The actions column stays in view on wide tables (pinned right, sticky, from `sm` up).
  * A sticky cell needs an opaque background: the row's stripe, mixed in.
  */
 const pinning = computed(() => {
@@ -849,10 +849,11 @@ const pinning = computed(() => {
   const last = viewColumns(props.table).at(-1)
   return { left: [], right: last?.type === 'actions' ? [last.name] : [] }
 })
-const PINNED_TH = 'bg-default shadow-[inset_1px_0_0_var(--ui-border)]'
+// Phones scroll the whole row: a pinned column would take a third of the screen.
+const PINNED_TH = 'bg-default shadow-[inset_1px_0_0_var(--ui-border)] max-sm:static max-sm:shadow-none'
 
 function pinnedCellClass(row: { original: Row; index: number }): string {
-  const border = 'shadow-[inset_1px_0_0_var(--ui-border)]'
+  const border = 'shadow-[inset_1px_0_0_var(--ui-border)] max-sm:static max-sm:shadow-none'
   if (cssClass((row.original as { class?: unknown }).class) !== undefined) {
     // A row the server colours keeps its own background (Nuxt UI's translucent pinned cell).
     return border

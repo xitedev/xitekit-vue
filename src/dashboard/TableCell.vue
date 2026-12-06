@@ -56,7 +56,7 @@ function applyFilter(): void {
   </span>
   <span
     v-else
-    :class="['inline-flex flex-wrap items-center gap-1', view.className]"
+    :class="['inline-flex items-center gap-1', view.items || view.media?.length ? 'flex-wrap' : undefined, view.className]"
     :title="view.tooltip"
   >
     <UIcon
@@ -89,7 +89,11 @@ function applyFilter(): void {
         >
       </template>
     </template>
-    <template v-else-if="view.items && view.chips">
+    <span
+      v-else-if="view.items && view.chips"
+      class="flex min-w-36 max-w-xs flex-wrap items-center gap-1"
+      data-xk="cell-chips"
+    >
       <template
         v-for="(item, index) in view.items"
         :key="index"
@@ -118,7 +122,7 @@ function applyFilter(): void {
           />
         </span>
       </template>
-    </template>
+    </span>
     <template v-else-if="view.items">
       <!-- Each item keeps its comma: the cell's gap goes after it, not before. -->
       <span
