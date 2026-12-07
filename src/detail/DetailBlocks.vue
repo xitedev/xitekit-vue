@@ -84,6 +84,7 @@ const entries = computed(() =>
         v-else-if="block.type === 'activity'"
         :items="block.items"
         :href="block.href"
+        :more="block.more"
         :title="block.title"
         :description="block.description"
       />

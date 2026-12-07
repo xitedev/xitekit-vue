@@ -1,4 +1,4 @@
-/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.6.0-alpha.18. Do not edit. */
+/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.6.0-alpha.20. Do not edit. */
 
 /**
  * Auth and profile pages (§8.6): an ordinary `kind: "form"` page form with a `preset` (`auth.*` or `profile.*`). This schema is the form schema plus a required `preset`; the preset rules (page mode, no model, `/_xk/auth|profile/*` endpoint, `autocomplete` on password and email inputs) live in form.schema.json and apply to every form that carries a preset.
@@ -16,7 +16,7 @@ export type Form = FormBody & {
   twoFactor?: TwoFactorState;
 };
 /**
- * Contract generation marker `$v`. Breaking wire changes move to `$v: 2` with a new fixture branch.
+ * Contract generation marker `$v` (D98). It is `1` in every 0.x version and in every 1.x release, including those with breaking changes before 1.0.0 (which `SPEC_VERSION` and the CHANGELOG's breaking mark track). It changes only together with a major `SPEC_VERSION` from 2.0.0 on, and only if that major changes the shape of the payloads that carry `$v`; then the new value gets its own fixture branch. A payload with another value does not validate against this version.
  *
  * This interface was referenced by `Common`'s JSON-Schema
  * via the `definition` "schemaVersion".
@@ -660,7 +660,7 @@ export type CaseAggregate =
       where?: CaseCondition[];
     };
 /**
- * Same-origin absolute path under `/_xk/` for a lazily loaded widget, without query or fragment. Segment-wise (`common.schema.json#/$defs/endpoint`): no `.` or `..` segment, no empty segment (`//`), no `%` at all (so no `%2e`, `%2f` or `%5c`), no `\`, no whitespace or control characters; the first segment is exactly `_xk` and the next one starts with `a-z` or `0-9`. A URL parser therefore cannot resolve it outside `/_xk/`. Transport: docs/dashboard.md, lazy widget transport. `GET` answers 200 with `#/$defs/tableWidgetResponse` (table widget), `#/$defs/statWidgetResponse` (lazy stat, D56) or `#/$defs/chartWidgetResponse` (lazy chart, D78), or 403/404 with an empty body or `common.schema.json#/$defs/errorBody`.
+ * Same-origin absolute path under `/_xk/` for a lazily loaded widget (or a detail activity page, D99), without query or fragment. Segment-wise (`common.schema.json#/$defs/endpoint`): no `.` or `..` segment, no empty segment (`//`), no `%` at all (so no `%2e`, `%2f` or `%5c`), no `\`, no whitespace or control characters; the first segment is exactly `_xk` and the next one starts with `a-z` or `0-9`. A URL parser therefore cannot resolve it outside `/_xk/`. Transport: docs/dashboard.md, lazy widget transport. `GET` answers 200 with `#/$defs/tableWidgetResponse` (table widget), `#/$defs/statWidgetResponse` (lazy stat, D56) or `#/$defs/chartWidgetResponse` (lazy chart, D78), or 403/404 with an empty body or `common.schema.json#/$defs/errorBody`.
  *
  * This interface was referenced by `Dashboard`'s JSON-Schema
  * via the `definition` "widgetUrl".
@@ -1334,7 +1334,7 @@ export type StatText = PlainText;
  */
 export type StatValueType = "text" | "date" | "datetime" | "badge" | "link";
 /**
- * Same-origin absolute path under `/_xk/` for a lazily loaded widget, without query or fragment. Segment-wise (`common.schema.json#/$defs/endpoint`): no `.` or `..` segment, no empty segment (`//`), no `%` at all (so no `%2e`, `%2f` or `%5c`), no `\`, no whitespace or control characters; the first segment is exactly `_xk` and the next one starts with `a-z` or `0-9`. A URL parser therefore cannot resolve it outside `/_xk/`. Transport: docs/dashboard.md, lazy widget transport. `GET` answers 200 with `#/$defs/tableWidgetResponse` (table widget), `#/$defs/statWidgetResponse` (lazy stat, D56) or `#/$defs/chartWidgetResponse` (lazy chart, D78), or 403/404 with an empty body or `common.schema.json#/$defs/errorBody`.
+ * Same-origin absolute path under `/_xk/` for a lazily loaded widget (or a detail activity page, D99), without query or fragment. Segment-wise (`common.schema.json#/$defs/endpoint`): no `.` or `..` segment, no empty segment (`//`), no `%` at all (so no `%2e`, `%2f` or `%5c`), no `\`, no whitespace or control characters; the first segment is exactly `_xk` and the next one starts with `a-z` or `0-9`. A URL parser therefore cannot resolve it outside `/_xk/`. Transport: docs/dashboard.md, lazy widget transport. `GET` answers 200 with `#/$defs/tableWidgetResponse` (table widget), `#/$defs/statWidgetResponse` (lazy stat, D56) or `#/$defs/chartWidgetResponse` (lazy chart, D78), or 403/404 with an empty body or `common.schema.json#/$defs/errorBody`.
  */
 export type WidgetUrl1 = Endpoint;
 /**
@@ -2268,6 +2268,10 @@ export type DetailBlock =
  * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
  */
 export type LocalHref10 = string;
+/**
+ * Same-origin absolute path under `/_xk/` for a lazily loaded widget (or a detail activity page, D99), without query or fragment. Segment-wise (`common.schema.json#/$defs/endpoint`): no `.` or `..` segment, no empty segment (`//`), no `%` at all (so no `%2e`, `%2f` or `%5c`), no `\`, no whitespace or control characters; the first segment is exactly `_xk` and the next one starts with `a-z` or `0-9`. A URL parser therefore cannot resolve it outside `/_xk/`. Transport: docs/dashboard.md, lazy widget transport. `GET` answers 200 with `#/$defs/tableWidgetResponse` (table widget), `#/$defs/statWidgetResponse` (lazy stat, D56) or `#/$defs/chartWidgetResponse` (lazy chart, D78), or 403/404 with an empty body or `common.schema.json#/$defs/errorBody`.
+ */
+export type WidgetUrl2 = Endpoint;
 /**
  * `shared.xk.layout` (§8.5). `kind` picks the page chrome: `app` (signed-in shell with sidebar and topbar), `guest` (public pages that are not auth pages) and `auth` (sign-in, registration, password reset, email verification and two-factor pages: a centered card without app navigation). `auth` allows only `brand`, `showLocaleSwitcher` and `showThemeToggle`; `topbar`, `showNotifications` and `collapsibleSidebar` are invalid with it. A form with an `auth.*` preset is always rendered with `kind: "auth"`: the server must send it for those pages, overriding any global layout (docs/decisions.md, D18); without `shared.xk.layout` the client falls back to `auth` for them, and renders every other page in `guest`, never inferring `app` from `user` (D65). A server SHOULD send `layout` on every page. Page-level chrome (breadcrumbs, back) is `$defs/page`. Named slot zones: `brand`, `sidebar`, `headerLeft`, `topbar`, `breadcrumbs`, `actions`, `footer`.
  */
@@ -4555,7 +4559,7 @@ export interface DetailMediaBlock {
   items: [Media, ...Media[]];
 }
 /**
- * A timeline of the record (changes, comments, events), newest first as the server orders it, at most 100 entries. Entries are filtered for the actor like every value: an entry about something the actor may not see is absent. Paging inside the block is not defined (open question 28); `href` leads to a full page.
+ * A timeline of the record (changes, comments, events), newest first as the server orders it, at most 100 entries embedded. Entries are filtered for the actor like every value: an entry about something the actor may not see is absent. D99: with `url` and `cursor` the renderer loads older entries on demand ("load more", `ui.detail.activity_more`); `href` leads to a full page.
  *
  * This interface was referenced by `Detail`'s JSON-Schema
  * via the `definition` "activityBlock".
@@ -4578,6 +4582,11 @@ export interface DetailActivityBlock {
    */
   items: [DetailActivityEntry, ...DetailActivityEntry[]];
   href?: LocalHref10;
+  url?: WidgetUrl2;
+  /**
+   * D99: opaque position after the last embedded entry, bound by the server to the actor, the login session, the record and this block; present only when older entries exist; together with `url`.
+   */
+  cursor?: string;
 }
 /**
  * One timeline entry: when (`at`, UTC), what (`text`), optionally who (`actor`, display text only, never an id or email the actor may not see), an icon and a color token. All plain text. An entry's `text` and `actor` never contain a value hidden from or masked for the actor (old or new): such an entry is absent or names the field only.
@@ -4615,6 +4624,19 @@ export interface DetailComponentBlock {
    * JSON props for the component; never markup, never rendered as HTML. Filtered for the actor like every value: nothing hidden from or masked for the actor, no secret, handle or token (`docs/security.md` §4), every number a safe integer and fractions as decimal strings (D68).
    */
   props?: {};
+}
+/**
+ * D99: answer of `GET {url}?cursor=` of an activity block: the next older entries (0 to 100, same rules as the block's `items`) and the cursor after them, `null` when there are no more.
+ *
+ * This interface was referenced by `Detail`'s JSON-Schema
+ * via the `definition` "activityPage".
+ */
+export interface DetailActivityPage {
+  /**
+   * @maxItems 100
+   */
+  items: DetailActivityEntry[];
+  cursor: string | null;
 }
 /**
  * Audit or print diff (§8.8). The server resolves relations and applies masks; the client shows old → new as text without HTML. Values are JSON scalars, money, phone, or lists of scalars.

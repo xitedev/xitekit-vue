@@ -7,6 +7,29 @@
 type JsonObject = Record<string, unknown>
 
 export const DETAIL_ALL_PATH = '/mock/detail-all'
+/** D99: older entries of the history block, three pages of four. */
+export const HISTORY_URL = '/_xk/orders/10234/activity/history'
+
+const OLDER = [
+  ['2026-12-03T11:20:00Z', 'Dana Smith', 'Applied the wholesale discount'],
+  ['2026-12-03T09:05:00Z', 'Warehouse bot', 'Reserved 12 units at Portsmouth'],
+  ['2026-12-02T17:44:00Z', 'Alex Kim', 'Added a note for the courier'],
+  ['2026-12-02T10:10:00Z', undefined, 'Payment link sent'],
+  ['2026-12-01T15:30:00Z', 'Alex Kim', 'Changed the shipping address'],
+  ['2026-12-01T08:00:00Z', undefined, 'Quote accepted'],
+  ['2026-11-30T13:12:00Z', 'Dana Smith', 'Quote sent'],
+  ['2026-11-30T09:01:00Z', undefined, 'Customer account created'],
+] as const
+
+/** `GET {HISTORY_URL}?cursor=p<n>`: page n of the older entries, `null` cursor after the last. */
+export function historyPage(cursor: string | null): JsonObject {
+  const index = cursor === 'p1' ? 0 : cursor === 'p2' ? 1 : -1
+  if (index < 0) {
+    return { items: [], cursor: null }
+  }
+  const items = OLDER.slice(index * 4, index * 4 + 4).map(([at, actor, text]) => ({ at, text, ...(actor === undefined ? {} : { actor }) }))
+  return { items, cursor: index === 0 ? 'p2' : null }
+}
 
 function money(amount: string, formatted: string): JsonObject {
   return { format: 'money', formatted, v: { amount, currency: 'USD' } }
@@ -76,6 +99,8 @@ export function allBlocksDetail(): { url: string; props: JsonObject } {
         title: 'History',
         span: 4,
         href: '/table/full',
+        url: HISTORY_URL,
+        cursor: 'p1',
         items: [
           { at: '2026-12-06T09:12:00Z', actor: 'Dana Smith', text: 'Marked as paid', icon: 'i-lucide-check', color: 'success' },
           { at: '2026-12-05T16:40:00Z', actor: 'Warehouse bot', text: 'Packed, 3 photos added', color: 'info' },

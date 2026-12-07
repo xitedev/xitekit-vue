@@ -2,6 +2,7 @@ import { badgeColor, isIconToken, mediaUrl, type BadgeColor, type CellView } fro
 import { gridCols, isIdentifier, widgetSpan, widgetView, type WidgetView } from '../dashboard/model'
 import { chartView, isEmptyChart } from '../chart/model'
 import { safeLocalHref } from '../security/href'
+import { readActivityMore, type ActivityMore } from './activity'
 import type { Cell, Column, Detail } from '../spec'
 
 /**
@@ -197,7 +198,7 @@ export type DetailBlockView =
   | (BlockBase & { type: 'fields'; section: DetailSectionView })
   | (BlockBase & { type: 'widget'; widget: WidgetView; title?: string })
   | (HeadedBlock & { type: 'media'; items: DetailMediaView[] })
-  | (HeadedBlock & { type: 'activity'; items: DetailActivityView[]; href?: string })
+  | (HeadedBlock & { type: 'activity'; items: DetailActivityView[]; href?: string; more?: ActivityMore })
   | (HeadedBlock & { type: 'component'; component: string; props: Record<string, unknown>; block: Record<string, unknown> })
 
 export interface DetailBody {
@@ -279,7 +280,9 @@ function blockView(block: unknown, cols: number, names: Names): DetailBlockView 
     case 'activity': {
       const items = (Array.isArray(block.items) ? block.items.slice(0, MAX_ITEMS) : []).map(activityView).filter((item) => item !== undefined)
       const href = safeLocalHref(block.href)
-      return items.length > 0 ? { ...head, type: 'activity', items, ...(href === undefined ? {} : { href }) } : null
+      // D99: older entries load in place only with a valid `url` and `cursor` together.
+      const more = readActivityMore(block)
+      return items.length > 0 ? { ...head, type: 'activity', items, ...(href === undefined ? {} : { href }), ...(more === undefined ? {} : { more }) } : null
     }
     case 'component':
       return plainText(block.component) === undefined ? null : { ...head, type: 'component', component: block.component as string, props: jsonCopy(block.props), block: jsonCopy(block) }

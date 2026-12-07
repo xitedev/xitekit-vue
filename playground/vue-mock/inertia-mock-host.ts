@@ -1,4 +1,4 @@
-import { DETAIL_ALL_PATH, allBlocksDetail } from './mock-detail'
+import { DETAIL_ALL_PATH, HISTORY_URL, allBlocksDetail, historyPage } from './mock-detail'
 import { CHARTS_PATH, chartsDashboard, liveChartAnswer } from './mock-charts'
 import { FORMATS_PATH, formatsTablePage } from './mock-formats'
 import { VARIANTS_PATH, variantsTablePage } from './mock-variants'
@@ -1329,6 +1329,9 @@ export function handleWidget(method: string, url: string): MockResponse | undefi
   }
   if (lazy?.type === 'chart') {
     return json(200, liveChartAnswer())
+  }
+  if (path === HISTORY_URL) {
+    return json(200, historyPage(new URLSearchParams(url.split('?')[1] ?? '').get('cursor')))
   }
   if (path === MENU_WIDGET_URL) {
     const answer = answerTable(menu, url, widgetGates(url))

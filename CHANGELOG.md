@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Activity block load more (XIT-205)
+
+- Pinned spec 0.6.0-alpha.20 (D97, D98 need no renderer change; D99).
+- **D99:** an activity block with `url` and `cursor` shows "Load more": `GET {url}?cursor=` (plain JSON, one at a time) appends older entries until the cursor is `null` or the block holds 1000. Errors keep what is loaded and offer a retry (after `Retry-After` on 429); 403/404 discard the block's entries and say why; 401/419 discard them and go to session expiry. Loaded entries are kept in memory only and dropped on the next visit.
+
 ### Record key on resolve and options, keyless modal create forms, row confirmation text (XIT-201)
 
 - Pinned spec 0.6.0-alpha.18 (D94–D96).
