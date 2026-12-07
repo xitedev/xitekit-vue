@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Spec 0.7.0-alpha.1, full and partial masks (XIT-228)
+
+- Pinned spec 0.7.0-alpha.1 (D113).
+- **D113:** masks of kind `full` (`••••••••`) and `partial` (`•••• ` plus an ASCII tail) render like the `phone` mask: the masked string exactly as the server sent it, read-only, with nothing derived from it; a masked `null` shows as empty. The tighter `phone` rule (a tail only when `keep` ≥ 1 and the E.164 number has at least `keep + 7` digits) is the server's to apply; the renderer already shows `•••• ••` without a tail as sent. Tests render every output of `fixtures/mask/apply/case.json` in a cell and in text and phone fields.
+
 ### Spec 0.7.0-alpha.0, the breaking batch (XIT-225)
 
 - Pinned spec 0.7.0-alpha.0 (D111 needs nothing from a renderer; D112 is breaking for servers).

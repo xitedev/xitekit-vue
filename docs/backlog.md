@@ -9,7 +9,7 @@ Related repositories: [xitekit-spec](https://github.com/xitedev/xitekit-spec), [
 | Pin | Value |
 | --- | --- |
 | Last code merge | `a7c4824` — `[XIT-222]` (#75) |
-| Pinned spec | `0.7.0-alpha.0` at `21b983dd3521a8d640073c04ac56c34587c8e505` (`spec.lock`, D35–D112) |
+| Pinned spec | `0.7.0-alpha.1` at `ebb633a037713d30ce195558c9ffd9d98b3bfd78` (`spec.lock`, D35–D113) |
 | xitekit-rs `main` | `bf36179` — XIT-215 (#65), spec 0.6.0-alpha.30 |
 
 Done: VUE-1 to VUE-31 (see the task index). The renderer side of every merged decision up to
@@ -94,7 +94,8 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-28 | Select actions (`create`, `edit`) as input-group addons of the select | P2 | none | Done (XIT-213, vue#71) |
 | VUE-29 | Phone accounts: `phone` on auth forms, the `auth.otp` code page (D109) | P1 | spec 0.6.0-alpha.30 (XIT-210) | Done (XIT-223, vue#74) |
 | VUE-30 | Live lazy stats: `refreshMs` (D110) | P1 | spec 0.6.0-alpha.31 | Done (XIT-222, vue#75) |
-| VUE-31 | Repin 0.7.0-alpha.0, the breaking batch (D111, D112) | P1 | spec 0.7.0-alpha.0 (XIT-216) | Done (XIT-225) |
+| VUE-31 | Repin 0.7.0-alpha.0, the breaking batch (D111, D112) | P1 | spec 0.7.0-alpha.0 (XIT-216) | Done (XIT-225, vue#76) |
+| VUE-32 | Full and partial masks (D113) | P1 | spec 0.7.0-alpha.1 (XIT-217) | Done (XIT-228) |
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 
@@ -582,9 +583,31 @@ Not in scope: column totals (a sums row) are not in the spec yet; they need a sp
 
 ---
 
+## VUE-32 — Full and partial masks (D113)
+
+> **Status:** Done. XIT-228.
+
+- **Priority:** P1
+- **Dependencies:** spec 0.7.0-alpha.1 (spec #59 D113, XIT-217); xitekit-rs #69 for the server side.
+
+### Scope
+
+1. Pin 0.7.0-alpha.1; vendor `fixtures/mask` and `fixtures/common/defs/mask`.
+2. Accept mask kinds `full` and `partial` and render their masked strings as sent, like `phone`. The renderer never computes or parses a mask: the tighter `phone` tail rule of D113 item 4 is applied by the server.
+
+### Security
+
+- Nothing of a masked value is derived or guessed on the client; a masked cell shows only its `v`, a masked field only its value, read-only. A masked `null` shows as empty.
+
+### Acceptance criteria
+
+- Tests: every output of `fixtures/mask/apply/case.json` shows verbatim in a masked cell and in masked text and phone fields; the raw inputs never appear.
+
+---
+
 ## VUE-31 — Spec 0.7.0-alpha.0, the breaking batch (D112)
 
-> **Status:** Done. XIT-225.
+> **Status:** Done. XIT-225 (vue#76).
 
 - **Priority:** P1
 - **Dependencies:** spec 0.7.0-alpha.0 (spec #58 D112, XIT-216; D111 is backend-only).
