@@ -3,14 +3,14 @@ import UButton from '@nuxt/ui/components/Button.vue'
 import UInput from '@nuxt/ui/components/Input.vue'
 import UInputMenu from '@nuxt/ui/components/InputMenu.vue'
 import USelectMenu from '@nuxt/ui/components/SelectMenu.vue'
-import { computed, defineAsyncComponent, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue'
+import { computed, defineAsyncComponent, inject, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue'
 import { useXitekit, useXitekitI18n } from '../../context'
 import { selectAttrs } from '../../security/attrs'
 import { isMasked } from '../../security/masked'
 import type { Field, Option } from '../../spec'
 import { currentValues, isOptionValue, keyValue, loadFieldOptions, minInput, optionKey, pageLimit, readFieldOptions } from '../asyncSelect'
 import FieldShell from '../FieldShell.vue'
-import { dependencies } from '../resolve'
+import { dependencies, FORM_RECORD_CALLS, hasUnsendableKey, type RecordCalls } from '../resolve'
 import { parentHeaders, readFormRef, type ModalRequest } from '../modal'
 import { childFill, MAX_CHILD_DEPTH, useFormChild } from '../child'
 import { sensitiveNames, type SaveOutcome } from '../model'
@@ -43,6 +43,8 @@ const emit = defineEmits<FieldComponentEmits>()
 const { t } = useXitekitI18n()
 const { options: plugin } = useXitekit()
 const child = useFormChild()
+// D94: shared with the form, which resets it when it loads again; a field outside one keeps its own.
+const recordCalls = inject(FORM_RECORD_CALLS, undefined) ?? reactive<RecordCalls>({ stopped: false, gone: new Set(), load: 0 })
 
 const multiple = computed(() => props.field.multiple === true)
 const masked = computed(() => isMasked(props.field.masked))
@@ -131,6 +133,18 @@ const maskText = computed(() => {
   return typeof value === 'string' || typeof value === 'number' ? String(value) : ''
 })
 
+/** The options source the calls go to; a `404` under the key stops it (D94). */
+const optionsName = computed(() => String(props.field.source?.options ?? props.field.name))
+
+function refuseOptions(): void {
+  loading.value = false
+  failed.value = true
+  loaded.value = undefined
+  hasMore.value = false
+  cursor.value = undefined
+  moreFailed.value = undefined
+}
+
 async function load(more = false): Promise<void> {
   if (throttled.value !== undefined && Date.now() < throttled.value.notBefore) {
     return
@@ -142,6 +156,13 @@ async function load(more = false): Promise<void> {
     hasMore.value = false
     return
   }
+  // D94: never asked again without the record's key, nor after a refusal under it.
+  if (recordCalls.stopped || recordCalls.gone.has(optionsName.value) || hasUnsendableKey(props.form)) {
+    refuseOptions()
+    return
+  }
+  const key = props.form.model?.key
+  const load = recordCalls.load
   const request = new AbortController()
   controller = request
   loading.value = true
@@ -149,13 +170,25 @@ async function load(more = false): Promise<void> {
     const result = await loadFieldOptions(
       props.form.endpoint,
       props.field.source?.options,
-      { search: term.value.trim(), limit: pageLimit(props.field.limit), cursor: more ? cursor.value : undefined, values: dependencyValues.value },
+      { search: term.value.trim(), limit: pageLimit(props.field.limit), cursor: more ? cursor.value : undefined, key, values: dependencyValues.value },
       { signal: request.signal, headers: parentHeaders(child.parent) },
     )
     if (request.signal.aborted) {
       return
     }
     loading.value = false
+    if (key !== undefined && load === recordCalls.load && result.state === 'error' && result.reason === 'status') {
+      if (result.status === 403 || result.status === 404) {
+        if (result.status === 403) {
+          recordCalls.stopped = true
+        } else {
+          recordCalls.gone.add(optionsName.value)
+        }
+        // D94 item 6: the error state without items, "Load more" included.
+        refuseOptions()
+        return
+      }
+    }
     throttled.value = result.state === 'throttled' ? { message: result.message, notBefore: result.notBefore } : undefined
     if (result.state === 'ready') {
       failed.value = false

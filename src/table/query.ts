@@ -1,5 +1,5 @@
 import { isMasked } from '../security/masked'
-import { computedTarget, safeLocalHref, safeWidgetUrl } from '../security/href'
+import { computedTarget, isSafeKey, safeLocalHref, safeWidgetUrl } from '../security/href'
 import type { Column, Table, TableWidgetFeatures } from '../spec'
 
 /**
@@ -656,6 +656,8 @@ export interface OptionsRequest {
   search?: string
   limit?: number
   cursor?: string
+  /** D94: the edit form's `model.key`, for a form field only (a filter has no record). A key outside the spec pattern builds no URL. */
+  key?: string | number
   /** Form values the options depend on (`dependsOn`), sent as `values[name]=…` (strings, safe integers, booleans as `1`/`0`, lists as `values[name][]=…`, `null` as empty). */
   values?: Readonly<Record<string, unknown>>
 }
@@ -703,7 +705,8 @@ export function optionsTarget(endpoint: unknown, name: unknown, request: Options
     return undefined
   }
   const base = computedTarget(endpoint, 'options', name)
-  if (base === undefined) {
+  // D94: a call without the record's key would ask about another record set: nothing is sent.
+  if (base === undefined || (request.key !== undefined && !isSafeKey(request.key))) {
     return undefined
   }
   const pairs: [string, string][] = []
@@ -715,6 +718,9 @@ export function optionsTarget(endpoint: unknown, name: unknown, request: Options
   }
   if (typeof request.cursor === 'string' && request.cursor !== '' && request.cursor.length <= 512) {
     pairs.push(['cursor', request.cursor])
+  }
+  if (isSafeKey(request.key)) {
+    pairs.push(['key', String(request.key)])
   }
   pairs.push(...bracketPairs('values', request.values))
   return withQuery(base, pairs)

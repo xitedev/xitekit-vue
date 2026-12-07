@@ -89,7 +89,8 @@ export async function loadFilterOptions(
   request: OptionsRequest = {},
   options: GetJsonOptions = {},
 ): Promise<OptionsResult> {
-  const target = optionsTarget(endpoint, name, request)
+  // D94: a filter has no record, so its options never carry `key`.
+  const target = optionsTarget(endpoint, name, { ...request, key: undefined })
   if (target === undefined) {
     return { state: 'error', reason: 'refused' }
   }

@@ -13,7 +13,7 @@ import { useFormChild } from './child'
 import { passVisit, registerLeaveGuard } from './leaveGuard'
 import { parentHeaders } from './modal'
 import { confirmationName, editableSnapshot, fieldLabel, hasConfirmation, initialValues, interpretSaveResponse, saveRequest, saveTarget, sensitiveNames, isFieldlessErrorKey, isLockVersion, type SaveLock, type SaveOutcome } from './model'
-import { hasDependents, patchedFields, readResolveResponse, resolveRequest, resolveTarget } from './resolve'
+import { FORM_RECORD_CALLS, hasDependents, type RecordCalls, hasUnsendableKey, patchedFields, readResolveResponse, resolveRequest, resolveTarget } from './resolve'
 import { FORM_GENERATE, canGenerate, generateRequest, generateTarget, readGenerated } from './generate'
 import { fieldRules, ruleFailure, ruleFields, type RuleFailure } from './rules'
 import { isFieldKey, readValidateAnswer, validateRequest, validateTarget, validatesLive } from './validate'
@@ -95,6 +95,32 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
   let livePausedUntil = 0
   // 401/419 (session gone; the next save reports it) or 403/404 (record gone or forbidden, D70) on a check: no more checks for this record.
   let liveOff = false
+  const recordCalls = reactive<RecordCalls>({ stopped: hasUnsendableKey(schema.value), gone: new Set(), load: 0 })
+  provide(FORM_RECORD_CALLS, recordCalls)
+  // D94 item 6: every load of the form lifts the stops: a new schema object
+  // (new props), and for a page form every completed visit that delivers
+  // `schema` (Inertia keeps an equal `schema` object, so a reload of the same
+  // record shows up only here; a 303 back with errors fires `error`, not
+  // `success`, so `finish` is used). Partial reloads of other props, polls and
+  // prefetches lift nothing. A modal form loads again only as a new instance.
+  function loaded(): void {
+    recordCalls.stopped = hasUnsendableKey(schema.value)
+    recordCalls.gone.clear()
+    recordCalls.load += 1
+    liveOff = false
+  }
+  watch(schema, loaded)
+  if (settings.onSaved === undefined) {
+    onScopeDispose(
+      router.on('finish', (event) => {
+        const visit = event.detail.visit
+        const delivers = (visit.only.length === 0 || visit.only.includes('schema')) && !visit.except.includes('schema')
+        if (visit.completed && !visit.prefetch && delivers) {
+          loaded()
+        }
+      }),
+    )
+  }
   const processing = ref(false)
   const alert = ref<FormAlert>()
   // D73 item 9: the editable values as loaded, or as of the last save that kept the form open.
@@ -346,6 +372,9 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
 
   async function resolve(changed: string, sentIn: number): Promise<void> {
     const form = view.value
+    if (recordCalls.stopped) {
+      return
+    }
     const target = resolveTarget(form.endpoint)
     if (target === undefined) {
       feedback.failGeneric()
@@ -354,9 +383,14 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
     const current = new AbortController()
     controller = current
     try {
-      const answer = await postJson(target, resolveRequest(form, values, changed), { signal: current.signal, headers: parentHeaders(child.parent) })
+      const body = resolveRequest(form, values, changed)
+      const load = recordCalls.load
+      const answer = await postJson(target, body, { signal: current.signal, headers: parentHeaders(child.parent) })
       if (sentIn !== generation) {
         return
+      }
+      if (answer !== 'network' && body.key !== undefined && load === recordCalls.load && (answer.status === 403 || answer.status === 404)) {
+        recordCalls.stopped = true
       }
       if (answer === 'network' || answer.status < 200 || answer.status >= 300) {
         feedback.failAnswer(answer)

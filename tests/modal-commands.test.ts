@@ -3,7 +3,7 @@ import { router } from '@inertiajs/vue3'
 import { useToast } from '@nuxt/ui/composables/useToast'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { XitekitPage, createXitekit, type Detail, type Form, type SharedProps, type Table, type TableData } from '../src/index.ts'
-import { fillOnCreate, modalLoadTarget, modalOptions, readFormRef, readLoadedForm } from '../src/form/modal.ts'
+import { fillOnCreate, loadModalForm, modalLoadTarget, modalOptions, readFormRef, readLoadedForm } from '../src/form/modal.ts'
 import { appShared, fixture, fixtureDir } from './helpers/fixtures.ts'
 import { installInertiaServer, type StubServer } from './helpers/inertia-server.ts'
 import { flush, mount, type Mounted } from './helpers/mount.ts'
@@ -26,8 +26,28 @@ afterEach(() => {
 })
 
 describe('modal commands: reading and URLs (D59)', () => {
-  it.each(fixtureDir('common/defs/formRef/valid'))('reads the valid formRef %s (as a child ref)', (_path, ref) => {
-    expect(readFormRef(ref, true)).toBeDefined()
+  it.each(fixtureDir('common/defs/formRef/valid'))('reads the valid formRef %s (as a child ref unless keyless)', (_path, ref) => {
+    const childOnly = (ref as { fillFrom?: unknown; parent?: unknown }).fillFrom !== undefined || (ref as { parent?: unknown }).parent !== undefined
+    expect(readFormRef(ref) === undefined).toBe(childOnly)
+    // D95 item 2: `keyless` never on a field's create / edit ref.
+    expect(readFormRef(ref, true) === undefined).toBe((ref as { keyless?: unknown }).keyless === true)
+  })
+
+  it('reads keyless (D95): true kept, false dropped, anything else refused', () => {
+    const ref = fixture('common/defs/formRef/valid/keyless.json')
+    expect(readFormRef(ref)).toEqual({ form: 'admin.invitations.form', endpoint: '/_xk/form/admin.invitations.form/7', mode: 'slideover', keyless: true })
+    expect(readFormRef({ form: 'f', keyless: false })).toEqual({ form: 'f' })
+    expect(readFormRef({ form: 'f', keyless: false }, true)).toEqual({ form: 'f' })
+    expect(readFormRef({ form: 'f', keyless: 'true' })).toBeUndefined()
+  })
+
+  it('refuses a keyless load answered with a model, whatever the opener passed (D95)', async () => {
+    stubFetch(() => json(200, editForm(7)))
+    expect(await loadModalForm({ ref: { form: 'f', endpoint: '/_xk/form/invite/7', keyless: true }, key: 7 })).toEqual({ state: 'error' })
+  })
+
+  it('never sends a key for a keyless ref, whatever the opener passes (D95)', () => {
+    expect(modalLoadTarget({ ref: { form: 'f', endpoint: '/_xk/form/invite/7', keyless: true, fill: { role: 'member' } }, key: 7 })).toBe('/_xk/form/invite/7?fill[role]=member')
   })
 
   it.each(fixtureDir('common/defs/formRef/invalid'))('refuses the invalid formRef %s', (_path, ref) => {
@@ -484,6 +504,40 @@ describe('modal commands: closing (D59)', () => {
 })
 
 describe('modal commands on a detail page (D59)', () => {
+  it('loads a keyless create form without the page key, POSTs it, and reloads the whole page (D95)', async () => {
+    const detail = fixture<Detail>('detail/valid/modal-create-keyless.json')
+    const endpoint = '/_xk/form/admin.invitations.form/7'
+    const create = editForm(undefined, { id: 'admin.invitations.form', endpoint, values: { name: '' } })
+    const calls = stubFetch((call) => (call.method === 'GET' ? json(200, create) : json(201, { status: 'created' })))
+    server = installInertiaServer()
+    server.route('GET', '/admin/organizations/7', () => ({ page: { component: 'Test', url: '/admin/organizations/7', props: { schema: detail, xk: app } } }))
+    mounted = await mount(XitekitPage, { schema: detail, xk: app, errors: {} }, createXitekit(), '/admin/organizations/7')
+    await flush(5)
+    root().querySelector<HTMLButtonElement>('[data-xk="detail-commands"] [data-xk-command="invite"]')!.click()
+    await flush(10)
+    expect(calls.map((call) => `${call.method} ${call.url}`)).toEqual([`GET ${endpoint}`])
+    nameInput().value = 'Ann'
+    nameInput().dispatchEvent(new Event('input', { bubbles: true }))
+    dialog()!.querySelector<HTMLButtonElement>('[data-xk="submit"]')!.click()
+    await flush(15)
+    expect(calls.at(-1)).toMatchObject({ method: 'POST', url: endpoint })
+    expect(calls.some((call) => call.url.includes('key='))).toBe(false)
+    const reload = server.sent.at(-1)!
+    expect(new URL(reload.url, window.location.origin).pathname).toBe('/admin/organizations/7')
+    expect(reload.headers['X-Inertia-Partial-Data'] ?? reload.headers['x-inertia-partial-data']).toBeUndefined()
+  })
+
+  it('still offers a keyless command on a detail page whose key cannot be sent, and no keyed one', async () => {
+    const detail = fixture<Detail>('detail/valid/modal-create-keyless.json')
+    detail.buttons = [...(detail.buttons as never[]), { key: 'edit', scope: 'global', kind: 'modal', title: 'Edit', modal: { form: 'admin.items.edit-form' } }] as never
+    ;(detail.model as { key: unknown }).key = 'a/b'
+    stubFetch(() => json(500, {}))
+    mounted = await mount(XitekitPage, { schema: detail, xk: app, errors: {} }, createXitekit(), '/admin/organizations/7')
+    await flush(5)
+    expect(root().querySelector('[data-xk="detail-commands"] [data-xk-command="invite"]')).not.toBeNull()
+    expect(root().querySelector('[data-xk="detail-commands"] [data-xk-command="edit"]')).toBeNull()
+  })
+
   it('opens the form for model.key and reloads the whole page after a save', async () => {
     const detail = fixture<Detail>('detail/valid/item.json')
     detail.buttons = [{ key: 'edit', scope: 'global', kind: 'modal', title: 'Edit', modal: { form: 'admin.items.edit-form' } }] as never

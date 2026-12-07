@@ -89,6 +89,7 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-20 | Reorder in dashboard widget tables (D34) | P2 | spec `features.reorder` for widgets (XIT-189) | Waits XIT-189 (XIT-177) |
 | VUE-21 | Renderer side of spec D79–D84 (palette search, fillOnCreate, generate, realtime, chart keys, rule vocabulary) | P1 | spec 0.6.0-alpha.10 (XIT-178) | In progress (XIT-180): part 1 vue#60 merged |
 | VUE-22 | Renderer side of spec D85–D89 (page tabs, server user menu, default confirmation, time zone, brand version) | P1 | spec 0.6.0-alpha.11 (XIT-181, XIT-183) | In progress (XIT-185) |
+| VUE-24 | Record key on resolve and field options (D94), keyless modal create forms (D95), row confirmation text (D96) | P1 | spec 0.6.0-alpha.18 (XIT-195, XIT-196) | In progress (XIT-201) |
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 
@@ -575,6 +576,31 @@ Not in scope: column totals (a sums row) are not in the spec yet; they need a sp
 - Tests: locale-formatted total, compact phone pager wired to the same navigation, page size select, `simple` mode.
 
 ---
+
+## VUE-24 — Record key on resolve and options (D94), keyless modal forms (D95), row confirmation text (D96)
+
+> **Status:** In progress. XIT-201.
+
+- **Priority:** P1
+- **Dependencies:** spec 0.6.0-alpha.18 (spec #38 D94, XIT-195; spec #39 D95, XIT-196; spec #40 D96).
+
+### Scope
+
+1. Pin 0.6.0-alpha.18.
+2. D94: an edit form sends its `model.key` (with its JSON type) as `key` in every `/resolve` body, and as the query parameter `key` (after `search`, `limit`, `cursor`, before `values[...]`) on the options calls of its `async_select` fields. Filter options never carry `key`. An edit form whose key breaks the spec pattern sends neither call.
+3. D94 refusals: after a `/resolve` 403/404 or an options 403 under the key, no resolve or options call runs for that form until it is loaded again; an options 404 stops only that field. Nothing is retried without `key`; fields and values stay; the form stays open.
+4. D95: `formRef.keyless: true` (global modal commands) loads the form without `key` (`fill` as before); the form creates (`POST {endpoint}`), and a detail page reloads fully after the save. The page's key is never added. `keyless: true` drops a row command and a field's `create` / `edit` ref (rejected placements).
+5. D96: `rows[].confirms` rewords a row command's confirmation for that row (never adds or removes one; `danger` and missing labels inherited); malformed entries drop the command for the row, a malformed `confirms` drops every confirmed command of the row.
+
+### Security
+
+- `keyless` only removes data; the owner in the endpoint is re-authorized by the server on every call.
+- No fallback to a keyless resolve or options call after a refusal: that would ask about another record set.
+- Row confirmation text is escaped plain text built by the server; a row can never weaken `danger`, and a malformed entry never runs with the command's text.
+
+### Acceptance criteria
+
+- Tests against `form/defs/resolveRequest/valid/edit-key.json`, `edit-string-key.json`, `options/defs/request/valid/record-key.json`, `common/defs/formRef/valid/keyless.json`, `detail/valid/modal-create-keyless.json`, the `command/*` keyless fixtures and `table-data/{valid,invalid}/row-confirm*.json`, plus the refusal rules.
 
 ## VUE-23 — Renderer side of spec D90 (column variants and interactions)
 

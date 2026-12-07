@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Record key on resolve and options, keyless modal create forms, row confirmation text (XIT-201)
+
+- Pinned spec 0.6.0-alpha.18 (D94–D96).
+- **D94:** an edit form sends `key` (its `model.key`) on `/resolve` and on its `async_select` options calls (`key=` after `cursor`, before `values[...]`); filter options never do. After a resolve refusal (403/404) or an options 403 no resolve or options call runs for that form until it loads again; an options 404 stops only that field. Nothing is retried without the key. **Backend requirement:** `resolveRequest` and the options request are closed, so the backend must be on spec 0.6.0-alpha.16 or later.
+- **D95:** `formRef.keyless: true` on a global modal command loads the form without the page's key and creates (`POST {endpoint}`); a detail page reloads fully after the save. `keyless: true` on a row command or a field's `create` / `edit` ref drops it.
+- **D96:** `rows[].confirms` rewords, for that row, a confirmation the command shows anyway (its `confirm` or the D87 default): the row's message, its title and labels over the command's, `danger` when either says so. An entry for an unconfirmed command is ignored. A malformed entry drops that command for the row; a malformed `confirms` drops every confirmed command of the row.
+
 ### Row reorder in lazy table widgets (XIT-177)
 
 - Pinned spec 0.6.0-alpha.15 (D91, D92, D93).

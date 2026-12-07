@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { XitekitPage, createXitekit, type Field, type Form, type SharedProps } from '../src/index.ts'
 import { patchedFields, readResolveResponse, resolveRequest, resolveTarget, waitsForDependencies } from '../src/form/resolve.ts'
 import { fixture, fixtureDir } from './helpers/fixtures.ts'
+import { installInertiaServer, type StubServer } from './helpers/inertia-server.ts'
 import { flush, mount, type Mounted } from './helpers/mount.ts'
 
 const guest: SharedProps = { i18n: {}, locale: 'en', user: null }
@@ -105,6 +106,91 @@ describe('resolve helpers', () => {
     expect(waitsForDependencies(model, { brand_id: [] })).toBe(true)
     expect(waitsForDependencies(model, { brand_id: 3 })).toBe(false)
     expect(waitsForDependencies(note, {})).toBe(false)
+  })
+})
+
+describe('record key on resolve and options (D94)', () => {
+  function edit(fields: Field[], values: Record<string, unknown>, key: unknown): Form {
+    return { ...form(fields, values), model: { key, updatedAt: '2026-12-01T10:00:00Z' } } as Form
+  }
+
+  it('matches the spec fixtures: key with its JSON type on an edit form, none on a create form', () => {
+    const parent = { type: 'text', name: 'parent_id', dependsOn: [] } as unknown as Field
+    const fields = [{ type: 'text', name: 'name' } as Field, parent]
+    for (const path of ['form/defs/resolveRequest/valid/edit-key.json', 'form/defs/resolveRequest/valid/edit-string-key.json']) {
+      const expected = fixture<{ values: Record<string, unknown>; changed: string; key: string | number }>(path)
+      expect(resolveRequest(edit(fields, expected.values, expected.key), expected.values, expected.changed), path).toEqual(expected)
+    }
+    expect(resolveRequest(form(fields, { name: 'A' }), { name: 'A' }, 'name')).not.toHaveProperty('key')
+    expect(resolveRequest(edit(fields, { name: 'A' }, 'a/b'), { name: 'A' }, 'name')).not.toHaveProperty('key')
+  })
+
+  it('sends model.key on resolve and on field options, never retries without it, and stops both after a 403', async () => {
+    const calls = stubFetch((url) => (url.endsWith('/resolve') ? json(403, { message: 'Forbidden' }) : json(200, { items: [], hasMore: false })))
+    await render(edit([{ type: 'text', name: 'status' } as Field, note, brand], { status: 'paid', discount_note: 'kept', brand_id: 3 }, 12))
+    mounted!.root.querySelector<HTMLButtonElement>('[data-xk-field="brand_id"] button')!.click()
+    await flush(10)
+    expect(calls.map((call) => call.url)).toEqual([`${ENDPOINT}/options/brand_id?limit=20&key=12`])
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    type('status', 'draft')
+    await wait(320)
+    expect(calls.map((call) => call.url).slice(1)).toEqual([`${ENDPOINT}/resolve`])
+    expect(JSON.parse(String(calls[1]!.init.body))).toEqual({ values: { status: 'draft', discount_note: 'kept', brand_id: 3 }, changed: 'status', key: 12 })
+    expect(mounted!.root.querySelector<HTMLInputElement>('input[name="discount_note"]')?.value).toBe('kept')
+    type('status', 'paid')
+    await wait(320)
+    mounted!.root.querySelector<HTMLButtonElement>('[data-xk-field="brand_id"] button')!.click()
+    await flush(10)
+    expect(calls).toHaveLength(2)
+  })
+
+  it('sends no resolve or options call at all for an edit form whose key cannot be sent', async () => {
+    const calls = stubFetch(() => json(200, { fields: [], values: {} }))
+    await render(edit([{ type: 'text', name: 'status' } as Field, note, brand], { status: 'paid' }, '..'))
+    type('status', 'draft')
+    await wait(320)
+    mounted!.root.querySelector<HTMLButtonElement>('[data-xk-field="brand_id"] button')!.click()
+    await flush(10)
+    expect(calls).toEqual([])
+  })
+
+  it('a resolve 404 stops options too; an options 403 stops resolve; a new load of the same record lifts both', async () => {
+    let status = 404
+    const calls = stubFetch(() => json(status, {}))
+    const schema = edit([{ type: 'text', name: 'status' } as Field, note, brand], { status: 'paid', brand_id: 3 }, 12)
+    const server: StubServer = installInertiaServer()
+    try {
+      server.route('GET', '/admin/orders/12/edit', () => ({ page: { component: 'Test', url: '/admin/orders/12/edit', props: { schema: structuredClone(schema), xk: guest } } }))
+      mounted = await mount(XitekitPage, { schema, xk: guest, errors: {} }, createXitekit(), '/admin/orders/12/edit')
+      await flush()
+      type('status', 'draft')
+      await wait(320)
+      mounted.root.querySelector<HTMLButtonElement>('[data-xk-field="brand_id"] button')!.click()
+      await flush(10)
+      expect(calls.map((call) => call.url)).toEqual([`${ENDPOINT}/resolve`])
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      // Back to the loaded value (stopped: no call), so the leave guard lets the reload through.
+      type('status', 'paid')
+      await wait(320)
+      // A partial reload of other props is not a load of the form: the stop holds.
+      router.reload({ only: ['xk'] })
+      await wait(100)
+      mounted.root.querySelector<HTMLButtonElement>('[data-xk-field="brand_id"] button')!.click()
+      await flush(10)
+      expect(calls).toHaveLength(1)
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      router.reload()
+      await wait(200)
+      status = 403
+      mounted.root.querySelector<HTMLButtonElement>('[data-xk-field="brand_id"] button')!.click()
+      await flush(10)
+      expect(calls.map((call) => call.url).slice(1)).toEqual([`${ENDPOINT}/options/brand_id?limit=20&key=12`])
+      type('status', 'draft')
+      await wait(320)
+      expect(calls).toHaveLength(2)
+    } finally {
+      server.restore()
+    }
   })
 })
 
