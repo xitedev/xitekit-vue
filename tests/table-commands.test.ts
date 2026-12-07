@@ -323,6 +323,68 @@ describe('commands: targets (D25) and rows', () => {
     ])
   })
 
+  describe('row confirmation text (D96)', () => {
+    const full = fixture<Table>('table/valid/full.json')
+    const rowSet = (full.buttons!.row as unknown[]).map((item) => readCommand(item, 'row')!)
+    const keysOf = (items: ReturnType<typeof rowCommands>) => items.map((item) => item.command.key)
+
+    it('rewords the confirmation the command shows, keeping danger and the labels it leaves out', () => {
+      const row = fixture<TableData>('table-data/valid/row-confirms.json').rows[0]!
+      const archived = rowCommands(ENDPOINT, rowSet, row).find((item) => item.command.key === 'archive')!
+      expect(archived.command.confirm).toEqual({ title: 'Archive item', message: 'Archive item Alpha Widget (#12)?', danger: true })
+      expect(rowSet[1]!.confirm!.message).toBe('It will be hidden from lists.')
+    })
+
+    it('a string entry keeps the title; an entry for an unconfirmed modal is ignored; danger is never weakened', () => {
+      const row = fixture<TableData>('table-data/valid/row-confirms-string.json').rows[0]!
+      const items = rowCommands(ENDPOINT, rowSet, row)
+      expect(keysOf(items)).toEqual(['edit', 'archive'])
+      expect(items[0]!.command.confirm).toBeUndefined()
+      expect(items[1]!.command.confirm).toEqual({ title: 'Archive item?', message: 'Archive item Alpha Widget (#12)?', danger: true })
+      const weaker = rowCommands(ENDPOINT, rowSet, { ...row, confirms: { archive: { message: 'Sure?', danger: false } } })
+      expect(weaker[1]!.command.confirm!.danger).toBe(true)
+    })
+
+    it('rewords the D87 default of an action, which then shows the row text', () => {
+      const plain = readCommand({ key: 'archive', scope: 'row', kind: 'action', title: 'Archive' }, 'row')!
+      const [item] = rowCommands(ENDPOINT, [plain], { key: 12, cells: {}, buttons: ['archive'], confirms: { archive: { message: 'Archive #12?', confirmLabel: 'Archive it' } } })
+      expect(item!.command.confirm).toEqual({ message: 'Archive #12?', confirmLabel: 'Archive it', danger: false })
+      const off = readCommand({ key: 'archive', scope: 'row', kind: 'action', title: 'Archive', confirm: false }, 'row')!
+      expect(rowCommands(ENDPOINT, [off], { key: 12, cells: {}, buttons: ['archive'], confirms: { archive: 'Archive #12?' } })[0]!.command.confirm).toBeUndefined()
+    })
+
+    it.each(fixtureDir<TableData>('table-data/invalid').filter(([path]) => path.includes('row-confirm')))('fails closed on %s: the confirmed command is dropped for the row', (_path, data) => {
+      expect(keysOf(rowCommands(ENDPOINT, rowSet, data.rows[0]!))).toEqual(['edit'])
+    })
+
+    it('a malformed entry drops its command even when it shows no confirmation', () => {
+      expect(keysOf(rowCommands(ENDPOINT, rowSet, { key: 12, cells: {}, buttons: ['edit', 'archive'], confirms: { edit: false } }))).toEqual(['archive'])
+    })
+
+    it('in a malformed confirms object, also drops an unconfirmed command whose own entry is malformed', () => {
+      expect(keysOf(rowCommands(ENDPOINT, rowSet, { key: 12, cells: {}, buttons: ['edit', 'archive'], confirms: { edit: false, 'Bad Key': 'x' } }))).toEqual([])
+    })
+
+    it('ignores entries, valid or not, for commands the row does not list', () => {
+      expect(keysOf(rowCommands(ENDPOINT, rowSet, { key: 12, cells: {}, buttons: ['edit'], confirms: { archive: false, other: 'Run?' } }))).toEqual(['edit'])
+    })
+
+    it('rewords a confirmed link and a confirmed modal too', () => {
+      const link = readCommand({ key: 'open', scope: 'row', kind: 'link', title: 'Open', href: '/items', confirm: 'Leave?' }, 'row')!
+      const modal = readCommand({ key: 'edit', scope: 'row', kind: 'modal', title: 'Edit', modal: { form: 'f' }, confirm: { title: 'Edit?', message: 'Open it?' } }, 'row')!
+      const items = rowCommands(ENDPOINT, [link, modal], { key: 12, cells: {}, buttons: ['open', 'edit'], confirms: { open: 'Leave #12?', edit: 'Edit #12?' } })
+      expect(items.map((item) => item.command.confirm)).toEqual([
+        { message: 'Leave #12?', danger: false },
+        { title: 'Edit?', message: 'Edit #12?', danger: false },
+      ])
+    })
+
+    it('a malformed confirms object drops a row action confirmed only by the D87 default', () => {
+      const plain = readCommand({ key: 'archive', scope: 'row', kind: 'action', title: 'Archive' }, 'row')!
+      expect(rowCommands(ENDPOINT, [plain], { key: 12, cells: {}, buttons: ['archive'], confirms: [] })).toEqual([])
+    })
+  })
+
   it.each(HOSTILE_HREFS)('drops a row link %j instead of falling back to the command href', (href) => {
     const row = { key: 3, cells: {}, buttons: ['open', 'view'], links: { open: href, view: href } }
     expect(rowCommands(ENDPOINT, all, row)).toEqual([])
@@ -590,6 +652,25 @@ describe('table page: global buttons and row commands', () => {
     command('archive')!.click()
     await flush(5)
     document.body.querySelector('[role="dialog"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flush(5)
+    expect(posts()).toEqual([])
+  })
+
+  it('shows each row its own confirmation text, escaped, and drops a malformed one for that row only (D96)', async () => {
+    const data = itemsData()
+    const rows = data.rows as unknown as Record<string, unknown>[]
+    rows[0]!.confirms = { archive: 'Archive <b>Alpha</b> (#1)?' }
+    rows[1]!.confirms = { archive: { message: '   ' } }
+    await renderItems(itemsTable(), data)
+    expect(command('archive', 1)).toBeNull()
+    expect(command('edit', 1)).not.toBeNull()
+    command('archive')!.click()
+    await flush(5)
+    const dialog = document.body.querySelector('[role="dialog"]')!
+    expect(dialog.textContent).toContain('Archive <b>Alpha</b> (#1)?')
+    expect(dialog.querySelector('b')).toBeNull()
+    expect(dialog.textContent).not.toContain('Archive this item?')
+    cancelButton()!.click()
     await flush(5)
     expect(posts()).toEqual([])
   })

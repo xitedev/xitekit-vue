@@ -1,4 +1,5 @@
-import { computedTarget } from '../security/href'
+import { computedTarget, isSafeKey } from '../security/href'
+import type { InjectionKey } from 'vue'
 import type { Field, Form } from '../spec'
 import { confirmationName, duplicateInputNames, hasConfirmation, saveRequest, sensitiveNames } from './model'
 
@@ -48,9 +49,12 @@ export function resolveTarget(endpoint: unknown): string | undefined {
 
 /**
  * The request body: the values the form would save, without passwords and
- * confirmations (a resolve call decides fields, it never needs a secret).
+ * confirmations (a resolve call decides fields, it never needs a secret),
+ * and the record's `key` on an edit form (D94) with the JSON type it came
+ * with. A key outside the spec pattern is left out: callers check
+ * `hasUnsendableKey` first and send nothing then.
  */
-export function resolveRequest(form: Form, values: Readonly<JsonRecord>, changed: string): { values: JsonRecord; changed: string } {
+export function resolveRequest(form: Form, values: Readonly<JsonRecord>, changed: string): { values: JsonRecord; changed: string; key?: string | number } {
   const out = { ...saveRequest(form, values).values }
   for (const name of sensitiveNames(form)) {
     delete out[name]
@@ -60,7 +64,33 @@ export function resolveRequest(form: Form, values: Readonly<JsonRecord>, changed
       delete out[confirmationName(field.name)]
     }
   }
-  return { values: out, changed }
+  const key = form.model?.key
+  return isSafeKey(key) ? { values: out, changed, key } : { values: out, changed }
+}
+
+/**
+ * D94 item 6, shared by a form's resolve and its fields' options calls:
+ * after a refused `/resolve` (403/404) or a `403` from options under the
+ * record's key, neither runs again until the form is loaded again; a
+ * `404` from options stops only that field's options (`gone`, by field
+ * name). Never retried without the key: that would ask about another
+ * record set.
+ */
+export interface RecordCalls {
+  stopped: boolean
+  gone: Set<string>
+  /** Bumped on every load of the form: an answer to a call sent before it changes nothing. */
+  load: number
+}
+
+export const FORM_RECORD_CALLS: InjectionKey<RecordCalls> = Symbol('xitekit.formRecordCalls')
+
+/**
+ * An edit form whose `model.key` cannot be sent: its resolve and options
+ * calls would ask about another record set than its own (D94), so none run.
+ */
+export function hasUnsendableKey(form: Form): boolean {
+  return form.model !== undefined && form.model !== null && !isSafeKey(form.model.key)
 }
 
 export interface ResolvePatch {

@@ -2,6 +2,8 @@
 import { router } from '@inertiajs/vue3'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { XitekitPage, createXitekit, type Form, type SharedProps } from '../src/index.ts'
+import { loadFilterOptions } from '../src/table/options.ts'
+import { optionsTarget } from '../src/table/query.ts'
 import { currentValues, keyValue, minInput, optionKey, pageLimit, readFieldOption, readFieldOptions } from '../src/form/asyncSelect.ts'
 import { fixture } from './helpers/fixtures.ts'
 import { flush, mount, type Mounted } from './helpers/mount.ts'
@@ -361,5 +363,60 @@ describe('async select create and edit (D59 forms)', () => {
     mounted = undefined
     await render(form([{ ...BRAND, readonly: true, edit: { form: 'admin.brands.modal-form' } } as Form['fields'][number]], { brand_id: 3 }))
     expect(mounted!.root.querySelector('[data-xk="async-select-create"], [data-xk="async-select-edit"]')).toBeNull()
+  })
+})
+
+describe('async select options under the record key (D94)', () => {
+  const MODEL = { ...BRAND, name: 'model_id', label: 'Model', source: { options: 'model_id' } } as Form['fields'][number]
+
+  function edit(fields: Form['fields'], values: Record<string, unknown>, key: string | number = 12): Form {
+    return { ...form(fields, values), model: { key, updatedAt: '2026-12-01T10:00:00Z' } } as Form
+  }
+
+  it('writes key after search, limit and cursor and before values, as the spec fixture', () => {
+    const request = fixture<{ key: string; limit: number; search: string; values: Record<string, unknown> }>('options/defs/request/valid/record-key.json')
+    expect(optionsTarget('/_xk/form/x', 'model_id', { ...request, cursor: 'c1' })).toBe('/_xk/form/x/options/model_id?search=wid&limit=20&cursor=c1&key=12&values[brand_id]=3')
+    expect(optionsTarget('/_xk/form/x', 'model_id', {})).toBe('/_xk/form/x/options/model_id')
+    expect(optionsTarget('/_xk/form/x', 'model_id', { key: 'a b' })).toBe('/_xk/form/x/options/model_id?key=a%20b')
+    for (const key of ['', '.', '..', 'a/b', 'a\\b', 'x'.repeat(192), 2 ** 60]) {
+      expect(optionsTarget('/_xk/form/x', 'model_id', { key })).toBeUndefined()
+    }
+  })
+
+  it('never sends key with filter options', async () => {
+    const fetch = stubFetch(() => answer({ items: [], hasMore: false }))
+    await loadFilterOptions('/_xk/table/items', 'brand_id', { key: 12 } as never)
+    expect(fetch.mock.calls[0]![0]).toBe('/_xk/table/items/options/brand_id')
+  })
+
+  it('a 404 stops only that field; a 403 stops every options call of the form', async () => {
+    const fetch = stubFetch((url) => answer({}, url.includes('/options/brand_id') ? 404 : 403))
+    await render(edit([BRAND, MODEL], { brand_id: 3, model_id: null }))
+    await open('brand_id')
+    expect(fetch.mock.calls.map((call) => call[0])).toEqual(['/_xk/form/admin.items.edit/options/brand_id?limit=20&key=12'])
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flush(5)
+    await open('brand_id')
+    expect(fetch).toHaveBeenCalledTimes(1)
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flush(5)
+    await open('model_id')
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(fetch.mock.calls[1]![0]).toBe('/_xk/form/admin.items.edit/options/model_id?limit=20&key=12')
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flush(5)
+    await open('model_id')
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(document.body.textContent).toContain('Something went wrong')
+  })
+
+  it('a create form sends no key, and a 403 there does not stop the next call', async () => {
+    const fetch = stubFetch(() => answer({}, 403))
+    await render(form([BRAND], { brand_id: null }))
+    await open('brand_id')
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flush(5)
+    await open('brand_id')
+    expect(fetch.mock.calls.map((call) => call[0])).toEqual(['/_xk/form/admin.items.edit/options/brand_id?limit=20', '/_xk/form/admin.items.edit/options/brand_id?limit=20'])
   })
 })

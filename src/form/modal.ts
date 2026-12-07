@@ -19,6 +19,8 @@ export interface FormRef {
   fillFrom?: Readonly<Record<string, string>>
   /** D73, child refs only: the opaque handle sent as `X-Xitekit-Parent` on every call to the child form. */
   parent?: string
+  /** D95: a create form opened from a detail page (its owner is in `endpoint`): loaded without the page's key. Global commands only. */
+  keyless?: true
 }
 
 /** A `fill` value computed by the client (`fillFrom`, D73; `fillOnCreate`, D80): a scalar or a list, in the D58 encoding. */
@@ -55,7 +57,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-const REF_KEYS = new Set(['form', 'endpoint', 'mode', 'fill'])
+const REF_KEYS = new Set(['form', 'endpoint', 'mode', 'fill', 'keyless'])
 const CHILD_REF_KEYS = new Set([...REF_KEYS, 'fillFrom', 'parent'])
 
 /**
@@ -84,6 +86,15 @@ export function readFormRef(value: unknown, child = false): FormRef | undefined 
       return undefined
     }
     ref.mode = value.mode
+  }
+  if (value.keyless !== undefined) {
+    // D95 item 2: never on a field's `create` / `edit` ref (an `edit` ref needs its key).
+    if (typeof value.keyless !== 'boolean' || (value.keyless && child)) {
+      return undefined
+    }
+    if (value.keyless) {
+      ref.keyless = true
+    }
   }
   if (value.fill !== undefined) {
     if (!isRecord(value.fill)) {
@@ -122,6 +133,11 @@ export function readFormRef(value: unknown, child = false): FormRef | undefined 
   return ref
 }
 
+/** The key a load sends: none for a `keyless` ref (D95), whatever the opener passed. */
+function loadKey(request: Pick<ModalRequest, 'ref' | 'key'>): string | number | undefined {
+  return request.ref.keyless === true ? undefined : request.key
+}
+
 /**
  * `GET {endpoint}?key=…&fill[name]=…` (D59 §1, §2): `formRef.endpoint`, or
  * `/_xk/form/` + `encodeURIComponent(form)` without one; `key` as
@@ -131,10 +147,11 @@ export function readFormRef(value: unknown, child = false): FormRef | undefined 
  */
 export function modalLoadTarget(request: Pick<ModalRequest, 'ref' | 'key' | 'search' | 'fill'>): string | undefined {
   const base = request.ref.endpoint ?? safeEndpoint(`/_xk/form/${encodeURIComponent(request.ref.form)}`)
-  if (base === undefined || (request.key !== undefined && !isSafeKey(request.key))) {
+  const key = loadKey(request)
+  if (base === undefined || (key !== undefined && !isSafeKey(key))) {
     return undefined
   }
-  const pairs: [string, string][] = request.key === undefined ? [] : [['key', String(request.key)]]
+  const pairs: [string, string][] = key === undefined ? [] : [['key', String(key)]]
   const fill: Record<string, unknown> = Object.fromEntries(Object.entries(request.ref.fill ?? {}).map(([name, value]) => [name, value === '$q' ? (request.search ?? '') : value]))
   Object.assign(fill, request.fill ?? {})
   pairs.push(...bracketPairs('fill', fill))
@@ -215,7 +232,7 @@ export async function loadModalForm(request: Pick<ModalRequest, 'ref' | 'key' | 
   }
   switch (answer.status) {
     case 200: {
-      const form = answer.json ? readLoadedForm(answer.body, request.key) : undefined
+      const form = answer.json ? readLoadedForm(answer.body, loadKey(request)) : undefined
       return form ? { state: 'ready', form } : { state: 'error' }
     }
     case 401:

@@ -237,6 +237,10 @@ export function readCommand(value: unknown, scope: 'global' | 'row'): TableComma
   const command: TableCommand = { key: value.key, kind: value.kind, title, newTab: false }
   if (value.kind === 'modal') {
     command.modal = readFormRef(value.modal)
+    // D95 item 2: one table-level ref cannot name a per-row owner.
+    if (scope === 'row' && command.modal?.keyless === true) {
+      return undefined
+    }
   }
   if (value.color !== undefined) {
     command.color = badgeColor(value.color)
@@ -337,6 +341,87 @@ export function buttonTarget(endpoint: unknown, key: unknown): string | undefine
   return computedTarget(endpoint, 'buttons', key)
 }
 
+/** `common.schema.json#/$defs/rowConfirm` text: plain text with a non-space character. */
+function rowText(value: unknown): string | undefined {
+  const text = plainText(value)
+  return text !== undefined && /\S/.test(text) ? text : undefined
+}
+
+const ROW_CONFIRM_KEYS = new Set(['title', 'message', 'confirmLabel', 'cancelLabel', 'danger'])
+
+/** D96: one `rows[].confirms` entry, or `null` when it breaks `rowConfirm` (the command is then dropped for the row). */
+export function readRowConfirm(value: unknown): Omit<CommandConfirm, 'danger' | 'implicit'> & { danger?: boolean } | null {
+  if (typeof value === 'string') {
+    const message = rowText(value)
+    return message === undefined ? null : { message }
+  }
+  if (!isRecord(value) || Object.keys(value).some((key) => !ROW_CONFIRM_KEYS.has(key))) {
+    return null
+  }
+  const message = rowText(value.message)
+  if (message === undefined || (value.danger !== undefined && typeof value.danger !== 'boolean')) {
+    return null
+  }
+  const out: Omit<CommandConfirm, 'danger' | 'implicit'> & { danger?: boolean } = { message }
+  for (const key of ['title', 'confirmLabel', 'cancelLabel'] as const) {
+    if (value[key] !== undefined) {
+      const text = rowText(value[key])
+      if (text === undefined) {
+        return null
+      }
+      out[key] = text
+    }
+  }
+  if (value.danger === true) {
+    out.danger = true
+  }
+  return out
+}
+
+/**
+ * D96: the row's `confirms`, by command key (an entry `null` when it is
+ * malformed), or `'invalid'` when the whole value breaks its schema (not an
+ * object, more than 50 entries, a key outside the command key pattern).
+ */
+export function readRowConfirms(value: unknown): Map<string, ReturnType<typeof readRowConfirm>> | 'invalid' {
+  const out = new Map<string, ReturnType<typeof readRowConfirm>>()
+  if (value === undefined) {
+    return out
+  }
+  if (!isRecord(value)) {
+    return 'invalid'
+  }
+  const entries = Object.entries(value)
+  if (entries.length > 50 || entries.some(([key]) => !isCommandKey(key))) {
+    return 'invalid'
+  }
+  for (const [key, entry] of entries) {
+    out.set(key, readRowConfirm(entry))
+  }
+  return out
+}
+
+/** In a malformed `confirms` object, whether the command's own entry is malformed too (dropped as it would be in a valid one). */
+function ownEntryBroken(confirms: unknown, key: string): boolean {
+  return isRecord(confirms) && Object.hasOwn(confirms, key) && readRowConfirm(confirms[key]) === null
+}
+
+/**
+ * D96 item 2: the row's wording over the command's confirmation. Never adds
+ * or removes one; labels and title left out come from the command's own
+ * (or D87's default, whose texts the dialog fills); `danger` from either.
+ */
+function rowWorded(confirm: CommandConfirm, entry: NonNullable<ReturnType<typeof readRowConfirm>>): CommandConfirm {
+  const out: CommandConfirm = { message: entry.message, danger: confirm.danger || entry.danger === true }
+  for (const key of ['title', 'confirmLabel', 'cancelLabel'] as const) {
+    const text = entry[key] ?? confirm[key]
+    if (text !== undefined) {
+      out[key] = text
+    }
+  }
+  return out
+}
+
 /** A link ready to render: the command, plus its checked destination. */
 export interface LinkCommand {
   command: TableCommand
@@ -429,11 +514,18 @@ export function rowCommands(endpoint: unknown, commands: readonly TableCommand[]
   const rowKey = row.key
   const listed = new Set(row.buttons.filter(isCommandKey))
   const links = isRecord(row.links) ? row.links : {}
+  const confirms = readRowConfirms(row.confirms)
   const out: RowCommand[] = []
-  for (const command of commands) {
-    if (!listed.has(command.key)) {
+  for (const listedCommand of commands) {
+    if (!listed.has(listedCommand.key)) {
       continue
     }
+    // D96 item 3, fail closed: a malformed `confirms` drops every confirmed command of the row, a malformed entry its command.
+    if (confirms === 'invalid' ? listedCommand.confirm !== undefined || ownEntryBroken(row.confirms, listedCommand.key) : confirms.get(listedCommand.key) === null) {
+      continue
+    }
+    const entry = confirms === 'invalid' ? undefined : confirms.get(listedCommand.key)
+    const command = entry && listedCommand.confirm !== undefined ? { ...listedCommand, confirm: rowWorded(listedCommand.confirm, entry) } : listedCommand
     if (command.kind === 'link') {
       const own_ = own(links, command.key)
       const href = own_ !== undefined ? safeLocalHref(own_) : command.href

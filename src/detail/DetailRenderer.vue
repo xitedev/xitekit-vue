@@ -69,12 +69,19 @@ const widgets = computed(() => (Array.isArray(props.schema.widgets) ? props.sche
 // ---- commands ----------------------------------------------------------------
 const runner = useTableCommands()
 // A modal edits this record (`key` = `model.key`, D59): without a spec key it is not shown.
+// A `keyless` one (D95) creates under the owner its endpoint names and never gets the key.
 const commands = computed(() =>
-  globalCommands(props.schema.endpoint, detailCommands(props.schema.buttons)).filter((item) => item.kind !== 'modal' || recordKey.value !== undefined),
+  globalCommands(props.schema.endpoint, detailCommands(props.schema.buttons)).filter((item) => item.kind !== 'modal' || item.command.modal?.keyless === true || recordKey.value !== undefined),
 )
 const modalRequest = computed<ModalRequest | undefined>(() => {
   const item = runner.opened.value
-  return item === undefined || recordKey.value === undefined ? undefined : { ref: item.command.modal, key: recordKey.value, title: item.command.title }
+  if (item === undefined) {
+    return undefined
+  }
+  if (item.command.modal?.keyless === true) {
+    return { ref: item.command.modal, title: item.command.title }
+  }
+  return recordKey.value === undefined ? undefined : { ref: item.command.modal, key: recordKey.value, title: item.command.title }
 })
 
 // ---- reveal --------------------------------------------------------------------

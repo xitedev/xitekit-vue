@@ -1,4 +1,4 @@
-/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.6.0-alpha.15. Do not edit. */
+/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.6.0-alpha.18. Do not edit. */
 
 /**
  * Auth and profile pages (§8.6): an ordinary `kind: "form"` page form with a `preset` (`auth.*` or `profile.*`). This schema is the form schema plus a required `preset`; the preset rules (page mode, no model, `/_xk/auth|profile/*` endpoint, `autocomplete` on password and email inputs) live in form.schema.json and apply to every form that carries a preset.
@@ -1181,7 +1181,7 @@ export type Command = {
  */
 export type LocalHref6 = string;
 /**
- * Confirmation shown before a command runs or a confirmed `link` navigates. A string is the message. `""` still shows the dialog (title only; D43). D87: an `action` command that runs without a form (every row and global `action`, and a bulk `action` without `fields`) is confirmed by default: without `confirm` the renderer shows the default dialog (`ui.confirm.title`, `ui.confirm.run` with the command title); only `confirm: false` runs it in one click. `false` on a `link` or `modal` command means the same as no `confirm`. A renderer drops a command whose `confirm` is malformed rather than run it unconfirmed (D43).
+ * Confirmation shown before a command runs or a confirmed `link` navigates. A string is the message. `""` still shows the dialog (title only; D43). D87: an `action` command that runs without a form (every row and global `action`, and a bulk `action` without `fields`) is confirmed by default: without `confirm` the renderer shows the default dialog (`ui.confirm.title`, `ui.confirm.run` with the command title); only `confirm: false` runs it in one click. `false` on a `link` or `modal` command means the same as no `confirm`. A renderer drops a command whose `confirm` is malformed rather than run it unconfirmed (D43). D96: a `table-data` row may reword it for that row (`rows[].confirms`), never remove or weaken it.
  *
  * This interface was referenced by `Common`'s JSON-Schema
  * via the `definition` "confirm".
@@ -1218,6 +1218,33 @@ export type Date1 = string;
  * via the `definition` "scalar".
  */
 export type Scalar = (string | boolean) | SafeInteger;
+/**
+ * D96: a row-specific confirmation (`table-data` `rows[].confirms`): a message, or `{title?, message, confirmLabel?, cancelLabel?, danger?}`; every text has a non-space character. It rewords, for one row, a confirmation the command already shows (its own `confirm` or the D87 default); it never adds or removes one. A `title` or label it leaves out comes from the command's `confirm`; `danger` is true when either the entry or the command's `confirm` says so, so a row cannot weaken it. `false` and blank text are not allowed.
+ *
+ * This interface was referenced by `Common`'s JSON-Schema
+ * via the `definition` "rowConfirm".
+ */
+export type RowConfirm =
+  | PlainText
+  | {
+      /**
+       * Escaped plain text (`#/$defs/plainText`) with at least one non-space character.
+       */
+      title?: PlainText;
+      /**
+       * Escaped plain text (`#/$defs/plainText`) with at least one non-space character.
+       */
+      message: PlainText;
+      /**
+       * Escaped plain text (`#/$defs/plainText`) with at least one non-space character.
+       */
+      confirmLabel?: PlainText;
+      /**
+       * Escaped plain text (`#/$defs/plainText`) with at least one non-space character.
+       */
+      cancelLabel?: PlainText;
+      danger?: boolean;
+    };
 /**
  * Navigate to a same-origin URL (`#/$defs/localHref`) or emit a named client event. Exactly one of the two.
  *
@@ -2293,6 +2320,10 @@ export type Href1 = string;
  */
 export type Menu = MenuEntry[];
 /**
+ * Primary key of a row or model as the server exposes it. A string key is never `.` or `..` and never contains `/` or `\`: the client appends keys to endpoints as one percent-encoded path segment and puts them into row links and page URLs, `encodeURIComponent` leaves dot segments unchanged, and `localHref` rejects the `%2F` and `%5C` a slash or backslash would become. Path-like identifiers (file paths, nested slugs) need another key. The update target of a model form is exactly `endpoint + "/" + encodeURIComponent(String(key))` (D25): `endpoint` never ends with `/` and is never `/`, the client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `#/$defs/localHref`. An integer key is a JSON number within the IEEE 754 safe range, |n| <= 2^53-1 (`#/$defs/safeInteger`, D57): a larger number reaches a JavaScript client as a different id, so `PUT {endpoint}/{key}` could target another record. An id that can exceed 2^53-1 is sent as a string key of its decimal digits (`"9007199254740993"`), never as a number. A client sends a key back with the JSON type it received.
+ */
+export type Key2 = SafeInteger | string;
+/**
  * Inertia page object of every xitekit page (docs/decisions.md, D16): the generic envelope (`envelope.schema.json`) with `component: "Xitekit"` for every kind (form, table, dashboard, detail; auth and profile pages are forms with a `preset`). The page payload is always the prop `schema`; `xk` carries the shared props (`shared-props.schema.json`), `errors` the Inertia error bag, and a table page its first page of rows in `data`. Other props are not part of a xitekit page. A partial reload (`only: ["data"]`) answers the same envelope with `props` reduced to `errors` and, when asked for, `data` (`errors` required since D68) (`$defs/partialProps`). Lazy widget loads and modal form loads are plain JSON requests, never this envelope.
  */
 export type XitekitPage = InertiaPageEnvelope & {
@@ -2899,7 +2930,7 @@ export interface SearchState {
   strict: boolean;
 }
 /**
- * Reference to a form opened by a `modal` command (D59), with an optional presentation override. The client loads the form with a plain JSON `GET` of its endpoint: `endpoint` when present, otherwise `/_xk/form/` + `encodeURIComponent(form)` (D25, the path of every fixture). The query carries `key` (the row key of a row command, `model.key` of a detail page; none for a global command, which creates) and `fill[<name>]` for each entry of `fill` (`form.schema.json#/$defs/loadRequest`). The answer is a bare form (`form.schema.json`), never an Inertia page. On the `create` and `edit` refs of a form field it may also carry `fillFrom` and the `parent` handle of a child form (D73).
+ * Reference to a form opened by a `modal` command (D59), with an optional presentation override. The client loads the form with a plain JSON `GET` of its endpoint: `endpoint` when present, otherwise `/_xk/form/` + `encodeURIComponent(form)` (D25, the path of every fixture). The query carries `key` (the row key of a row command, `model.key` of a detail page; none for a global command, which creates; none either for a detail-page command whose ref has `keyless`, D95) and `fill[<name>]` for each entry of `fill` (`form.schema.json#/$defs/loadRequest`). The answer is a bare form (`form.schema.json`), never an Inertia page. On the `create` and `edit` refs of a form field it may also carry `fillFrom` and the `parent` handle of a child form (D73).
  *
  * This interface was referenced by `Common`'s JSON-Schema
  * via the `definition` "formRef".
@@ -2924,6 +2955,10 @@ export interface FormRef {
     [k: string]: Name | undefined;
   };
   parent?: ParentHandle;
+  /**
+   * D95: load the form with no `key` (the form creates). Only on the `modal` ref of a `scope: "global"` command; it matters on a detail page's `buttons`, whose commands otherwise send the page's `model.key`. The owner of an owner-scoped create form travels in `endpoint`, preferably a create-only form endpoint, that the server re-authorizes on every call. `false` is the default. `true` is invalid on row and bulk commands, column refs, `createForm` / `editForm` and form field refs (`check:schema`). Send it only to renderers pinned on 0.6.0-alpha.17 or later.
+   */
+  keyless?: boolean;
 }
 /**
  * Stored file or image, with URLs resolved by the server.
@@ -3053,7 +3088,7 @@ export interface FormConflictResponse {
   version?: LockVersion;
 }
 /**
- * `POST {endpoint}/resolve` (exactly `endpoint + "/resolve"`, D25) after a field with dependents changed.
+ * `POST {endpoint}/resolve` (exactly `endpoint + "/resolve"`, D25) after a field with dependents changed. `key` (D94): the form's `model.key` when the form edits a stored record, absent otherwise; the server loads the record through the actor's scope and resolves with the load's field rules (order, refusals and the rules without `key` in D70 and D94). Send it only to peers on 0.6.0-alpha.16 or later.
  *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "resolveRequest".
@@ -3061,6 +3096,7 @@ export interface FormConflictResponse {
 export interface FormResolveRequest {
   values: {};
   changed: Name;
+  key?: Key;
 }
 /**
  * Only fields that changed, as full field specs, and value patches (dependent fields cleared).
@@ -3122,7 +3158,7 @@ export interface FormGenerateResponse {
   value: string;
 }
 /**
- * Query parameters of the modal load `GET {endpoint}?key=&fill[...]` (D59), as the server decodes them. `key`: the record to edit (a row key, a detail page's `model.key`); absent for a form that creates. `fill`: prefill values from `formRef.fill` (D58 encoding), filtered by the server's fill allowlist (§6a.6) and never written to masked or read-only fields. The server loads the record through the actor's scope (404 outside it, 403 without the form's ability) and answers 200 with a bare `form.schema.json` (with `model` when `key` was given), 403/404 with an empty body or `errorBody`, 429 with `Retry-After`. An unknown `key` is 404; an unknown fill name is ignored.
+ * Query parameters of the modal load `GET {endpoint}?key=&fill[...]` (D59), as the server decodes them. `key`: the record to edit (a row key, a detail page's `model.key`); absent for a form that creates (a global command, or a `keyless` ref, D95). `fill`: prefill values from `formRef.fill` (D58 encoding), filtered by the server's fill allowlist (§6a.6) and never written to masked or read-only fields. The server loads the record through the actor's scope (404 outside it, 403 without the form's ability) and answers 200 with a bare `form.schema.json` (with `model` when `key` was given), 403/404 with an empty body or `errorBody`, 429 with `Retry-After`. An unknown `key` is 404; an unknown fill name is ignored.
  *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "loadRequest".
@@ -4041,7 +4077,7 @@ export interface Table {
   i18n?: string;
 }
 /**
- * Reference to a form opened by a `modal` command (D59), with an optional presentation override. The client loads the form with a plain JSON `GET` of its endpoint: `endpoint` when present, otherwise `/_xk/form/` + `encodeURIComponent(form)` (D25, the path of every fixture). The query carries `key` (the row key of a row command, `model.key` of a detail page; none for a global command, which creates) and `fill[<name>]` for each entry of `fill` (`form.schema.json#/$defs/loadRequest`). The answer is a bare form (`form.schema.json`), never an Inertia page. On the `create` and `edit` refs of a form field it may also carry `fillFrom` and the `parent` handle of a child form (D73).
+ * Reference to a form opened by a `modal` command (D59), with an optional presentation override. The client loads the form with a plain JSON `GET` of its endpoint: `endpoint` when present, otherwise `/_xk/form/` + `encodeURIComponent(form)` (D25, the path of every fixture). The query carries `key` (the row key of a row command, `model.key` of a detail page; none for a global command, which creates; none either for a detail-page command whose ref has `keyless`, D95) and `fill[<name>]` for each entry of `fill` (`form.schema.json#/$defs/loadRequest`). The answer is a bare form (`form.schema.json`), never an Inertia page. On the `create` and `edit` refs of a form field it may also carry `fillFrom` and the `parent` handle of a child form (D73).
  */
 export interface FormRef1 {
   form: Identifier;
@@ -4063,9 +4099,13 @@ export interface FormRef1 {
     [k: string]: Name | undefined;
   };
   parent?: ParentHandle;
+  /**
+   * D95: load the form with no `key` (the form creates). Only on the `modal` ref of a `scope: "global"` command; it matters on a detail page's `buttons`, whose commands otherwise send the page's `model.key`. The owner of an owner-scoped create form travels in `endpoint`, preferably a create-only form endpoint, that the server re-authorizes on every call. `false` is the default. `true` is invalid on row and bulk commands, column refs, `createForm` / `editForm` and form field refs (`check:schema`). Send it only to renderers pinned on 0.6.0-alpha.17 or later.
+   */
+  keyless?: boolean;
 }
 /**
- * Reference to a form opened by a `modal` command (D59), with an optional presentation override. The client loads the form with a plain JSON `GET` of its endpoint: `endpoint` when present, otherwise `/_xk/form/` + `encodeURIComponent(form)` (D25, the path of every fixture). The query carries `key` (the row key of a row command, `model.key` of a detail page; none for a global command, which creates) and `fill[<name>]` for each entry of `fill` (`form.schema.json#/$defs/loadRequest`). The answer is a bare form (`form.schema.json`), never an Inertia page. On the `create` and `edit` refs of a form field it may also carry `fillFrom` and the `parent` handle of a child form (D73).
+ * Reference to a form opened by a `modal` command (D59), with an optional presentation override. The client loads the form with a plain JSON `GET` of its endpoint: `endpoint` when present, otherwise `/_xk/form/` + `encodeURIComponent(form)` (D25, the path of every fixture). The query carries `key` (the row key of a row command, `model.key` of a detail page; none for a global command, which creates; none either for a detail-page command whose ref has `keyless`, D95) and `fill[<name>]` for each entry of `fill` (`form.schema.json#/$defs/loadRequest`). The answer is a bare form (`form.schema.json`), never an Inertia page. On the `create` and `edit` refs of a form field it may also carry `fillFrom` and the `parent` handle of a child form (D73).
  */
 export interface FormRef2 {
   form: Identifier;
@@ -4087,6 +4127,10 @@ export interface FormRef2 {
     [k: string]: Name | undefined;
   };
   parent?: ParentHandle;
+  /**
+   * D95: load the form with no `key` (the form creates). Only on the `modal` ref of a `scope: "global"` command; it matters on a detail page's `buttons`, whose commands otherwise send the page's `model.key`. The owner of an owner-scoped create form travels in `endpoint`, preferably a create-only form endpoint, that the server re-authorizes on every call. `false` is the default. `true` is invalid on row and bulk commands, column refs, `createForm` / `editForm` and form field refs (`check:schema`). Send it only to renderers pinned on 0.6.0-alpha.17 or later.
+   */
+  keyless?: boolean;
 }
 /**
  * This interface was referenced by `Table`'s JSON-Schema
@@ -4134,6 +4178,12 @@ export interface Row {
    */
   links?: {
     [k: string]: LocalHref | undefined;
+  };
+  /**
+   * D96: per-row wording of row commands' confirmations, by command key (`common.schema.json#/$defs/rowConfirm`). For this row it replaces the text of a confirmation the command already shows (its own `confirm` or the D87 default); `danger` and labels the entry leaves out come from the command's `confirm`. Ignored for a command that shows no confirmation (`confirm: false`, an unconfirmed `link` or `modal`) and for a key that names no row command of this row. Server-built plain text naming the row only with this row's key and values sent unmasked in this row's cells; no placeholders. A malformed entry drops that command for this row; a `confirms` that is not a valid object drops every confirmed row command of this row (D43). Send it only to renderers pinned on 0.6.0-alpha.18 or later.
+   */
+  confirms?: {
+    [k: string]: RowConfirm | undefined;
   };
   selectable?: boolean;
 }
@@ -4827,6 +4877,7 @@ export interface OptionsRequest {
    * Values of the fields the requesting `async_select` field names in `dependsOn`, as the server decodes them from the query string (D58): `values[<name>]=<v>` for a single value, `values[<name>][]=<v>` once per item for a list, a boolean as `1` or `0` (D32), a safe integer in decimal, `null`, an absent value and an empty list as `values[<name>]=` (empty). Object values (money, phone, translatable, ranges) are not sent. The client sends every `dependsOn` name and no other; the server ignores names the field does not depend on, treats a missing name as empty, validates and scopes each value as it would the field's value, and answers an invalid or out-of-scope dependency value with an empty `items` list, never 422.
    */
   values?: {};
+  key?: Key2;
 }
 /**
  * Table data props `table.rows` and `table.meta` (§2.1), reloaded with Inertia partial reloads. Cells are structured JSON; there is no raw HTML anywhere (§8.2).
