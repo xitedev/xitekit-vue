@@ -11,10 +11,10 @@ import { isMasked } from '../../security/masked'
 import type { Field, Option } from '../../spec'
 import { currentValues, isOptionValue, keyValue, loadFieldOptions, minInput, optionKey, pageLimit, readFieldOptions } from '../asyncSelect'
 import FieldShell from '../FieldShell.vue'
-import { dependencies, FORM_RECORD_CALLS, hasUnsendableKey, type RecordCalls } from '../resolve'
+import { FORM_RECORD_CALLS, sendableDependencies, hasUnsendableKey, type RecordCalls } from '../resolve'
 import { parentHeaders, readFormRef, type ModalRequest } from '../modal'
 import { childFill, MAX_CHILD_DEPTH, useFormChild } from '../child'
-import { sensitiveNames, type SaveOutcome } from '../model'
+import type { SaveOutcome } from '../model'
 import { isSafeKey } from '../../security/href'
 
 // Loaded on demand: the dialog's form renders fields, this one included.
@@ -79,8 +79,7 @@ const values = computed(() => currentValues(props.values[props.field.name], mult
  */
 const dependencyValues = computed(() => {
   // D74: masked and `sensitive` sources never travel either.
-  const secret = new Set([...sensitiveNames(props.form), ...props.form.fields.filter((field) => isMasked(field.masked) || (field as { sensitive?: unknown }).sensitive === true).map((field) => field.name)])
-  return Object.fromEntries(dependencies(props.field).filter((name) => !secret.has(name)).map((name) => [name, props.values[name]]))
+  return Object.fromEntries(sendableDependencies(props.form, props.field).map((name) => [name, props.values[name]]))
 })
 function resetOptions(): void {
   controller?.abort()

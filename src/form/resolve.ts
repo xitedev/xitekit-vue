@@ -1,4 +1,5 @@
 import { computedTarget, isSafeKey } from '../security/href'
+import { isMasked } from '../security/masked'
 import type { InjectionKey } from 'vue'
 import type { Field, Form } from '../spec'
 import { confirmationName, duplicateInputNames, hasConfirmation, saveRequest, sensitiveNames } from './model'
@@ -22,6 +23,19 @@ function isRecord(value: unknown): value is JsonRecord {
 export function dependencies(field: Field): string[] {
   const list = (field as { dependsOn?: unknown }).dependsOn
   return Array.isArray(list) ? list.filter((name): name is string => typeof name === 'string' && name !== '') : []
+}
+
+/**
+ * The `dependsOn` names whose values may travel with an options request
+ * (a GET, whose query lands in logs): never a password or its confirmation,
+ * a one-time code, or a masked or `sensitive` field (D74, D112 item 1).
+ */
+export function sendableDependencies(form: Form, field: Field): string[] {
+  const secret = new Set([
+    ...sensitiveNames(form),
+    ...form.fields.filter((item) => isMasked(item.masked) || (item as { sensitive?: unknown }).sensitive === true).map((item) => item.name),
+  ])
+  return dependencies(field).filter((name) => !secret.has(name))
 }
 
 /** Whether a change of `name` must be resolved: some field depends on it. */
