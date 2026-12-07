@@ -92,6 +92,7 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-26 | Dashboard page commands (D100) | P1 | spec 0.6.0-alpha.21 (XIT-203) | Done (XIT-207, vue#69) |
 | VUE-27 | Chart value axis: fitted line and scatter axes, `yScale`/`yMin`/`yMax`, distinct tick labels (D108) | P1 | spec 0.6.0-alpha.29 | Done (XIT-212, vue#72) |
 | VUE-28 | Select actions (`create`, `edit`) as input-group addons of the select | P2 | none | Done (XIT-213, vue#71) |
+| VUE-29 | Phone accounts: `phone` on auth forms, the `auth.otp` code page (D109) | P1 | spec 0.6.0-alpha.30 (XIT-210) | Done (XIT-223) |
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 
@@ -576,6 +577,32 @@ Not in scope: column totals (a sums row) are not in the spec yet; they need a sp
 
 - Screenshots before and after: light, dark, phone; owner feedback before merging.
 - Tests: locale-formatted total, compact phone pager wired to the same navigation, page size select, `simple` mode.
+
+---
+
+## VUE-29 — Phone accounts and the code page (D109)
+
+> **Status:** Done. XIT-223.
+
+- **Priority:** P1
+- **Dependencies:** spec 0.6.0-alpha.30 (spec #55 D109, XIT-210); xitekit-rs #64/#65 (XIT-215) for the backend side.
+
+### Scope
+
+1. Pin 0.6.0-alpha.30.
+2. `auth.login`, `auth.register` and `auth.forgot` with a `phone` field render the phone input labelled `auth.field.phone`; messages arrive under `phone` like any field error. A phone reset request gets a message icon instead of the mail icon.
+3. Preset `auth.otp`: title `auth.otp.title`, submit `auth.otp.submit`. A code page (`auth.otp`, or `auth.reset` with a `one-time-code` input) shows the code as one wide input (`autocomplete="one-time-code"`, `inputmode="numeric"`, the server's `maxLength`, focused on `auth.otp`); the six-box input stays on the two-factor challenge, because phone codes are 6 to 8 digits.
+4. One-time code inputs (`one-time-code` on `auth.*` and `profile.*`, `code` on `auth.otp`) are sensitive values: never pre-filled from `values`, cleared after every submit, kept out of live validation and resolve.
+5. No resend endpoint exists (D109 item 2): "Send a new code" (renderer keys `ui.otp.resend`, `ui.otp.resend_in`) waits 60 s, then goes to the page's `back` link or the previous history entry (the number form). Without either it is not shown.
+
+### Security
+
+- The code never stays in the renderer after a submit and is never shown from server values; the code page shows no number. The resend control only navigates; it never posts.
+
+### Acceptance criteria
+
+- Tests against the D109 fixtures (`auth/valid/{login-phone,login-phone-code,register-phone,forgot-phone,otp,otp-sign-up-password,reset-phone-code}.json`, `page/valid/{auth-otp-errors,auth-login-phone-throttled}.json`), the echo and clear rules, the countdown and the back navigation.
+- Screenshots light, dark, phone: `/mnt/project-files/brand/xitekit-phone-auth/`.
 
 ---
 

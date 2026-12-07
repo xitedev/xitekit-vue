@@ -14,15 +14,25 @@ const PRESET_ICONS: Readonly<Record<FormPreset, string>> = {
   'auth.forgot': 'i-lucide-mail',
   'auth.reset': 'i-lucide-key-round',
   'auth.twofactor': 'i-lucide-shield-check',
+  'auth.otp': 'i-lucide-shield-check',
   'auth.verify': 'i-lucide-send',
   'profile.edit': 'i-lucide-save',
   'profile.password': 'i-lucide-key-round',
   'profile.twofactor': 'i-lucide-shield-check',
 }
 
-/** The submit button's icon: `submit.icon`, else by preset, else save (the default label is "Save"). */
-export function submitIcon(form: { preset?: FormPreset; submit?: { icon?: string } }): string {
-  return form.submit?.icon ?? (form.preset !== undefined && Object.prototype.hasOwnProperty.call(PRESET_ICONS, form.preset) ? PRESET_ICONS[form.preset] : 'i-lucide-save')
+/**
+ * The submit button's icon: `submit.icon`, else by preset, else save (the
+ * default label is "Save"). A phone reset request sends a code, not a mail (D109).
+ */
+export function submitIcon(form: { preset?: FormPreset; submit?: { icon?: string }; fields?: readonly { name: string; type?: string }[] }): string {
+  if (form.submit?.icon !== undefined) {
+    return form.submit.icon
+  }
+  if (form.preset === 'auth.forgot' && form.fields?.some((field) => field.name === 'phone' && field.type === 'phone') === true) {
+    return 'i-lucide-message-square-text'
+  }
+  return form.preset !== undefined && Object.prototype.hasOwnProperty.call(PRESET_ICONS, form.preset) ? PRESET_ICONS[form.preset] : 'i-lucide-save'
 }
 
 // Unambiguous verbs only: `remove`, `update`, `open` and the like mean too many things.

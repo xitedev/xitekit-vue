@@ -1,4 +1,4 @@
-/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.6.0-alpha.29. Do not edit. */
+/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.6.0-alpha.30. Do not edit. */
 
 /**
  * Auth and profile pages (§8.6): an ordinary `kind: "form"` page form with a `preset` (`auth.*` or `profile.*`). This schema is the form schema plus a required `preset`; the preset rules (page mode, no model, `/_xk/auth|profile/*` endpoint, `autocomplete` on password and email inputs) live in form.schema.json and apply to every form that carries a preset.
@@ -504,7 +504,7 @@ export type ComponentName = string;
  */
 export type Instant1 = string;
 /**
- * Server-side preset for auth and profile pages (§8.6). It only names the default fields, titles and buttons the server started from; the server may add or replace fields. The wire stays `kind: "form"`. `auth.twofactor` is the sign-in challenge and `profile.twofactor` the two-factor settings of the signed-in actor (D76).
+ * Server-side preset for auth and profile pages (§8.6). It only names the default fields, titles and buttons the server started from; the server may add or replace fields. The wire stays `kind: "form"`. `auth.twofactor` is the sign-in challenge and `profile.twofactor` the two-factor settings of the signed-in actor (D76). `auth.otp` is the one-time-code step of a phone flow: sign-in by code, finishing a phone sign-up (D109).
  *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "preset".
@@ -515,6 +515,7 @@ export type FormPreset =
   | "auth.forgot"
   | "auth.reset"
   | "auth.verify"
+  | "auth.otp"
   | "auth.twofactor"
   | "profile.edit"
   | "profile.password"
@@ -3051,7 +3052,7 @@ export interface TwoFactorState {
   recoveryCodesLeft?: number;
 }
 /**
- * Rules for a form with a `preset`: a page without a model, posting to `/_xk/auth/*` or `/_xk/profile/*`. A failed submit by an Inertia visit answers 303 See Other back to the form page, and the next visit carries the errors in `props.errors` (D20); a JSON client gets 422 (`validation-error.schema.json`). Success is a redirect (`auth.schema.json#/$defs/response`), except on `profile.twofactor`, whose actions are plain-JSON calls answered by `auth.schema.json#/$defs/twoFactorResponse` (D76). Every `password` or `email` text input declares `autocomplete`. No field is required by any preset except the re-authentication field of `profile.twofactor` (D76): an `auth.login` without the `remember` checkbox conforms (D31). A rate-limited submit answers like a failed one: 303 with the message under `email` on `auth.*` presets for an Inertia visit, 429 with `Retry-After` and `{message}` for a JSON client (D26, D27). A field the server adds that no dictionary row labels (docs/dashboard.md, "Field labels") MUST carry `label` (D29).
+ * Rules for a form with a `preset`: a page without a model, posting to `/_xk/auth/*` or `/_xk/profile/*`. A failed submit by an Inertia visit answers 303 See Other back to the form page, and the next visit carries the errors in `props.errors` (D20); a JSON client gets 422 (`validation-error.schema.json`). Success is a redirect (`auth.schema.json#/$defs/response`), except on `profile.twofactor`, whose actions are plain-JSON calls answered by `auth.schema.json#/$defs/twoFactorResponse` (D76). Every `password` or `email` text input declares `autocomplete`. No field is required by any preset except the re-authentication field of `profile.twofactor` (D76): an `auth.login` without the `remember` checkbox conforms (D31). A rate-limited submit answers like a failed one: 303 with the message under `email` on `auth.*` presets (`phone` on a phone form, `code` on a code page, D109) for an Inertia visit, 429 with `Retry-After` and `{message}` for a JSON client (D26, D27). An `auth.*` form identifies the account by `email` or by `phone` (a `type: "phone"` field, D109), never both on `auth.login`, `auth.forgot` or a phone sign-up (an email sign-up may carry a contact phone); a phone sign-up has no password input and a number form no `one-time-code` input; a code page (`auth.otp`, or an `auth.reset` with a `one-time-code` input) carries neither identifier and has a `code` text input with `autocomplete: "one-time-code"`; one-time codes (every `one-time-code` input on `auth.*` and `profile.*` forms, and `code` on `auth.otp`) are never echoed. A field the server adds that no dictionary row labels (docs/dashboard.md, "Field labels") MUST carry `label` (D29).
  *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "presetRules".

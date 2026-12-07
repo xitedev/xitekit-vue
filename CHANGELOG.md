@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Phone accounts and the code page (XIT-223)
+
+- Pinned spec 0.6.0-alpha.30 (D109).
+- **D109:** auth forms with a `phone` field label it `auth.field.phone` (errors and throttle messages under `phone`); a phone reset request gets a message icon. New preset `auth.otp` (title `auth.otp.title`, submit `auth.otp.submit`). Code pages (`auth.otp`, an `auth.reset` with a `one-time-code` input) show one wide code input with `autocomplete="one-time-code"` and a numeric keyboard; the six-box input stays on the two-factor challenge.
+- One-time code inputs on `auth.*` and `profile.*` forms are treated like passwords: never pre-filled, cleared after every submit, never sent to live validation or resolve.
+- "Send a new code" on code pages: after 60 s it goes back to the number form (the page's `back` link, else the previous history entry); the spec has no resend endpoint. Renderer keys `ui.otp.resend`, `ui.otp.resend_in` (en, uk, ru).
+
 ### Chart value axis (XIT-212)
 
 - Pinned spec 0.6.0-alpha.29 (D108; D101 to D107 need no change in this release).

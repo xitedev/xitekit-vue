@@ -12,6 +12,8 @@ import type { I18NDictionary } from '../../vendor/xitekit-spec/types/index'
  */
 export const rendererDictionaries: Readonly<Record<string, I18NDictionary>> = Object.freeze({
   en: {
+    'ui.otp.resend': 'Send a new code',
+    'ui.otp.resend_in': 'Send a new code in {seconds} s',
     'ui.table.more_actions': 'More actions',
     'ui.a11y.menu_has_news': 'Has new items',
     'ui.menu.collapse': 'Collapse menu',
@@ -70,6 +72,8 @@ export const rendererDictionaries: Readonly<Record<string, I18NDictionary>> = Ob
     'ui.form.markdown_partial': 'Tables, task lists, images and HTML are kept in the source but not shown here, and the visual editor is off for this text.',
   },
   uk: {
+    'ui.otp.resend': 'Надіслати новий код',
+    'ui.otp.resend_in': 'Надіслати новий код через {seconds} с',
     'ui.filter.active': 'Активні фільтри',
     'ui.filter.remove': 'Прибрати фільтр: {label}',
     'ui.table.more_actions': 'Інші дії',
@@ -128,6 +132,8 @@ export const rendererDictionaries: Readonly<Record<string, I18NDictionary>> = Ob
     'ui.form.markdown_partial': 'Таблиці, списки завдань, зображення й HTML зберігаються в джерелі, але тут не показані, а візуальний редактор для цього тексту вимкнено.',
   },
   ru: {
+    'ui.otp.resend': 'Отправить новый код',
+    'ui.otp.resend_in': 'Отправить новый код через {seconds} с',
     'ui.filter.active': 'Активные фильтры',
     'ui.filter.remove': 'Убрать фильтр: {label}',
     'ui.table.more_actions': 'Другие действия',

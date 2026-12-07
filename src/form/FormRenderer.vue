@@ -11,8 +11,9 @@ import XitekitDialog from '../overlays/XitekitDialog.vue'
 import { pageChrome } from '../layouts/chrome'
 import { isAuthPreset, isFormSchema, type Form } from '../spec'
 import AuthLinks from './AuthLinks.vue'
+import CodeResend from './CodeResend.vue'
 import FormBody from './FormBody.vue'
-import { duplicateInputNames, formTitle, hasWellFormedFields, isRendered, submitLabel } from './model'
+import { duplicateInputNames, formTitle, hasWellFormedFields, isCodePage, isRendered, submitLabel } from './model'
 import { useSchemaForm } from './useSchemaForm'
 import LeaveConfirm from './LeaveConfirm.vue'
 import TwoFactorSettings from './TwoFactorSettings.vue'
@@ -127,6 +128,9 @@ const layoutShowsTitle = inject(LAYOUT_HEADING_KEY, false)
 const cardTitle = computed(() => (layoutShowsTitle ? undefined : title.value))
 // Cancel goes where the page's back link goes, else to the nearest linked crumb.
 const { shared } = usePageContext()
+// D109 code pages: "Send a new code" goes back to the number form.
+const codePage = computed(() => valid.value && isCodePage(props.schema))
+const codeBackHref = computed(() => pageChrome(props.schema, shared.value).back?.href)
 const cancelHref = computed(() => {
   const chrome = pageChrome(props.schema, shared.value)
   return chrome.back?.href ?? [...chrome.breadcrumbs].reverse().find((crumb) => crumb.href !== undefined)?.href
@@ -189,6 +193,10 @@ const cancelHref = computed(() => {
       :label="t(useRecovery ? 'auth.twofactor.use_code' : 'auth.twofactor.use_recovery')"
       data-xk="twofactor-toggle"
       @click="toggleRecovery"
+    />
+    <CodeResend
+      v-if="codePage"
+      :back-href="codeBackHref"
     />
     <AuthLinks
       :form="schema"
