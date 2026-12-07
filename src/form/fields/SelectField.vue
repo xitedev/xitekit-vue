@@ -47,7 +47,7 @@ const clearable = computed(() => {
 })
 const maskText = computed(() => {
   const value = props.values[props.field.name]
-  return typeof value === 'string' || typeof value === 'number' ? String(value) : ''
+  return typeof value === 'string' ? value : ''
 })
 
 function onUpdate(value: unknown): void {

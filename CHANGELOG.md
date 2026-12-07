@@ -6,6 +6,7 @@
 
 - Pinned spec 0.7.0-alpha.1 (D113).
 - **D113:** masks of kind `full` (`••••••••`) and `partial` (`•••• ` plus an ASCII tail) render like the `phone` mask: the masked string exactly as the server sent it, read-only, with nothing derived from it; a masked `null` shows as empty. The tighter `phone` rule (a tail only when `keep` ≥ 1 and the E.164 number has at least `keep + 7` digits) is the server's to apply; the renderer already shows `•••• ••` without a tail as sent. Tests render every output of `fixtures/mask/apply/case.json` in a cell and in text and phone fields.
+- Masked `boolean`, `checkbox` and `radio` fields show their mask in a read-only input instead of a disabled control, which read as an unset value (D113 gives booleans and lists the `full` mask). Masked fields of every type show only a mask string: a raw list or number a server sends on a masked `tags`, `text_list`, `select` or `async_select` field shows as empty, not joined or stringified. A detail item's `masked` flag uses the same fail-closed check as cells.
 
 ### Spec 0.7.0-alpha.0, the breaking batch (XIT-225)
 

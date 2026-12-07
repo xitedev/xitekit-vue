@@ -1412,16 +1412,16 @@ describe('masked choice fields', () => {
     values: { vip: false, vip_box: false, tags: [], consent: false, tier: 1, active: false },
   } as Form
 
-  it('renders masked boolean, checkbox and radio fields disabled', async () => {
+  it('renders masked boolean, checkbox and radio fields as their mask, read-only, never as a choice (D113)', async () => {
     const page = await render({ schema, xk: guest })
     expectClean(page)
     for (const name of ['vip', 'vip_box', 'tags', 'consent', 'tier']) {
-      const controls = [...page.root.querySelectorAll(`[data-xk-field="${name}"] button, [data-xk-field="${name}"] input`)]
-        .filter((element) => element.getAttribute('type') !== 'hidden' && element.getAttribute('aria-hidden') !== 'true')
-      expect(controls.length, name).toBeGreaterThan(0)
-      for (const control of controls) {
-        expect(control.hasAttribute('disabled') || control.getAttribute('data-disabled') !== null, name).toBe(true)
-      }
+      const field = page.root.querySelector(`[data-xk-field="${name}"]`)
+      expect(field?.querySelectorAll('[role="switch"], [role="checkbox"], [role="radio"]').length, name).toBe(0)
+      const input = field?.querySelector<HTMLInputElement>('input[data-xk-masked]')
+      expect(input?.readOnly, name).toBe(true)
+      // The values here are raw booleans, lists and numbers, not mask strings: none of them shows.
+      expect(input?.value, name).toBe('')
     }
     expect(page.root.querySelector('[data-xk-field="active"] button')?.hasAttribute('disabled')).toBe(false)
   })

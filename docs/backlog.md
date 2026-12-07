@@ -594,6 +594,7 @@ Not in scope: column totals (a sums row) are not in the spec yet; they need a sp
 
 1. Pin 0.7.0-alpha.1; vendor `fixtures/mask` and `fixtures/common/defs/mask`.
 2. Accept mask kinds `full` and `partial` and render their masked strings as sent, like `phone`. The renderer never computes or parses a mask: the tighter `phone` tail rule of D113 item 4 is applied by the server.
+3. Every field type can carry a mask now (a boolean or a list gets `full`): `boolean`, `checkbox` and `radio` show it in a read-only input; non-string values on masked fields show as empty.
 
 ### Security
 
@@ -601,7 +602,7 @@ Not in scope: column totals (a sums row) are not in the spec yet; they need a sp
 
 ### Acceptance criteria
 
-- Tests: every output of `fixtures/mask/apply/case.json` shows verbatim in a masked cell and in masked text and phone fields; the raw inputs never appear.
+- Tests: every output of `fixtures/mask/apply/case.json` shows verbatim in a masked cell (raw text, href and tooltip beside it ignored) and in masked text and phone fields; the full mask and a masked null on every field type; a raw value sent on a masked field never shows.
 
 ---
 
