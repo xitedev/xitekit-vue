@@ -95,4 +95,7 @@ One row per spec decision from D35 on: the decision, its schemas and fixture dir
 | D121 | Field groups and nested-field rules | `form.schema.json`, `field.schema.json` | `fixtures/form/` | `src/form/nested.ts`, `src/form/fields/GroupField.vue`, `src/form/fields/NestedFields.vue` |
 | D122 | Repeater | `form.schema.json`, `field.schema.json`, `command.schema.json` | `fixtures/form/` | `src/form/fields/RepeaterField.vue`, `src/form/nested.ts`, `src/table/protocol.ts` |
 | D123 | Wizard forms | `form.schema.json` | `fixtures/form/` | `src/form/FormBody.vue`, `src/form/ModalForm.vue`, `src/form/useSchemaForm.ts` |
+| D124 | External search engine driver | `search.schema.json` | — | nothing: matching is the server's; an `engine` table simply sends no `strictToggle` |
 | D125 | Document head metadata | `shared-props.schema.json`, `table.schema.json` | `fixtures/head/`, `fixtures/page/`, `fixtures/shared-props/`, `fixtures/table-data/` | `src/components/XitekitErrorPage.vue`, `src/head.ts`, `src/plugin.ts` |
+| D126 | Case DSL for the security cases | `case.schema.json` | access cases (not vendored) | — |
+| D127 | Error page props | `page.schema.json` | `fixtures/page/defs/errorProps/`, `fixtures/page/defs/errorPage/` | `src/components/XitekitErrorPage.vue`, `src/components/ErrorPageBody.vue`, `src/components/errorStatus.ts`; status 0 is the renderer's own offline page (`src/offline.ts`) |

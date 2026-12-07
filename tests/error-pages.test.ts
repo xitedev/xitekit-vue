@@ -2,8 +2,9 @@
 import { router } from '@inertiajs/vue3'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { XitekitErrorPage, createXitekit, type SharedProps } from '../src/index.ts'
-import { errorKind, readReference, readServerMessage } from '../src/components/errorStatus.ts'
+import { errorKind, readErrorRetryAfter, readReference, readServerMessage } from '../src/components/errorStatus.ts'
 import { listenForOffline } from '../src/offline.ts'
+import { fixtureDir } from './helpers/fixtures.ts'
 import { flush, mount, type Mounted } from './helpers/mount.ts'
 
 // The designed HTTP error pages and the offline page (XIT-265).
@@ -77,7 +78,7 @@ describe('error pages', () => {
     await show({ status: 500, message: 'SQLSTATE[42P01] relation "orders" does not exist at /srv/app' })
     expect(has('[data-xk="error-message"]')).toBe(false)
     expect(document.body.textContent).not.toContain('SQLSTATE')
-    expect(readServerMessage('x'.repeat(301))).toBeUndefined()
+    expect([...readServerMessage('x'.repeat(301))!].length).toBe(300)
   })
 
   it('never renders other server props', async () => {
@@ -247,5 +248,97 @@ describe('the offline page on a failed page visit', () => {
     expect(fire({ method: 'get', url, only: [], except: [], prefetch: true }).defaultPrevented).toBe(false)
     expect(push).not.toHaveBeenCalled()
     stop()
+  })
+})
+
+describe('error page props (D127 fixtures)', () => {
+  it('counts Retry-After down only on 429 and 503', () => {
+    expect(readErrorRetryAfter(30, 429)).toBe(30)
+    expect(readErrorRetryAfter(30, 503)).toBe(30)
+    expect(readErrorRetryAfter(30, 500)).toBeUndefined()
+    expect(readErrorRetryAfter(30, 502)).toBeUndefined()
+    expect(readErrorRetryAfter(30, 404)).toBeUndefined()
+  })
+
+  const shown = () => ({
+    status: text('[data-xk="error-code"]'),
+    message: text('[data-xk="error-message"]'),
+    reference: has('[data-xk="error-reference"]') ? text('[data-xk="error-reference"] span') : undefined,
+    countdown: /in \d+ s/.test(text('[data-xk="error-retry"]') ?? ''),
+  })
+
+  it.each(fixtureDir('page/defs/errorProps/valid'))('shows %s as sent', async (_name, props) => {
+    await show(props)
+    const page = shown()
+    expect(page.status).toBe(String(props.status))
+    if (props.status === 429 || props.status === 503) {
+      expect(text('[data-xk="error-retry"]')).toContain(`in ${String(props.retryAfter)} s`)
+    }
+    if (typeof props.reference === 'string') {
+      expect(page.reference).toContain(props.reference)
+    }
+    // A 5xx or session message is never shown (D127: generic, but the page needs none).
+    if (Number(props.status) >= 500 || props.status === 419) {
+      expect(page.message).toBeUndefined()
+    } else {
+      expect(page.message).toBe(props.message)
+    }
+  })
+
+  it.each(fixtureDir('page/defs/errorProps/invalid'))('fails safe on %s', async (_name, props) => {
+    const page = await show(props)
+    expect(page.errors).toEqual([])
+    const status = shown().status
+    // A status outside 400–599 reads as 500; nothing a broken prop carries reaches the page.
+    expect(Number(status) >= 400 && Number(status) <= 599).toBe(true)
+    if (typeof props.status !== 'number' || props.status < 400 || props.status > 599) {
+      expect(status).toBe('500')
+    }
+    const page2 = shown()
+    expect(page2.countdown).toBe(false)
+    if (typeof props.reference === 'string') {
+      expect(page2.reference).toBeUndefined()
+      if (props.reference !== '') {
+        expect(document.body.textContent).not.toContain(props.reference)
+      }
+    }
+    // No value of a prop the spec does not name reaches the page.
+    for (const [key, value] of Object.entries(props)) {
+      if (!['status', 'message', 'retryAfter', 'reference', 'xk', 'errors'].includes(key) && typeof value === 'string') {
+        expect(document.body.textContent).not.toContain(value)
+      }
+    }
+  })
+
+  it.each(fixtureDir('page/defs/errorPage/valid'))('renders the props of page %s', async (_name, envelope) => {
+    const props = envelope.props as Record<string, unknown>
+    await show(props)
+    expect(shown().status).toBe(String(props.status))
+    if (typeof props.reference === 'string') {
+      expect(shown().reference).toContain(props.reference)
+    }
+    if (typeof props.retryAfter === 'number') {
+      expect(text('[data-xk="error-retry"]')).toContain(`in ${props.retryAfter} s`)
+    }
+  })
+
+  it.each([500, 502, 504])('offers Try again at once on %i, even with a retryAfter', async (status) => {
+    await show({ status, message: 'Something went wrong.', retryAfter: 30 })
+    const retry = document.querySelector('[data-xk="error-retry"]')!
+    expect(retry.textContent).not.toMatch(/in \d+ s/)
+    expect(retry.getAttribute('aria-disabled')).toBeNull()
+  })
+
+  it('shows the start of a long client message rather than dropping it', async () => {
+    await show({ status: 422, message: 'x'.repeat(4000) })
+    expect([...text('[data-xk="error-message"]')!].length).toBe(300)
+    expect(text('[data-xk="error-message"]')).toMatch(/…$/)
+  })
+
+  it('hands sign-in to the session-expiry handling without a login page', async () => {
+    const expired = vi.fn()
+    await show({ status: 419, message: 'Session expired.' }, { onSessionExpired: expired })
+    document.querySelector<HTMLButtonElement>('[data-xk="error-sign-in"]')!.click()
+    expect(expired).toHaveBeenCalledWith(419)
   })
 })

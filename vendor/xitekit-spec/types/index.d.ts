@@ -1,4 +1,4 @@
-/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.7.0-alpha.9. Do not edit. */
+/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.7.0-alpha.19. Do not edit. */
 
 /**
  * Auth and profile pages (§8.6): an ordinary `kind: "form"` page form with a `preset` (`auth.*` or `profile.*`). This schema is the form schema plus a required `preset`; the preset rules (page mode, no model, `/_xk/auth|profile/*` endpoint, `autocomplete` on password and email inputs) live in form.schema.json and apply to every form that carries a preset.
@@ -70,6 +70,9 @@ export type SafeInteger = number;
 export type Instant = string;
 /**
  * Opaque optimistic-lock token chosen by the server (D67): when the loaded model has it, it is the lock instead of `updatedAt`. The client returns it unchanged and never parses it. Content-derived tokens are a keyed MAC under a server-only secret; a per-write counter or random value is recommended.
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "lockVersion".
  *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "lockVersion".
@@ -319,6 +322,70 @@ export type AsyncSelectField = FieldBase & {
   search?: SearchSpec;
   create?: FormRef | null;
   edit?: FormRef | null;
+};
+/**
+ * Search declaration of a table or async select (§8.14). The built-in driver is plain SQL in the same SELECT as scope and filters, and the matching rules below (tokens, LIKE, escaping, case) are its rules; with `driver: "engine"` (D124) matching and rank are the engine's while term cleaning stays the server's; the driver never bypasses scope or masks. Masked columns must not appear in any list here; hidden columns drop out of every list for the actor that cannot see them. There is no `contains` mode. Matching is case-insensitive for every letter: Unicode default case mapping, locale-independent (LOWER on both sides, not ASCII-only; see docs/decisions.md for the SQLite, PostgreSQL and MySQL requirements). A term is never a 422: each control character (U+0000–U+001F, U+007F–U+009F) is first replaced with a space; servers SHOULD bound a term's length (255 characters recommended, longer is cut; D41). Terms are trimmed of Unicode White_Space, split into tokens on runs of White_Space (U+0009–U+000D, U+0020, U+0085, U+00A0, U+1680, U+2000–U+200A, U+2028, U+2029, U+202F, U+205F, U+3000; not U+FEFF), and measured in Unicode code points. `search=` uses `fields`, `exact` and `relations`; each `search[key]=` runs the same pipeline on that one key (LIKE for a field or relation field, `=` for an `exact` key) and is joined with AND. Every LIKE, in every mode, is `LIKE ? ESCAPE '\'`. Outside strict mode `%`, `_` and `\` in a term are escaped and literal. With `enabled: false` every `search=`, `search[key]=` and `strict=` is ignored with reason `disabled`.
+ */
+export type SearchSpec = {
+  [k: string]: unknown | undefined;
+} & {
+  /**
+   * `false` switches search off: `search=`, `search[key]=` and `strict=` are ignored and reported with reason `disabled`.
+   */
+  enabled: boolean;
+  /**
+   * D124: `sql` (default) runs search in the same SELECT as scope and filters. `engine` uses an external full-text engine the server chooses (the contract names none): hybrid mode over `fields` and `relations` only, so no `exact`, `allowlist`, `keyExact`, `normalize`, `strategy`, `strictToggle` or mode other than `hybrid`. The engine only proposes candidate keys and a rank; the server re-reads them through SQL with the actor's scope and the applied filters, so the engine never widens what the actor sees.
+   */
+  driver?: "sql" | "engine";
+  /**
+   * Default mode. `hybrid`: the term is split into tokens and every token must match somewhere (AND between tokens, OR between fields and relations); `fields` and relations use the per-field `strategy`, `exact[]` fields are compared with `=`. `exact`: the whole term is compared with `=` on every field and relation field, no tokens, no partial match. `strict` (or `strict=1` when `strictToggle` is true): the whole term is a LIKE pattern (with `ESCAPE '\'`) on root `fields` only; the caller supplies wildcards; no relations, no `keyExact`, no normalizers. In strict mode `search[key]=` on a root key is a LIKE pattern on that key, and a relation key (`brand.name`) is ignored with reason `disabled`.
+   */
+  mode?: "hybrid" | "exact" | "strict";
+  /**
+   * Allows `strict=1` in the URL. When false the parameter is ignored and reported in `meta.ignored` as `{"param": "strict", "value": "1", "reason": "disabled"}`.
+   */
+  strictToggle?: boolean;
+  placeholder?: PlainText;
+  /**
+   * Root columns searched with LIKE (or the per-field `strategy`).
+   */
+  fields?: Name[];
+  /**
+   * Root columns compared with `=` (after normalizing) for each token in hybrid mode, for `search=` and for `search[key]=` on that key. Never matched partially.
+   */
+  exact?: Name[];
+  /**
+   * Related columns searched through `EXISTS` on the declared relation.
+   */
+  relations?: SearchRelation[];
+  /**
+   * Keys accepted as `search[key]=`. Each key must be declared in `fields`, `exact` or a relation's `fields` as `path.field` (checked by `check:schema`). Other keys are ignored and reported in `meta.ignored`: `not_allowed` for a visible column, `unknown` otherwise (including hidden columns). Absent means no per-field search.
+   */
+  allowlist?: Path[];
+  /**
+   * Hybrid `search=` only: a fragment of ASCII digits also matches the primary key with `=`. The fragment is read as an unsigned decimal integer without loss: leading zeros are ignored (`007` is key 7), and a value above 2^63-1 matches no key. Never parse it through a float.
+   */
+  keyExact?: boolean;
+  /**
+   * Hybrid only: commas split the term into fragments joined with OR; each fragment is tokenized on whitespace.
+   */
+  splitByComma?: boolean;
+  /**
+   * Trimmed terms shorter than this many Unicode code points add no constraint.
+   */
+  minLength?: number;
+  /**
+   * Per-field normalizer applied to both the term (per token) and the column (SQL `REGEXP_REPLACE` or equivalent). `digits` keeps 0-9; `alnum_upper` keeps ASCII letters and digits and uppercases them. A token that normalizes to an empty string cannot match that field. Not applied in strict mode. Keys must be declared fields.
+   */
+  normalize?: {
+    [k: string]: "digits" | "alnum_upper" | undefined;
+  };
+  /**
+   * Per-field match strategy for hybrid tokens. `like` (default) is `%term%`; `prefix` is `term%`; `full_text` uses the engine full-text index on mysql, mariadb and pgsql and falls back to `like` on sqlite. Keys must be declared fields.
+   */
+  strategy?: {
+    [k: string]: "like" | "prefix" | "full_text" | undefined;
+  };
 };
 /**
  * Dotted attribute path: a name, or a relation path such as `brand.name`.
@@ -586,6 +653,9 @@ export type Instant1 = string;
  *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "preset".
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "preset".
  */
 export type FormPreset =
   | "auth.login"
@@ -668,6 +738,10 @@ export type TextFormat =
  */
 export type Ability1 = string;
 /**
+ * Column, field, filter or attribute name.
+ */
+export type Name5 = string;
+/**
  * The filter's `default` (D36), sent in the table schema and applied by the server when a step's URL has no `filter[name]` parameter of any shape; a blank parameter clears it (D37).
  */
 export type FilterValue =
@@ -728,7 +802,7 @@ export type Endpoint3 = string;
  * This interface was referenced by `CaseInput`'s JSON-Schema
  * via the `definition` "dashboardWidget".
  */
-export type CaseDashboardWidget = CaseStatWidget | CaseTableWidget;
+export type CaseDashboardWidget = CaseStatWidget | CaseTableWidget | CaseChartWidget;
 /**
  * Ability required to receive the widget at all; without it the widget is absent.
  */
@@ -758,6 +832,80 @@ export type CaseAggregate =
  */
 export type WidgetUrl = Endpoint;
 /**
+ * Single model for buttons and actions (§2.3). `scope` says where it appears: `global` (toolbar), `row` (per row, visibility in `rows[].buttons`), `bulk` (runs on the server-side selection). `kind` says what it does: `link` navigates, `modal` opens a form, `action` posts to the server. `can.*` and visibility are UI hints; the server re-checks policy and scope for every row on every call (§6a.7, §8.3.2). A renderer MUST NOT show or run a command that does not validate against this schema for its scope; the whole command is dropped (D43). A command's `key` MUST be unique within its scope (`buttons.global`, `buttons.row` or `actions` separately); the same `key` MAY appear in more than one scope (D39; `check:schema` checks it on tables, detail pages and dashboards, D68, D100). D87: an `action` without a form (row, global, bulk with absent or empty `fields`) is confirmed by default; only `confirm: false` runs it in one click.
+ */
+export type Command = {
+  key: string;
+  scope: "global" | "row" | "bulk";
+  kind: "link" | "modal" | "action";
+  title: PlainText;
+  icon?: Icon;
+  description?: InlineText;
+  color?: Color;
+  class?: CssClass;
+  href?: LocalHref3;
+  target?: "_self" | "_blank";
+  modal?: FormRef;
+  confirm?: Confirm;
+  /**
+   * Parameters asked before a bulk action runs. No `group` or `repeater` (D121, D122).
+   */
+  fields?: (Field & {
+    type?: {
+      [k: string]: unknown | undefined;
+    };
+  })[];
+  size?: GridSize;
+  backgroundOnly?: boolean;
+  /**
+   * D82: progress is also pushed on the private channel `private-xk.run.{runId}` as event `xk.run.progress` with a `runProgress` payload. Polling stays the authority; a renderer without a realtime client only polls.
+   */
+  realtime?: boolean;
+};
+/**
+ * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
+ */
+export type LocalHref3 = string;
+/**
+ * Confirmation shown before a command runs or a confirmed `link` navigates. A string is the message. `""` still shows the dialog (title only; D43). D87: an `action` command that runs without a form (every row and global `action`, and a bulk `action` without `fields`) is confirmed by default: without `confirm` the renderer shows the default dialog (`ui.confirm.title`, `ui.confirm.run` with the command title); only `confirm: false` runs it in one click. `false` on a `link` or `modal` command means the same as no `confirm`. A renderer drops a command whose `confirm` is malformed rather than run it unconfirmed (D43). D96: a `table-data` row may reword it for that row (`rows[].confirms`), never remove or weaken it.
+ *
+ * This interface was referenced by `Common`'s JSON-Schema
+ * via the `definition` "confirm".
+ */
+export type Confirm =
+  | PlainText
+  | {
+      title?: PlainText;
+      message: PlainText;
+      confirmLabel?: PlainText;
+      cancelLabel?: PlainText;
+      danger?: boolean;
+    }
+  | false;
+/**
+ * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
+ */
+export type LocalHref4 = string;
+/**
+ * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
+ */
+export type LocalHref5 = string;
+/**
+ * The form payload the modal endpoint serves on load; a create form (no `model`) whose `id` and `endpoint` match the button.
+ */
+export type Form1 = FormBody & {
+  [k: string]: unknown | undefined;
+} & {
+  kind?: "form";
+  preset?: FormPreset;
+  links?: AuthLinks;
+  twoFactor?: TwoFactorState;
+};
+/**
+ * Column, field, filter or attribute name.
+ */
+export type Name6 = string;
+/**
  * Sign-in flow with the TOTP two-factor challenge (D76) as a backend declares it, for `subject: "auth"` cases. `check:cases` replays the steps against this declaration, the actor's credentials (`actor.json` `password`, `twoFactor`) and the step times (`clock` plus `at`) and checks that every expected answer is the one D76 requires: the challenge opens only after a correct password and signs in only after a valid code; a code is valid for the steps `t-1`, `t` and `t+1` and only after the last accepted step, a recovery code once; a challenge dies after `lifetimeSeconds`, after `maxAttempts` failed codes, and when the credentials change (a password reset); the per-actor throttle refuses every second-factor check after `throttle.maxFailures` failures within `throttle.windowSeconds`, across challenges; a password reset and a remember-me cookie never sign the actor in; the `settings` actions are plain-JSON only, re-authenticated, refused with `403` when not offered now, and a session that must enroll is confined to them (D76 item 7). Storage and policy stay the backend's: a runner provisions the declared credentials through the backend's test adapter.
  *
  * This interface was referenced by `CaseInput`'s JSON-Schema
@@ -772,7 +920,7 @@ export type CaseAuth = {
   register?: CaseAuthRegister;
   reset?: CaseAuthReset;
   settings?: CaseAuthPage3;
-  home: LocalHref5;
+  home: LocalHref8;
   /**
    * Lifetime of a challenge and of a pending setup; at most 15 minutes (D76 items 2, 3). A step exactly at the boundary is ambiguous and fails `check:cases`.
    */
@@ -797,7 +945,7 @@ export type CaseAuth = {
 /**
  * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
  */
-export type LocalHref3 = string;
+export type LocalHref6 = string;
 /**
  * Same-origin, app-relative endpoint path for protocol calls (submit, load, resolve, validate, generate, options, upload, selection, actions, reveal, reorder), e.g. `/_xk/table/admin.items`. One or more `/`-separated segments of unreserved characters (`A-Z a-z 0-9 . _ ~ -`); a segment is never empty (`//`), `.` or `..`. Schemes, absolute and protocol-relative URLs, percent-escapes, `\`, whitespace, control characters, query and fragment are rejected, so no encoding or URL-parser normalization can move the path elsewhere. An endpoint never ends with `/` and is never `/`. Computed targets (D25): `{endpoint}/{suffix}` is exactly `endpoint + "/" + suffix`. A fixed suffix (`resolve`, `validate`, `selection`, `reveal`, `reorder`) is appended as is; a path parameter (`{key}`, `{runId}`, `{name}`) is one segment `encodeURIComponent(String(param))` after its fixed prefix (`buttons/`, `actions/`, `actions/runs/`, `options/`, `upload/`, `generate/`). The client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `#/$defs/localHref`.
  */
@@ -805,15 +953,15 @@ export type Endpoint4 = string;
 /**
  * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
  */
-export type LocalHref4 = string;
+export type LocalHref7 = string;
 /**
  * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
  */
-export type LocalHref5 = string;
+export type LocalHref8 = string;
 /**
  * Column, field, filter or attribute name.
  */
-export type Name5 = string;
+export type Name7 = string;
 /**
  * This interface was referenced by `CaseProtocol`'s JSON-Schema
  * via the `definition` "step".
@@ -822,8 +970,8 @@ export type CaseProtocolStep = {
   [k: string]: unknown | undefined;
 } & {
   id: string;
-  status: 200 | 201 | 204 | 302 | 303 | 400 | 403 | 404 | 409 | 422 | 429;
-  location?: LocalHref6;
+  status: 200 | 201 | 204 | 302 | 303 | 400 | 401 | 403 | 404 | 405 | 409 | 413 | 415 | 422 | 429;
+  location?: LocalHref9;
   /**
    * Expected response headers, by name (compared case-insensitively). Only the listed headers are compared: a string value must equal the header's value exactly, `null` means the header must be absent. `Location` is not listed here; it is `location`. `Retry-After` is whole seconds (`"60"`), computed against the case's frozen `clock`; a 429 to a rate-limited plain-JSON call carries it, the 303 to an Inertia visit must not (`"Retry-After": null`, D26, D47).
    */
@@ -851,11 +999,57 @@ export type CaseProtocolStep = {
    * @minItems 1
    */
   has?: [string, ...string[]];
+  /**
+   * D126: values this actor's answer issues, kept for later steps of the same actor (`{{name}}` in `case-request`): a JSON pointer into the body (`/token`), or `header:<Name>` (exactly one such header; a missing or repeated one fails the step). The value must exist and be a string or a safe integer; one used in a header must be visible ASCII. A missing value fails the step. A body pointer needs a pinned `body` or `bodyFile` (where it resolves to a string or safe integer listed in `ignore`) or a `schema`. The runner treats every captured value as a leak value in the actor's later answers.
+   */
+  capture?: {
+    [k: string]: string | undefined;
+  };
 };
 /**
  * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
  */
-export type LocalHref6 = string;
+export type LocalHref9 = string;
+/**
+ * This interface was referenced by `CaseRequest`'s JSON-Schema
+ * via the `definition` "step".
+ */
+export type CaseRequestStep = {
+  [k: string]: unknown | undefined;
+} & {
+  id: string;
+  method: "GET" | "POST" | "PUT" | "DELETE" | "OPTIONS";
+  /**
+   * Path and query. Brackets in Spatie-style keys are written literally for readability; clients may percent-encode them. D126: may hold placeholders `{{name}}` (`vars`), inserted as `encodeURIComponent(value)`; or be exactly one placeholder, inserted raw, whose value must be a `localHref` outside `/_xk/` (a captured page or media link), else the step fails. Default headers are chosen from the substituted URL.
+   */
+  url: string;
+  /**
+   * Request headers, by name (compared case-insensitively). Without `headers`, a runner sends the session cookie plus, on a step whose `url` is under `/_xk/` (a plain-JSON call), `Accept: application/json` and `X-Xitekit: 1` (D24); on a page URL a runner MUST send a `GET` of the case's `table.url` as the plain-JSON table data call (`Accept: application/json`, `X-Xitekit: 1`; an in-process runner gives it the plain-JSON class) and a `GET` of any other page URL (`dashboard.url`) as an Inertia visit (`X-Inertia: true`, `X-Inertia-Version`), never as a bare document request (D48). With `headers`, the runner sends exactly these (plus the session cookie, and `X-Inertia-Version` with the backend's current asset version on an Inertia `GET`, D30; for a backend without a versioned build the version is `""`, and an absent header is a match, D53): Inertia visits set `X-Inertia: true` (and never get `X-Xitekit` added), and a step under `/_xk/` that sets headers without `X-Xitekit: 1` tests the rejection and expects 400 (`check:cases` enforces this). A server classifies a request as an Inertia visit (`X-Inertia: true`), else a plain-JSON client (`X-Xitekit: 1`), else a document request (D48); an Inertia visit of the table page sets `X-Inertia: true`. D126: an `OPTIONS` step sends exactly its `headers` (which it must have, with `Origin`) and no cookie and no default header. The runner always adds the body's `Content-Type` (`application/json`, or `multipart/form-data` with its boundary) and the session's CSRF token. Header values may hold placeholders `{{name}}` (`vars`), such as `X-Xitekit-Parent: {{handle}}`; a preflight is an `OPTIONS` step with `Origin` and `Access-Control-Request-Method` headers.
+   */
+  headers?: {
+    [k: string]: string | undefined;
+  };
+  /**
+   * Request body, sent as JSON. D126: string values may hold placeholders `{{name}}` (`vars`); a string that is exactly one placeholder takes the captured value with its JSON type (a key captured as a number is sent as a number). Not with `multipart`; an `OPTIONS` step has no body.
+   */
+  body?: {
+    [k: string]: unknown | undefined;
+  };
+  /**
+   * Seconds after the case `clock` at which the step runs; the server clock stands still in between. Never smaller than the previous step's `at`; absent means the previous step's time (0 on the first step).
+   */
+  at?: number;
+  /**
+   * Before this step the runner ends the browser session: it drops every cookie without `Expires` or `Max-Age` and keeps the persistent ones (a remember-me or remember-device cookie). Tests that no persistent cookie signs an actor in who never passed the second factor (D76 item 2). D126: outside `subject: "auth"` the runner drops every cookie (persistent ones too), leaves the old server session alive (not logged out), and signs the same actor in again through its test adapter, so the next steps run in a new login session of the same actor (tests binding to the login session: upload tokens, handles, cursors). Captured values survive a restart.
+   */
+  restart?: true;
+  factor?: CaseFactor;
+  /**
+   * D106, `subject: "auth"` cases only: this step is the unknown-account twin of the earlier step named here, a `POST` submit of `auth.login`, `auth.forgot`, `auth.register` (D107) or `auth.reset` or the Inertia visit that follows one. A twin submit has the same method, URL and headers and a body that differs only in `values.email`; a twin visit opens the same redirect. Both run in the same guest session, which the runner keeps (cookies, CSRF token); the test adapter lifts the D26 submit limits for the case (not a per-account resend limit, which must answer like a success), and a run whose limits cannot be lifted fails. Besides comparing each answer with its expected step, the runner compares the two actual answers with each other after replacing, in the unknown twin's answer, every string exactly equal to its email (for a visit, the email of the submit before it) by the known email, case-sensitively: for submits the status, `Location` and whole body; for visits the status, `component`, `url`, `props.errors`, `props.schema` and `props.xk.notify` without toast `id`s. On pair visits it also checks that `props.errors` is exactly `{email: <catalog text>}` after a login or reset pair and `props.xk.notify` exactly one `success` toast with the `auth.forgot.sent` text after a forgot pair (`auth.register.sent` after an accepted sign-up pair; `{password: <catalog text>}` errors after a refused one). `Set-Cookie` and other headers are not compared. Any difference is an account-enumeration failure.
+   */
+  sameAs?: string;
+  multipart?: CaseMultipart;
+};
 /**
  * What the second-factor value of the step body is (`values.code`, or `values.recovery_code`), so `check:cases` can verify it against the actor's `twoFactor` and the step time: `totp` with `offset` is the RFC 6238 code (HMAC-SHA1, 6 digits, 30-second steps) of the step `floor(time / 30) + offset`; `recovery` is the actor's recovery code at `index`; `wrong` is a code that is none of these. Runners send the body as written and ignore this key.
  */
@@ -887,7 +1081,7 @@ export type ConformanceCase =
  */
 export type ScenarioCase = CaseHead & {
   kind?: "scenario";
-  subject: "table" | "form" | "dashboard" | "auth" | "notifications" | "palette";
+  subject: "table" | "form" | "dashboard" | "auth" | "notifications" | "palette" | "detail";
   /**
    * @minItems 1
    */
@@ -934,7 +1128,7 @@ export type SearchCase = CaseHead & {
   seed: RelativeFile;
   input: RelativeFile;
   actors?: RelativeFile;
-  actor?: Name6;
+  actor?: Name8;
   spec: SearchSpec;
   url: string;
   /**
@@ -950,7 +1144,7 @@ export type RelativeFile = string;
 /**
  * Column, field, filter or attribute name.
  */
-export type Name6 = string;
+export type Name8 = string;
 export type MoneyCase = CaseHead & {
   kind?: "money";
   /**
@@ -1316,65 +1510,6 @@ export type ComponentColumn = ColumnBase & {
   component: ComponentName;
   props?: {};
 };
-/**
- * Single model for buttons and actions (§2.3). `scope` says where it appears: `global` (toolbar), `row` (per row, visibility in `rows[].buttons`), `bulk` (runs on the server-side selection). `kind` says what it does: `link` navigates, `modal` opens a form, `action` posts to the server. `can.*` and visibility are UI hints; the server re-checks policy and scope for every row on every call (§6a.7, §8.3.2). A renderer MUST NOT show or run a command that does not validate against this schema for its scope; the whole command is dropped (D43). A command's `key` MUST be unique within its scope (`buttons.global`, `buttons.row` or `actions` separately); the same `key` MAY appear in more than one scope (D39; `check:schema` checks it on tables, detail pages and dashboards, D68, D100). D87: an `action` without a form (row, global, bulk with absent or empty `fields`) is confirmed by default; only `confirm: false` runs it in one click.
- */
-export type Command = {
-  key: string;
-  scope: "global" | "row" | "bulk";
-  kind: "link" | "modal" | "action";
-  title: PlainText;
-  icon?: Icon;
-  description?: InlineText;
-  color?: Color;
-  class?: CssClass;
-  href?: LocalHref7;
-  target?: "_self" | "_blank";
-  modal?: FormRef;
-  confirm?: Confirm;
-  /**
-   * Parameters asked before a bulk action runs. No `group` or `repeater` (D121, D122).
-   */
-  fields?: (Field & {
-    type?: {
-      [k: string]: unknown | undefined;
-    };
-  })[];
-  size?: GridSize;
-  backgroundOnly?: boolean;
-  /**
-   * D82: progress is also pushed on the private channel `private-xk.run.{runId}` as event `xk.run.progress` with a `runProgress` payload. Polling stays the authority; a renderer without a realtime client only polls.
-   */
-  realtime?: boolean;
-};
-/**
- * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
- */
-export type LocalHref7 = string;
-/**
- * Confirmation shown before a command runs or a confirmed `link` navigates. A string is the message. `""` still shows the dialog (title only; D43). D87: an `action` command that runs without a form (every row and global `action`, and a bulk `action` without `fields`) is confirmed by default: without `confirm` the renderer shows the default dialog (`ui.confirm.title`, `ui.confirm.run` with the command title); only `confirm: false` runs it in one click. `false` on a `link` or `modal` command means the same as no `confirm`. A renderer drops a command whose `confirm` is malformed rather than run it unconfirmed (D43). D96: a `table-data` row may reword it for that row (`rows[].confirms`), never remove or weaken it.
- *
- * This interface was referenced by `Common`'s JSON-Schema
- * via the `definition` "confirm".
- */
-export type Confirm =
-  | PlainText
-  | {
-      title?: PlainText;
-      message: PlainText;
-      confirmLabel?: PlainText;
-      cancelLabel?: PlainText;
-      danger?: boolean;
-    }
-  | false;
-/**
- * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
- */
-export type LocalHref8 = string;
-/**
- * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
- */
-export type LocalHref9 = string;
 /**
  * Calendar date without time.
  *
@@ -2625,7 +2760,7 @@ export type Menu = MenuEntry[];
  */
 export type Key2 = SafeInteger | string;
 /**
- * Inertia page object of every xitekit page (docs/decisions.md, D16): the generic envelope (`envelope.schema.json`) with `component: "Xitekit"` for every kind (form, table, dashboard, detail; auth and profile pages are forms with a `preset`). The page payload is always the prop `schema`; `xk` carries the shared props (`shared-props.schema.json`), `errors` the Inertia error bag, and a table page its first page of rows in `data`. Other props are not part of a xitekit page. A partial reload (`only: ["data"]`) answers the same envelope with `props` reduced to `errors` and, when asked for, `data` (`errors` required since D68) (`$defs/partialProps`). Lazy widget loads and modal form loads are plain JSON requests, never this envelope.
+ * Inertia page object of every xitekit page (docs/decisions.md, D16): the generic envelope (`envelope.schema.json`) with `component: "Xitekit"` for every kind (form, table, dashboard, detail; auth and profile pages are forms with a `preset`). The page payload is always the prop `schema`; `xk` carries the shared props (`shared-props.schema.json`), `errors` the Inertia error bag, and a table page its first page of rows in `data`. Other props are not part of a xitekit page. A partial reload (`only: ["data"]`) answers the same envelope with `props` reduced to `errors` and, when asked for, `data` (`errors` required since D68) (`$defs/partialProps`). Lazy widget loads and modal form loads are plain JSON requests, never this envelope. HTTP error pages are the second component, `XitekitError`, with `$defs/errorPage` (D127).
  */
 export type XitekitPage = InertiaPageEnvelope & {
   component: "Xitekit";
@@ -2925,6 +3060,31 @@ export type PaletteCursor = string;
  */
 export type LocalHref14 = string;
 /**
+ * D127 (XIT-266): props of an HTTP error page, the Inertia component `XitekitError` (not `Xitekit`; see `#/$defs/errorPage`). `status` is the HTTP status of the answer (400 to 599). `message` is server-localized plain text for the visitor; on a `5xx` it is a generic text, never exception, query or trace text; `419` means the session or CSRF token expired (the renderer hands it to the app's session-expiry handling). `retryAfter` (whole seconds, 1 to 86400) only on `429` and `503`, present whenever the answer carries `Retry-After` (an HTTP-date converted to seconds, rounded up, at least 1, as D26). `reference` is an opaque support id the visitor can quote (a request or incident id), never exception or trace text. `xk` carries the shared props when the middleware shares them; `errors` is the Inertia error bag the adapter adds.
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "errorProps".
+ */
+export type XitekitErrorProps = {
+  status: number;
+  message: PlainText;
+  retryAfter?: number;
+  reference?: string;
+  xk?: SharedProps;
+  errors?: XitekitPageErrors;
+};
+/**
+ * D127: the Inertia page object of an HTTP error page: component `XitekitError` with `#/$defs/errorProps`. Plain-JSON calls under `/_xk/` keep the `errorBody` answers (D24, D26); this page is only for Inertia visits and full page loads.
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "errorPage".
+ */
+export type XitekitErrorPage = InertiaPageEnvelope & {
+  component: "XitekitError";
+  props: XitekitErrorProps;
+  url: LocalHref;
+};
+/**
  * Opaque handle of a temporary upload (D69): a handle as in D66 item 1 (at least 128 bits from a CSPRNG, or a reference with a MAC of at least 128 bits under a server-only key covering its bindings), bound to the actor and login session, the form id and the field name (D66 item 2 terms), single-use and short-lived. The client sends it back unchanged in the field value only and never parses it, puts it in a URL, persists it beyond the Inertia page object, or logs it.
  *
  * This interface was referenced by `UploadResponse`'s JSON-Schema
@@ -2995,6 +3155,9 @@ export interface XitekitSpec {
  *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "body".
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "body".
  */
 export interface FormBody {
   $v: SchemaVersion;
@@ -3058,6 +3221,9 @@ export interface FormBody {
  *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "model".
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "model".
  */
 export interface FormModel {
   key: Key;
@@ -3085,6 +3251,9 @@ export interface ModalOptions {
   confirmDirtyClose?: boolean;
 }
 /**
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "page".
+ *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "page".
  */
@@ -3159,69 +3328,7 @@ export interface OptionsSource {
   options: Name;
 }
 /**
- * Search declaration of a table or async select (§8.14). The built-in v1 driver is plain SQL in the same SELECT as scope and filters; the driver never bypasses scope or masks. Masked columns must not appear in any list here; hidden columns drop out of every list for the actor that cannot see them. There is no `contains` mode. Matching is case-insensitive for every letter: Unicode default case mapping, locale-independent (LOWER on both sides, not ASCII-only; see docs/decisions.md for the SQLite, PostgreSQL and MySQL requirements). A term is never a 422: each control character (U+0000–U+001F, U+007F–U+009F) is first replaced with a space; servers SHOULD bound a term's length (255 characters recommended, longer is cut; D41). Terms are trimmed of Unicode White_Space, split into tokens on runs of White_Space (U+0009–U+000D, U+0020, U+0085, U+00A0, U+1680, U+2000–U+200A, U+2028, U+2029, U+202F, U+205F, U+3000; not U+FEFF), and measured in Unicode code points. `search=` uses `fields`, `exact` and `relations`; each `search[key]=` runs the same pipeline on that one key (LIKE for a field or relation field, `=` for an `exact` key) and is joined with AND. Every LIKE, in every mode, is `LIKE ? ESCAPE '\'`. Outside strict mode `%`, `_` and `\` in a term are escaped and literal. With `enabled: false` every `search=`, `search[key]=` and `strict=` is ignored with reason `disabled`.
- */
-export interface SearchSpec {
-  /**
-   * `false` switches search off: `search=`, `search[key]=` and `strict=` are ignored and reported with reason `disabled`.
-   */
-  enabled: boolean;
-  /**
-   * SearchDriver implementation. Only the built-in SQL driver exists in v1; the key is reserved for external engines.
-   */
-  driver?: "sql";
-  /**
-   * Default mode. `hybrid`: the term is split into tokens and every token must match somewhere (AND between tokens, OR between fields and relations); `fields` and relations use the per-field `strategy`, `exact[]` fields are compared with `=`. `exact`: the whole term is compared with `=` on every field and relation field, no tokens, no partial match. `strict` (or `strict=1` when `strictToggle` is true): the whole term is a LIKE pattern (with `ESCAPE '\'`) on root `fields` only; the caller supplies wildcards; no relations, no `keyExact`, no normalizers. In strict mode `search[key]=` on a root key is a LIKE pattern on that key, and a relation key (`brand.name`) is ignored with reason `disabled`.
-   */
-  mode?: "hybrid" | "exact" | "strict";
-  /**
-   * Allows `strict=1` in the URL. When false the parameter is ignored and reported in `meta.ignored` as `{"param": "strict", "value": "1", "reason": "disabled"}`.
-   */
-  strictToggle?: boolean;
-  placeholder?: PlainText;
-  /**
-   * Root columns searched with LIKE (or the per-field `strategy`).
-   */
-  fields?: Name[];
-  /**
-   * Root columns compared with `=` (after normalizing) for each token in hybrid mode, for `search=` and for `search[key]=` on that key. Never matched partially.
-   */
-  exact?: Name[];
-  /**
-   * Related columns searched through `EXISTS` on the declared relation.
-   */
-  relations?: SearchRelation[];
-  /**
-   * Keys accepted as `search[key]=`. Each key must be declared in `fields`, `exact` or a relation's `fields` as `path.field` (checked by `check:schema`). Other keys are ignored and reported in `meta.ignored`: `not_allowed` for a visible column, `unknown` otherwise (including hidden columns). Absent means no per-field search.
-   */
-  allowlist?: Path[];
-  /**
-   * Hybrid `search=` only: a fragment of ASCII digits also matches the primary key with `=`. The fragment is read as an unsigned decimal integer without loss: leading zeros are ignored (`007` is key 7), and a value above 2^63-1 matches no key. Never parse it through a float.
-   */
-  keyExact?: boolean;
-  /**
-   * Hybrid only: commas split the term into fragments joined with OR; each fragment is tokenized on whitespace.
-   */
-  splitByComma?: boolean;
-  /**
-   * Trimmed terms shorter than this many Unicode code points add no constraint.
-   */
-  minLength?: number;
-  /**
-   * Per-field normalizer applied to both the term (per token) and the column (SQL `REGEXP_REPLACE` or equivalent). `digits` keeps 0-9; `alnum_upper` keeps ASCII letters and digits and uppercases them. A token that normalizes to an empty string cannot match that field. Not applied in strict mode. Keys must be declared fields.
-   */
-  normalize?: {
-    [k: string]: "digits" | "alnum_upper" | undefined;
-  };
-  /**
-   * Per-field match strategy for hybrid tokens. `like` (default) is `%term%`; `prefix` is `term%`; `full_text` uses the engine full-text index on mysql, mariadb and pgsql and falls back to `like` on sqlite. Keys must be declared fields.
-   */
-  strategy?: {
-    [k: string]: "like" | "prefix" | "full_text" | undefined;
-  };
-}
-/**
- * This interface was referenced by `SearchSpec`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "relation".
  */
 export interface SearchRelation {
@@ -3234,7 +3341,7 @@ export interface SearchRelation {
 /**
  * Effective search state echoed in table `meta`. All keys are always present so the JSON is byte-stable.
  *
- * This interface was referenced by `SearchSpec`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "state".
  */
 export interface SearchState {
@@ -3298,6 +3405,9 @@ export interface Media {
 /**
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "submit".
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "submit".
  */
 export interface FormSubmit {
   label?: PlainText;
@@ -3317,6 +3427,9 @@ export interface LockedState {
 /**
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "step".
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "step".
  */
 export interface FormStep {
   id: Identifier;
@@ -3332,6 +3445,9 @@ export interface FormStep {
  *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "authLinks".
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "authLinks".
  */
 export interface AuthLinks {
   forgot?: NavHref;
@@ -3339,6 +3455,9 @@ export interface AuthLinks {
 }
 /**
  * D76: the actor's two-factor state on a `profile.twofactor` form, and the actions the server offers now (absent, not hidden: an action the policy forbids, such as `disable` for an actor who must use two-factor, is not listed). `disabled` offers only `enable`; `enabled` offers `disable` and `regenerate`, either or both or neither. Each action is a plain-JSON `POST {endpoint}/enable|disable|recovery-codes` with the form's `{values}` (re-authentication); `enable` is followed by `POST {endpoint}/confirm` with `{values: {code}}`. Answers: `auth.schema.json#/$defs/twoFactorResponse`, always `Cache-Control: no-store`. The TOTP secret, a pending setup and recovery codes are never part of this state.
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "twoFactorState".
  *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "twoFactorState".
@@ -3362,6 +3481,9 @@ export interface TwoFactorState {
  *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "presetRules".
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "presetRules".
  */
 export interface FormPresetRules {
   mode?: "page";
@@ -3374,6 +3496,9 @@ export interface FormPresetRules {
  *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "saveRequest".
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "saveRequest".
  */
 export interface FormSaveRequest {
   values: {};
@@ -3383,6 +3508,9 @@ export interface FormSaveRequest {
 }
 /**
  * JSON answer of a successful save: always with `status` (`created` or `updated`, as the route declares), also for a page form without a preset submitted by a JSON client whose handler only redirects; a bare `{redirect}` is only the answer of the `auth.*` and `profile.*` presets (`auth.schema.json#/$defs/response`, D22, D46). An Inertia visit gets a 303 instead (D20).
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "saveResponse".
  *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "saveResponse".
@@ -3411,6 +3539,9 @@ export interface CreatedSecret {
  *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "conflictResponse".
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "conflictResponse".
  */
 export interface FormConflictResponse {
   conflict: true;
@@ -3420,6 +3551,9 @@ export interface FormConflictResponse {
 }
 /**
  * `POST {endpoint}/resolve` (exactly `endpoint + "/resolve"`, D25) after a field with dependents changed. `key` (D94): the form's `model.key` when the form edits a stored record, absent otherwise; the server loads the record through the actor's scope and resolves with the load's field rules (order, refusals and the rules without `key` in D70 and D94). Send it only to peers on 0.6.0-alpha.16 or later.
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "resolveRequest".
  *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "resolveRequest".
@@ -3434,6 +3568,9 @@ export interface FormResolveRequest {
  *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "resolveResponse".
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "resolveResponse".
  */
 export interface FormResolveResponse {
   fields: Field[];
@@ -3441,6 +3578,9 @@ export interface FormResolveResponse {
 }
 /**
  * `POST {endpoint}/validate` (exactly `endpoint + "/validate"`, D25) for live validation of one field. `key` (D70): the form's `model.key` when the form edits a stored record, absent otherwise; the server loads the record through the actor's scope and validates only what that record's save would write (order, refusals and the rules without `key` in D70). Send it only to peers on 0.6.0-alpha.2 or later.
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "validateRequest".
  *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "validateRequest".
@@ -3452,6 +3592,9 @@ export interface FormValidateRequest {
 }
 /**
  * Live validation result; an empty object means the field is valid.
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "validateResponse".
  *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "validateResponse".
@@ -3474,6 +3617,9 @@ export interface ErrorBag {
  *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "generateRequest".
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "generateRequest".
  */
 export interface FormGenerateRequest {
   values: {};
@@ -3484,12 +3630,18 @@ export interface FormGenerateRequest {
  *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "generateResponse".
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "generateResponse".
  */
 export interface FormGenerateResponse {
   value: string;
 }
 /**
  * Query parameters of the modal load `GET {endpoint}?key=&fill[...]` (D59), as the server decodes them. `key`: the record to edit (a row key, a detail page's `model.key`); absent for a form that creates (a global command, or a `keyless` ref, D95). `fill`: prefill values from `formRef.fill` (D58 encoding), filtered by the server's fill allowlist (§6a.6) and never written to masked or read-only fields. The server loads the record through the actor's scope (404 outside it, 403 without the form's ability) and answers 200 with a bare `form.schema.json` (with `model` when `key` was given), 403/404 with an empty body or `errorBody`, 429 with `Retry-After`. An unknown `key` is 404; an unknown fill name is ignored.
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "loadRequest".
  *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "loadRequest".
@@ -3654,10 +3806,11 @@ export interface NonGeographicPhone {
 export interface CaseInput {
   $v: SchemaVersion;
   resource: CaseResource;
-  scope?: CaseScope;
+  scope?: CaseScope1;
   table?: CaseTable;
   form?: CaseForm;
   dashboard?: CaseDashboard;
+  detail?: CaseDetail;
   auth?: CaseAuth;
   notifications?: CaseNotifications;
   palette?: CasePalette;
@@ -3686,7 +3839,27 @@ export interface CaseRelation {
   kind: "belongs_to" | "has_many";
   table: Name;
   foreignKey: Name;
+  scope?: CaseScope;
   ownerKey?: Name;
+}
+/**
+ * D90: the related resource's own row scope; counters and links over the relation count only related rows inside it.
+ */
+export interface CaseScope {
+  bypass?: Ability;
+  /**
+   * @minItems 1
+   */
+  where: [
+    {
+      column: Name;
+      actor: Name3;
+    },
+    ...{
+      column: Name;
+      actor: Name3;
+    }[],
+  ];
 }
 /**
  * Row scope applied to every read and write. Actors holding `bypass` see every row; everyone else sees rows where each `where` column equals the actor attribute.
@@ -3694,7 +3867,7 @@ export interface CaseRelation {
  * This interface was referenced by `CaseInput`'s JSON-Schema
  * via the `definition` "scope".
  */
-export interface CaseScope {
+export interface CaseScope1 {
   bypass?: Ability;
   /**
    * @minItems 1
@@ -3769,6 +3942,19 @@ export interface CaseColumn {
    */
   colors?: {
     [k: string]: Color | undefined;
+  };
+  /**
+   * `relation` counter (D90): `cell.v` is the number of related rows inside the relation's scope.
+   */
+  count?: boolean;
+  relation?: Name5;
+  /**
+   * D90 item 4 related-table link of a counter: `cell.href` is `<page>?filter%5B<filter>%5D=<key>` on every row, zero counts included, for actors holding `see` (the ability that opens the page; every actor when absent), and absent otherwise. The target is a page table of the related resource with one scalar filter `filter` on the relation's `foreignKey` and no filter with a `default`; list filters and the blank defaulted filters of D90 item 4 stay review-only.
+   */
+  link?: {
+    page: Endpoint;
+    filter: Name;
+    see?: Ability;
   };
   /**
    * `badge`: display text per raw value.
@@ -3849,6 +4035,12 @@ export interface CaseCommand {
       [k: string]: string | number | boolean | null | undefined;
     };
   };
+  /**
+   * D96 row-specific confirmation (row commands only): each row offering the command carries `confirms[key]` equal to `message` with every `{column}` replaced by that row's cell value. Placeholders name only non-sensitive declared columns (D96 item 4); the server builds the text, the renderer never fills it.
+   */
+  rowConfirm?: {
+    message: string;
+  };
   throttle?: CaseThrottle;
 }
 /**
@@ -3913,6 +4105,13 @@ export interface CaseFormField {
   source?: {
     label: Name;
   };
+  /**
+   * D81 server value generator (XIT-251 g): `POST {form.endpoint}/generate/{field}` with `{values, key}` answers `200 {value}` with `Cache-Control: no-store` = `kind` applied to the value of the `from` field the save would use: the sent value when the actor may write `from`, else the stored one (then `from` must be visible and unmasked for that actor; a hidden or masked `from` is not modelled). `400` without `X-Xitekit`, `404` for a key outside the scope or unknown, `403` without `form.save`, `404` for a field the save would not write (hidden, masked, readonly), unknown or without a generator. `slug`: lower case, runs of other than `a-z0-9` become `-`, no leading or trailing `-`. Case forms are edit forms: every generate step sends `key`.
+   */
+  generator?: {
+    kind: "slug";
+    from: Name;
+  };
 }
 /**
  * Dashboard page (docs/dashboard.md) as a backend would declare it. `url` is the page URL; a runner compares the page payload (`props.schema` of the Xitekit page, D16) with `expected.<actor>.schema.json`. Widgets keep their order; a widget whose `see` ability the actor lacks is absent from the payload.
@@ -3926,6 +4125,201 @@ export interface CaseDashboard {
   url: Endpoint3;
   grid?: DashboardGrid;
   widgets: CaseDashboardWidget[];
+  /**
+   * D100 page commands as the backend declares them, in order: each `button` is sent exactly as written to actors who have `see` (to every actor when `see` is absent), and is absent otherwise. A `modal` button carries `form`, the create form its endpoint (`modal.endpoint`, default `/_xk/form/{form}`) serves: a keyless `GET` of that endpoint answers exactly `form` to those actors, `403` to the others, `400` without `X-Xitekit`; any other form id under `/_xk/form/` answers `404` (XIT-251). With `owner` (D95) the endpoint is `/_xk/form/{form}/{owner}`: a load naming an owner outside the actor's scope or not in `owner.ids` answers `404` before the `403`, and an in-scope load answers the form with the loaded endpoint.
+   */
+  buttons?: {
+    see?: string;
+    button: Command & {
+      scope?: "global";
+      kind?: "link" | "modal";
+    };
+    form?: Form1;
+    /**
+     * D95 owner-scoped create form: the last path segment of the endpoint is the owner's id. The owner is in scope for an actor holding the case `scope.bypass`, or whose `attributes[actor]` equals it; `ids` lists every existing owner.
+     */
+    owner?: {
+      actor: Name;
+      /**
+       * @minItems 1
+       * @maxItems 20
+       */
+      ids:
+        | [number]
+        | [number, number]
+        | [number, number, number]
+        | [number, number, number, number]
+        | [number, number, number, number, number]
+        | [number, number, number, number, number, number]
+        | [number, number, number, number, number, number, number]
+        | [number, number, number, number, number, number, number, number]
+        | [number, number, number, number, number, number, number, number, number]
+        | [number, number, number, number, number, number, number, number, number, number]
+        | [number, number, number, number, number, number, number, number, number, number, number]
+        | [
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+          ]
+        | [
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+          ]
+        | [
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+          ]
+        | [
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+          ]
+        | [
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+          ]
+        | [
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+          ]
+        | [
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+          ]
+        | [
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+          ]
+        | [
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+          ];
+    };
+  }[];
 }
 /**
  * Widget grid on wide screens. `cols` is the number of columns every widget `span` is measured in; without `grid` it is 12. The client may reflow to fewer columns on narrow screens, keeping the proportions.
@@ -3940,7 +4334,7 @@ export interface DashboardGrid {
   cols: number;
 }
 /**
- * Stat computed by the server from `value` over the resource rows inside the actor scope.
+ * Stat computed by the server from `value` over the resource rows inside the actor scope. With `url` it is lazy (D56): the page sends no value and a JSON `GET {url}` answers `{value}`, `403` without `see`, `400` without `X-Xitekit`, re-checked on every request including refreshes (`refreshMs`, D110).
  *
  * This interface was referenced by `CaseInput`'s JSON-Schema
  * via the `definition` "statWidget".
@@ -3952,6 +4346,8 @@ export interface CaseStatWidget {
   see?: Ability5;
   span?: GridSize;
   value: CaseAggregate;
+  url?: WidgetUrl;
+  refreshMs?: number;
 }
 /**
  * Lazy table widget serving the case `table`, under its own `tableId` and `endpoint`: a widget table never reuses the id of a full-page table (D17), so selection state is never shared. `GET {url}` answers 200 with `dashboard.schema.json#/$defs/tableWidgetResponse`, 403 for an actor without `see`, 404 for an unknown widget, 400 without the `X-Xitekit: 1` header.
@@ -3992,24 +4388,320 @@ export interface TableWidgetFeatures {
   reorder?: boolean;
 }
 /**
+ * D78 lazy chart (XIT-251 b): one series counting the scoped resource rows per value of `groupBy.column`, labels in `groupBy.values` order. The page sends the widget without data; a JSON `GET {url}` answers `{labels, series: [{key, label, values}]}` inside the actor scope, `403` without `see`, `400` without `X-Xitekit`, on every request including refreshes (`refreshMs`).
+ *
+ * This interface was referenced by `CaseInput`'s JSON-Schema
+ * via the `definition` "chartWidget".
+ */
+export interface CaseChartWidget {
+  type: "chart";
+  id: Identifier;
+  title: string;
+  chart: "bar" | "line";
+  see?: Ability;
+  span?: GridSize;
+  url: WidgetUrl;
+  refreshMs?: number;
+  groupBy: {
+    column: Name;
+    /**
+     * @minItems 1
+     * @maxItems 20
+     */
+    values:
+      | [string]
+      | [string, string]
+      | [string, string, string]
+      | [string, string, string, string]
+      | [string, string, string, string, string]
+      | [string, string, string, string, string, string]
+      | [string, string, string, string, string, string, string]
+      | [string, string, string, string, string, string, string, string]
+      | [string, string, string, string, string, string, string, string, string]
+      | [string, string, string, string, string, string, string, string, string, string]
+      | [string, string, string, string, string, string, string, string, string, string, string]
+      | [
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+        ]
+      | [
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+        ]
+      | [
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+        ]
+      | [
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+        ]
+      | [
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+        ]
+      | [
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+        ]
+      | [
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+        ]
+      | [
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+        ]
+      | [
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+          string,
+        ];
+  };
+  series: {
+    key: Identifier;
+    label: string;
+  };
+}
+/**
+ * `POST {endpoint}/buttons/{key}` (exactly `endpoint + "/buttons/" + encodeURIComponent(String(key))`; the client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `common.schema.json#/$defs/localHref`; D25) for a row or global `action` command (D39). A body with `rowKey` runs the row command of that key if the table has one; otherwise it ignores `rowKey` and runs the global command if the table has one; otherwise 404. A body without `rowKey` runs the global command if the table has one; otherwise, if the table has a row command of that key, 422 with the key `rowKey`; otherwise 404. An optional `return` is the table page URL the 303 lands on (D40). When the request runs a row command, the row is re-loaded through scope and the policy is checked for it. The answers are D40's (`#/$defs/buttonResponse`).
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "buttonRequest".
+ */
+export interface RowCommandRequest {
+  rowKey: Key;
+  return?: LocalHref4;
+}
+/**
+ * `POST {endpoint}/buttons/{key}` (the target rule of `#/$defs/buttonRequest`, D25) with no `rowKey`, for the case that resolves to a `scope: "global"`, `kind: "action"` command (D39). An optional `return` is the table page URL the 303 lands on (D40). A server MUST ignore any key in the body other than `return`. How a body with `rowKey` is routed is defined on `#/$defs/buttonRequest` and in D39. A key that resolves to no command is 404. Answers: D40 (`#/$defs/buttonResponse` for a JSON client).
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "globalButtonRequest".
+ */
+export interface GlobalCommandRequest {
+  return?: LocalHref5;
+}
+/**
+ * Answer to a JSON client (`X-Xitekit: 1`, D24) of a row or global `action` command, including every row or global action of a dashboard widget table: `200` with `{redirect?, notify?}`, or `204` without a body, which a renderer reads as `{}` (D40). Bulk `actions/{key}` calls answer `runStarted` instead. The renderer applies `notify`, follows `redirect` when present, and otherwise reloads the table's rows (an embedded widget table by a full Inertia visit of the dashboard page). An Inertia visit gets `303 See Other` instead, with the toasts flashed into `xk.notify` of the next visit. Failures: 422 `validation-error.schema.json` (key `rowKey` or the command key), 403/404/409 `common.schema.json#/$defs/errorBody`, 429 with `Retry-After` and `errorBody` (D26).
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "buttonResponse".
+ */
+export interface RowCommandResponse {
+  redirect?: LocalHref;
+  notify?: Toast[];
+}
+/**
+ * Flash toast in `shared.xk.notify[]`. `id` comes from the server; `timeout` is milliseconds, `null` keeps it until dismissed.
+ *
+ * This interface was referenced by `NotificationsPage`'s JSON-Schema
+ * via the `definition` "toast".
+ */
+export interface Toast {
+  id: string;
+  type: "success" | "info" | "warning" | "error";
+  message: PlainText;
+  description?: PlainText;
+  timeout?: number | null;
+}
+/**
+ * `POST {endpoint}/actions/{key}` (exactly `endpoint + "/actions/" + encodeURIComponent(String(key))`; the client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `common.schema.json#/$defs/localHref`; D25). There is no key list: the server runs on its stored selection for this table and actor (§8.3.1). Any extra key in the body is ignored. The server MUST refuse the run (422 under the command key) when it cannot resolve a `state` that was sent (D66).
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "runRequest".
+ */
+export interface BulkRunRequest {
+  fields: {};
+  background?: boolean;
+  state?: LockedState;
+}
+/**
+ * Run handle. A foreground run (`background: false`) also returns its final progress.
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "runStarted".
+ */
+export interface BulkRunStarted {
+  runId: string;
+  progress?: BulkRunProgress;
+}
+/**
+ * `GET {endpoint}/actions/runs/{runId}` (exactly `endpoint + "/actions/runs/" + encodeURIComponent(String(runId))`; the client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `common.schema.json#/$defs/localHref`; D25). `failed` counts rows refused by the per-row policy or failing in the handler. D82: the same object is the payload of event `xk.run.progress` on `private-xk.run.{runId}`.
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "runProgress".
+ */
+export interface BulkRunProgress {
+  done: number;
+  total: number;
+  failed: number;
+  finished: boolean;
+}
+/**
+ * D77, D99 detail page of `resource` with one activity block (XIT-251 a). The page `url` and `endpoint` hold `{key}`. Activity entries come from `activity.table` (columns `id`, `<foreignKey>`, `at`, `text`, `field`), newest first (`at`, then `id`, descending); an entry whose `field` names a `table` column the actor does not get or gets masked is absent (D77 item 6). The page answers the newest `pageSize` visible entries, with `url` and `cursor` only when older ones exist; a JSON `GET {activity.url}?cursor=` with the page's cursor answers the next `pageSize`; a cursor from another record or not issued answers `{items: [], cursor: null}`; a record outside the scope `404`; `400` without `X-Xitekit` first (D99).
+ *
+ * This interface was referenced by `CaseInput`'s JSON-Schema
+ * via the `definition` "detail".
+ */
+export interface CaseDetail {
+  id: Identifier;
+  title: Name6;
+  url: string;
+  endpoint: string;
+  activity: {
+    id: Identifier;
+    title: string;
+    table: Name;
+    foreignKey: Name;
+    pageSize: number;
+    url: string;
+  };
+}
+/**
  * The `auth.login` page and its endpoint. A successful login answers the redirect to `challenge.url` while the actor has two-factor (D76 item 2).
  */
 export interface CaseAuthPage {
-  url: LocalHref3;
+  url: LocalHref6;
   endpoint: Endpoint4;
 }
 /**
  * The `auth.twofactor` page and its endpoint.
  */
 export interface CaseAuthPage1 {
-  url: LocalHref3;
+  url: LocalHref6;
   endpoint: Endpoint4;
 }
 /**
  * D106: the `auth.forgot` page and its endpoint. Every accepted request, for a known or an unknown email, answers the same: `200` `auth.schema.json#/$defs/response` `{redirect: forgot.url, message: auth.forgot.sent}` to a JSON client; `303` to `forgot.url` to an Inertia visit, whose next visit carries the message as one `success` toast in `xk.notify`.
  */
 export interface CaseAuthPage2 {
-  url: LocalHref3;
+  url: LocalHref6;
   endpoint: Endpoint4;
 }
 /**
@@ -4018,7 +4710,7 @@ export interface CaseAuthPage2 {
 export interface CaseAuthRegister {
   url: LocalHref;
   endpoint: Endpoint;
-  done?: LocalHref4;
+  done?: LocalHref7;
 }
 /**
  * The `auth.reset` page and its endpoint; the actor's `resetToken` is valid there once. `endsAt` is where a successful reset of an actor with two-factor sends the actor: `login` (default) or a fresh `challenge` (D76 item 2 allows both); never signed in.
@@ -4032,7 +4724,7 @@ export interface CaseAuthReset {
  * The `profile.twofactor` page and its form endpoint; its actions are `{endpoint}/enable`, `/confirm`, `/recovery-codes` and `/disable`.
  */
 export interface CaseAuthPage3 {
-  url: LocalHref3;
+  url: LocalHref6;
   endpoint: Endpoint4;
 }
 /**
@@ -4046,14 +4738,14 @@ export interface CaseTwoFactorThrottle {
  * D111: the sign-in-by-code number form (D109 item 2) and its own endpoint. Every accepted submit answers `200` `auth.schema.json#/$defs/response` `{redirect: code.url, message: auth.otp.sent}` to a JSON client, or `303` to `code.url` with one `success` toast.
  */
 export interface CaseAuthPage4 {
-  url: LocalHref3;
+  url: LocalHref6;
   endpoint: Endpoint4;
 }
 /**
  * D111: the `auth.otp` code page and its endpoint (D109).
  */
 export interface CaseAuthPage5 {
-  url: LocalHref3;
+  url: LocalHref6;
   endpoint: Endpoint4;
 }
 /**
@@ -4082,7 +4774,7 @@ export interface CaseAuthCodes {
 export interface CaseNotifications {
   table: Name;
   key: Name;
-  owner: Name5;
+  owner: Name7;
   title: Name;
   message?: Name;
   url: Name;
@@ -11546,7 +12238,7 @@ export interface CasePalette {
  * via the `definition` "authPage".
  */
 export interface CaseAuthPage6 {
-  url: LocalHref3;
+  url: LocalHref6;
   endpoint: Endpoint4;
 }
 /**
@@ -11608,38 +12300,140 @@ export interface CaseRequest {
    * @minItems 1
    */
   steps: [CaseRequestStep, ...CaseRequestStep[]];
-}
-/**
- * This interface was referenced by `CaseRequest`'s JSON-Schema
- * via the `definition` "step".
- */
-export interface CaseRequestStep {
-  id: string;
-  method: "GET" | "POST" | "PUT" | "DELETE";
   /**
-   * Path and query. Brackets in Spatie-style keys are written literally for readability; clients may percent-encode them.
+   * D126: fallback values of the placeholders `{{name}}` that steps use. A placeholder takes the value the same actor captured earlier (`case-protocol` step `capture`), else this fallback (a value that was never issued, so a refused step stays testable). Every placeholder a step uses and every captured name is declared here (`check:cases`). Substitution is one pass: inserted text is not scanned again.
    */
-  url: string;
-  /**
-   * Request headers, by name (compared case-insensitively). Without `headers`, a runner sends the session cookie plus, on a step whose `url` is under `/_xk/` (a plain-JSON call), `Accept: application/json` and `X-Xitekit: 1` (D24); on a page URL a runner MUST send a `GET` of the case's `table.url` as the plain-JSON table data call (`Accept: application/json`, `X-Xitekit: 1`; an in-process runner gives it the plain-JSON class) and a `GET` of any other page URL (`dashboard.url`) as an Inertia visit (`X-Inertia: true`, `X-Inertia-Version`), never as a bare document request (D48). With `headers`, the runner sends exactly these (plus the session cookie, and `X-Inertia-Version` with the backend's current asset version on an Inertia `GET`, D30; for a backend without a versioned build the version is `""`, and an absent header is a match, D53): Inertia visits set `X-Inertia: true` (and never get `X-Xitekit` added), and a step under `/_xk/` that sets headers without `X-Xitekit: 1` tests the rejection and expects 400 (`check:cases` enforces this). A server classifies a request as an Inertia visit (`X-Inertia: true`), else a plain-JSON client (`X-Xitekit: 1`), else a document request (D48); an Inertia visit of the table page sets `X-Inertia: true`.
-   */
-  headers?: {
+  vars?: {
     [k: string]: string | undefined;
   };
-  body?: unknown;
+}
+/**
+ * D126: a `multipart/form-data` body instead of `body`: text `fields` and synthetic file `parts`, in this order. The runner builds each file from `kind` (`docs/fixtures.md`, "Placeholders, multipart and preflight steps") and pads it to `size` bytes when given; the part's declared `mime` and `filename` are sent as written (they may lie, to test content sniffing). A part without `mime` has no part `Content-Type`. Text fields are UTF-8.
+ */
+export interface CaseMultipart {
+  fields?: {
+    [k: string]: string | undefined;
+  };
   /**
-   * Seconds after the case `clock` at which the step runs; the server clock stands still in between. Never smaller than the previous step's `at`; absent means the previous step's time (0 on the first step).
+   * @minItems 1
+   * @maxItems 5
    */
-  at?: number;
-  /**
-   * Before this step the runner ends the browser session: it drops every cookie without `Expires` or `Max-Age` and keeps the persistent ones (a remember-me or remember-device cookie). Tests that no persistent cookie signs an actor in who never passed the second factor (D76 item 2).
-   */
-  restart?: true;
-  factor?: CaseFactor;
-  /**
-   * D106, `subject: "auth"` cases only: this step is the unknown-account twin of the earlier step named here, a `POST` submit of `auth.login`, `auth.forgot`, `auth.register` (D107) or `auth.reset` or the Inertia visit that follows one. A twin submit has the same method, URL and headers and a body that differs only in `values.email`; a twin visit opens the same redirect. Both run in the same guest session, which the runner keeps (cookies, CSRF token); the test adapter lifts the D26 submit limits for the case (not a per-account resend limit, which must answer like a success), and a run whose limits cannot be lifted fails. Besides comparing each answer with its expected step, the runner compares the two actual answers with each other after replacing, in the unknown twin's answer, every string exactly equal to its email (for a visit, the email of the submit before it) by the known email, case-sensitively: for submits the status, `Location` and whole body; for visits the status, `component`, `url`, `props.errors`, `props.schema` and `props.xk.notify` without toast `id`s. On pair visits it also checks that `props.errors` is exactly `{email: <catalog text>}` after a login or reset pair and `props.xk.notify` exactly one `success` toast with the `auth.forgot.sent` text after a forgot pair (`auth.register.sent` after an accepted sign-up pair; `{password: <catalog text>}` errors after a refused one). `Set-Cookie` and other headers are not compared. Any difference is an account-enumeration failure.
-   */
-  sameAs?: string;
+  parts:
+    | [
+        {
+          name: string;
+          filename: string;
+          mime?: string;
+          kind: "text" | "png" | "svg-script" | "html";
+          size?: number;
+        },
+      ]
+    | [
+        {
+          name: string;
+          filename: string;
+          mime?: string;
+          kind: "text" | "png" | "svg-script" | "html";
+          size?: number;
+        },
+        {
+          name: string;
+          filename: string;
+          mime?: string;
+          kind: "text" | "png" | "svg-script" | "html";
+          size?: number;
+        },
+      ]
+    | [
+        {
+          name: string;
+          filename: string;
+          mime?: string;
+          kind: "text" | "png" | "svg-script" | "html";
+          size?: number;
+        },
+        {
+          name: string;
+          filename: string;
+          mime?: string;
+          kind: "text" | "png" | "svg-script" | "html";
+          size?: number;
+        },
+        {
+          name: string;
+          filename: string;
+          mime?: string;
+          kind: "text" | "png" | "svg-script" | "html";
+          size?: number;
+        },
+      ]
+    | [
+        {
+          name: string;
+          filename: string;
+          mime?: string;
+          kind: "text" | "png" | "svg-script" | "html";
+          size?: number;
+        },
+        {
+          name: string;
+          filename: string;
+          mime?: string;
+          kind: "text" | "png" | "svg-script" | "html";
+          size?: number;
+        },
+        {
+          name: string;
+          filename: string;
+          mime?: string;
+          kind: "text" | "png" | "svg-script" | "html";
+          size?: number;
+        },
+        {
+          name: string;
+          filename: string;
+          mime?: string;
+          kind: "text" | "png" | "svg-script" | "html";
+          size?: number;
+        },
+      ]
+    | [
+        {
+          name: string;
+          filename: string;
+          mime?: string;
+          kind: "text" | "png" | "svg-script" | "html";
+          size?: number;
+        },
+        {
+          name: string;
+          filename: string;
+          mime?: string;
+          kind: "text" | "png" | "svg-script" | "html";
+          size?: number;
+        },
+        {
+          name: string;
+          filename: string;
+          mime?: string;
+          kind: "text" | "png" | "svg-script" | "html";
+          size?: number;
+        },
+        {
+          name: string;
+          filename: string;
+          mime?: string;
+          kind: "text" | "png" | "svg-script" | "html";
+          size?: number;
+        },
+        {
+          name: string;
+          filename: string;
+          mime?: string;
+          kind: "text" | "png" | "svg-script" | "html";
+          size?: number;
+        },
+      ];
 }
 export interface CaseHead {
   $v: SchemaVersion;
@@ -11791,81 +12585,6 @@ export interface TextFormatOptions {
    * `phone`: render as a `tel:` link; `email`: as `mailto:`.
    */
   asLink?: boolean;
-}
-/**
- * `POST {endpoint}/buttons/{key}` (exactly `endpoint + "/buttons/" + encodeURIComponent(String(key))`; the client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `common.schema.json#/$defs/localHref`; D25) for a row or global `action` command (D39). A body with `rowKey` runs the row command of that key if the table has one; otherwise it ignores `rowKey` and runs the global command if the table has one; otherwise 404. A body without `rowKey` runs the global command if the table has one; otherwise, if the table has a row command of that key, 422 with the key `rowKey`; otherwise 404. An optional `return` is the table page URL the 303 lands on (D40). When the request runs a row command, the row is re-loaded through scope and the policy is checked for it. The answers are D40's (`#/$defs/buttonResponse`).
- *
- * This interface was referenced by `undefined`'s JSON-Schema
- * via the `definition` "buttonRequest".
- */
-export interface RowCommandRequest {
-  rowKey: Key;
-  return?: LocalHref8;
-}
-/**
- * `POST {endpoint}/buttons/{key}` (the target rule of `#/$defs/buttonRequest`, D25) with no `rowKey`, for the case that resolves to a `scope: "global"`, `kind: "action"` command (D39). An optional `return` is the table page URL the 303 lands on (D40). A server MUST ignore any key in the body other than `return`. How a body with `rowKey` is routed is defined on `#/$defs/buttonRequest` and in D39. A key that resolves to no command is 404. Answers: D40 (`#/$defs/buttonResponse` for a JSON client).
- *
- * This interface was referenced by `undefined`'s JSON-Schema
- * via the `definition` "globalButtonRequest".
- */
-export interface GlobalCommandRequest {
-  return?: LocalHref9;
-}
-/**
- * Answer to a JSON client (`X-Xitekit: 1`, D24) of a row or global `action` command, including every row or global action of a dashboard widget table: `200` with `{redirect?, notify?}`, or `204` without a body, which a renderer reads as `{}` (D40). Bulk `actions/{key}` calls answer `runStarted` instead. The renderer applies `notify`, follows `redirect` when present, and otherwise reloads the table's rows (an embedded widget table by a full Inertia visit of the dashboard page). An Inertia visit gets `303 See Other` instead, with the toasts flashed into `xk.notify` of the next visit. Failures: 422 `validation-error.schema.json` (key `rowKey` or the command key), 403/404/409 `common.schema.json#/$defs/errorBody`, 429 with `Retry-After` and `errorBody` (D26).
- *
- * This interface was referenced by `undefined`'s JSON-Schema
- * via the `definition` "buttonResponse".
- */
-export interface RowCommandResponse {
-  redirect?: LocalHref;
-  notify?: Toast[];
-}
-/**
- * Flash toast in `shared.xk.notify[]`. `id` comes from the server; `timeout` is milliseconds, `null` keeps it until dismissed.
- *
- * This interface was referenced by `NotificationsPage`'s JSON-Schema
- * via the `definition` "toast".
- */
-export interface Toast {
-  id: string;
-  type: "success" | "info" | "warning" | "error";
-  message: PlainText;
-  description?: PlainText;
-  timeout?: number | null;
-}
-/**
- * `POST {endpoint}/actions/{key}` (exactly `endpoint + "/actions/" + encodeURIComponent(String(key))`; the client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `common.schema.json#/$defs/localHref`; D25). There is no key list: the server runs on its stored selection for this table and actor (§8.3.1). Any extra key in the body is ignored. The server MUST refuse the run (422 under the command key) when it cannot resolve a `state` that was sent (D66).
- *
- * This interface was referenced by `undefined`'s JSON-Schema
- * via the `definition` "runRequest".
- */
-export interface BulkRunRequest {
-  fields: {};
-  background?: boolean;
-  state?: LockedState;
-}
-/**
- * Run handle. A foreground run (`background: false`) also returns its final progress.
- *
- * This interface was referenced by `undefined`'s JSON-Schema
- * via the `definition` "runStarted".
- */
-export interface BulkRunStarted {
-  runId: string;
-  progress?: BulkRunProgress;
-}
-/**
- * `GET {endpoint}/actions/runs/{runId}` (exactly `endpoint + "/actions/runs/" + encodeURIComponent(String(runId))`; the client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `common.schema.json#/$defs/localHref`; D25). `failed` counts rows refused by the per-row policy or failing in the handler. D82: the same object is the payload of event `xk.run.progress` on `private-xk.run.{runId}`.
- *
- * This interface was referenced by `undefined`'s JSON-Schema
- * via the `definition` "runProgress".
- */
-export interface BulkRunProgress {
-  done: number;
-  total: number;
-  failed: number;
-  finished: boolean;
 }
 /**
  * Container for shared definitions referenced by the other schemas. Validate against a `$defs` entry, not the root.

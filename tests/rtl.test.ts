@@ -37,7 +37,8 @@ describe('right-to-left', () => {
   it('flips back and forward arrows in right-to-left layouts', () => {
     const arrows = files.flatMap(({ path, text }) =>
       [...text.matchAll(/i-lucide-(?:arrow|chevron)-(?:left|right)'?"?[^\n]*(?:\n[^\n]*){0,6}/g)]
-        .filter((match) => !match[0].includes('rtl:-scale-x-100'))
+        // On the icon itself, or on a button's icon (`rtl:[&_svg]:-scale-x-100`).
+        .filter((match) => !/rtl:(?:\[&_svg\]:)?-scale-x-100/.test(match[0]))
         .map((match) => `${path}: ${match[0].split('\n')[0]!.trim()}`),
     )
     // A row link's default icon is a command icon token passed to Nuxt UI; it stays as the server's icons do.

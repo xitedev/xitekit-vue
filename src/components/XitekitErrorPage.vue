@@ -9,9 +9,9 @@ import XitekitShell from './XitekitShell.vue'
  * Inertia page component for HTTP error pages (401, 403, 404, 419, 429,
  * 500, 503, ...) and the renderer's own offline page (status 0).
  *
- * Page props: `status`, optional `message` (the spec error body text,
- * shown only for client errors a person can act on), `retryAfter` (seconds,
- * a countdown before "Try again" on 429 and 5xx), `reference` (an opaque
+ * Page props (D127): `status`, `message` (plain text, shown only for
+ * client errors a person can act on; the page also works without it),
+ * `retryAfter` (seconds, a countdown before "Try again" on 429 and 503), `reference` (an opaque
  * support reference, shown with a copy button) and `xk`. Nothing else from
  * the server is shown: no exception, trace or request detail. The document
  * title comes from the head listener (D125), never from Inertia `<Head>`.

@@ -7,7 +7,7 @@ import { useXitekit, useXitekitI18n } from '../context'
 import { brandHref } from '../layouts/chrome'
 import type { SharedProps } from '../spec'
 import { MOTION, useMotion } from '../motion'
-import { ERROR_ICONS, errorKind, readReference, readRetryAfter, readServerMessage, showsServerMessage } from './errorStatus'
+import { ERROR_ICONS, errorKind, readErrorRetryAfter, readReference, readServerMessage, showsServerMessage } from './errorStatus'
 
 /** The content of an error page, inside the shell (so the page locale applies). */
 const props = defineProps<{
@@ -37,7 +37,7 @@ let timer: ReturnType<typeof setInterval> | undefined
 const wait = computed(() => (waitUntil.value === undefined ? 0 : Math.max(0, Math.ceil((waitUntil.value - now.value) / 1000))))
 
 function startCountdown(): void {
-  const seconds = readRetryAfter(props.retryAfter)
+  const seconds = readErrorRetryAfter(props.retryAfter, status.value)
   clearInterval(timer)
   timer = undefined
   waitUntil.value = seconds === undefined || !retries.value ? undefined : Date.now() + seconds * 1000
@@ -85,12 +85,12 @@ function back(): void {
 }
 
 function signIn(): void {
-  // Without a configured login page a reload lets the server decide (a fresh token, or its own login page).
   if (options.errorPages.loginUrl !== undefined) {
     router.visit(options.errorPages.loginUrl)
     return
   }
-  window.location.reload()
+  // D127: 401 and 419 go to the app's session-expiry handling (by default a reload, so the server answers with its login page).
+  options.onSessionExpired(status.value === 401 ? 401 : 419)
 }
 
 const copied = ref(false)

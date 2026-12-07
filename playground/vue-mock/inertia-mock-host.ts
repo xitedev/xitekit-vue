@@ -976,11 +976,12 @@ export function buildErrorPageObject(url: string, status: number, locale: string
 
 /** `/mock/error/{status}`: every designed error page, with demo `retryAfter`, `message` and `reference` (synthetic). */
 const ERROR_DEMO_PATH = /^\/mock\/error\/(0|[45]\d\d)$/
+// Status 0 is the renderer's own offline page, never a server answer (D127): the demo only shows how it looks.
 const ERROR_DEMO_EXTRA: Record<number, JsonObject> = {
   404: { message: 'The order may have been archived.' },
-  429: { retryAfter: 42 },
-  500: { reference: 'req-01JF3A7Q9X' },
-  503: { retryAfter: 300 },
+  429: { message: 'Too many requests.', retryAfter: 42 },
+  500: { message: 'Something went wrong.', reference: 'req-01JF3A7Q9X' },
+  503: { message: 'Down for maintenance.', retryAfter: 300 },
 }
 
 export function errorDemo(url: string, locale: string): { page: InertiaPageObject; status: number } | undefined {
@@ -989,7 +990,8 @@ export function errorDemo(url: string, locale: string): { page: InertiaPageObjec
     return undefined
   }
   const status = Number(match[1])
-  return { page: buildErrorPageObject(url, status, locale, ERROR_DEMO_EXTRA[status] ?? {}), status: status === 0 ? 200 : status }
+  const extra = ERROR_DEMO_EXTRA[status] ?? (status === 0 ? {} : { message: 'Request failed.' })
+  return { page: buildErrorPageObject(url, status, locale, extra), status: status === 0 ? 200 : status }
 }
 
 /** JSON for a `<script type="application/json">`; `<` is escaped so the script cannot close itself. */

@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Spec 0.7.0-alpha.19: error page props (XIT-270)
+
+- Pinned to xitekit-spec `c1f7984` (0.7.0-alpha.19). D127 names the `XitekitError` props; the page already read them one by one and fails safe on each: a status outside 400–599 shows as 500 (status 0 stays the renderer's own offline page), `retryAfter` counts down only on 429 and 503 (no longer on 500, 502 or 504), a `reference` off the pattern is not shown, and a missing or empty `message` changes nothing and a message over 300 characters shows its start. Sign in on 401 and 419 goes to `errorPages.loginUrl`, else to `onSessionExpired` (D127 item 4). Unknown props are never rendered. The spec's `errorProps` and `errorPage` fixtures run against the page.
+- The right-to-left test also accepts a button's icon flip (`rtl:[&_svg]:-scale-x-100`), which the wizard and error page buttons use.
+- D124 (search engines) needs nothing here: matching is the server's. D126 is case-only.
+
 ### Head survives a server head marked for Inertia (XIT-268)
 
 - `listenToHead` removes `data-inertia` from `title[data-xk-default]` and `meta[data-xk-head]` before Inertia mounts. Inertia v3's head manager removes every `data-inertia` element no `<Head>` renders, so a server that marked the renderer's title that way lost it right after it was set. Do not also pass these tags to Inertia's `serverHead`.

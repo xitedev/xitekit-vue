@@ -83,8 +83,11 @@ export function showsServerMessage(kind: ErrorKind): boolean {
   return kind === 'client' || kind === 'forbidden' || kind === 'not_found' || kind === 'method' || kind === 'conflict' || kind === 'throttled'
 }
 
-/** `Retry-After` in whole seconds as the page prop `retryAfter`: 1 to 86400, else none. */
-export function readRetryAfter(value: unknown): number | undefined {
+/** The page prop `retryAfter` (D127): whole seconds 1 to 86400, and only on 429 and 503; else none. */
+export function readErrorRetryAfter(value: unknown, status: number): number | undefined {
+  if (status !== 429 && status !== 503) {
+    return undefined
+  }
   return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 86400 ? value : undefined
 }
 
@@ -104,5 +107,10 @@ export function readServerMessage(value: unknown): string | undefined {
   }
   // eslint-disable-next-line no-control-regex -- control characters are exactly what is refused
   const text = value.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim()
-  return text !== '' && [...text].length <= MESSAGE_LIMIT ? text : undefined
+  if (text === '') {
+    return undefined
+  }
+  // D127 allows longer plain text; the page shows its start rather than dropping it.
+  const chars = [...text]
+  return chars.length <= MESSAGE_LIMIT ? text : `${chars.slice(0, MESSAGE_LIMIT - 1).join('').trimEnd()}…`
 }
