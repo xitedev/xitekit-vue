@@ -4,24 +4,21 @@ Self-sufficient briefs for xitekit work. Finished briefs stay for history and ca
 
 Related repositories: [xitekit-spec](https://github.com/xitedev/xitekit-spec), [xitekit-rs](https://github.com/xitedev/xitekit-rs). How this renderer talks to an Inertia backend: [`inertia-compat.md`](inertia-compat.md).
 
-## Current state (as of 2026-12-05)
+## Current state (as of 2026-12-07)
 
 | Pin | Value |
 | --- | --- |
-| Last code merge | `159ba4b` — `[XIT-119]` (#23) |
-| Pinned spec | `0.6.0-alpha.2` at `eb4d02be992be9da863049bd33a549ac46b852fa` (`spec.lock`, D35–D71) |
-| xitekit-rs `main` | `53882b2` — `[XIT-098]` (#13) |
+| Last code merge | `e8d96a9` — `[XIT-212]` (#72) |
+| Pinned spec | `0.6.0-alpha.29` at `496597e0f26c3db147af485bfc475a66a10c045c` (`spec.lock`, D35–D108) |
+| xitekit-rs `main` | `2c0f165` — `[XIT-211]` (#62), same spec pin |
 
-Done: flaky table test (XIT-080), VUE-2 (XIT-081), VUE-3 (XIT-082), VUE-4 E2E (XIT-083), the
-phone field (XIT-085), VUE-1, the repin onto D35–D53 (XIT-087), the repin onto 0.5.0-alpha.0
-with detail pages and typed and lazy stats (XIT-094, D54–D57), and from VUE-5: translatable and
-dependent fields (XIT-090), the notifications inbox and modal commands with the repin onto
-0.5.0-alpha.2 (XIT-093, D58–D59), and VUE-3's `tags` / `text_list` fields with the repin onto
-0.5.0-alpha.3 (XIT-110, D60), and the repin onto 0.5.0-alpha.5 with nullable filters and the
-default widget span (XIT-113, D61–D62), and the catch-up repin onto 0.5.0-alpha.7 with select
-`attrs` and the stat delta period (XIT-114, D63–D64), and the repin onto 0.5.0-alpha.10 with the
-layout fallback, locked state tokens and the lock version (XIT-118, D65–D67), and the breaking repin
-onto 0.6.0-alpha.0 (XIT-119, D68). See `CHANGELOG.md`.
+Done: VUE-1 to VUE-27 (see the task index). The renderer side of every merged decision up to
+D108 is in; D97, D98 and D101 to D107 needed no renderer change (`CHANGELOG.md`). Earlier repins: XIT-087 (D35–D53), XIT-094 (D54–D57), XIT-093 (D58–D59), XIT-110 (D60),
+XIT-113 (D61–D62), XIT-114 (D63–D64), XIT-118 (D65–D67), XIT-119 (D68, breaking). Since
+0.6.0-alpha.2: forms, tables, menus, auth pages and detail blocks (XIT-142 to XIT-161), two-factor
+(XIT-172), charts (XIT-167, D108 axis XIT-212), D79–D84 (XIT-180), D85–D89 (XIT-185), D90
+(XIT-187), D92–D93 reorder (XIT-177), D94–D96 (XIT-201), D99 (XIT-205), D100 (XIT-207), select
+actions as input-group addons (XIT-213). See `CHANGELOG.md`.
 
 Motion for base interactions is done (XIT-140: CSS only, `createXitekit({ motion })`). The command palette is done (XIT-144: menu pages, page commands, recent pages; the server search `GET /_xk/palette` waits for the spec to define its response). Open: animated number counters. Design references for later full blocks: UI Stacks (uistacks.dev) and more the owner will send. Copy the style, never the code; check a source's licence before borrowing any asset. The README "Not built in yet" list stays open. Re-read `origin/main` and the pinned
 `vendor/xitekit-spec` before starting.
@@ -33,7 +30,7 @@ Motion for base interactions is done (XIT-140: CSS only, `createXitekit({ motion
 3. Branch from a fresh `origin/main`: `xit-NNN-short-slug`.
 4. Open a pull request titled `[XIT-NNN] …` (English body: What / Why / How verified / Deferred / Open questions). No private names, no AI trailers.
 5. Review loop: fix, then re-review, until the review is **clean (0 blocker, 0 should)** before asking to merge.
-6. Merge only on the owner's explicit word for that specific merge. Squash unless the owner says otherwise. No tags, no npm publish, no reserved package name, without a separate word.
+6. Merge only on the owner's explicit word for that specific merge. Squash unless the owner says otherwise. No tags, no npm publish, no reserved package name, without a separate word. When you squash through the API, pass `commit_title` and `commit_message` yourself (the message may be empty): GitHub's default squash message adds a `Co-authored-by` trailer for every commit author who is not the merging account.
 7. Git identity **only in this repository** (never `git config --global`): `user.name=xitedev-cyber`, `user.email=364788883+xitedev-cyber@users.noreply.github.com`.
 8. Commits: small conventional commits. No `Co-Authored-By`, `Made-with`, `Generated-with`, or similar trailers.
 9. Never print environment secrets or access tokens.
@@ -93,7 +90,8 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-24 | Record key on resolve and field options (D94), keyless modal create forms (D95), row confirmation text (D96) | P1 | spec 0.6.0-alpha.18 (XIT-195, XIT-196) | Done (XIT-201, vue#67) |
 | VUE-25 | Activity block load more (D99) | P2 | spec 0.6.0-alpha.20 (XIT-198) | Done (XIT-205, vue#68) |
 | VUE-26 | Dashboard page commands (D100) | P1 | spec 0.6.0-alpha.21 (XIT-203) | Done (XIT-207, vue#69) |
-| VUE-27 | Chart value axis: fitted line and scatter axes, `yScale`/`yMin`/`yMax`, distinct tick labels (D108) | P1 | spec 0.6.0-alpha.29 | Done (XIT-212) |
+| VUE-27 | Chart value axis: fitted line and scatter axes, `yScale`/`yMin`/`yMax`, distinct tick labels (D108) | P1 | spec 0.6.0-alpha.29 | Done (XIT-212, vue#72) |
+| VUE-28 | Select actions (`create`, `edit`) as input-group addons of the select | P2 | none | Done (XIT-213, vue#71) |
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 
@@ -654,12 +652,12 @@ Not in scope: column totals (a sums row) are not in the spec yet; they need a sp
 
 > **Status:** Done. XIT-187 (vue#65).
 
-- **Priority:** P1 (owner-visible, PriceCore tables)
+- **Priority:** P1 (owner-visible, downstream app tables)
 - **Dependencies:** spec 0.6.0-alpha.12 (spec #33, XIT-182).
 
 ### Context
 
-Everyday admin table patterns: stacks, belongs-to and has-many relations, counters linked to the related table, badge and status styles, and filtering by a click on a value. PriceCore also reported four renderer gaps: the actions column scrolls away on wide tables, `asRow` stacks wrap, a header with `bold` or `small` looks different from sortable headers, and decorations (a prefix) show around empty cells.
+Everyday admin table patterns: stacks, belongs-to and has-many relations, counters linked to the related table, badge and status styles, and filtering by a click on a value. A downstream app also reported four renderer gaps: the actions column scrolls away on wide tables, `asRow` stacks wrap, a header with `bold` or `small` looks different from sortable headers, and decorations (a prefix) show around empty cells.
 
 ### Scope
 
@@ -668,7 +666,7 @@ Everyday admin table patterns: stacks, belongs-to and has-many relations, counte
 3. Relations: single = label linked by a `localHref`; many = chips (`display: "chips"`, default, in the column's `variant`) or comma text, at most `limit`, "+N" linked by `cell.href`; counter (`count: true` wins over `many`) = the number, muted at 0, linked by `cell.href`. Every relation link is a `localHref`, anything else plain text.
 4. Stack: children's cells without headers, top to bottom or side by side (`asRow`, no wrapping); `text`, `badge`, `relation`, `media`, `link`, `component` children only; a child's `bold`, `small`, `center`, `noWrap` and `class` apply to its part.
 5. Click to filter: the value itself (badge, status, label, text) is a button named `ui.table.quick_filter`; a link keeps its label and gets a funnel button. Scalar filters set the value, `multiple` ones replace the list with it; range and boolean filters never; no-op when exactly applied; page back to 1; an async filter chip shows the cell's text until its options load. Not in embedded widget tables or widgets without `features.filters`; never on masked cells or many-relation chips.
-6. PriceCore gaps: the actions column is pinned right (sticky, opaque background matching the stripe); `bold` and `small` style cells, not headers; an empty cell gets no prefix, suffix, icon, copy, popover or filter.
+6. Downstream app gaps: the actions column is pinned right (sticky, opaque background matching the stripe); `bold` and `small` style cells, not headers; an empty cell gets no prefix, suffix, icon, copy, popover or filter.
 
 ### Security
 
@@ -871,7 +869,7 @@ Owner, 2026-12-06 18:41 Kyiv: a set of charts with a good render and live update
 
 ### Context
 
-Owner, 2026-12-06: two-factor authentication (TOTP and recovery codes) in the xitekit core, spec, rs and vue, then PriceCore. The UI goes into a client cabinet for ordinary users, so the secrets must never leak.
+Owner, 2026-12-06: two-factor authentication (TOTP and recovery codes) in the xitekit core, spec, rs and vue, then a downstream app. The UI goes into a client cabinet for ordinary users, so the secrets must never leak.
 
 ### Scope
 
