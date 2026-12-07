@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Error pages hide generic server messages (XIT-274)
+
+- A `message` that only repeats the page (an HTTP reason phrase such as "Not Found" on any status, a framework's stock 4xx text in en or uk, or the page's own title, description or document title) is not shown, and neither is a framework text that carries internals (unsupported method with its route, "No query results for model", unknown route). Compared after Unicode normalisation, case folding without the runtime locale, apostrophe folding and trailing punctuation.
+
 ### Publishing preparation (XIT-271)
 
 - Nothing is published. `package.json` gains `keywords`, `homepage`, `bugs`, `exports["./package.json"]`, `publishConfig` (`access: public`, `provenance: true`) and a `prepublishOnly` gate (lint, typecheck, full unit suite, spec, licence, scrub and pack checks); `private: true` and `0.0.0` stay until the owner decides the name and numbering.

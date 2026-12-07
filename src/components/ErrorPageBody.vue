@@ -7,7 +7,7 @@ import { useXitekit, useXitekitI18n } from '../context'
 import { brandHref } from '../layouts/chrome'
 import type { SharedProps } from '../spec'
 import { MOTION, useMotion } from '../motion'
-import { ERROR_ICONS, errorKind, readErrorRetryAfter, readReference, readServerMessage, showsServerMessage } from './errorStatus'
+import { ERROR_ICONS, errorKind, isGenericMessage, statusMessageKey, readErrorRetryAfter, readReference, readServerMessage, showsServerMessage } from './errorStatus'
 
 /** The content of an error page, inside the shell (so the page locale applies). */
 const props = defineProps<{
@@ -25,7 +25,15 @@ const motion = useMotion()
 const status = computed(() => props.status)
 const kind = computed(() => errorKind(status.value))
 const icon = computed(() => ERROR_ICONS[kind.value])
-const serverMessage = computed(() => (showsServerMessage(kind.value) ? readServerMessage(props.message) : undefined))
+const serverMessage = computed(() => {
+  const text = showsServerMessage(kind.value) ? readServerMessage(props.message) : undefined
+  if (text === undefined) {
+    return undefined
+  }
+  // A reason phrase ("Not Found") or the page's own words would only repeat the heading.
+  const own = [t(`ui.error.${kind.value}.title`), t(`ui.error.${kind.value}.description`), t(statusMessageKey(status.value))]
+  return isGenericMessage(text, own) ? undefined : text
+})
 const reference = computed(() => readReference(props.reference))
 const home = computed(() => brandHref(props.shared?.layout?.brand?.href) ?? '/')
 const retries = computed(() => kind.value === 'throttled' || kind.value === 'server' || kind.value === 'unavailable' || kind.value === 'maintenance' || kind.value === 'offline' || kind.value === 'conflict')

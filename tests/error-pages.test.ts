@@ -2,7 +2,7 @@
 import { router } from '@inertiajs/vue3'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { XitekitErrorPage, createXitekit, type SharedProps } from '../src/index.ts'
-import { errorKind, readErrorRetryAfter, readReference, readServerMessage } from '../src/components/errorStatus.ts'
+import { errorKind, isGenericMessage, readErrorRetryAfter, readReference, readServerMessage } from '../src/components/errorStatus.ts'
 import { listenForOffline } from '../src/offline.ts'
 import { fixtureDir } from './helpers/fixtures.ts'
 import { flush, mount, type Mounted } from './helpers/mount.ts'
@@ -278,7 +278,8 @@ describe('error page props (D127 fixtures)', () => {
       expect(page.reference).toContain(props.reference)
     }
     // A 5xx or session message is never shown (D127: generic, but the page needs none).
-    if (Number(props.status) >= 500 || props.status === 419) {
+    // with-shared-props.json sends "Not found.", a reason phrase (XIT-274).
+    if (Number(props.status) >= 500 || props.status === 419 || props.message === 'Not found.') {
       expect(page.message).toBeUndefined()
     } else {
       expect(page.message).toBe(props.message)
@@ -340,5 +341,44 @@ describe('error page props (D127 fixtures)', () => {
     await show({ status: 419, message: 'Session expired.' }, { onSessionExpired: expired })
     document.querySelector<HTMLButtonElement>('[data-xk="error-sign-in"]')!.click()
     expect(expired).toHaveBeenCalledWith(419)
+  })
+})
+
+describe('generic server messages (XIT-274)', () => {
+  it.each([
+    [404, 'Not Found'],
+    [404, 'not found.'],
+    [404, '  NOT\u00a0 Found! '],
+    [403, 'This action is unauthorized.'],
+    [403, 'Not Found'],
+    [429, 'Too Many Attempts.'],
+    [405, 'Method Not Allowed'],
+    [405, 'The POST method is not supported for this route. Supported methods: GET, HEAD.'],
+    [404, 'No query results for model [App\\Models\\Order] 5'],
+    [404, 'No route found for "GET /x"'],
+    [409, 'Conflict'],
+    [400, '.'],
+  ])('%i: "%s" repeats the page or carries internals and is not shown', async (status, message) => {
+    await show({ status, message })
+    expect(has('[data-xk="error-message"]')).toBe(false)
+  })
+
+  it("hides a message that is the page's own title or description", async () => {
+    await show({ status: 404, message: 'Page not found' })
+    expect(has('[data-xk="error-message"]')).toBe(false)
+    mounted!.unmount()
+    await show({ status: 404, message: 'The page may have moved or no longer exists. Check the address or go back.' })
+    expect(has('[data-xk="error-message"]')).toBe(false)
+  })
+
+  it('hides stock texts in Ukrainian too', async () => {
+    await show({ status: 404, message: 'Не знайдено.', xk: { ...guest, locale: 'uk' } })
+    expect(has('[data-xk="error-message"]')).toBe(false)
+    expect(isGenericMessage('Сторінку не знайдено'.normalize('NFD'))).toBe(true)
+  })
+
+  it('still shows a message that says something new', async () => {
+    await show({ status: 404, message: 'The order may have been archived.' })
+    expect(text('[data-xk="error-message"]')).toBe('The order may have been archived.')
   })
 })

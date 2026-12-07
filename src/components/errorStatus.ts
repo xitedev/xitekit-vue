@@ -114,3 +114,47 @@ export function readServerMessage(value: unknown): string | undefined {
   const chars = [...text]
   return chars.length <= MESSAGE_LIMIT ? text : `${chars.slice(0, MESSAGE_LIMIT - 1).join('').trimEnd()}…`
 }
+
+// HTTP reason phrases (RFC 9110 and common ones) and the stock texts frameworks send with a 4xx, in en and uk.
+// Any of them on any status is generic: it says nothing the page does not.
+const GENERIC_MESSAGES: ReadonlySet<string> = new Set([
+  'bad request', 'payment required', 'forbidden', 'not found', 'method not allowed', 'not acceptable',
+  'request timeout', 'conflict', 'gone', 'length required', 'precondition failed', 'content too large',
+  'payload too large', 'request entity too large', 'uri too long', 'request-uri too long', 'unsupported media type',
+  'range not satisfiable', 'requested range not satisfiable', 'expectation failed', "i'm a teapot",
+  'misdirected request', 'unprocessable content', 'unprocessable entity', 'locked', 'failed dependency', 'too early',
+  'upgrade required', 'precondition required', 'too many requests', 'request header fields too large',
+  'unavailable for legal reasons', 'page not found', 'this action is unauthorized', 'access denied',
+  'the requested resource was not found', 'too many attempts', 'the given data was invalid', 'unauthorized',
+  'не знайдено', 'сторінку не знайдено', 'заборонено', 'доступ заборонено', 'ця дія не дозволена',
+  'метод не дозволено', 'конфлікт', 'забагато запитів', 'забагато спроб', 'некоректний запит',
+])
+
+// Framework texts that carry internals (routes, models, methods): never shown, whatever follows.
+const INTERNAL_MESSAGES: readonly RegExp[] = [
+  /^the \S+ method is not supported for (?:this )?route\b/,
+  /^no query results for model\b/,
+  /^the route .* could not be found$/,
+  /^no route found for\b/,
+]
+
+function normalized(text: string): string {
+  return text
+    .normalize('NFC')
+    .toLowerCase()
+    .replace(/[\u2018\u2019\u02bc`]/gu, "'")
+    .replace(/\s+/gu, ' ')
+    .replace(/[\s.!?…。]+$/u, '')
+    .trim()
+}
+
+/**
+ * Whether a server `message` only repeats what the page already says (a
+ * reason phrase such as "Not Found", a framework's stock text, or one of the
+ * page's own texts in `own`) or carries framework internals. Such a message
+ * is not shown.
+ */
+export function isGenericMessage(message: string, own: readonly string[] = []): boolean {
+  const text = normalized(message)
+  return text === '' || GENERIC_MESSAGES.has(text) || INTERNAL_MESSAGES.some((pattern) => pattern.test(text)) || own.some((line) => normalized(line) === text)
+}
