@@ -67,7 +67,7 @@ describe('error pages', () => {
 
   it('speaks the page locale', async () => {
     await show({ status: 403, xk: { ...guest, locale: 'uk' } })
-    expect(text('h1')).toContain('Немає доступу')
+    expect(text('h1')).toContain('У вас немає доступу')
     expect(text('[data-xk="error-home"]')).toBe('На головну')
   })
 

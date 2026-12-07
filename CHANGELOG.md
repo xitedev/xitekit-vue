@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Ukrainian texts reviewed (XIT-272)
+
+- Self-review of the renderer's `uk` texts against the spec dictionary: one term per idea (rows are "вибрані", a page is "оновлена"), the session-expired text no longer says "we" signed out, the pagination label no longer equals the palette's "Pages", upload progress no longer equals "Loading…", retry buttons read alike, one apostrophe (`'`, as in the spec). Open questions for a native speaker are listed outside the repository.
+
 ### Error pages hide generic server messages (XIT-274)
 
 - A `message` that only repeats the page (an HTTP reason phrase such as "Not Found" on any status, a framework's stock 4xx text in en or uk, or the page's own title, description or document title) is not shown, and neither is a framework text that carries internals (unsupported method with its route, "No query results for model", unknown route). Compared after Unicode normalisation, case folding without the runtime locale, apostrophe folding and trailing punctuation.
