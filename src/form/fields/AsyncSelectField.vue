@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import UButton from '@nuxt/ui/components/Button.vue'
+import UFieldGroup from '@nuxt/ui/components/FieldGroup.vue'
 import UInput from '@nuxt/ui/components/Input.vue'
 import UInputMenu from '@nuxt/ui/components/InputMenu.vue'
 import USelectMenu from '@nuxt/ui/components/SelectMenu.vue'
@@ -338,9 +339,10 @@ onBeforeUnmount(() => {
       class="w-full"
       data-xk-masked=""
     />
-    <div
+    <UFieldGroup
       v-else
-      class="flex w-full items-center gap-1"
+      class="w-full"
+      data-xk="select-group"
     >
       <component
         :is="tags ? UInputMenu : USelectMenu"
@@ -359,7 +361,7 @@ onBeforeUnmount(() => {
         :required="field.required"
         :name="field.name"
         :aria-invalid="invalid || undefined"
-        class="w-full"
+        class="min-w-0 flex-1"
         :data-xk-async-select="field.name"
         @update:open="onOpen"
         @update:search-term="onSearchTerm"
@@ -415,8 +417,7 @@ onBeforeUnmount(() => {
         v-if="editRef"
         icon="i-lucide-pencil"
         color="neutral"
-        variant="ghost"
-        size="sm"
+        variant="outline"
         :aria-label="`${t('ui.action.edit')}: ${currentLabel ?? label}`"
         data-xk="async-select-edit"
         @click="openEdit"
@@ -425,8 +426,7 @@ onBeforeUnmount(() => {
         v-if="createRef"
         icon="i-lucide-plus"
         color="neutral"
-        variant="ghost"
-        size="sm"
+        variant="outline"
         :aria-label="`${t('ui.action.create')}: ${label}`"
         data-xk="async-select-create"
         @click="openCreate"
@@ -435,13 +435,12 @@ onBeforeUnmount(() => {
         v-if="clearable"
         icon="i-lucide-x"
         color="neutral"
-        variant="ghost"
-        size="sm"
+        variant="outline"
         :aria-label="t('ui.action.clear')"
         data-xk="select-clear"
         @click="onClear"
       />
-    </div>
+    </UFieldGroup>
   </FieldShell>
   <ModalCommandDialog
     v-if="dialog"
