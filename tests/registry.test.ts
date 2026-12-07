@@ -44,7 +44,7 @@ describe('registry', () => {
 
   it('ships form, table, dashboard and detail, the built-in field types and every layout by default', () => {
     expect(Object.keys(defaultRegistry.kinds)).toEqual(['form', 'table', 'dashboard', 'detail'])
-    expect(Object.keys(defaultRegistry.fields).sort()).toEqual(['async_select', 'boolean', 'checkbox', 'component', 'datetime', 'file', 'key_value', 'markdown', 'media_gallery', 'money', 'phone', 'radio', 'rich_text', 'select', 'tags', 'text', 'text_list', 'textarea', 'time'])
+    expect(Object.keys(defaultRegistry.fields).sort()).toEqual(['async_select', 'boolean', 'checkbox', 'component', 'datetime', 'file', 'group', 'key_value', 'markdown', 'media_gallery', 'money', 'phone', 'radio', 'repeater', 'rich_text', 'select', 'tags', 'text', 'text_list', 'textarea', 'time'])
     expect(Object.keys(defaultRegistry.layouts).sort()).toEqual([...LAYOUT_NAMES].sort())
   })
 })

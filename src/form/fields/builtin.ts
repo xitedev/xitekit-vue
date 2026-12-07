@@ -5,11 +5,13 @@ import CheckboxField from './CheckboxField.vue'
 import ComponentField from './ComponentField.vue'
 import DateTimeField from './DateTimeField.vue'
 import FileField from './FileField.vue'
+import GroupField from './GroupField.vue'
 import KeyValueField from './KeyValueField.vue'
 import MarkdownField from './MarkdownField.vue'
 import MoneyField from './MoneyField.vue'
 import PhoneField from './PhoneField.vue'
 import RadioField from './RadioField.vue'
+import RepeaterField from './RepeaterField.vue'
 import RichTextField from './RichTextField.vue'
 import SelectField from './SelectField.vue'
 import TagsField from './TagsField.vue'
@@ -39,6 +41,8 @@ export const builtInFields = Object.freeze({
   component: ComponentField,
   file: FileField,
   media_gallery: FileField,
+  group: GroupField,
+  repeater: RepeaterField,
 })
 
 const BUILT_IN = new Set<Component>(Object.values(builtInFields))

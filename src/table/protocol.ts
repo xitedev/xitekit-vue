@@ -5,6 +5,7 @@ import { inlinePlainText } from '../security/inline'
 import { computedTarget, isSafeKey } from '../security/href'
 import { isMasked } from '../security/masked'
 import type { Column, Field, Row, Table } from '../spec'
+import { isNestedField } from '../form/nested'
 import { E164, NON_GEOGRAPHIC_E164, internationalNumber, type PhoneValue } from '../form/phone'
 import { IMPLICIT_CONFIRM, isCommandKey, readConfirm, type CommandConfirm } from './commands'
 
@@ -223,7 +224,8 @@ export function readBulkCommand(value: unknown): BulkCommand | undefined {
       return undefined
     }
     const names = value.fields.map((field) => field.name)
-    if (new Set(names).size !== names.length) {
+    // D122: no group or repeater among bulk command fields; refused, not dropped.
+    if (new Set(names).size !== names.length || value.fields.some(isNestedField)) {
       return undefined
     }
     fields = value.fields

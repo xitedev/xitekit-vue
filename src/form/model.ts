@@ -1,6 +1,7 @@
 import { keyValueValue } from './keyValue'
 import { fileItems, fileValue, initialFileValue, isFileField } from './upload'
 import { isStringListField, stringList } from './stringList'
+import { initialNestedValue, isNestedField, nestedFormProblem } from './nested'
 import type { Translator } from '../i18n/translator'
 import type { Field, Form, FormPreset, FormSaveRequestBody, FormSaveResponse, NormalizedErrors } from './types'
 import { computedTarget, safeEndpoint, SPEC_LOCAL_HREF_PATTERN } from '../security/href'
@@ -61,7 +62,14 @@ const SUBMIT_METHODS: ReadonlySet<unknown> = new Set(['post', 'put'])
  */
 export function unknownFormDiscriminator(form: { fields: readonly unknown[]; submit?: unknown }, knownType: (type: string) => boolean): string | undefined {
   for (const raw of form.fields) {
-    const field = raw as { type: string; inputType?: unknown; mode?: unknown }
+    const field = raw as { type: string; inputType?: unknown; mode?: unknown; fields?: unknown }
+    // D121: the children of a group or repeater follow the same rules.
+    if ((field.type === 'group' || field.type === 'repeater') && Array.isArray(field.fields)) {
+      const inner = unknownFormDiscriminator({ fields: field.fields.filter((child) => typeof child === 'object' && child !== null && typeof (child as { type?: unknown }).type === 'string') }, knownType)
+      if (inner !== undefined) {
+        return inner
+      }
+    }
     if (!knownType(field.type)) {
       return 'unknown-field-type'
     }
@@ -77,6 +85,15 @@ export function unknownFormDiscriminator(form: { fields: readonly unknown[]; sub
     return 'unknown-submit-method'
   }
   return undefined
+}
+
+/**
+ * Why a form must fail closed: an unknown discriminator (D115 item 2) or a
+ * group, repeater or wizard step that breaks D121–D123. `undefined` when the
+ * form can be shown.
+ */
+export function formProblem(form: Form, knownType: (type: string) => boolean): string | undefined {
+  return unknownFormDiscriminator(form, knownType) ?? nestedFormProblem(form)
 }
 
 /**
@@ -218,7 +235,7 @@ export function shownErrorKey(
   }
   // A built-in `key_value` shows `<name>.<key>` under its row, or on the
   // field; a built-in `component` field shows every nested key on the field.
-  if (rendering === 'builtin' && (field.type === 'key_value' || field.type === 'component')) {
+  if (rendering === 'builtin' && (field.type === 'key_value' || field.type === 'component' || field.type === 'group' || field.type === 'repeater')) {
     return key.startsWith(`${field.name}.`)
   }
   return rendering === 'host' && key.startsWith(`${field.name}.`)
@@ -341,6 +358,10 @@ export function initialValues(form: Form): Record<string, unknown> {
     if (hasConfirmation(field) && !(confirmationName(field.name) in values)) {
       values[confirmationName(field.name)] = ''
     }
+    // D121, D122: a group starts as an object, a repeater as a list (filled to `min`).
+    if (isNestedField(field)) {
+      values[field.name] = initialNestedValue(field, values[field.name])
+    }
   }
   for (const name of sensitiveNames(form)) {
     if (name in values) {
@@ -448,6 +469,12 @@ export function saveRequest(
     } else if (isFileField(field) && translatableLocales(field).length === 0) {
       // D69: well-formed items only, a list or `null` / one item.
       out[field.name] = fileValue(field, fileItems(values[field.name]))
+    } else if (isNestedField(field)) {
+      // D121 item 4: keyed by template names only, the whole list for a repeater (D122 item 2).
+      // Each row goes through these same rules (D45, D60, D115; withheld children stay out).
+      const row = (value: unknown) => saveRequest({ fields: field.fields } as unknown as Form, isPlainObject(value) ? value : {}).values
+      const value = values[field.name]
+      out[field.name] = field.type === 'group' ? row(value) : Array.isArray(value) ? value.map(row) : []
     } else if (field.name in values && VALUE_KEYS[field.type] !== undefined) {
       // D115: an object value keeps only the members its type defines; unknown ones are never sent back.
       const keys = VALUE_KEYS[field.type]!

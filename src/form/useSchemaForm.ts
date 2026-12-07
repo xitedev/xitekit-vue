@@ -12,7 +12,7 @@ import { FORM_UPLOADS, fileItems, fileValue, isFileField } from './upload'
 import { useFormChild } from './child'
 import { passVisit, registerLeaveGuard } from './leaveGuard'
 import { parentHeaders } from './modal'
-import { confirmationName, editableSnapshot, fieldLabel, hasConfirmation, initialValues, interpretSaveResponse, saveRequest, saveTarget, sensitiveNames, isFieldlessErrorKey, isLockVersion, unknownFormDiscriminator, type SaveLock, type SaveOutcome } from './model'
+import { confirmationName, editableSnapshot, fieldLabel, hasConfirmation, initialValues, interpretSaveResponse, saveRequest, saveTarget, sensitiveNames, isFieldlessErrorKey, isLockVersion, formProblem, type SaveLock, type SaveOutcome } from './model'
 import { resolveField } from '../registry'
 import { FORM_RECORD_CALLS, hasDependents, type RecordCalls, hasUnsendableKey, patchedFields, readResolveResponse, resolveRequest, resolveTarget } from './resolve'
 import { FORM_GENERATE, canGenerate, generateRequest, generateTarget, readGenerated } from './generate'
@@ -123,6 +123,8 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
     )
   }
   const processing = ref(false)
+  /** Counts refused saves (422), so a wizard opens the first step with an error (D123). */
+  const refusals = ref(0)
   const alert = ref<FormAlert>()
   // D73 item 9: the editable values as loaded, or as of the last save that kept the form open.
   const baseline = ref(editableSnapshot(view.value, values))
@@ -411,7 +413,7 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
       }
       const patched = patchedFields(schema.value, next)
       // D115 item 2: a patch that brings an unknown field type or discriminating enum is refused like a broken one.
-      if (patched === undefined || (plugin !== undefined && unknownFormDiscriminator({ fields: patched }, (type) => resolveField(plugin.registry, type) !== undefined) !== undefined)) {
+      if (patched === undefined || (plugin !== undefined && formProblem({ ...schema.value, fields: patched }, (type) => resolveField(plugin.registry, type) !== undefined) !== undefined)) {
         feedback.failGeneric()
         return
       }
@@ -558,6 +560,41 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
     }
   }
 
+  /**
+   * D123: a wizard step's check before moving on: the client rules of its
+   * shown fields (D84), then the live `validate` call (D70) for those that
+   * use it. True when this check found a problem; older messages on other
+   * keys do not hold the user on the step.
+   */
+  async function checkStep(names: readonly string[]): Promise<boolean> {
+    const step = new Set(names)
+    let bag = errors.value
+    let failed = false
+    for (const field of ruleFields(view.value, settings.hidden?.() ?? []).filter((entry) => step.has(entry.name))) {
+      const failure = ruleFailureOf(field)
+      failed ||= failure !== undefined
+      bag = showRule(field.name, failure, bag)
+    }
+    errors.value = bag
+    if (!failed) {
+      const liveNames = names.filter(liveField)
+      await Promise.all(
+        liveNames.map((name) => {
+          const check = checks.get(name) ?? {}
+          clearTimeout(check.timer)
+          check.controller?.abort()
+          checks.set(name, check)
+          return runCheck(name, check)
+        }),
+      )
+      failed = liveNames.some((name) => Object.keys(errors.value).some((key) => isFieldKey(key, name)))
+    }
+    if (failed) {
+      focusFirstInvalid()
+    }
+    return failed
+  }
+
   /** D84: the client rules of every shown field before a save; true when a `required` rule blocks it. */
   function rulesBlock(): boolean {
     let bag = errors.value
@@ -613,7 +650,8 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
     if (typeof document === 'undefined') {
       return
     }
-    void nextTick(() => {
+    // Two ticks: a wizard first opens the step with the error (D123).
+    void nextTick().then(nextTick).then(() => {
       const forms = document.querySelectorAll(`[data-xk-form="${CSS.escape(schema.value.id)}"]`)
       const form = forms[forms.length - 1]
       for (const field of form?.querySelectorAll<HTMLElement>('[aria-invalid="true"]') ?? []) {
@@ -632,6 +670,7 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
       case 'invalid':
         errors.value = outcome.errors
         alert.value = outcome.message ? { color: 'error', title: outcome.message } : undefined
+        refusals.value += 1
         focusFirstInvalid()
         // D66: a modal save refused under a key that is no field's (a stale
         // `locked` token) stays open and offers a reload, as for a 409.
@@ -787,6 +826,7 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
         // Owner decision: typed values survive a validation failure, passwords do not.
         clearSensitive()
         errors.value = normalizeErrors(bag)
+        refusals.value += 1
         focusFirstInvalid()
       },
       // No answer at all (offline, DNS, CORS, aborted by the network): the
@@ -847,7 +887,7 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
     }),
   )
 
-  return { schema: view, values, errors, processing, resolving, uploading, dirty, wait, alert, update, blur, submit, apply, clearSensitive, throttle }
+  return { schema: view, values, errors, processing, resolving, uploading, dirty, wait, alert, update, blur, submit, apply, clearSensitive, throttle, checkStep, refusals }
 }
 
 function parseBody(data: unknown): unknown {

@@ -91,4 +91,8 @@ One row per spec decision from D35 on: the decision, its schemas and fixture dir
 | D117 | Updates of CLDR, ICU, libphonenumber and ISO 4217 data | — | — | — |
 | D118 | Release path | — | — | — |
 | D119 | List and progress widgets | `dashboard.schema.json` | `fixtures/dashboard/` | `src/dashboard/ListWidget.vue`, `src/dashboard/ProgressWidget.vue`, `src/dashboard/listProgress.ts`, `src/dashboard/useLiveWidget.ts` |
+| D120 | Relation loading and `include=` | — | — | nothing: `included` is ignored (D115) |
+| D121 | Field groups and nested-field rules | `form.schema.json`, `field.schema.json` | `fixtures/form/` | `src/form/nested.ts`, `src/form/fields/GroupField.vue`, `src/form/fields/NestedFields.vue` |
+| D122 | Repeater | `form.schema.json`, `field.schema.json`, `command.schema.json` | `fixtures/form/` | `src/form/fields/RepeaterField.vue`, `src/form/nested.ts`, `src/table/protocol.ts` |
+| D123 | Wizard forms | `form.schema.json` | `fixtures/form/` | `src/form/FormBody.vue`, `src/form/ModalForm.vue`, `src/form/useSchemaForm.ts` |
 | D125 | Document head metadata | `shared-props.schema.json`, `table.schema.json` | `fixtures/head/`, `fixtures/page/`, `fixtures/shared-props/`, `fixtures/table-data/` | `src/components/XitekitErrorPage.vue`, `src/head.ts`, `src/plugin.ts` |

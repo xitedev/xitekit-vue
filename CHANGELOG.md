@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Spec 0.7.0-alpha.9: groups, repeaters, wizard forms (XIT-261)
+
+- Pinned to xitekit-spec `4493bff` (0.7.0-alpha.9). D120 (`include=`) needs nothing here: `included` is ignored like any unknown key.
+- D121 `group` fields: a fieldset with a legend; the value is an object, children render under dotted names (`address.street`) so server errors at dotted paths land on the child input. Up to depth 3 and 50 children, allowlisted child types only, no secrets, masks, generators or `dependsOn` inside.
+- D122 `repeater` fields: rows in a list with add, remove and (with `sortable`) move up and down, bounded by `min` and `max` (at most 100); every change is announced in a polite live region (`ui.form.item_added`, `item_removed`, `item_moved`) and focus follows the row. No repeater inside a repeater; an editable repeater takes no readonly, disabled or invisible child.
+- D123 wizard forms (`steps`): one step at a time with `ui.form.step_progress`, Back and Next (`ui.form.step_back`, `step_next`); Next runs the step's client rules (D84), the live `validate` call (D70) where it is on, and the browser's own input checks; one save from the last step. After a refused save (or a page that arrives with errors) the first step with an error opens; typing never moves the wizard. A read-only wizard can still step through. A step without a visible input is skipped. Modal forms step through the same way.
+- A form that breaks any of these rules, or a value of the wrong shape, shows the error state with no input (`nested-fields` or `steps`). Bulk commands with a `group` or `repeater` field are dropped.
+
 ### Spec 0.7.0-alpha.7: list and progress widgets, unknown keys (XIT-257)
 
 - Pinned to xitekit-spec `f876593` (0.7.0-alpha.7).

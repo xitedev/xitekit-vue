@@ -10,7 +10,7 @@ import XitekitDialog from '../overlays/XitekitDialog.vue'
 import { safeRedirect } from '../security/href'
 import type { Form } from '../spec'
 import { loadModalForm, modalOptions, type ModalLoad, type ModalRequest } from './modal'
-import { formTitle, unknownFormDiscriminator, type CreatedSecret, type SaveOutcome } from './model'
+import { formTitle, formProblem, type CreatedSecret, type SaveOutcome } from './model'
 import { resolveField } from '../registry'
 import CommandConfirm from '../table/CommandConfirm.vue'
 import ModalForm from './ModalForm.vue'
@@ -68,7 +68,7 @@ const shown = shallowRef<{ secret: CreatedSecret; outcome: Extract<SaveOutcome, 
 
 // D115 item 2: a loaded form with an unknown field type or discriminating enum shows the error state.
 const form = computed<Form | undefined>(() =>
-  load.value.state === 'ready' && unknownFormDiscriminator(load.value.form, (type) => resolveField(registry, type) !== undefined) === undefined ? load.value.form : undefined,
+  load.value.state === 'ready' && formProblem(load.value.form, (type) => resolveField(registry, type) !== undefined) === undefined ? load.value.form : undefined,
 )
 const title = computed(() => (form.value ? formTitle(form.value, translator.value) : undefined) ?? props.request?.title)
 const description = computed(() => form.value?.description)

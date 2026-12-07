@@ -27,6 +27,8 @@ const { t, translator } = useXitekitI18n()
 const schema = toRef(props, 'form')
 const noErrors = ref<Record<string, string | string[]>>()
 const state = useSchemaForm(schema, noErrors, { onSaved: (outcome) => emit('saved', outcome) })
+const body = ref<InstanceType<typeof FormBody> | null>(null)
+const stepping = computed(() => body.value?.wizard === true && body.value.lastStep !== true)
 const canSave = computed(() => props.form.can?.save !== false)
 // The dialog asks before closing a changed form (`confirmDirtyClose`, D73 items 9 and 10).
 defineExpose({ dirty: state.dirty, processing: state.processing })
@@ -38,6 +40,7 @@ defineExpose({ dirty: state.dirty, processing: state.processing })
     data-xk="modal-form"
   >
     <FormBody
+      ref="body"
       :schema="state.schema.value"
       :values="state.values"
       :errors="state.errors.value"
@@ -45,6 +48,8 @@ defineExpose({ dirty: state.dirty, processing: state.processing })
       :wait="state.wait.value"
       :alert="state.alert.value"
       :actions="false"
+      :check-step="state.checkStep"
+      :refused="state.refusals.value"
       @update="state.update"
       @blur="state.blur"
       @submit="state.submit"
@@ -68,7 +73,26 @@ defineExpose({ dirty: state.dirty, processing: state.processing })
         @click="emit('cancel')"
       />
       <UButton
-        v-if="canSave"
+        v-if="body?.wizard && !body.firstStep"
+        color="neutral"
+        variant="outline"
+        icon="i-lucide-arrow-left"
+        :label="t('ui.form.step_back')"
+        class="rtl:[&_svg]:-scale-x-100"
+        data-xk="wizard-back"
+        @click="body.back()"
+      />
+      <UButton
+        v-if="stepping"
+        type="button"
+        trailing-icon="i-lucide-arrow-right"
+        :label="t('ui.form.step_next')"
+        class="rtl:[&_svg]:-scale-x-100"
+        data-xk="wizard-next"
+        @click="body?.next()"
+      />
+      <UButton
+        v-else-if="canSave"
         type="button"
         :icon="submitIcon(form)"
         :label="state.wait.value > 0 ? t('ui.form.retry_in', { seconds: state.wait.value }) : submitLabel(form, translator)"

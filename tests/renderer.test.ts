@@ -56,6 +56,10 @@ describe('XitekitPage with spec fixtures', () => {
         if (schema.preset === 'auth.twofactor' && field.name === 'recovery_code') {
           continue
         }
+        // D123: a wizard shows only the first step's fields (tests/nested-forms.test.ts).
+        if (schema.steps !== undefined && !schema.steps[0].fields.includes(field.name)) {
+          continue
+        }
         expect(document.querySelector(`[data-xk-field="${field.name}"]`), field.name).not.toBeNull()
       }
       page.unmount()

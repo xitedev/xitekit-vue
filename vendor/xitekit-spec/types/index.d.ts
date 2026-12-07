@@ -1,4 +1,4 @@
-/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.7.0-alpha.7. Do not edit. */
+/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.7.0-alpha.9. Do not edit. */
 
 /**
  * Auth and profile pages (§8.6): an ordinary `kind: "form"` page form with a `preset` (`auth.*` or `profile.*`). This schema is the form schema plus a required `preset`; the preset rules (page mode, no model, `/_xk/auth|profile/*` endpoint, `autocomplete` on password and email inputs) live in form.schema.json and apply to every form that carries a preset.
@@ -108,7 +108,9 @@ export type Field =
   | MediaGalleryField
   | TagsField
   | TextListField
-  | ComponentField;
+  | ComponentField
+  | GroupField
+  | RepeaterField;
 /**
  * Text input. `inputType: password` is never trimmed; `confirmation` expects `<name>_confirmation`; `currentPassword` marks a current-password check (§8.6).
  */
@@ -157,7 +159,9 @@ export type FieldBase = {
     | "media_gallery"
     | "tags"
     | "text_list"
-    | "component";
+    | "component"
+    | "group"
+    | "repeater";
   name: Name;
   label?: PlainText;
   help?: InlineText;
@@ -518,6 +522,58 @@ export type ComponentField = FieldBase & {
  * via the `definition` "componentName".
  */
 export type ComponentName = string;
+/**
+ * D121: a named group of fields whose value is an object keyed by the child names (`{"street": …, "city": …}`); errors at `group.child`. Children are fields (groups and repeaters included) up to a nesting depth of 3 counted from the form; `check:schema` enforces the nested-field rules of D121 item 3. `readonly` and `disabled` apply to every child.
+ */
+export type GroupField = FieldBase & {
+  type?: "group";
+  /**
+   * @minItems 1
+   * @maxItems 50
+   */
+  fields: [Field, ...Field[]];
+  placeholder?: never;
+  rules?: never;
+  dependsOn?: never;
+  disableUntilDependenciesSet?: never;
+  sensitive?: never;
+  masked?: never;
+  mask?: never;
+  revealable?: never;
+  translatable?: never;
+  prepend?: never;
+  append?: never;
+  autocomplete?: never;
+  attrs?: never;
+};
+/**
+ * D122: a list of rows built from the template `fields`; the value is an array of objects keyed by the child names, `[]` when empty; errors at `name.<index>.<child>` (`name` alone for list-level problems). The list is the whole set: a save replaces it. `min` and `max` bound the rows (`max` at most 100, the default). `sortable` lets the user reorder rows. `addLabel` names the add button (default `ui.form.add_item`; rows are removed with `ui.form.remove_item`).
+ */
+export type RepeaterField = FieldBase & {
+  type?: "repeater";
+  /**
+   * @minItems 1
+   * @maxItems 50
+   */
+  fields: [Field, ...Field[]];
+  min?: number;
+  max?: number;
+  sortable?: boolean;
+  addLabel?: PlainText;
+  placeholder?: never;
+  rules?: never;
+  dependsOn?: never;
+  disableUntilDependenciesSet?: never;
+  sensitive?: never;
+  masked?: never;
+  mask?: never;
+  revealable?: never;
+  translatable?: never;
+  prepend?: never;
+  append?: never;
+  autocomplete?: never;
+  attrs?: never;
+};
 /**
  * UTC RFC 3339 instant with second precision, uppercase T and Z (docs/canonical-json.md).
  *
@@ -1277,9 +1333,13 @@ export type Command = {
   modal?: FormRef;
   confirm?: Confirm;
   /**
-   * Parameters asked before a bulk action runs.
+   * Parameters asked before a bulk action runs. No `group` or `repeater` (D121, D122).
    */
-  fields?: Field[];
+  fields?: (Field & {
+    type?: {
+      [k: string]: unknown | undefined;
+    };
+  })[];
   size?: GridSize;
   backgroundOnly?: boolean;
   /**
@@ -2965,6 +3025,33 @@ export interface FormBody {
   can?: Can;
   locked?: LockedState;
   i18n?: string;
+  /**
+   * D123: wizard steps, in order. Each step lists top-level field names; together they name every top-level field exactly once. The renderer keeps all values in memory (no server state), checks a step before moving on (client rules, D84, and the live `validate` call of D70 per field when it uses live validation) and saves all values with one submit; after a 422 it opens the first step with an error. Not on `auth.*` and `profile.*` presets.
+   *
+   * @minItems 2
+   * @maxItems 10
+   */
+  steps?:
+    | [FormStep, FormStep]
+    | [FormStep, FormStep, FormStep]
+    | [FormStep, FormStep, FormStep, FormStep]
+    | [FormStep, FormStep, FormStep, FormStep, FormStep]
+    | [FormStep, FormStep, FormStep, FormStep, FormStep, FormStep]
+    | [FormStep, FormStep, FormStep, FormStep, FormStep, FormStep, FormStep]
+    | [FormStep, FormStep, FormStep, FormStep, FormStep, FormStep, FormStep, FormStep]
+    | [FormStep, FormStep, FormStep, FormStep, FormStep, FormStep, FormStep, FormStep, FormStep]
+    | [
+        FormStep,
+        FormStep,
+        FormStep,
+        FormStep,
+        FormStep,
+        FormStep,
+        FormStep,
+        FormStep,
+        FormStep,
+        FormStep,
+      ];
 }
 /**
  * The model being edited. The update target is exactly `endpoint + "/" + encodeURIComponent(String(model.key))` (D25): `endpoint` never ends with `/` and is never `/`, the client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `common.schema.json#/$defs/localHref` (`check:schema` checks it).
@@ -3226,6 +3313,19 @@ export interface FormSubmit {
 export interface LockedState {
   token: string;
   expiresAt?: Instant1;
+}
+/**
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "step".
+ */
+export interface FormStep {
+  id: Identifier;
+  title: PlainText;
+  description?: PlainText;
+  /**
+   * @minItems 1
+   */
+  fields: [Name, ...Name[]];
 }
 /**
  * Secondary links of an `auth.*` preset page: `forgot` ("Forgot password?", label `auth.login.forgot_link`) and `register` ("Create an account", label `auth.login.register_link`). A link that is absent MUST NOT be rendered: that is how a backend switches off registration or password reset. The client never builds these URLs itself. Each is a `navHref` (D21): a same-origin `localHref` or an absolute `https://` URL (an external identity provider); navigation only, never a submit target. Only on `auth.*` presets.
@@ -11581,7 +11681,7 @@ export interface CaseData {
   iso4217?: Date;
 }
 /**
- * A query parameter the server dropped instead of failing, in query-string order. `unknown`: not a visible column, filter or search key (a hidden column is reported exactly like a column that does not exist); `masked`: refers to a masked column; `not_allowed`: a visible, unmasked column that is not in `sort.allowed`, the filters or the SearchSpec allowlist (including `filter[k]` where `k` is a sort or filter field of a visible, unmasked column and the table sends no filter `k`, D41; the reasons are tried in this order: `unknown`, `masked`, `not_allowed`), or a value the table does not offer for this parameter (a `perPage` outside `perPageOptions`, D42); `disabled`: a feature switched off (e.g. `strict` without `strictToggle`, any `perPage`, the table's own size included, on a table without `perPageOptions` (a renderer SHOULD NOT send one there), or a control a dashboard table widget does not enable in `features`). An invalid filter value is never listed here: it is a 422 for a plain-JSON client and an error in `props.errors` for an Inertia visit (D41, D48); a blank one is no value and not listed either (D37). A renderer SHOULD show these in a small dismissible notice that is not `role="alert"`: one line per entry (`param`, or `param=value` when echoed), at most 20, each cut at 120 characters, with the texts `ui.table.ignored.*` (D44). `param` and `value` are client input from the address: a renderer MUST render them as escaped plain text, never as HTML or through an HTML-interpolating i18n call (D44, D27).
+ * A query parameter the server dropped instead of failing, in query-string order. `unknown`: not a visible column, filter or search key (a hidden column is reported exactly like a column that does not exist); `masked`: refers to a masked column; `not_allowed`: a visible, unmasked column that is not in `sort.allowed`, the filters or the SearchSpec allowlist (including `filter[k]` where `k` is a sort or filter field of a visible, unmasked column and the table sends no filter `k`, D41; the reasons are tried in this order: `unknown`, `masked`, `not_allowed`), or a value the table does not offer for this parameter (a `perPage` outside `perPageOptions`, D42); `disabled`: a feature switched off (e.g. `strict` without `strictToggle`, any `perPage`, the table's own size included, on a table without `perPageOptions` (a renderer SHOULD NOT send one there), or a control a dashboard table widget does not enable in `features`). An invalid filter value is never listed here: it is a 422 for a plain-JSON client and an error in `props.errors` for an Inertia visit (D41, D48); a blank one is no value and not listed either (D37). An `include` name (D120) is `unknown` when it is not in the actor's `includes`, and `not_allowed` past the tenth distinct name. A renderer SHOULD show these in a small dismissible notice that is not `role="alert"`: one line per entry (`param`, or `param=value` when echoed), at most 20, each cut at 120 characters, with the texts `ui.table.ignored.*` (D44). `param` and `value` are client input from the address: a renderer MUST render them as escaped plain text, never as HTML or through an HTML-interpolating i18n call (D44, D27).
  *
  * This interface was referenced by `TableData`'s JSON-Schema
  * via the `definition` "ignored".
@@ -11594,11 +11694,11 @@ export interface CaseData {
  */
 export interface IgnoredParam {
   /**
-   * Query key as sent: `filter[status]`, `search[sku]`, `strict`, or `sort`; `perPage` (reason `not_allowed` for a size the table does not offer, `disabled` without `perPageOptions`, D42); on a lazy dashboard table widget also `page` and `perPage` (reason `disabled` when the widget has pagination off).
+   * Query key as sent: `filter[status]`, `search[sku]`, `strict`, or `sort`; `perPage` (reason `not_allowed` for a size the table does not offer, `disabled` without `perPageOptions`, D42); on a lazy dashboard table widget also `page` and `perPage` (reason `disabled` when the widget has pagination off). `include` for a refused relation name (D120).
    */
   param: string;
   /**
-   * Echoed only for unbracketed parameters (`sort`, `strict`, `search`, `page`, `perPage`, the legacy `filter` string). For `sort`: the dropped sort key, e.g. `-phone`.
+   * Echoed only for unbracketed parameters (`sort`, `strict`, `search`, `page`, `perPage`, the legacy `filter` string, and one trimmed name per entry of `include`, D120, whose names that are no `common#/$defs/name` are listed without `value`). For `sort`: the dropped sort key, e.g. `-phone`.
    */
   value?: string;
   reason: "unknown" | "masked" | "not_allowed" | "disabled";
@@ -11856,7 +11956,7 @@ export interface EmbeddedTableWidget {
   data: TableData;
 }
 /**
- * Table schema (§2). Cached by the client; data comes separately (table-data.schema.json). Row scoping never appears here (§6a.1). Hidden columns are absent from `columns`, `sort.allowed`, `filters` and `search`; masked columns are not in `sort.allowed`, `filters` or `search`.
+ * Table schema (§2). Cached by the client; data comes separately (table-data.schema.json). Row scoping never appears here (§6a.1). Hidden columns are absent from `columns`, `includes`, `sort.allowed`, `filters` and `search`; masked columns are not in `sort.allowed`, `filters` or `search`.
  */
 export interface Table {
   $v: SchemaVersion;
@@ -11898,6 +11998,23 @@ export interface Table {
    * The table accepts `POST {endpoint}/reorder` (`#/$defs/reorderRequest`). A declared property of the table, never derived from the actor's reorder ability: a reorder call to a table without it is 404, an actor without the ability gets 403 (D34, D52). A server sets it only when the table's default order (no `sort` parameter) is the order column ascending, then key, with distinct values; renderers enable reordering only in that default order (no filters, no search) and send every move as `{op: "order", keys}` naming only rows on screen (D92, D93).
    */
   sortableRows?: boolean;
+  /**
+   * D120: relations a plain-JSON client MAY ask for with `include=a,b` on the table's data call (bare `include` also on a lazy widget `url`; never namespaced, D72), at most 10 names. Per actor: only relations the actor may see; absent when none remain. Optional extra for API clients; renderers do not send it, and the server loads what the declared columns need on its own (D120 item 1). Without `includes` the server does not read `include` at all.
+   *
+   * @minItems 1
+   * @maxItems 10
+   */
+  includes?:
+    | [Name]
+    | [Name, Name]
+    | [Name, Name, Name]
+    | [Name, Name, Name, Name]
+    | [Name, Name, Name, Name, Name]
+    | [Name, Name, Name, Name, Name, Name]
+    | [Name, Name, Name, Name, Name, Name, Name]
+    | [Name, Name, Name, Name, Name, Name, Name, Name]
+    | [Name, Name, Name, Name, Name, Name, Name, Name, Name]
+    | [Name, Name, Name, Name, Name, Name, Name, Name, Name, Name];
   breadcrumbs?: Breadcrumb[];
   i18n?: string;
 }
@@ -11921,6 +12038,16 @@ export interface TablePagination {
 export interface TableData {
   rows: Row[];
   meta: TableMeta;
+  /**
+   * D120: related records asked for with `include=` on a plain-JSON call, by relation name, then by row key (`String(key)`). A to-one relation is a `relatedRow` or `null`; a to-many relation is a list of the first 100 related records inside the actor's scope, ordered by key (integers numerically before strings, strings by UTF-16 code units), without a total. Related records pass the related resource's own scope, visibility and masks for the actor: a to-one record outside the scope is `null` exactly as when there is none, a to-many one is left out, a hidden column is absent, a masked cell is masked. Present only when at least one requested name was applied; every row of `rows` has an entry under each applied name, and each name is either to-one or to-many in every entry.
+   */
+  included?: {
+    [k: string]:
+      | {
+          [k: string]: RelatedRow | null | RelatedRow[] | undefined;
+        }
+      | undefined;
+  };
 }
 /**
  * This interface was referenced by `TableData`'s JSON-Schema
@@ -12010,6 +12137,24 @@ export interface SelectionRequest {
   keys?: [Key, ...Key[]];
 }
 /**
+ * D120: one related record: its key and the cells of the related resource's columns the actor may see (cell rules as `#/$defs/cell`).
+ *
+ * This interface was referenced by `TableData`'s JSON-Schema
+ * via the `definition` "relatedRow".
+ *
+ * This interface was referenced by `TableData1`'s JSON-Schema
+ * via the `definition` "relatedRow".
+ *
+ * This interface was referenced by `TableData2`'s JSON-Schema
+ * via the `definition` "relatedRow".
+ */
+export interface RelatedRow {
+  key: Key;
+  cells: {
+    [k: string]: Cell | undefined;
+  };
+}
+/**
  * Table widget loaded by the client with `GET {url}` after the page renders.
  *
  * This interface was referenced by `Dashboard`'s JSON-Schema
@@ -12087,6 +12232,16 @@ export interface TableWidgetResponse {
 export interface TableData1 {
   rows: Row[];
   meta: TableMeta;
+  /**
+   * D120: related records asked for with `include=` on a plain-JSON call, by relation name, then by row key (`String(key)`). A to-one relation is a `relatedRow` or `null`; a to-many relation is a list of the first 100 related records inside the actor's scope, ordered by key (integers numerically before strings, strings by UTF-16 code units), without a total. Related records pass the related resource's own scope, visibility and masks for the actor: a to-one record outside the scope is `null` exactly as when there is none, a to-many one is left out, a hidden column is absent, a masked cell is masked. Present only when at least one requested name was applied; every row of `rows` has an entry under each applied name, and each name is either to-one or to-many in every entry.
+   */
+  included?: {
+    [k: string]:
+      | {
+          [k: string]: RelatedRow | null | RelatedRow[] | undefined;
+        }
+      | undefined;
+  };
 }
 /**
  * Body of `GET {url}` for a lazy list (D119): exactly `{items}`.
@@ -12705,6 +12860,16 @@ export interface OptionsRequest {
 export interface TableData2 {
   rows: Row[];
   meta: TableMeta;
+  /**
+   * D120: related records asked for with `include=` on a plain-JSON call, by relation name, then by row key (`String(key)`). A to-one relation is a `relatedRow` or `null`; a to-many relation is a list of the first 100 related records inside the actor's scope, ordered by key (integers numerically before strings, strings by UTF-16 code units), without a total. Related records pass the related resource's own scope, visibility and masks for the actor: a to-one record outside the scope is `null` exactly as when there is none, a to-many one is left out, a hidden column is absent, a masked cell is masked. Present only when at least one requested name was applied; every row of `rows` has an entry under each applied name, and each name is either to-one or to-many in every entry.
+   */
+  included?: {
+    [k: string]:
+      | {
+          [k: string]: RelatedRow | null | RelatedRow[] | undefined;
+        }
+      | undefined;
+  };
 }
 /**
  * `props.xk` shared on every Inertia page (§6, §8.4-8.11). Everything here is already filtered for the current actor.

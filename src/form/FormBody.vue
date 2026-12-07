@@ -3,7 +3,7 @@ import { MOTION, useMotion } from '../motion'
 import UAlert from '@nuxt/ui/components/Alert.vue'
 import UButton from '@nuxt/ui/components/Button.vue'
 import UForm from '@nuxt/ui/components/Form.vue'
-import { computed, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useXitekit, useXitekitI18n } from '../context'
 import { isDevBuild } from '../dev'
 import { resolveField } from '../registry'
@@ -16,7 +16,8 @@ import { isAuthPreset } from '../spec'
 import { isBuiltInField } from './fields/builtin'
 import TranslatableField from './fields/TranslatableField.vue'
 import UnsupportedField from './fields/UnsupportedField.vue'
-import { fieldLabel, isRendered, submitLabel, supportsTranslatable, translatableLocales, unlabelledPresetFields, unshownErrorMessages } from './model'
+import { wizardSteps } from './nested'
+import { fieldLabel, isHiddenInput, isRendered, submitLabel, supportsTranslatable, translatableLocales, unlabelledPresetFields, unshownErrorMessages } from './model'
 import { waitsForDependencies } from './resolve'
 import { ALERT_ICONS, submitIcon } from '../icons/defaults'
 import type { FormAlert } from './useSchemaForm'
@@ -36,7 +37,13 @@ const props = withDefaults(defineProps<{
   cancelHref?: string
   /** Fields kept in the values but not shown (the D76 code / recovery-code toggle). */
   hidden?: readonly string[]
+  /** D123: checks a wizard step's fields before moving on; true when one has an error. */
+  checkStep?: (names: readonly string[]) => boolean | Promise<boolean>
+  /** Counts refused saves: each one opens the first step with an error (D123). */
+  refused?: number
 }>(), {
+  checkStep: undefined,
+  refused: 0,
   hidden: () => [],
   alert: undefined,
   cancelHref: undefined,
@@ -60,6 +67,101 @@ function leftField(event: FocusEvent, name: string): void {
 }
 
 const { registry } = useXitekit()
+
+// --- D123 wizard: one step at a time, all values in memory, one submit ----
+const steps = computed(() => {
+  const all = wizardSteps(props.schema) ?? []
+  const visible = (name: string) => props.schema.fields.some((field) => field.name === name && isRendered(field) && !isHiddenInput(field) && !props.hidden.includes(name))
+  // A step with no visible input is skipped.
+  return all.filter((step) => step.fields.some(visible))
+})
+const wizard = computed(() => steps.value.length > 0)
+const stepIndex = ref(0)
+const step = computed(() => steps.value[Math.min(stepIndex.value, steps.value.length - 1)])
+const lastStep = computed(() => stepIndex.value >= steps.value.length - 1)
+const shownHidden = computed(() => {
+  const names = new Set(props.hidden)
+  const current = step.value
+  if (current !== undefined) {
+    for (const field of props.schema.fields) {
+      if (!current.fields.includes(field.name)) {
+        names.add(field.name)
+      }
+    }
+  }
+  return names
+})
+const stepHeading = ref<HTMLElement | null>(null)
+
+function goTo(index: number, focus = true): void {
+  stepIndex.value = Math.max(0, Math.min(index, steps.value.length - 1))
+  if (focus) {
+    void nextTick(() => stepHeading.value?.focus())
+  }
+}
+
+let checking = false
+
+async function nextStep(): Promise<void> {
+  const current = step.value
+  if (current === undefined || checking) {
+    return
+  }
+  checking = true
+  try {
+    if ((await props.checkStep?.(current.fields)) === true || step.value !== current) {
+      return
+    }
+  } finally {
+    checking = false
+  }
+  // Only this step's inputs are in the form, so the browser's own checks
+  // (`required`, input types) cover the step, as they cover the last submit.
+  if (stepHeading.value?.closest('form')?.reportValidity() === false) {
+    return
+  }
+  goTo(stepIndex.value + 1)
+}
+
+function onSubmit(): void {
+  if (wizard.value && !lastStep.value) {
+    void nextStep()
+    return
+  }
+  emit('submit')
+}
+
+function errorStep(bag: NormalizedErrors): number {
+  return steps.value.findIndex((candidate) => Object.keys(bag).some((key) => candidate.fields.some((name) => key === name || key.startsWith(`${name}.`))))
+}
+
+// A host that draws its own buttons (the modal footer) steps through these.
+defineExpose({
+  wizard,
+  firstStep: computed(() => stepIndex.value === 0),
+  lastStep,
+  back: () => goTo(stepIndex.value - 1),
+  next: nextStep,
+})
+
+// A refused save (422) opens the first step with an error; so does a page
+// that arrives with errors. Only then: errors changing while the user types
+// never move the wizard. Focus goes to the invalid field (useSchemaForm).
+function openErrorStep(): void {
+  const index = errorStep(props.errors)
+  if (wizard.value && index >= 0) {
+    goTo(index, false)
+  }
+}
+openErrorStep()
+watch(() => props.refused, openErrorStep)
+
+// A resolve patch can hide or show a step: stay on the same step by id.
+watch(steps, (next, previous) => {
+  const id = previous[stepIndex.value]?.id
+  const at = next.findIndex((candidate) => candidate.id === id)
+  stepIndex.value = at >= 0 ? at : Math.min(stepIndex.value, Math.max(next.length - 1, 0))
+})
 const { t, translator, locale } = useXitekitI18n()
 
 // Tailwind needs literal class names.
@@ -81,7 +183,7 @@ const SPANS: Record<number, string> = {
 const readonly = computed(() => props.schema.can?.save === false)
 
 const fields = computed(() =>
-  props.schema.fields.filter((field) => isRendered(field) && !props.hidden.includes(field.name)).map((field: Field) => {
+  props.schema.fields.filter((field) => isRendered(field) && !shownHidden.value.has(field.name)).map((field: Field) => {
     const registered = resolveField(registry, field.type)
     const builtIn = isBuiltInField(registered)
     // Built-in components of the D71 types edit a translatable value
@@ -193,7 +295,7 @@ const motion = useMotion()
     :validate-on="[]"
     class="space-y-6"
     :data-xk-form="schema.id"
-    @submit="emit('submit')"
+    @submit="onSubmit"
   >
     <!-- First child, out of flow: the form's space-y spacing does not change. -->
     <span
@@ -234,6 +336,34 @@ const motion = useMotion()
         </ul>
       </template>
     </UAlert>
+    <div
+      v-if="wizard && step"
+      class="space-y-1"
+      data-xk="wizard-step"
+      :data-xk-step="step.id"
+    >
+      <p
+        :id="`xk-${schema.id}-step-progress`"
+        class="text-sm text-muted"
+        data-xk="wizard-progress"
+      >
+        {{ t('ui.form.step_progress', { current: stepIndex + 1, total: steps.length }) }}
+      </p>
+      <h2
+        ref="stepHeading"
+        tabindex="-1"
+        :aria-describedby="`xk-${schema.id}-step-progress`"
+        class="text-base font-semibold text-highlighted outline-none"
+      >
+        {{ step.title }}
+      </h2>
+      <p
+        v-if="step.description"
+        class="text-sm text-muted"
+      >
+        {{ step.description }}
+      </p>
+    </div>
     <div class="grid grid-cols-12 gap-4">
       <div
         v-for="entry in fields"
@@ -278,11 +408,11 @@ const motion = useMotion()
       </div>
     </div>
     <div
-      v-if="actions && !readonly"
+      v-if="actions && (!readonly || wizard)"
       :class="
         sticky
           ? 'sticky -bottom-4 z-10 -mx-4 -mb-4 flex items-center justify-end gap-2 rounded-b-[calc(var(--ui-radius)*2)] border-t border-default bg-default/90 px-4 py-3 backdrop-blur sm:-bottom-6 sm:-mx-6 sm:-mb-6 sm:px-6 max-sm:[&>*]:flex-1 max-sm:[&>*]:justify-center'
-          : 'flex justify-end'
+          : 'flex justify-end gap-2'
       "
       data-xk="form-actions"
     >
@@ -296,6 +426,26 @@ const motion = useMotion()
         data-xk="form-cancel"
       />
       <UButton
+        v-if="wizard && stepIndex > 0"
+        color="neutral"
+        variant="outline"
+        icon="i-lucide-arrow-left"
+        :label="t('ui.form.step_back')"
+        class="rtl:[&_svg]:-scale-x-100"
+        data-xk="wizard-back"
+        @click="goTo(stepIndex - 1)"
+      />
+      <UButton
+        v-if="wizard && !lastStep"
+        type="button"
+        trailing-icon="i-lucide-arrow-right"
+        :label="t('ui.form.step_next')"
+        class="rtl:[&_svg]:-scale-x-100"
+        data-xk="wizard-next"
+        @click="nextStep()"
+      />
+      <UButton
+        v-else-if="!readonly"
         type="submit"
         :label="wait > 0 ? t('ui.form.retry_in', { seconds: wait }) : submitText"
         :icon="submitIcon(schema)"

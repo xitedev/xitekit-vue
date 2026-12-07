@@ -15,7 +15,7 @@ import AuthLinks from './AuthLinks.vue'
 import CodeResend from './CodeResend.vue'
 import { rememberNumberForm } from './codeTrail'
 import FormBody from './FormBody.vue'
-import { duplicateInputNames, formTitle, hasWellFormedFields, isCodePage, isNumberForm, isRendered, submitLabel, unknownFormDiscriminator } from './model'
+import { duplicateInputNames, formTitle, hasWellFormedFields, isCodePage, isNumberForm, isRendered, submitLabel, formProblem } from './model'
 import { useSchemaForm } from './useSchemaForm'
 import LeaveConfirm from './LeaveConfirm.vue'
 import TwoFactorSettings from './TwoFactorSettings.vue'
@@ -40,7 +40,7 @@ const wellFormed = computed(() => isFormSchema(props.schema) && hasWellFormedFie
 const duplicates = computed(() => (wellFormed.value ? duplicateInputNames(props.schema) : []))
 const { registry } = useXitekit()
 // D115 item 2: an unknown field type or an unknown enum that decides what a field shows or how the form submits fails closed.
-const unknown = computed(() => (wellFormed.value ? unknownFormDiscriminator(props.schema, (type) => resolveField(registry, type) !== undefined) : undefined))
+const unknown = computed(() => (wellFormed.value ? formProblem(props.schema, (type) => resolveField(registry, type) !== undefined) : undefined))
 const valid = computed(() => wellFormed.value && duplicates.value.length === 0 && unknown.value === undefined)
 
 watch(
@@ -186,6 +186,8 @@ const cancelHref = computed(() => {
       :schema="form.schema.value"
       :values="form.values"
       :errors="form.errors.value"
+      :check-step="form.checkStep"
+      :refused="form.refusals.value"
       :processing="form.processing.value"
       :wait="form.wait.value"
       :alert="form.alert.value"
@@ -252,6 +254,8 @@ const cancelHref = computed(() => {
         :schema="form.schema.value"
         :values="form.values"
         :errors="form.errors.value"
+        :check-step="form.checkStep"
+        :refused="form.refusals.value"
         :processing="form.processing.value"
         :wait="form.wait.value"
         :alert="form.alert.value"
@@ -265,6 +269,8 @@ const cancelHref = computed(() => {
       :schema="form.schema.value"
       :values="form.values"
       :errors="form.errors.value"
+      :check-step="form.checkStep"
+      :refused="form.refusals.value"
       :processing="form.processing.value"
       :wait="form.wait.value"
       :alert="form.alert.value"
@@ -312,6 +318,8 @@ const cancelHref = computed(() => {
         :schema="form.schema.value"
         :values="form.values"
         :errors="form.errors.value"
+        :check-step="form.checkStep"
+        :refused="form.refusals.value"
         :processing="form.processing.value"
         :wait="form.wait.value"
         :alert="form.alert.value"
