@@ -100,6 +100,7 @@ describe('bulk commands', () => {
       size: 6,
       className: 'px-2',
       background: true,
+      realtime: true,
     })
   })
 

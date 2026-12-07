@@ -1,7 +1,7 @@
 import { DETAIL_ALL_PATH, allBlocksDetail } from './mock-detail'
 import { CHARTS_PATH, chartsDashboard, liveChartAnswer } from './mock-charts'
 import { FORMATS_PATH, formatsTablePage } from './mock-formats'
-import { ALL_FIELDS_PATH, CHILD_PARENT_HANDLES, FORM_OPTIONS, allFieldsForm, childForm } from './mock-forms'
+import { ALL_FIELDS_PATH, CHILD_PARENT_HANDLES, FORM_OPTIONS, allFieldsForm, childForm, generatedSku } from './mock-forms'
 import { readFileSync, readdirSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { basename, join, resolve } from 'node:path'
@@ -825,6 +825,7 @@ export function sharedProps(kind: 'app' | 'guest' | 'auth', locale: string): Jso
   const resolved = resolveLocale(locale)
   return {
     ...base,
+    ...(kind === 'app' ? { palette: { search: true } } : {}),
     i18n: dictionary(resolved),
     locale: resolved,
     locales: LOCALES,
@@ -1340,6 +1341,41 @@ const MODAL_SAVE_ENDPOINT = '/_xk/form/admin.items'
  * (404 for an unknown key), `PUT /_xk/form/admin.items/N` saves its name
  * (422 when empty) and answers a `saveResponse`.
  */
+const PALETTE_PRODUCTS = Array.from({ length: 64 }, (_, index) => {
+  const number = 200 + index
+  return { id: `products.${number}`, title: `Brake pad set BP-${number}`, subtitle: index % 2 === 0 ? 'Bolt · front axle' : 'Ferodo · rear axle', action: { url: ALL_FIELDS_PATH } }
+})
+const PALETTE_ORDERS = [
+  { id: 'orders.1041', title: 'Order A-1041', subtitle: 'Brake pads ×4', action: { url: '/table/full' } },
+  { id: 'orders.1042', title: 'Order A-1042', subtitle: 'Brake pads ×2', action: { url: '/table/full' } },
+]
+
+/**
+ * Palette server search (D79): `GET /_xk/palette?q=` matches products and
+ * orders by title; products come 50 at a time with a cursor.
+ */
+export function handlePalette(method: string, url: string): MockResponse | undefined {
+  if (method !== 'GET' || pathOf(url) !== '/_xk/palette') {
+    return undefined
+  }
+  const query = new Map(parseQuery(url))
+  const term = (query.get('q') ?? '').toLowerCase()
+  const products = PALETTE_PRODUCTS.filter((item) => item.title.toLowerCase().includes(term) || item.subtitle.toLowerCase().includes(term))
+  const start = query.get('module') === 'products' ? Number(query.get('cursor')?.slice(1)) || 0 : 0
+  const page = products.slice(start, start + 50)
+  const productsModule = { id: 'products', title: 'Products', icon: 'i-lucide-package', items: page, cursor: start + 50 < products.length ? `p${start + 50}` : null }
+  if (query.has('module')) {
+    return json(200, { modules: query.get('module') === 'products' ? [productsModule] : [] })
+  }
+  const orders = PALETTE_ORDERS.filter((item) => item.title.toLowerCase().includes(term) || item.subtitle.toLowerCase().includes(term))
+  return json(200, { modules: [productsModule, { id: 'orders', title: 'Orders', icon: 'i-lucide-shopping-cart', items: orders }] })
+}
+
+/** D81: `POST /_xk/form/mock.products.edit/generate/sku`. */
+export function handleGenerate(method: string, url: string): MockResponse | undefined {
+  return method === 'POST' && pathOf(url) === '/_xk/form/mock.products.edit/generate/sku' ? json(200, generatedSku()) : undefined
+}
+
 export function handleModalForm(method: string, url: string, body: unknown): MockResponse | undefined {
   const path = pathOf(url)
   const table = tables.find((entry) => entry.path === '/table/full')
@@ -1517,6 +1553,8 @@ export function mockHostMiddleware(html: HtmlSource) {
                 : (handleWidget(method, url) ??
                   handleTableOptions(method, url) ??
                   handleNotifications(method, url) ??
+                  handlePalette(method, url) ??
+                  handleGenerate(method, url) ??
                   handleModalForm(method, url, body) ??
                   handleChildForm(method, url, body, req.headers) ??
                   handleDependent(method, url, body) ??

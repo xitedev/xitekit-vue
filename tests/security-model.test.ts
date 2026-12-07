@@ -134,6 +134,7 @@ describe('security model: an expired session', () => {
     for (const bad of ['https://evil.example/_xk/locale', '//evil.example/x', '/_xk/locale?x=1', 'javascript:alert(1)']) {
       expect(() => createXitekit({ endpoints: { locale: bad } })).toThrow(/same-origin/)
       expect(() => createXitekit({ endpoints: { logout: bad } })).toThrow(/same-origin/)
+      expect(() => createXitekit({ endpoints: { palette: bad } })).toThrow(/same-origin/)
     }
     expect(() => createXitekit({ endpoints: { locale: '/_xk/locale', logout: '/logout' } })).not.toThrow()
   })

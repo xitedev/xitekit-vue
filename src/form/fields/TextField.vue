@@ -3,7 +3,7 @@ import UButton from '@nuxt/ui/components/Button.vue'
 import UBadge from '@nuxt/ui/components/Badge.vue'
 import UFieldGroup from '@nuxt/ui/components/FieldGroup.vue'
 import UInput from '@nuxt/ui/components/Input.vue'
-import { computed, ref } from 'vue'
+import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
 import { useXitekitI18n } from '../../context'
 import type { Field } from '../../spec'
 import { fieldAttrs } from '../../security/attrs'
@@ -13,6 +13,7 @@ import FieldShell from '../FieldShell.vue'
 import NumberInput from '../NumberInput.vue'
 import OtpInput from '../OtpInput.vue'
 import { useShownNumber } from '../numberInput'
+import { FORM_GENERATE, canGenerate } from '../generate'
 import { confirmationName, hasConfirmation, inputAutocomplete, isPasswordField } from '../model'
 import type { FieldComponentEmits, FieldComponentProps } from '../types'
 
@@ -37,6 +38,48 @@ function submitCode(event: string): void {
   }
 }
 const readonly = computed(() => props.field.readonly === true || isMasked(props.field.masked))
+
+// D81: a generate button inside the input; a generated password is shown (reveal on).
+const generator = inject(FORM_GENERATE, undefined)
+const generates = computed(() => generator !== undefined && !otp.value && canGenerate(props.form, props.field))
+const generatingNow = computed(() => generator?.busy.value.has(props.field.name) === true)
+const now = ref(Date.now())
+let waitTimer: ReturnType<typeof setTimeout> | undefined
+const waiting = computed(() => (generator?.waitUntil.value[props.field.name] ?? 0) > now.value)
+watch(
+  () => generator?.waitUntil.value[props.field.name],
+  (until) => {
+    clearTimeout(waitTimer)
+    now.value = Date.now()
+    if (until !== undefined && until > now.value) {
+      waitTimer = setTimeout(() => (now.value = Date.now()), until - now.value + 10)
+    }
+  },
+)
+onBeforeUnmount(() => clearTimeout(waitTimer))
+function generate(): void {
+  generator?.generate(props.field.name)
+}
+// Shown only for a value the generator put in, and hidden again once the field is emptied (a save clears passwords).
+let revealedByGenerator = false
+watch(
+  () => generator?.applied.value[props.field.name],
+  (count) => {
+    if (count !== undefined && isPassword.value) {
+      revealed.value = true
+      revealedByGenerator = true
+    }
+  },
+)
+watch(
+  () => props.values[props.field.name],
+  (value) => {
+    if (revealedByGenerator && (value === '' || value === null || value === undefined)) {
+      revealed.value = false
+      revealedByGenerator = false
+    }
+  },
+)
 
 // A number the float spells back exactly goes in Nuxt UI's number input;
 // anything else (a long integer, a masked value) stays a decimal text input.
@@ -181,7 +224,7 @@ function onInput(name: string, value: unknown): void {
         :max="field.max"
         :step="field.step"
         :aria-invalid="invalid || undefined"
-        :ui="{ trailing: isPassword ? 'pe-1' : undefined }"
+        :ui="{ trailing: isPassword || generates ? 'pe-1' : undefined }"
         class="w-full"
         @update:model-value="onInput(field.name, $event)"
         @keydown="onCapsLock(field.name, $event)"
@@ -195,9 +238,22 @@ function onInput(name: string, value: unknown): void {
           <span class="text-sm text-muted">{{ field.prepend }}</span>
         </template>
         <template
-          v-if="isPassword || field.append"
+          v-if="isPassword || field.append || generates"
           #trailing
         >
+          <UButton
+            v-if="generates"
+            color="neutral"
+            variant="link"
+            size="sm"
+            icon="i-lucide-wand-sparkles"
+            :loading="generatingNow"
+            :disabled="waiting || generatingNow"
+            :aria-label="t('ui.form.generate')"
+            :title="t('ui.form.generate')"
+            data-xk="generate"
+            @click="generate"
+          />
           <UButton
             v-if="isPassword"
             color="neutral"
@@ -209,7 +265,7 @@ function onInput(name: string, value: unknown): void {
             @click="revealed = !revealed"
           />
           <span
-            v-else
+            v-else-if="field.append"
             class="text-sm text-muted"
           >{{ field.append }}</span>
         </template>

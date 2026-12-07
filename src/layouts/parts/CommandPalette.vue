@@ -6,10 +6,13 @@ import UKbd from '@nuxt/ui/components/Kbd.vue'
 import UModal from '@nuxt/ui/components/Modal.vue'
 import { router } from '@inertiajs/vue3'
 import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue'
-import { useXitekitI18n } from '../../context'
+import { useXitekit, useXitekitI18n } from '../../context'
 import { useMotion, useMotionEnabled } from '../../motion'
+import { usePaletteSearch, type PaletteSearchResult } from '../paletteSearch'
 import { PALETTE_KEY, paletteCommands, palettePages, readRecent, rememberRecent, type PalettePage } from '../palette'
 
+/** Results per group (`fuse.resultLimit`); Nuxt UI cuts every group there. */
+const PALETTE_RESULT_LIMIT = 50
 /** Pages listed before a search starts, recent ones included. */
 const OPEN_PAGES = 5
 
@@ -26,6 +29,18 @@ const open = ref(false)
 const searchTerm = ref('')
 const recent = ref<string[]>([])
 const transition = ref(motionOn)
+
+const { options } = useXitekit()
+// D79: server results, after the renderer's own groups; never stored.
+const search = usePaletteSearch(open, searchTerm)
+
+function runResult(result: PaletteSearchResult): void {
+  if ('url' in result.action) {
+    router.visit(result.action.url)
+  } else {
+    options.onClientEvent(result.action.event)
+  }
+}
 
 const pages = computed(() => palettePages(props.navigation))
 const commands = computed(() => (registry ? paletteCommands(registry) : []))
@@ -100,6 +115,41 @@ const groups = computed<CommandPaletteGroup[]>(() => {
       items: pages.value.map((page) => pageItem(page, 'page')),
       postFilter: (term, items) => (term ? items : items.filter((item) => !shown.has(String(item.id))).slice(0, room)),
     })
+  }
+  for (const module of search.modules.value) {
+    const items: CommandPaletteItem[] = module.items.map((result) => {
+      const item: CommandPaletteItem = {
+        id: `server:${module.id}:${result.id}`,
+        label: result.title,
+        icon: result.icon ?? module.icon ?? 'i-lucide-search',
+        onSelect: () => choose(() => runResult(result)),
+      }
+      if (result.subtitle) {
+        item.suffix = result.subtitle
+      }
+      return item
+    })
+    // The server already matched the term: its results are not filtered again. Nuxt UI cuts every
+    // group at `resultLimit` (50), so pages that grew past it continue in groups without a label.
+    for (let start = 0; start < items.length; start += PALETTE_RESULT_LIMIT) {
+      const chunk: CommandPaletteGroup = { id: `server:${module.id}:${start}`, items: items.slice(start, start + PALETTE_RESULT_LIMIT), ignoreFilter: true }
+      if (start === 0) {
+        chunk.label = module.title
+      }
+      out.push(chunk)
+    }
+    if (module.cursor !== undefined) {
+      out.push({ id: `server-more:${module.id}`, ignoreFilter: true, items: [{
+        id: `server:${module.id}:more`,
+        label: t('ui.form.load_more'),
+        icon: 'i-lucide-chevron-down',
+        // Stays open: only the asked module grows.
+        onSelect: (event: Event) => {
+          event.preventDefault()
+          search.loadMore(module.id)
+        },
+      }] })
+    }
   }
   return out
 })
@@ -219,8 +269,9 @@ const paletteUi = computed(() => ({
           v-model:search-term="searchTerm"
           :groups="groups"
           :placeholder="t('ui.palette.placeholder')"
+          :loading="search.loading.value"
           :ui="paletteUi"
-          :fuse="{ resultLimit: 50, fuseOptions: { useTokenSearch: true } }"
+          :fuse="{ resultLimit: PALETTE_RESULT_LIMIT, fuseOptions: { useTokenSearch: true } }"
           close
           class="min-h-0 flex-1"
           data-xk="palette"

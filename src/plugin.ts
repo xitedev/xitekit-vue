@@ -14,6 +14,7 @@ import { mergeRegistries, type Registry, type RegistryInput } from './registry'
 import type { I18NDictionary } from './spec'
 import { COMMAND_LOCK_KEY, createCommandLock } from './table/commandLock'
 import { version } from './version'
+import type { RealtimeClient } from './realtime'
 
 export interface XitekitOptions {
   /** App components; merged over the built-in registry. */
@@ -55,6 +56,13 @@ export interface XitekitOptions {
   theme?: XitekitTheme
   /** The brand panel of the auth pages: logo, tagline, description, image or a component. */
   auth?: XitekitAuthOptions
+  /**
+   * D82: a realtime client (Laravel Echo with Reverb, Soketi or Pusher,
+   * wrapped as `RealtimeClient`). With it, bulk runs with `realtime: true`
+   * and the notifications bell listen on their private channels; polling
+   * stays as the authority and safety net. Without it the renderer polls.
+   */
+  realtime?: RealtimeClient
   /**
    * Short CSS enter animations: new table rows, changed stat values, form
    * errors, the auth form and the theme switch knob. On by default; always
@@ -120,6 +128,16 @@ function userMenu(items: unknown): readonly XitekitUserMenuItem[] {
   return Object.freeze(items.map(userMenuItem))
 }
 
+function isRealtimeClient(value: unknown): value is RealtimeClient {
+  if (value === undefined) {
+    return false
+  }
+  if (typeof (value as { subscribe?: unknown } | null)?.subscribe !== 'function') {
+    throw new Error('xitekit: realtime must be an object with subscribe(channel, event, listener, onError)')
+  }
+  return true
+}
+
 export function createXitekit(options: XitekitOptions = {}): Xitekit {
   const registry: Registry = mergeRegistries(options.defaults === false ? undefined : defaultRegistry, options.registry)
   const resolved: ResolvedXitekitOptions = Object.freeze({
@@ -129,6 +147,7 @@ export function createXitekit(options: XitekitOptions = {}): Xitekit {
       locale: hostEndpoint('locale', options.endpoints?.locale ?? '/_xk/locale'),
       logout: hostEndpoint('logout', options.endpoints?.logout ?? '/_xk/auth/logout'),
       notifications: hostEndpoint('notifications', options.endpoints?.notifications ?? '/_xk/notifications'),
+      palette: hostEndpoint('palette', options.endpoints?.palette ?? '/_xk/palette'),
     }),
     messages: Object.freeze({ ...options.messages }),
     onClientEvent: options.onClientEvent ?? dispatchClientEvent,
@@ -141,6 +160,7 @@ export function createXitekit(options: XitekitOptions = {}): Xitekit {
     auth: Object.freeze({ ...options.auth }),
     motion: options.motion !== false,
     userMenu: userMenu(options.userMenu),
+    ...(isRealtimeClient(options.realtime) ? { realtime: options.realtime } : {}),
   })
   const context: XitekitContext = { registry, options: resolved }
 

@@ -107,13 +107,13 @@ function json(status: number, body: unknown): Response {
 }
 
 /** The page at `/items`; partial reloads answer `reload()` (the same rows by default). */
-async function render(schema: Table = table(), initial: TableData = data(), reload: () => TableData = () => initial): Promise<Mounted> {
+async function render(schema: Table = table(), initial: TableData = data(), reload: () => TableData = () => initial, xitekit = createXitekit()): Promise<Mounted> {
   server = installInertiaServer()
   server.route('GET', '/items', (request) => {
     const partial = request.headers['x-inertia-partial-data'] === 'data'
     return { page: { component: 'Test', url: '/items', props: partial ? { data: reload() } : { schema, xk: app, data: reload() } } }
   })
-  mounted = await mount(XitekitPage, { schema, xk: app, errors: {}, data: initial }, createXitekit(), '/items')
+  mounted = await mount(XitekitPage, { schema, xk: app, errors: {}, data: initial }, xitekit, '/items')
   await flush(5)
   return mounted
 }
@@ -374,6 +374,62 @@ describe('bulk commands (POST {endpoint}/actions/{key})', () => {
     expect(toasts()).toEqual([['Done', 'Failed: 1']])
     expect(document.querySelector('[data-xk="table-run-progress"]')).toBeNull()
   }, 10000)
+
+  it('a realtime run shows pushed progress, ignores going backwards, and confirms finished with one GET (D82)', async () => {
+    let polls = 0
+    const calls = stubFetch((call) => {
+      if (call.url.endsWith('/selection')) {
+        return selectionAnswer(1)
+      }
+      if (call.url.endsWith('/actions/publish')) {
+        return json(202, { runId: 'run_9' })
+      }
+      polls += 1
+      return json(200, { done: 2, total: 2, failed: 0, finished: true })
+    })
+    const listeners: ((payload: unknown) => void)[] = []
+    const subscribed: string[] = []
+    const left = vi.fn()
+    const realtime = {
+      subscribe: (channel: string, event: string, listener: (payload: unknown) => void) => {
+        subscribed.push(`${channel} ${event}`)
+        listeners.push(listener)
+        return left
+      },
+    }
+    const schema = table({ actions: [{ key: 'publish', scope: 'bulk', kind: 'action', title: 'Publish', realtime: true }] })
+    await render(schema, data(), undefined, createXitekit({ realtime }))
+    await selectOne(calls)
+    ;(await inAside<HTMLButtonElement>('[data-xk-bulk="publish"]'))!.click()
+    await settle()
+    expect(subscribed).toEqual(['xk.run.run_9 xk.run.progress'])
+    listeners[0]!({ done: 1, total: 2, failed: 0, finished: false })
+    await settle()
+    expect(document.querySelector('[data-xk="table-run-progress"]')?.textContent).toBe('Processed 1 of 2')
+    listeners[0]!({ done: 0, total: 2, failed: 0, finished: false })
+    listeners[0]!({ done: 1, total: 2, extra: true })
+    await settle()
+    expect(document.querySelector('[data-xk="table-run-progress"]')?.textContent).toBe('Processed 1 of 2')
+    expect(polls).toBe(0)
+    listeners[0]!({ done: 2, total: 2, failed: 0, finished: true })
+    await settle()
+    expect(polls).toBe(1)
+    expect(toasts()).toEqual([['Done', undefined]])
+    expect(left).toHaveBeenCalledTimes(1)
+  })
+
+  it('a run without a realtime client, or with a refused subscription, polls every second', async () => {
+    const calls = stubFetch((call) => (call.url.endsWith('/selection') ? selectionAnswer(1) : call.url.endsWith('/actions/publish') ? json(202, { runId: 'run_8' }) : json(200, { done: 1, total: 1, failed: 0, finished: true })))
+    const realtime = { subscribe: (_c: string, _e: string, _l: unknown, onError?: () => void) => (onError?.(), () => undefined) }
+    const schema = table({ actions: [{ key: 'publish', scope: 'bulk', kind: 'action', title: 'Publish', realtime: true }] })
+    await render(schema, data(), undefined, createXitekit({ realtime }))
+    await selectOne(calls)
+    ;(await inAside<HTMLButtonElement>('[data-xk-bulk="publish"]'))!.click()
+    await settle()
+    await new Promise((resolve) => setTimeout(resolve, 1100))
+    await settle()
+    expect(calls.at(-1)!.url).toBe(`${ENDPOINT}/actions/runs/run_8`)
+  })
 
   it('polling stops when the table unmounts', async () => {
     const calls = stubFetch((call) => (call.url.endsWith('/selection') ? selectionAnswer(1) : json(200, { runId: 'run-3' })))

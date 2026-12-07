@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Client rules and field generators (XIT-180, part 2)
+
+#### Added
+
+- `rulesClient` and field `rules` (D84): the union of both runs when focus leaves a field and before a save. Vocabulary `required`, `min:n`, `max:n`, `between:n,m`, `email`, `url`, `integer`, `numeric`; `min`/`max`/`between` count code points on text inputs (the value when `integer` or `numeric` is among the rules), bound the value on number and money inputs (compared exactly) and the item count on lists. Only `required` blocks the save; every other rule only shows its `form.validation.*` message and the server judges. Unknown rules, malformed parameters, hidden fields and fields not shown are ignored; a server message is never replaced by a client one.
+- Palette server search (D79): with `xk.palette.search` (app layout), the palette asks `GET /_xk/palette?q=` (`createXitekit({ endpoints: { palette } })`, same-origin) 200 ms after the last keystroke once the trimmed term has `minLength` code points (default 2). One request in flight; answers for an older term, from before a visit or a user change, or breaking `paletteResponse` are dropped. Server modules show after the palette's own groups, each with "Load more" while it has a cursor (only that module grows, ids already shown are skipped). URL results are Inertia visits, event results go to `onClientEvent`. A 429 pauses the search silently until `Retry-After`, a 403 hides it until the next visit, 401/419 go to session expiry. Results are never stored.
+- Realtime (D82): `createXitekit({ realtime })` takes a host client (`RealtimeClient.subscribe(channel, event, listener, onError)`, for example Laravel Echo with Reverb: `echo.private(channel).listen('.' + event, listener)`). Bulk runs with `realtime: true` listen on `xk.run.{runId}` for `xk.run.progress`, show pushed progress that moves forward, slow their poll to every 5 s and confirm `finished` with one `GET`; a refused subscription keeps polling every second. The notifications bell listens on `settings.channel` (its `private-` prefix stripped) for `xk.notifications.changed` and refetches page 1 at most once a second, polling stays. Channels are left when the run ends, on unmount, on a change of user and on sign-out.
+- Field generators (D81): a text field with `generator` gets a "Generate" button inside the input that calls `POST {endpoint}/generate/{name}` with the form values minus passwords and their confirmations, masked, `sensitive`, hidden and locked values (and `key` on an edit form, `X-Xitekit-Parent` in a child form). The answer fills the input (and its confirmation) without saving; a generated password is shown. 422 errors show like a save, 429 disables the button until `Retry-After`, 401/419 go to session expiry, other failures show an error and change nothing; an answer that arrives after the user edited the field is dropped. Not on number inputs, `auth.*` presets or forms without an endpoint.
+
 ### Accessibility and form helper strings (XIT-176)
 
 #### Added

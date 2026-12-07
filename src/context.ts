@@ -1,3 +1,4 @@
+import type { RealtimeClient } from './realtime'
 import { computed, inject, provide, type ComputedRef, type InjectionKey, type Component, type ShallowRef } from 'vue'
 import { createPageTranslator, type Translator } from './i18n/translator'
 import type { Registry } from './registry'
@@ -10,6 +11,8 @@ export interface XitekitEndpoints {
   logout: string
   /** Notifications inbox (§8.9): `GET {notifications}?page=`, `POST {notifications}/{id}/read`, `POST {notifications}/read-all`. */
   notifications: string
+  /** Palette server search (D79): `GET {palette}?q=&module=&cursor=`, only when `xk.palette.search`. */
+  palette: string
 }
 
 export interface ResolvedXitekitOptions {
@@ -35,6 +38,8 @@ export interface ResolvedXitekitOptions {
   motion: boolean
   /** Links of the user menu, above Sign out (checked same-origin paths). */
   userMenu: readonly XitekitUserMenuItem[]
+  /** D82: the host's realtime client; without one the renderer only polls. */
+  realtime?: RealtimeClient
 }
 
 /** A link in the user menu (the header avatar dropdown). */

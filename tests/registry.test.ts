@@ -76,6 +76,6 @@ describe('createXitekit', () => {
 
   it('has spec endpoint defaults', () => {
     const { options } = createXitekit({ endpoints: { logout: '/logout' } })
-    expect(options.endpoints).toEqual({ locale: '/_xk/locale', logout: '/logout', notifications: '/_xk/notifications' })
+    expect(options.endpoints).toEqual({ locale: '/_xk/locale', logout: '/logout', notifications: '/_xk/notifications', palette: '/_xk/palette' })
   })
 })

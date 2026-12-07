@@ -46,6 +46,7 @@ defineExpose({ dirty: state.dirty, processing: state.processing })
       :alert="state.alert.value"
       :actions="false"
       @update="state.update"
+      @blur="state.blur"
       @submit="state.submit"
     />
     <div class="flex w-full justify-end gap-2">

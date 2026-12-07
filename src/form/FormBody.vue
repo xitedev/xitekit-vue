@@ -46,8 +46,18 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{
   update: [name: string, value: unknown]
+  /** Focus left a field (not moving inside it): its client rules run (D84). */
+  blur: [name: string]
   submit: []
 }>()
+
+function leftField(event: FocusEvent, name: string): void {
+  const next = event.relatedTarget
+  if (next instanceof Node && (event.currentTarget as HTMLElement).contains(next)) {
+    return
+  }
+  emit('blur', name)
+}
 
 const { registry } = useXitekit()
 const { t, translator, locale } = useXitekitI18n()
@@ -229,6 +239,7 @@ const motion = useMotion()
         v-for="entry in fields"
         :key="entry.field.name"
         :class="['col-span-12', entry.span]"
+        @focusout="leftField($event, entry.field.name)"
       >
         <component
           :is="entry.component"

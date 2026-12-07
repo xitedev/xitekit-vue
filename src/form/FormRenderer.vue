@@ -59,6 +59,8 @@ const schema = computed<Form>(() =>
 const form = useSchemaForm(
   schema,
   toRef(props, 'errors'),
+  // Defined below; read only when a rule runs.
+  { hidden: () => hiddenFields.value },
 )
 
 const title = computed(() => formTitle(props.schema, translator.value))
@@ -175,6 +177,7 @@ const cancelHref = computed(() => {
       :alert="form.alert.value"
       :hidden="hiddenFields"
       @update="form.update"
+      @blur="form.blur"
       @submit="form.submit"
     />
     <UButton
@@ -236,6 +239,7 @@ const cancelHref = computed(() => {
         :alert="form.alert.value"
         :actions="false"
         @update="form.update"
+        @blur="form.blur"
       />
     </TwoFactorSettings>
     <FormBody
@@ -249,6 +253,7 @@ const cancelHref = computed(() => {
       :sticky="schema.preset === undefined"
       :cancel-href="cancelHref"
       @update="form.update"
+      @blur="form.blur"
       @submit="form.submit"
     />
     <AuthLinks
@@ -294,6 +299,7 @@ const cancelHref = computed(() => {
         :alert="form.alert.value"
         :actions="false"
         @update="form.update"
+        @blur="form.blur"
         @submit="form.submit"
       />
       <template #footer>
