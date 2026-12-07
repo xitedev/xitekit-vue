@@ -1,6 +1,6 @@
 import type { Page } from '@inertiajs/core'
 import { isDevBuild } from './dev'
-import { statusMessageKey } from './components/errorStatus'
+import { errorStatus, statusMessageKey } from './components/errorStatus'
 import { presetTitleKey } from './form/model'
 import { createPageTranslator } from './i18n/translator'
 import { pageChrome } from './layouts/chrome'
@@ -205,6 +205,8 @@ export interface HeadPlan {
   kind: HeadLayoutKind
   /** An error page's status message: its title even when it sends no head (as before D125). */
   errorTitle?: string
+  /** Error pages: `noindex` even when the page sends no head. */
+  noindex?: true
 }
 
 function lastCrumbTitle(schema: PageSchema | undefined, shared: SharedProps | undefined): unknown {
@@ -226,10 +228,6 @@ function translated(shared: SharedProps | undefined, key: string | undefined, me
   return text === key ? undefined : text
 }
 
-function errorStatus(value: unknown): number {
-  return typeof value === 'number' && Number.isInteger(value) ? value : 500
-}
-
 function dictionaryTitleKey(schema: PageSchema | undefined): string | undefined {
   if (schema?.kind === 'dashboard') {
     return 'ui.dashboard.title'
@@ -249,8 +247,10 @@ export function headPlan(page: Pick<Page, 'component' | 'props'>, options: HeadP
   return {
     head,
     ...(page.component === options.errorComponent && dictionaryTitle !== undefined ? { errorTitle: dictionaryTitle } : {}),
+    ...(page.component === options.errorComponent ? { noindex: true as const } : {}),
     // `index` counts only on Xitekit pages; a host-local guest page is treated as layout-less.
-    kind: kind === 'guest' && !xitekitPage ? 'none' : kind,
+    // An error page is never indexed, whatever its layout (it is drawn in its own `error` layout).
+    kind: page.component === options.errorComponent ? 'app' : kind === 'guest' && !xitekitPage ? 'none' : kind,
     sources: {
       head,
       breadcrumb: lastCrumbTitle(schema, shared),
@@ -317,7 +317,7 @@ export function applyHeadPlan(doc: Document, plan: HeadPlan, forced: ForcedTheme
   if (plan.head === undefined) {
     // Nothing of a previous page survives (D125 item 4), and an app that
     // never adopted D125 keeps its own head.
-    syncHeadTags(doc, [])
+    syncHeadTags(doc, plan.noindex ? [NOINDEX] : [])
     if (plan.errorTitle !== undefined) {
       doc.title = plan.errorTitle
       return true

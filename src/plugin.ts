@@ -6,10 +6,11 @@ import { isIconToken } from './dashboard/cells'
 import { disarmLeaveGuard } from './form/leaveGuard'
 import { applyTheme, type XitekitTheme } from './theme'
 import { listenToHead } from './head'
+import { listenForOffline } from './offline'
 import type { App, DefineComponent } from 'vue'
 import XitekitErrorPage from './components/XitekitErrorPage.vue'
 import XitekitPage from './components/XitekitPage.vue'
-import { XITEKIT_KEY, type ResolvedXitekitOptions, type XitekitContext, type XitekitAuthOptions, type XitekitEndpoints, type XitekitUserMenuItem } from './context'
+import { XITEKIT_KEY, type ResolvedXitekitOptions, type XitekitContext, type XitekitAuthOptions, type XitekitEndpoints, type XitekitUserMenuItem, type XitekitErrorPagesOptions } from './context'
 import { defaultRegistry } from './defaults'
 import { mergeRegistries, type Registry, type RegistryInput } from './registry'
 import type { I18NDictionary } from './spec'
@@ -77,6 +78,8 @@ export interface XitekitOptions {
    * are dictionary keys or text; links must be same-origin paths.
    */
   userMenu?: readonly XitekitUserMenuItem[]
+  /** HTTP error pages: the 401 sign-in link and the offline page. */
+  errorPages?: XitekitErrorPagesOptions
 }
 
 export interface Xitekit extends XitekitContext {
@@ -139,6 +142,11 @@ function isRealtimeClient(value: unknown): value is RealtimeClient {
   return true
 }
 
+function optionalLoginUrl(value: unknown): { loginUrl?: string } {
+  const href = safeLocalHref(value)
+  return href === undefined ? {} : { loginUrl: href }
+}
+
 export function createXitekit(options: XitekitOptions = {}): Xitekit {
   const registry: Registry = mergeRegistries(options.defaults === false ? undefined : defaultRegistry, options.registry)
   const resolved: ResolvedXitekitOptions = Object.freeze({
@@ -161,6 +169,10 @@ export function createXitekit(options: XitekitOptions = {}): Xitekit {
     auth: Object.freeze({ ...options.auth }),
     motion: options.motion !== false,
     userMenu: userMenu(options.userMenu),
+    errorPages: Object.freeze({
+      ...optionalLoginUrl(options.errorPages?.loginUrl),
+      offline: options.errorPages?.offline !== false,
+    }),
     ...(isRealtimeClient(options.realtime) ? { realtime: options.realtime } : {}),
   })
   const context: XitekitContext = { registry, options: resolved }
@@ -180,6 +192,9 @@ export function createXitekit(options: XitekitOptions = {}): Xitekit {
       if (typeof window !== 'undefined') {
         const stop = listenToHead(router, resolved)
         app.onUnmount?.(stop)
+        if (resolved.errorPages.offline) {
+          app.onUnmount?.(listenForOffline(resolved.errorComponent))
+        }
       }
     },
     resolve(name) {

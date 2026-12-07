@@ -970,8 +970,26 @@ export function buildPageObject(
   return page ? pageObject(page, url) : undefined
 }
 
-export function buildErrorPageObject(url: string, status: number, locale: string = DEFAULT_LOCALE): InertiaPageObject {
-  return pageObject({ component: ERROR_COMPONENT, props: { status, xk: sharedProps('guest', locale) } }, url)
+export function buildErrorPageObject(url: string, status: number, locale: string = DEFAULT_LOCALE, extra: JsonObject = {}): InertiaPageObject {
+  return pageObject({ component: ERROR_COMPONENT, props: { status, ...extra, xk: sharedProps('guest', locale) } }, url)
+}
+
+/** `/mock/error/{status}`: every designed error page, with demo `retryAfter`, `message` and `reference` (synthetic). */
+const ERROR_DEMO_PATH = /^\/mock\/error\/(0|[45]\d\d)$/
+const ERROR_DEMO_EXTRA: Record<number, JsonObject> = {
+  404: { message: 'The order may have been archived.' },
+  429: { retryAfter: 42 },
+  500: { reference: 'req-01JF3A7Q9X' },
+  503: { retryAfter: 300 },
+}
+
+export function errorDemo(url: string, locale: string): { page: InertiaPageObject; status: number } | undefined {
+  const match = ERROR_DEMO_PATH.exec(url.split('?')[0]!)
+  if (!match) {
+    return undefined
+  }
+  const status = Number(match[1])
+  return { page: buildErrorPageObject(url, status, locale, ERROR_DEMO_EXTRA[status] ?? {}), status: status === 0 ? 200 : status }
 }
 
 /** JSON for a `<script type="application/json">`; `<` is escaped so the script cannot close itself. */
@@ -1747,8 +1765,9 @@ export function mockHostMiddleware(html: HtmlSource) {
       }
     }
 
-    const page = buildPageObject(url, locale, flash)
-    const status = page ? 200 : 404
+    const demo = errorDemo(url, locale)
+    const page = demo?.page ?? buildPageObject(url, locale, flash)
+    const status = demo?.status ?? (page ? 200 : 404)
     const resolved = page ?? buildErrorPageObject(url, 404, locale)
     const cookies: Record<string, string[]> = clear.length > 0 ? { 'Set-Cookie': clear } : {}
 

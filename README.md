@@ -303,7 +303,7 @@ What the server sends:
 | Inertia component | Props |
 | --- | --- |
 | `Xitekit` | `schema` (the page payload, told apart by `kind`: `form`, `table`, `dashboard`), `xk` (`shared-props.schema.json`), `errors` (one string per key), `data` (table pages only) |
-| `XitekitError` | `status`, optional `message`, `xk` |
+| `XitekitError` | `status`, optional `message` (shown only for actionable 4xx, plain text), `retryAfter` (seconds, 429/503 countdown), `reference` (support id, `[A-Za-z0-9._:-]`), `xk`; status `0` is the renderer's own offline page (`createXitekit({ errorPages: { loginUrl, offline } })`) |
 
 `XitekitPage` picks the component for `schema.kind` from the registry (an unknown kind shows a visible error, it does not throw) and a layout: `auth` for forms with an `auth.*` preset, always (D18; development builds warn when the server sends another layout kind for one), otherwise `shared.xk.layout.kind` (`app`, `guest` or `auth`). Texts come from the spec dictionaries `en` and `uk` (other locales come later; an app can still supply its own through `createXitekit({ messages })` or `xk.i18n`), overridden by `xk.i18n` from the server. Layers, lowest first: built-in `en`, app `en` (`createXitekit({ messages })`), built-in locale, app locale, `xk.i18n`.
 

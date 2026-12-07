@@ -41,6 +41,16 @@ export interface ResolvedXitekitOptions {
   userMenu: readonly XitekitUserMenuItem[]
   /** D82: the host's realtime client; without one the renderer only polls. */
   realtime?: RealtimeClient
+  /** HTTP error pages and the offline page. */
+  errorPages: XitekitErrorPagesOptions
+}
+
+/** HTTP error pages (`XitekitError`) and the renderer's own offline page. */
+export interface XitekitErrorPagesOptions {
+  /** Where "Sign in" goes on a 401 page (a same-origin path). Without it the page reloads, and the server sends its login page. */
+  loginUrl?: string
+  /** Show the offline page when a page visit gets no answer at all. Default `true`. */
+  offline?: boolean
 }
 
 /** A link in the user menu (the header avatar dropdown). */

@@ -231,7 +231,8 @@ describe('page head plans', () => {
     const bare = { component: 'XitekitError', props: { errors: {}, status: 500 } as Page['props'] }
     applyHeadPlan(document, headPlan(bare, OPTIONS, 'Acme'), undefined)
     expect(document.title).toBe('Something went wrong')
-    expect(managed()).toEqual([])
+    // An error page is never indexed, even when it sends no head (XIT-265).
+    expect(managed()).toEqual(['robots=noindex, nofollow'])
   })
 
   it('treats index on a host-local guest page as noindex', () => {

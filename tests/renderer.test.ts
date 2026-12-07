@@ -340,8 +340,8 @@ describe('layouts', () => {
     expectClean(mounted)
     expect(mounted.root.querySelector('[data-xk-layout]')?.getAttribute('data-xk-layout')).toBe('error')
     expect(mounted.root.textContent).toContain('404')
-    expect(mounted.root.textContent).toContain(dictionary('en')['ui.state.not_found'])
-    // One <main> landmark, the Nuxt UI "Back to home" link to /, and a document title.
+    expect(mounted.root.textContent).toContain('Page not found')
+    // One <main> landmark, the "Back to home" link to /, and a document title.
     expect(mounted.root.querySelectorAll('main').length).toBe(1)
     const home = mounted.root.querySelector('[data-xk="error-page"] a[href="/"]')
     expect(home?.textContent).toContain('Back to home')
