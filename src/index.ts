@@ -5,7 +5,7 @@ export type { Xitekit, XitekitOptions } from './plugin'
 export { themeCss } from './theme'
 export { lucideIcons } from './icons/lucide'
 export { commandIcon, submitIcon } from './icons/defaults'
-export type { XitekitTheme } from './theme'
+export type { ThemeColors, ThemeDensity, ThemeRadius, XitekitTheme } from './theme'
 export { documentTitle, headText, listenToHead, readHead } from './head'
 export type { HeadPageOptions, HeadRouter, HeadSettings, TitleSources } from './head'
 

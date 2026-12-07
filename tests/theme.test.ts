@@ -104,3 +104,110 @@ describe('gradient primary theme', () => {
   })
 })
 
+
+const COLOR_KEYS = {
+  secondary: '--ui-secondary',
+  success: '--ui-success',
+  info: '--ui-info',
+  warning: '--ui-warning',
+  danger: '--ui-error',
+  background: '--ui-bg',
+  backgroundMuted: '--ui-bg-muted',
+  backgroundElevated: '--ui-bg-elevated',
+  backgroundAccented: '--ui-bg-accented',
+  border: '--ui-border',
+  borderMuted: '--ui-border-muted',
+  borderAccented: '--ui-border-accented',
+  text: '--ui-text',
+  textMuted: '--ui-text-muted',
+  textHighlighted: '--ui-text-highlighted',
+} as const
+
+function recordWarnings(run: () => void): string[] {
+  const warnings: string[] = []
+  const warn = console.warn
+  console.warn = (...args: unknown[]) => warnings.push(args.map(String).join(' '))
+  try {
+    run()
+  } finally {
+    console.warn = warn
+  }
+  return warnings
+}
+
+describe('theme tokens', () => {
+  it.each([
+    [{ radius: 'none' }, ':root, :host { --ui-radius: 0; }'],
+    [{ radius: 'sm' }, ':root, :host { --ui-radius: 0.125rem; }'],
+    [{ radius: 'lg' }, ':root, :host { --ui-radius: 0.375rem; }'],
+    [{ radius: 'xl' }, ':root, :host { --ui-radius: 0.5rem; }'],
+    [{ radius: 'full' }, ':root, :host { --ui-radius: 1rem; }'],
+    [{ density: 'compact' }, ':root, :host { --spacing: 0.225rem; }'],
+    [{ density: 'spacious' }, ':root, :host { --spacing: 0.275rem; }'],
+    [{ fontSans: 'Inter, system-ui, sans-serif' }, ':root, :host { --font-sans: Inter, system-ui, sans-serif; }'],
+    [{ fontSans: '-apple-system, Source  Sans 3, 8bit, sans-serif' }, ':root, :host { --font-sans: -apple-system, "Source Sans 3", "8bit", sans-serif; }'],
+    [{ fontMono: 'JetBrains Mono, ui-monospace, monospace' }, ':root, :host { --font-mono: "JetBrains Mono", ui-monospace, monospace; }'],
+    [{ fontSizeBase: '15px' }, ':root { font-size: 15px; }'],
+    [{ fontSizeBase: '20px' }, ':root { font-size: 20px; }'],
+    [{ fontSizeBase: '93.75%' }, ':root { font-size: 93.75%; }'],
+    [{ fontSizeBase: '125%' }, ':root { font-size: 125%; }'],
+  ] as const)('%o', (theme, css) => {
+    expect(themeCss(theme)).toBe(css)
+  })
+
+  it.each(Object.entries(COLOR_KEYS))('colour %s sets %s in its mode only', (key, property) => {
+    expect(themeCss({ colors: { [key]: '#123456' } })).toBe(`:root:not(.dark), :host, .light { ${property}: #123456; }`)
+    expect(themeCss({ colorsDark: { [key]: 'oklch(0.7 0.1 200)' } })).toBe(`.dark { ${property}: oklch(0.7 0.1 200); }`)
+  })
+
+  it('flattens box shadows with shadows none and keeps rings', () => {
+    expect(themeCss({ shadows: 'none' })).toBe('*, ::before, ::after, ::backdrop { --tw-shadow: 0 0 #0000; --tw-inset-shadow: 0 0 #0000; }')
+    expect(themeCss({ shadows: 'default' })).toBe('')
+  })
+
+  it('keeps the stock look: nothing set, comfortable density', () => {
+    expect(themeCss({})).toBe('')
+    expect(themeCss({ density: 'comfortable' })).toBe('')
+    expect(themeCss({ radius: 'md' })).toBe(':root, :host { --ui-radius: 0.25rem; }')
+  })
+
+  it('never puts a light colour into dark mode', () => {
+    const css = themeCss({ colors: { background: '#ffffff', success: '#15803d' } })
+    const darkRules = css.split('\n').filter((rule) => /(?:^|, )\.dark \{/.test(rule))
+    expect(darkRules).toEqual([])
+  })
+
+  it.each([
+    ['radius', { radius: 'huge' }],
+    ['density', { density: 'tight' }],
+    ['shadows', { shadows: 'soft' }],
+    ['fontSans', { fontSans: 'Inter, url(https://fonts.example.com/inter.woff2)' }],
+    ['fontSans', { fontSans: 'Inter; } * {' }],
+    ['fontSans', { fontSans: '@import x' }],
+    ['fontSans', { fontSans: 'Inter</style>' }],
+    ['fontSans', { fontSans: 'Inter /* x */' }],
+    ['fontSans', { fontSans: 'Inter,' }],
+    ['fontSans', { fontSans: ', Inter' }],
+    ['fontSans', { fontSans: '' }],
+    ['fontMono', { fontMono: '"Fira Code", monospace' }],
+    ['fontSizeBase', { fontSizeBase: '11px' }],
+    ['fontSizeBase', { fontSizeBase: '20.5px' }],
+    ['fontSizeBase', { fontSizeBase: '1rem' }],
+    ['fontSizeBase', { fontSizeBase: '74%' }],
+    ['fontSizeBase', { fontSizeBase: '125.5%' }],
+    ['fontSizeBase', { fontSizeBase: 'calc(16px)' }],
+    ['colors.success', { colors: { success: 'red; } body { display: none' } }],
+    ['colors.danger', { colors: { danger: 'url(x)' } }],
+    ['colors.text', { colors: { text: '#000 !important' } }],
+    ['colorsDark.background', { colorsDark: { background: 'rgb(1 2 3) url(x)' } }],
+    ['colors ignores ring', { colors: { ring: '#f00' } }],
+    ['colorsDark', { colorsDark: 'dark' }],
+  ] as const)('refuses %s: %o', (name, theme) => {
+    let css = ''
+    const warnings = recordWarnings(() => {
+      css = themeCss(theme as never)
+    })
+    expect(css).toBe('')
+    expect(warnings.some((warning) => warning.includes(`theme.${name}`))).toBe(true)
+  })
+})

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Theme tokens (XIT-239)
+
+- `createXitekit({ theme })` takes `radius` (`--ui-radius`), `density` (`--spacing`), `fontSans`, `fontMono` (local family-name stacks only), `fontSizeBase`, `shadows: 'none'`, and `colors` (light) / `colorsDark` (dark) with status colours (`secondary`, `success`, `info`, `warning`, `danger`) and surface, border and text colours, next to the primary and gradient tokens. Font stacks are family names only; multi-word families are quoted by the library. Every value passes the existing style-sheet filter, and a refused value is skipped with a development warning. Motion stays with `createXitekit({ motion })` and `prefers-reduced-motion`. An unset token keeps the stock look: `themeCss({})` is still `''`. See `docs/theme.md`; the playground shows the tokens with `?theme=tokens`.
+
 ### Spec 0.7.0-alpha.3, document head (XIT-249)
 
 - Pinned spec 0.7.0-alpha.3 (D125); `fixtures/head` is vendored.

@@ -99,6 +99,7 @@ Then wire it into `createInertiaApp` as shown in [Usage](#usage).
 - [`docs/inertia-compat.md`](docs/inertia-compat.md) — how the renderer talks to an Inertia backend
 - [`docs/backlog.md`](docs/backlog.md) — planned work, as self-sufficient briefs for the next tasks
 - [`docs/ci.md`](docs/ci.md) — CI jobs, the self-hosted runner and its threat model
+- [`docs/theme.md`](docs/theme.md) — theme tokens: radius, density, fonts, shadows and colours
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) — checks, commit rules and test data
 - [`SECURITY.md`](SECURITY.md) — supported versions and private vulnerability reporting
 
@@ -134,6 +135,8 @@ The host keeps the Nuxt UI Vite plugin (`ui({ router: 'inertia' })`) and lets Ta
 ```
 
 ### Gradient primary colour
+
+The full token API (radius, density, fonts, font size, shadows, status and surface colours per mode) is in [`docs/theme.md`](docs/theme.md).
 
 `theme` makes the primary colour a gradient for the whole app (the host's own Nuxt UI components included):
 

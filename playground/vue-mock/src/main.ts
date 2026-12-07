@@ -2,12 +2,23 @@ import './assets/css/main.css'
 import type { DefineComponent } from 'vue'
 import { createInertiaApp } from '@inertiajs/vue3'
 import ui from '@nuxt/ui/vue-plugin'
-import { createXitekit, defineRegistry } from '@xitedev/xitekit'
+import { createXitekit, defineRegistry, type XitekitTheme } from '@xitedev/xitekit'
 import PriceSparkline from './blocks/PriceSparkline.vue'
 import ColorPicker from './fields/ColorPicker.vue'
 import { createApp, h } from 'vue'
 
 const pages = import.meta.glob<DefineComponent>('./pages/**/*.vue')
+
+// `?theme=tokens` shows the token API (docs/theme.md); the default keeps the stock look plus the gradient.
+const TOKEN_THEME: XitekitTheme = {
+  radius: 'lg',
+  density: 'compact',
+  fontSans: 'system-ui, sans-serif',
+  shadows: 'none',
+  colors: { success: '#15803d', danger: '#b91c1c', background: '#fafaf9', border: '#e7e5e4' },
+  colorsDark: { success: '#4ade80', danger: '#f87171', background: '#0c0a09', border: '#292524' },
+}
+const tokens = new URLSearchParams(window.location.search).get('theme') === 'tokens' ? TOKEN_THEME : {}
 
 const xitekit = createXitekit({
   registry: defineRegistry({ fieldComponents: { ColorPicker }, blockComponents: { PriceSparkline } }),
@@ -16,6 +27,7 @@ const xitekit = createXitekit({
     primaryGradient: 'linear-gradient(135deg, #7c3aed 0%, #a21caf 55%, #db2777 100%)',
     primary: '#7c3aed',
     primaryDark: '#a78bfa',
+    ...tokens,
   },
   userMenu: [
     { label: 'auth.profile.title', href: '/auth/profile-edit', icon: 'i-lucide-user' },
