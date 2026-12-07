@@ -86,12 +86,13 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-17 | Chart widget (D78) | P1 | spec D78 (XIT-165), rs (XIT-166) | Done (XIT-167, vue#57) |
 | VUE-18 | Column format options and header icons | P1 | none | Done (XIT-175, vue#58) |
 | VUE-19 | Accessibility and form helper strings | P1 | none | Done (XIT-176, vue#61) |
-| VUE-20 | Reorder in dashboard widget tables (D34) | P2 | spec `features.reorder` for widgets (XIT-189) | Waits XIT-189 (XIT-177) |
-| VUE-21 | Renderer side of spec D79–D84 (palette search, fillOnCreate, generate, realtime, chart keys, rule vocabulary) | P1 | spec 0.6.0-alpha.10 (XIT-178) | In progress (XIT-180): part 1 vue#60 merged |
-| VUE-22 | Renderer side of spec D85–D89 (page tabs, server user menu, default confirmation, time zone, brand version) | P1 | spec 0.6.0-alpha.11 (XIT-181, XIT-183) | In progress (XIT-185) |
-| VUE-24 | Record key on resolve and field options (D94), keyless modal create forms (D95), row confirmation text (D96) | P1 | spec 0.6.0-alpha.18 (XIT-195, XIT-196) | In progress (XIT-201) |
-| VUE-25 | Activity block load more (D99) | P2 | spec 0.6.0-alpha.20 (XIT-198) | In progress (XIT-205) |
-| VUE-26 | Dashboard page commands (D100) | P1 | spec 0.6.0-alpha.21 (XIT-203) | In progress (XIT-207) |
+| VUE-20 | Reorder in widget and page tables (D92, D93) | P2 | spec 0.6.0-alpha.15 (XIT-189) | Done (XIT-177, vue#66) |
+| VUE-21 | Renderer side of spec D79–D84 (palette search, fillOnCreate, generate, realtime, chart keys, rule vocabulary) | P1 | spec 0.6.0-alpha.10 (XIT-178) | Done (XIT-180): vue#60, vue#63 |
+| VUE-22 | Renderer side of spec D85–D89 (page tabs, server user menu, default confirmation, time zone, brand version) | P1 | spec 0.6.0-alpha.11 (XIT-181, XIT-183) | Done (XIT-185, vue#64) |
+| VUE-23 | Renderer side of spec D90 (column variants and interactions) | P1 | spec 0.6.0-alpha.12 (XIT-182) | Done (XIT-187, vue#65) |
+| VUE-24 | Record key on resolve and field options (D94), keyless modal create forms (D95), row confirmation text (D96) | P1 | spec 0.6.0-alpha.18 (XIT-195, XIT-196) | Done (XIT-201, vue#67) |
+| VUE-25 | Activity block load more (D99) | P2 | spec 0.6.0-alpha.20 (XIT-198) | Done (XIT-205, vue#68) |
+| VUE-26 | Dashboard page commands (D100) | P1 | spec 0.6.0-alpha.21 (XIT-203) | Done (XIT-207, vue#69) |
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 
@@ -581,7 +582,7 @@ Not in scope: column totals (a sums row) are not in the spec yet; they need a sp
 
 ## VUE-26 — Dashboard page commands (D100)
 
-> **Status:** In progress. XIT-207.
+> **Status:** Done. XIT-207 (vue#69).
 
 - **Priority:** P1
 - **Dependencies:** spec 0.6.0-alpha.21 (spec #45 D100, XIT-203).
@@ -603,7 +604,7 @@ Not in scope: column totals (a sums row) are not in the spec yet; they need a sp
 
 ## VUE-25 — Activity block load more (D99)
 
-> **Status:** In progress. XIT-205.
+> **Status:** Done. XIT-205 (vue#68).
 
 - **Priority:** P2
 - **Dependencies:** spec 0.6.0-alpha.20 (spec #44 D99, XIT-198; D97/D98 need nothing from a renderer).
@@ -625,7 +626,7 @@ Not in scope: column totals (a sums row) are not in the spec yet; they need a sp
 
 ## VUE-24 — Record key on resolve and options (D94), keyless modal forms (D95), row confirmation text (D96)
 
-> **Status:** In progress. XIT-201.
+> **Status:** Done. XIT-201 (vue#67).
 
 - **Priority:** P1
 - **Dependencies:** spec 0.6.0-alpha.18 (spec #38 D94, XIT-195; spec #39 D95, XIT-196; spec #40 D96).
@@ -650,7 +651,7 @@ Not in scope: column totals (a sums row) are not in the spec yet; they need a sp
 
 ## VUE-23 — Renderer side of spec D90 (column variants and interactions)
 
-> **Status:** In progress. XIT-187.
+> **Status:** Done. XIT-187 (vue#65).
 
 - **Priority:** P1 (owner-visible, PriceCore tables)
 - **Dependencies:** spec 0.6.0-alpha.12 (spec #33, XIT-182).
@@ -680,7 +681,7 @@ Everyday admin table patterns: stacks, belongs-to and has-many relations, counte
 
 ## VUE-22 — Renderer side of spec D85–D89
 
-> **Status:** In progress. XIT-185.
+> **Status:** Done. XIT-185 (vue#64).
 
 - **Priority:** P1 (owner-visible)
 - **Dependencies:** spec 0.6.0-alpha.11 (spec #32, XIT-181, XIT-183).
@@ -717,7 +718,7 @@ The owner's layout review: the profile area as tabs, "Profile" in the user dropd
 
 ## VUE-21 — Renderer side of spec D79–D84
 
-> **Status:** In progress. XIT-180. Part 1 (vue#60, merged): pin 0.6.0-alpha.10, D83, D80. Part 2: the rest of D79–D84.
+> **Status:** Done. XIT-180: part 1 vue#60 (pin 0.6.0-alpha.10, D83, D80), part 2 vue#63 (D79, D81, D82, D84).
 
 - **Priority:** P1
 - **Dependencies:** spec 0.6.0-alpha.10 (spec #31, XIT-178).
@@ -776,7 +777,7 @@ Coverage audit against spec 0.6.0-alpha.9 (coordinator, 2026-12-06 22:05 Kyiv): 
 
 ## VUE-19 — Accessibility and form helper strings
 
-> **Status:** In progress. XIT-176 (vue#61).
+> **Status:** Done. XIT-176 (vue#61).
 
 - **Priority:** P1
 - **Dependencies:** none (spec dictionary keys already pinned).
@@ -804,7 +805,7 @@ The spec dictionary has renderer strings that nothing uses yet: `ui.a11y.skip_to
 
 ## VUE-20 — Reorder in widget and page tables (D92, D93)
 
-> **Status:** In progress. XIT-177.
+> **Status:** Done. XIT-177 (vue#66).
 
 - **Priority:** P2
 - **Dependencies:** spec 0.6.0-alpha.15 (spec #35 D92, XIT-189; spec #36 D93, XIT-191).
