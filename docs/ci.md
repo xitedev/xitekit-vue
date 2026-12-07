@@ -14,6 +14,7 @@ Locally:
 bash scripts/check-all.sh            # everything
 bash scripts/check-all.sh --no-e2e   # without the browser tests
 bash scripts/check-all.sh --trailers   # no AI or co-author trailers in origin/main..HEAD
+bash scripts/check-peer-range.sh       # newest peers inside the ^ranges (scratch copy of the index; before a release)
 ```
 
 The full and `--no-e2e` runs end with the trailer check over the new commits (`BASE`, default `origin/main`, to `HEAD`). Older squash merges on `main` carry `Co-authored-by` trailers from GitHub, so pick `BASE` on or after the last pushed commit. gitleaks comes from `GITLEAKS_BIN`, a gitleaks 8.28.0 on `PATH`, or the pinned linux x64 release. `npm ci` reinstalls `node_modules` on every full run.

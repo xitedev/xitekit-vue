@@ -2,7 +2,9 @@
 
 Status: **pending**. Nothing in this repository has been run against
 `inertia-laravel-rust` 0.1.1 yet, and this repository does not depend on it.
-The renderer is tested against `@inertiajs/vue3` 3.11.0 and the mock host in
+The renderer is tested against `@inertiajs/vue3` 3.11.0 (the minimum of
+its peer range `^3.11.0`; `scripts/check-peer-range.sh` tests the newest
+in range) and the mock host in
 `playground/vue-mock` only.
 
 This page lists what the check will cover, so a backend built on
@@ -407,8 +409,8 @@ router.get(target, {}, { only: ['data'], preserveState: true, preserveScroll: tr
   `error` event for a request that had no errors; with it, all three see
   `{}`. A host that asks for `preserveErrors: true` on such a reload still
   keeps its old bag (Inertia applies that after the merge). This is why
-  `@inertiajs/core` is a peer dependency (the same version
-  `@inertiajs/vue3` 3.11.0 depends on): the interceptor must be registered
+  `@inertiajs/core` is a peer dependency (it must resolve to the copy
+  the app's `@inertiajs/vue3` depends on): the interceptor must be registered
   with the router instance the app uses. An Inertia error
   page (403, 500, ...) is rendered by Inertia. Any other failure or a
   network error keeps the rows and shows `ui.state.error` with a retry that

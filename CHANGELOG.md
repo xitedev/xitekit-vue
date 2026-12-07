@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Peer dependency ranges (XIT-238)
+
+- Peers are `^major` ranges from the tested minimum: `vue` `^3.5.47`, `@inertiajs/core` and `@inertiajs/vue3` `^3.11.0`, `@nuxt/ui` `^4.13.1`, `tailwindcss` `^4.3.5` (`@iconify/vue` stays `^5.0.5`). `reka-ui` stays exact (`2.11.0`, the version `@nuxt/ui` depends on): a second copy would split its injection contexts. Dev dependencies, the lockfile and the runtime dependencies (`echarts`, `libphonenumber-js`, `uqr`) stay exact. The lockfile tests the minimum; `scripts/check-peer-range.sh` (manual, before a release) installs the newest versions in range, fails on a duplicate `reka-ui`, `@inertiajs/core` or `vue`, and runs typecheck, vitest, the build and the licence check (and e2e with `--e2e`).
+
 ### Repository hygiene (XIT-237)
 
 - `SECURITY.md` (supported versions, GitHub private vulnerability reporting, scope) and `CONTRIBUTING.md` (checks, Conventional Commits, no AI or co-author trailers, synthetic data). README: status alpha pre-1.0, the spec pin read from `spec.lock`, "Not built in yet" no longer lists realtime, palette server search or stat refresh, which exist.

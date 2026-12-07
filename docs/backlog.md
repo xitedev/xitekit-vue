@@ -47,7 +47,7 @@ Walk the whole `git diff origin/main...HEAD` against this list before every hand
 6. **Tests.** Tests for every change, including negative and hostile cases. Fixture sweeps cover every new or changed vendored fixture the renderer can handle.
 7. **Repin hygiene** (VUE-1, and any later pin): `spec.lock` (`version`, `commit`, `schemaSha256`) matches the spec commit; `vendor/xitekit-spec` is byte-identical (`npm run check:spec`); no hand-edited vendored file; every README / CHANGELOG / docs / src constant that names the pin is updated.
 8. **Accessibility** unchanged or better; no new critical axe issues.
-9. **Names and secrets.** No private application, company, host, or person names (say "a downstream app"). Fixtures and the mock host stay synthetic. Gitleaks (history and tree) and `npm run check:scrub` green. MIT-compatible dependencies only, pinned exactly; avoid new dependencies.
+9. **Names and secrets.** No private application, company, host, or person names (say "a downstream app"). Fixtures and the mock host stay synthetic. Gitleaks (history and tree) and `npm run check:scrub` green. MIT-compatible dependencies only; dev and runtime dependencies pinned exactly, peers as `^major` ranges from the tested minimum (XIT-238); avoid new dependencies.
 
 ## Checks (every task)
 
@@ -100,6 +100,7 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-34 | Ship only the en and uk locales | P1 | none | Done (XIT-231) |
 | VUE-35 | CI for the self-hosted runner, manual runs only; `scripts/check-all.sh`; `docs/ci.md` (roadmap P1.3) | P1 | none | Done (XIT-236) |
 | VUE-36 | Repo hygiene: `SECURITY.md`, `CONTRIBUTING.md`, stale README (roadmap P1.4) | P1 | none | Done (XIT-237) |
+| VUE-37 | Peer dependencies as `^major` ranges, both ends tested (roadmap P4.3) | P1 | none | Done (XIT-238) |
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 

@@ -46,12 +46,12 @@
   },
   "peerDependencies": {
     "@iconify/vue": "^5.0.5",
-    "@inertiajs/core": "3.11.0",
-    "@inertiajs/vue3": "3.11.0",
-    "@nuxt/ui": "4.13.1",
+    "@inertiajs/core": "^3.11.0",
+    "@inertiajs/vue3": "^3.11.0",
+    "@nuxt/ui": "^4.13.1",
     "reka-ui": "2.11.0",
-    "tailwindcss": "4.3.5",
-    "vue": "3.5.47"
+    "tailwindcss": "^4.3.5",
+    "vue": "^3.5.47"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

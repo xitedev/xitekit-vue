@@ -6,10 +6,10 @@ Status: alpha, pre-1.0 (the spec's 1.0 checklist is `docs/v1-readiness.md` in xi
 
 ## Stack
 
-- Vue `3.5.47`
-- `@inertiajs/vue3` `3.11.0` (and its `@inertiajs/core` `3.11.0`)
-- `@nuxt/ui` `4.13.1` with `ui({ router: 'inertia' })`
-- Tailwind CSS 4
+- Vue `^3.5.47`
+- `@inertiajs/vue3` `^3.11.0` (and `@inertiajs/core` `^3.11.0`)
+- `@nuxt/ui` `^4.13.1` with `ui({ router: 'inertia' })`, and `reka-ui` `2.11.0`, the version that `@nuxt/ui` depends on
+- Tailwind CSS `^4.3.5`
 - TypeScript
 - Vite library build
 
@@ -29,11 +29,12 @@ The package is not on npm yet. Pin it as a git dependency by commit SHA (or by a
 {
   "dependencies": {
     "@xitedev/xitekit": "github:xitedev/xitekit-vue#<commit-sha>",
-    "@inertiajs/core": "3.11.0",
-    "@inertiajs/vue3": "3.11.0",
-    "@nuxt/ui": "4.13.1",
-    "tailwindcss": "4.3.5",
-    "vue": "3.5.47"
+    "@inertiajs/core": "^3.11.0",
+    "@inertiajs/vue3": "^3.11.0",
+    "@nuxt/ui": "^4.13.1",
+    "reka-ui": "2.11.0",
+    "tailwindcss": "^4.3.5",
+    "vue": "^3.5.47"
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "6.1.1",
@@ -46,7 +47,7 @@ The package is not on npm yet. Pin it as a git dependency by commit SHA (or by a
 ```
 
 - `dist/` is not committed. On a git install npm clones the repo, installs its dev dependencies and runs the `prepare` script (`vite build`), so the first install takes a while and needs Node 22 or newer. The lockfile records the resolved commit.
-- The peers are pinned exactly: `vue` `3.5.47`, `@inertiajs/vue3` `3.11.0`, `@inertiajs/core` `3.11.0` (the version `@inertiajs/vue3` 3.11.0 itself depends on; the renderer registers an Inertia visit interceptor, so it must resolve to the same copy the app's router uses), `@nuxt/ui` `4.13.1`, `tailwindcss` `4.3.5`. npm installs missing peers on its own, but list them in your `package.json` so the versions stay under your control.
+- The peers are `^major` ranges from the tested minimum: `vue` `^3.5.47`, `@inertiajs/vue3` and `@inertiajs/core` `^3.11.0`, `@nuxt/ui` `^4.13.1`, `tailwindcss` `^4.3.5`, `@iconify/vue` `^5.0.5`. The exception is `reka-ui`, pinned to `2.11.0`, the exact version `@nuxt/ui` 4.13.1 depends on: a second copy splits reka-ui's injection contexts (the table's tooltip provider stops reaching Nuxt UI's tooltips), so it moves together with `@nuxt/ui` (`npm view @nuxt/ui@<version> dependencies.reka-ui`). `@inertiajs/core` must be the copy your `@inertiajs/vue3` uses (the renderer registers an Inertia visit interceptor on the app's router). `npm ls reka-ui @inertiajs/core` must show one version of each. The lockfile tests the minimum of each range; `scripts/check-peer-range.sh` (run before a release and when a peer publishes a new version) tests the newest versions in range and fails on a duplicate copy. npm installs missing peers on its own, but list them in your `package.json` so the versions stay under your control. Runtime dependencies (`echarts`, `libphonenumber-js`, `uqr`) stay pinned exactly: `libphonenumber-js` metadata decides which phone numbers are valid, as the spec's vectors expect.
 - `allowScripts` approves the `prepare` build. npm 11 warns about unreviewed install scripts today and will block them in a later release (try it now with `--strict-allow-scripts`). For git dependencies the key is the repository spec (optionally `#<sha-prefix>`), not the package name, so `npm approve-scripts @xitedev/xitekit` does not cover it. Nuxt UI pulls in `vue-demi`, whose `postinstall` needs the same approval in your project.
 
 ### `git+ssh` in `package-lock.json`
