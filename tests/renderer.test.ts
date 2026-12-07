@@ -247,7 +247,10 @@ describe('layouts', () => {
     const search = page.root.querySelector('[data-xk="palette-button"]')!
     expect(search.closest('[data-slot="left"]')).not.toBeNull()
     expect(page.root.querySelector('[data-slot="right"] [data-xk="palette-button"]')).toBeNull()
-    expect(search.getAttribute('aria-label')).toBe(search.querySelector('[data-slot="label"]')?.textContent?.trim())
+    // Named by its label at every width (screen-reader-only on phones), never by a separate aria-label (WCAG 2.5.3).
+    expect(search.getAttribute('aria-label')).toBeNull()
+    expect(search.querySelector('[data-slot="label"]')?.textContent?.trim()).toBe('Search and commands')
+    expect(search.querySelector('[data-slot="label"]')?.className).toContain('max-lg:sr-only')
   })
 
   it('keeps the phone header compact: menu toggle and bell, the other controls in the drawer', async () => {

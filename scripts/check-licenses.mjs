@@ -35,6 +35,27 @@ const PACKAGE_EXCEPTIONS = {
       'https://raw.githubusercontent.com/unovue/vaul-vue/fafb0507c8845c34d232ebed51068428685329f1/LICENSE',
     licenseSha256: 'ba02930e278b4ed6b564150a261b50319b5cef2a965b7470ae13498ece835944',
   },
+  // Owner decision (roadmap P4.1, 2026-12-07): axe-core is MPL-2.0 and allowed
+  // as a dev dependency only, for the accessibility checks in e2e. Neither is
+  // bundled into the library or the playground; the check below fails if the
+  // lockfile ever marks them as non-dev.
+  '@axe-core/playwright@4.14.1': {
+    devOnlyLicense: 'MPL-2.0',
+    reason: 'Accessibility checks in e2e (e2e/a11y.spec.ts); dev dependency only, never shipped.',
+  },
+  'axe-core@4.14.1': {
+    devOnlyLicense: 'MPL-2.0',
+    reason: 'Rule engine of @axe-core/playwright; dev dependency only, never shipped.',
+  },
+}
+
+const lock = JSON.parse(await readFile(join(ROOT, 'package-lock.json'), 'utf8'))
+
+function isDevOnly(id) {
+  const name = id.slice(0, id.lastIndexOf('@'))
+  const version = id.slice(id.lastIndexOf('@') + 1)
+  const entries = Object.entries(lock.packages ?? {}).filter(([path, entry]) => path.endsWith(`node_modules/${name}`) && entry.version === version)
+  return entries.length > 0 && entries.every(([, entry]) => entry.dev === true)
 }
 
 const licenseText = await readFile(join(ROOT, 'LICENSE'), 'utf8')
@@ -104,6 +125,15 @@ for (const [id, info] of Object.entries(inventory)) {
 
   if (exception?.allowUnknown && licenses.length === 0) {
     await verifyPinnedMit(exception)
+    appliedExceptions.push(`${id}: ${exception.reason}`)
+    continue
+  }
+
+  if (exception?.devOnlyLicense && licenses.length === 1 && licenses[0] === exception.devOnlyLicense) {
+    if (!isDevOnly(id)) {
+      rejected.push(`${id}: ${exception.devOnlyLicense} is allowed for a dev dependency only`)
+      continue
+    }
     appliedExceptions.push(`${id}: ${exception.reason}`)
     continue
   }

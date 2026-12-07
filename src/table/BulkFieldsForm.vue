@@ -119,6 +119,7 @@ function submit(): void {
         icon="i-lucide-arrow-left"
         color="neutral"
         variant="outline"
+        :ui="{ leadingIcon: 'rtl:-scale-x-100' }"
         data-xk="bulk-fields-cancel"
         @click="emit('cancel')"
       />

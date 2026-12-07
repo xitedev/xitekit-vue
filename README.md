@@ -100,6 +100,7 @@ Then wire it into `createInertiaApp` as shown in [Usage](#usage).
 - [`docs/backlog.md`](docs/backlog.md) — planned work, as self-sufficient briefs for the next tasks
 - [`docs/ci.md`](docs/ci.md) — CI jobs, the self-hosted runner and its threat model
 - [`docs/theme.md`](docs/theme.md) — theme tokens: radius, density, fonts, shadows and colours
+- [`docs/a11y.md`](docs/a11y.md) — accessibility checks, keyboard matrix, right to left
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) — checks, commit rules and test data
 - [`SECURITY.md`](SECURITY.md) — supported versions and private vulnerability reporting
 

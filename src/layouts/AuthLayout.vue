@@ -92,7 +92,7 @@ const motion = useMotion()
         aria-hidden="true"
       />
       <div
-        class="pointer-events-none absolute -top-32 -right-24 size-[28rem] rounded-full bg-white/15 blur-3xl"
+        class="pointer-events-none absolute -top-32 -end-24 size-[28rem] rounded-full bg-white/15 blur-3xl"
         aria-hidden="true"
       />
       <div class="relative flex flex-1 flex-col justify-between gap-10 p-10 xl:p-14">

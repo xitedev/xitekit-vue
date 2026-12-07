@@ -1,6 +1,6 @@
 # Theme tokens
 
-The theme is client-side: the app passes it to `createXitekit({ theme })`. The server never sends one, and the spec does not define one. Every token is optional, and an unset token keeps the stock Nuxt UI look. `themeCss({})` is `''`, so the default theme adds no CSS at all.
+The theme is client-side: the app passes it to `createXitekit({ theme })`. The server never sends one, and the spec does not define one. Every token is optional, and an unset token keeps the stock Nuxt UI look, with one exception: light-mode status colours use darker shades for WCAG AA contrast (`statusShades`). `themeCss({ statusShades: 'stock' })` is `''`.
 
 ```ts
 createXitekit({
@@ -39,6 +39,7 @@ The playground shows the token API with `?theme=tokens` on any page (for example
 | `fontMono` | a font stack | Tailwind's | `--font-mono` |
 | `fontSizeBase` | `12px`–`20px` or `75%`–`125%` | the browser's | `font-size` of `:root` |
 | `shadows` | `default`, `none` | `default` | `none` sets `--tw-shadow` and `--tw-inset-shadow` to `0 0 #0000` on every element |
+| `statusShades` | `accessible`, `stock` | `accessible` | light-mode status colours from shades 700/800 (`docs/a11y.md`); `stock` keeps Nuxt UI's 500 |
 | `colors` | the colour set below | Nuxt UI's | light mode |
 | `colorsDark` | the colour set below | Nuxt UI's | dark mode (`.dark`) |
 

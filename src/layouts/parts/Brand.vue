@@ -48,7 +48,7 @@ const shortVersion = computed(() => version.value?.split('+')[0] || version.valu
     >
       <span class="min-w-0 break-words">{{ brand.title }}</span>
       <span
-        class="text-[0.625rem] leading-3 font-normal text-dimmed tabular-nums"
+        class="text-[0.625rem] leading-3 font-normal text-muted tabular-nums"
         :title="version"
         data-xk="brand-version"
       >{{ shortVersion }}</span>
@@ -60,7 +60,7 @@ const shortVersion = computed(() => version.value?.split('+')[0] || version.valu
       >{{ brand.title }}</span>
       <span
         v-if="version && !compact"
-        class="text-[0.625rem] leading-3 font-normal text-dimmed tabular-nums"
+        class="text-[0.625rem] leading-3 font-normal text-muted tabular-nums"
         :title="version"
         data-xk="brand-version"
       >{{ shortVersion }}</span>

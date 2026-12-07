@@ -224,7 +224,8 @@ onBeforeUnmount(() => {
 })
 
 const ui = { content: 'top-4 sm:top-[12dvh] translate-y-0 sm:max-w-xl max-h-[min(28rem,calc(100dvh-2rem))]' }
-const searchUi = { label: 'hidden lg:inline truncate font-normal' }
+// The label is the button's name at every width (WCAG 2.5.3: the name holds the visible text, shortcut included).
+const searchUi = { label: 'max-lg:sr-only truncate font-normal' }
 const paletteUi = computed(() => ({
   // The highlighted item slides a hair to the side; Nuxt UI already fades its background.
   item: motion('transition-[color,background-color,translate] duration-150 motion-safe:data-highlighted:not-data-disabled:translate-x-0.5'),
@@ -240,7 +241,6 @@ const paletteUi = computed(() => ({
       variant="ghost"
       icon="i-lucide-search"
       :label="t('ui.palette.open')"
-      :aria-label="t('ui.palette.open')"
       aria-haspopup="dialog"
       :aria-expanded="open"
       aria-keyshortcuts="Control+K Meta+K"

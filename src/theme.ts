@@ -41,6 +41,14 @@ export interface XitekitTheme {
   fontSizeBase?: string
   /** `none` flattens every shadow (menus, dialogs, cards). Stock: `default`. */
   shadows?: 'default' | 'none'
+  /**
+   * `accessible` (default): light mode draws status colours with darker
+   * shades (`success` and `warning` 800, `secondary`, `info` and `error`
+   * 700), so text on their
+   * tints and white text on solid buttons meet WCAG AA; Nuxt UI's stock 500
+   * does not. `stock` keeps Nuxt UI's shades. Dark mode keeps Nuxt UI's 400.
+   */
+  statusShades?: 'accessible' | 'stock'
   /** Light-mode colours; dark mode keeps Nuxt UI's unless `colorsDark` sets them. */
   colors?: ThemeColors
   /** Dark-mode colours. */
@@ -189,6 +197,14 @@ function colorDeclarations(colors: Record<string, unknown>, name: string): strin
   })
 }
 
+// In the `theme` layer, after Nuxt UI's own: a token of `colors` and the host's unlayered CSS still win.
+const ACCESSIBLE_STATUS =
+  '@layer theme { :root:not(.dark), .light { ' +
+  Object.entries({ secondary: 700, success: 800, info: 700, warning: 800, error: 700 })
+    .map(([color, shade]) => `--ui-${color}: var(--ui-color-${color}-${shade});`)
+    .join(' ') +
+  ' } }'
+
 function block(selector: string, declarations: (string | false)[]): string | undefined {
   const lines = declarations.filter((line): line is string => line !== false)
   return lines.length === 0 ? undefined : `${selector} { ${lines.join(' ')} }`
@@ -219,7 +235,9 @@ export function themeCss(theme: XitekitTheme | undefined): string {
   // same scopes here, so a nested `.dark` or `.light` element keeps the theme.
   // These rules are unlayered and beat Nuxt UI's layered ones, so a per-mode
   // colour goes only where its mode is on.
+  const accessible = oneOf(theme?.statusShades, ['accessible', 'stock'] as const, 'statusShades') !== 'stock'
   const rules = [
+    accessible ? ACCESSIBLE_STATUS : undefined,
     block(':root, :host', [
       radius !== undefined && `--ui-radius: ${RADIUS[radius]};`,
       spacing !== undefined && `--spacing: ${spacing};`,
@@ -258,10 +276,10 @@ export function themeCss(theme: XitekitTheme | undefined): string {
 /**
  * Adds (or replaces) the `<style data-xk-theme>` element in the document
  * head (one a server-rendered page already has is reused); nothing on the
- * server or without a theme.
+ * server.
  */
 export function applyTheme(theme: XitekitTheme | undefined): void {
-  if (typeof document === 'undefined' || theme === undefined) {
+  if (typeof document === 'undefined') {
     return
   }
   const css = themeCss(theme)

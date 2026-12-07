@@ -123,7 +123,7 @@ watch(
         variant="ghost"
         size="sm"
         :aria-label="t('ui.action.back')"
-        :ui="{ label: 'hidden sm:inline' }"
+        :ui="{ label: 'hidden sm:inline', leadingIcon: 'rtl:-scale-x-100' }"
         :label="t('ui.action.back')"
         class="max-sm:p-2.5"
         data-xk="back"

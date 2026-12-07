@@ -234,7 +234,7 @@ watch(
               </span>
               <UIcon
                 :name="command.fields.length > 0 ? 'i-lucide-chevron-right' : 'i-lucide-play'"
-                class="mt-0.5 size-4 shrink-0 opacity-60"
+                class="mt-0.5 size-4 shrink-0 opacity-60 rtl:-scale-x-100"
               />
             </UButton>
           </div>

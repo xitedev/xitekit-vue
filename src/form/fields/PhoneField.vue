@@ -121,6 +121,9 @@ const regionItems = computed(() => {
   return regions.value.map((code) => ({ value: code, label: `${names?.of(code) ?? code} (${callingCode(code) ?? ''})` }))
 })
 
+// The trigger's name carries the chosen country, as its visible text does (WCAG 2.5.3).
+const regionName = computed(() => regionItems.value.find((item) => item.value === region.value)?.label ?? region.value)
+
 function commit(): void {
   if (text.value.trim() === '') {
     invalid.value = false
@@ -182,14 +185,17 @@ function onRegion(next: unknown): void {
           label-key="label"
           :search-input="{ placeholder: t('ui.phone.search_country') }"
           :disabled="field.disabled || field.readonly"
-          :aria-label="`${label}: ${t('ui.phone.country')}`"
+          :aria-label="`${label}: ${t('ui.phone.country')}, ${regionName}`"
           class="w-[7.5rem] shrink-0 sm:w-56"
           data-xk="phone-country"
           @update:model-value="onRegion"
         >
           <!-- On phones the trigger shows the region and calling code only; the list keeps the full names. -->
           <template #default="{ item }">
-            <span class="truncate sm:hidden">{{ region }} {{ callingCode(region) }}</span>
+            <span
+              class="truncate sm:hidden"
+              aria-hidden="true"
+            >{{ region }} {{ callingCode(region) }}</span>
             <span class="hidden truncate sm:inline">{{ (item as { label?: string } | undefined)?.label ?? region }}</span>
           </template>
         </USelectMenu>

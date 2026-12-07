@@ -145,7 +145,7 @@ function applyFilter(): void {
       v-else-if="valueFilter"
       type="button"
       :class="[
-        'inline-flex cursor-pointer items-center rounded-sm text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+        'inline-flex cursor-pointer items-center rounded-sm text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
         view.badge ? 'hover:opacity-80' : 'decoration-dotted underline-offset-4 hover:underline',
         view.counter && view.zero ? 'text-muted' : undefined,
         view.counter ? 'tabular-nums' : undefined,

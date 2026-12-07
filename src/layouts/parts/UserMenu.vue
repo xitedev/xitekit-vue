@@ -56,7 +56,11 @@ const items = computed<DropdownMenuItem[][]>(() => [
   ],
 ])
 
-const avatar = computed(() => ({ src: safeHref(props.user.avatar), alt: props.user.name }))
+// Without a picture a person icon, not initials: initials would be visible text missing from the button's name (WCAG 2.5.3).
+const avatar = computed(() => {
+  const src = safeHref(props.user.avatar)
+  return src ? { src, alt: props.user.name } : { icon: 'i-lucide-user' }
+})
 </script>
 
 <template>

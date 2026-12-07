@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Accessibility checks, keyboard, right to left (XIT-240)
+
+- `e2e/a11y.spec.ts` runs axe (`@axe-core/playwright` 4.14.1, a dev dependency; MPL-2.0 allowed for dev only by owner decision, enforced in `scripts/check-licenses.mjs`) on twelve playground screens in light and dark mode; `serious`/`critical` fail unless listed in `e2e/a11y-baseline.json` (empty).
+- Fixed what it found: light-mode status colours now use shades 700/800 by default, a visible change for every host (server-rendered pages inline `themeCss()` to avoid a flip after hydration; custom status palettes need 700 and 800) (`theme.statusShades: 'stock'` restores Nuxt UI's 500), table stripes are lighter, the brand version and notification times use `text-muted`, and the user menu shows a person icon instead of initials without a picture. Three button names now include their visible text (WCAG 2.5.3): the palette button, the user menu, and the phone country select.
+- A refused form save focuses the first invalid field.
+- Right to left: the remaining physical classes are logical now, and back and forward arrows flip (`tests/rtl.test.ts` guards both). `e2e/keyboard.spec.ts` covers the skip link, the palette, the modal focus trap and return, focus on errors, and an RTL smoke run. `docs/a11y.md` holds the keyboard matrix.
+
 ### Theme tokens (XIT-239)
 
 - `createXitekit({ theme })` takes `radius` (`--ui-radius`), `density` (`--spacing`), `fontSans`, `fontMono` (local family-name stacks only), `fontSizeBase`, `shadows: 'none'`, and `colors` (light) / `colorsDark` (dark) with status colours (`secondary`, `success`, `info`, `warning`, `danger`) and surface, border and text colours, next to the primary and gradient tokens. Font stacks are family names only; multi-word families are quoted by the library. Every value passes the existing style-sheet filter, and a refused value is skipped with a development warning. Motion stays with `createXitekit({ motion })` and `prefers-reduced-motion`. An unset token keeps the stock look: `themeCss({})` is still `''`. See `docs/theme.md`; the playground shows the tokens with `?theme=tokens`.

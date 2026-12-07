@@ -23,7 +23,7 @@ export const CONTENT_ID = 'xk-content'
 <template>
   <a
     :href="`#${CONTENT_ID}`"
-    class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:rounded-md focus:bg-default focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-highlighted focus:shadow-lg focus:ring-2 focus:ring-primary"
+    class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:start-2 focus:z-[100] focus:rounded-md focus:bg-default focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-highlighted focus:shadow-lg focus:ring-2 focus:ring-primary"
     data-xk="skip-link"
     @click.prevent="skip"
   >{{ t('ui.a11y.skip_to_content') }}</a>

@@ -17,19 +17,40 @@ function surfaces(css: string): string {
   return layer.slice('@layer components { '.length).split(' { ')[0]!
 }
 
+/** The theme without the default accessible status shades, so a test sees only its own tokens. */
+function stock(theme?: Record<string, unknown>): string {
+  return themeCss({ statusShades: 'stock', ...theme } as never)
+}
+
+describe('accessible status shades', () => {
+  it('draws light-mode status colours with shades 700 and 800 by default, in the theme layer', () => {
+    const css = themeCss(undefined)
+    expect(css).toBe(
+      '@layer theme { :root:not(.dark), .light { --ui-secondary: var(--ui-color-secondary-700); --ui-success: var(--ui-color-success-800); --ui-info: var(--ui-color-info-700); --ui-warning: var(--ui-color-warning-800); --ui-error: var(--ui-color-error-700); } }',
+    )
+    expect(themeCss({})).toBe(css)
+    expect(themeCss({ statusShades: 'stock' })).toBe('')
+  })
+
+  it('is installed without a theme', () => {
+    createApp({ render: () => null }).use(createXitekit())
+    expect(document.head.querySelector('style[data-xk-theme]')?.textContent).toContain('--ui-color-success-800')
+  })
+})
+
 describe('gradient primary theme', () => {
   it('sets the gradient and the solid fallback, and paints only solid primary surfaces', () => {
-    const css = themeCss({ primaryGradient: GRADIENT, primary: '#7c3aed' })
+    const css = stock({ primaryGradient: GRADIENT, primary: '#7c3aed' })
     expect(css).toContain(`:root, :host, .light, .dark { --xk-primary-gradient: ${GRADIENT}; --ui-primary: #7c3aed; --xk-primary-foreground: #fff; }`)
     expect(css).toContain('background-image: var(--xk-primary-gradient); background-origin: border-box; background-repeat: no-repeat;')
     expect(css).toContain('@layer components')
     // Solid buttons keep the foreground in dark mode too, over Nuxt UI's `text-inverted` utility.
     expect(css).toContain('@layer utilities { [class~="bg-primary"][class~="text-inverted"] { color: var(--xk-primary-foreground); } }')
-    expect(themeCss({ primary: 'oklch(0.6 0.25 300)' })).toBe(':root, :host, .light, .dark { --ui-primary: oklch(0.6 0.25 300); }')
-    expect(themeCss({ primaryGradient: GRADIENT, primaryGradientDark: 'linear-gradient(#a78bfa, #f0abfc)', primaryDark: '#a78bfa', primaryForeground: '#111' })).toContain(
+    expect(stock({ primary: 'oklch(0.6 0.25 300)' })).toBe(':root, :host, .light, .dark { --ui-primary: oklch(0.6 0.25 300); }')
+    expect(stock({ primaryGradient: GRADIENT, primaryGradientDark: 'linear-gradient(#a78bfa, #f0abfc)', primaryDark: '#a78bfa', primaryForeground: '#111' })).toContain(
       '.dark { --xk-primary-gradient: linear-gradient(#a78bfa, #f0abfc); --ui-primary: #a78bfa; }',
     )
-    expect(themeCss(undefined)).toBe('')
+    expect(stock(undefined)).toBe('')
   })
 
   it('refuses values that are not a gradient or could break out of the style sheet', () => {
@@ -45,15 +66,15 @@ describe('gradient primary theme', () => {
       'linear-gradient(red, blue !important)',
       '',
     ]) {
-      expect(themeCss({ primaryGradient: bad }), bad).toBe('')
+      expect(stock({ primaryGradient: bad }), bad).toBe('')
     }
     for (const bad of ['red; } * { color: red', 'linear-gradient(red, blue)', 'rgb(1 2 3) url(x)', 'var(x)']) {
-      expect(themeCss({ primary: bad }), bad).toBe('')
+      expect(stock({ primary: bad }), bad).toBe('')
     }
   })
 
   it('matches solid primary buttons and badges, not tints or other colours', () => {
-    const selector = surfaces(themeCss({ primaryGradient: GRADIENT }))
+    const selector = surfaces(stock({ primaryGradient: GRADIENT }))
     const host = document.createElement('div')
     document.body.append(host)
     const app = createApp({
@@ -75,7 +96,7 @@ describe('gradient primary theme', () => {
   })
 
   it('matches the other primary surfaces Nuxt UI paints solid', () => {
-    const selector = surfaces(themeCss({ primaryGradient: GRADIENT }))
+    const selector = surfaces(stock({ primaryGradient: GRADIENT }))
     const element = (html: string) => {
       const host = document.createElement('div')
       host.innerHTML = html
@@ -87,7 +108,7 @@ describe('gradient primary theme', () => {
     expect(element('<div class="data-selected:bg-primary" data-test></div>').matches(selector)).toBe(false)
     expect(element('<div class="group" data-state="completed"><span class="group-data-[state=completed]:bg-primary" data-test></span></div>').matches(selector)).toBe(true)
     expect(element('<div class="group" data-state="inactive"><span class="group-data-[state=active]:bg-primary" data-test></span></div>').matches(selector)).toBe(false)
-    expect(themeCss({ primaryGradient: GRADIENT })).toContain('[class~="after:bg-primary"]::after')
+    expect(stock({ primaryGradient: GRADIENT })).toContain('[class~="after:bg-primary"]::after')
   })
 
   it('adds the style element on install, once', () => {
@@ -99,11 +120,11 @@ describe('gradient primary theme', () => {
     expect(styles[0]!.textContent).toContain(GRADIENT)
     createApp({ render: () => null }).use(createXitekit())
     expect(document.head.querySelectorAll('style[data-xk-theme]')).toHaveLength(1)
-    createApp({ render: () => null }).use(createXitekit({ theme: {} }))
+    expect(document.head.querySelector('style[data-xk-theme]')!.textContent).not.toContain(GRADIENT)
+    createApp({ render: () => null }).use(createXitekit({ theme: { statusShades: 'stock' } }))
     expect(document.head.querySelector('style[data-xk-theme]')).toBeNull()
   })
 })
-
 
 const COLOR_KEYS = {
   secondary: '--ui-secondary',
@@ -152,27 +173,27 @@ describe('theme tokens', () => {
     [{ fontSizeBase: '93.75%' }, ':root { font-size: 93.75%; }'],
     [{ fontSizeBase: '125%' }, ':root { font-size: 125%; }'],
   ] as const)('%o', (theme, css) => {
-    expect(themeCss(theme)).toBe(css)
+    expect(stock(theme)).toBe(css)
   })
 
   it.each(Object.entries(COLOR_KEYS))('colour %s sets %s in its mode only', (key, property) => {
-    expect(themeCss({ colors: { [key]: '#123456' } })).toBe(`:root:not(.dark), :host, .light { ${property}: #123456; }`)
-    expect(themeCss({ colorsDark: { [key]: 'oklch(0.7 0.1 200)' } })).toBe(`.dark { ${property}: oklch(0.7 0.1 200); }`)
+    expect(stock({ colors: { [key]: '#123456' } })).toBe(`:root:not(.dark), :host, .light { ${property}: #123456; }`)
+    expect(stock({ colorsDark: { [key]: 'oklch(0.7 0.1 200)' } })).toBe(`.dark { ${property}: oklch(0.7 0.1 200); }`)
   })
 
   it('flattens box shadows with shadows none and keeps rings', () => {
-    expect(themeCss({ shadows: 'none' })).toBe('*, ::before, ::after, ::backdrop { --tw-shadow: 0 0 #0000; --tw-inset-shadow: 0 0 #0000; }')
-    expect(themeCss({ shadows: 'default' })).toBe('')
+    expect(stock({ shadows: 'none' })).toBe('*, ::before, ::after, ::backdrop { --tw-shadow: 0 0 #0000; --tw-inset-shadow: 0 0 #0000; }')
+    expect(stock({ shadows: 'default' })).toBe('')
   })
 
   it('keeps the stock look: nothing set, comfortable density', () => {
-    expect(themeCss({})).toBe('')
-    expect(themeCss({ density: 'comfortable' })).toBe('')
-    expect(themeCss({ radius: 'md' })).toBe(':root, :host { --ui-radius: 0.25rem; }')
+    expect(stock({})).toBe('')
+    expect(stock({ density: 'comfortable' })).toBe('')
+    expect(stock({ radius: 'md' })).toBe(':root, :host { --ui-radius: 0.25rem; }')
   })
 
   it('never puts a light colour into dark mode', () => {
-    const css = themeCss({ colors: { background: '#ffffff', success: '#15803d' } })
+    const css = stock({ colors: { background: '#ffffff', success: '#15803d' } })
     const darkRules = css.split('\n').filter((rule) => /(?:^|, )\.dark \{/.test(rule))
     expect(darkRules).toEqual([])
   })
@@ -205,7 +226,7 @@ describe('theme tokens', () => {
   ] as const)('refuses %s: %o', (name, theme) => {
     let css = ''
     const warnings = recordWarnings(() => {
-      css = themeCss(theme as never)
+      css = stock(theme as never)
     })
     expect(css).toBe('')
     expect(warnings.some((warning) => warning.includes(`theme.${name}`))).toBe(true)

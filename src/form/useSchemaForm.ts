@@ -605,6 +605,23 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
     return true
   }
 
+  // After a refused save, keyboard and screen reader users land on the first invalid field (docs/a11y.md).
+  function focusFirstInvalid(): void {
+    if (typeof document === 'undefined') {
+      return
+    }
+    void nextTick(() => {
+      const forms = document.querySelectorAll(`[data-xk-form="${CSS.escape(schema.value.id)}"]`)
+      const form = forms[forms.length - 1]
+      for (const field of form?.querySelectorAll<HTMLElement>('[aria-invalid="true"]') ?? []) {
+        field.focus()
+        if (document.activeElement === field) {
+          return
+        }
+      }
+    })
+  }
+
   function apply(outcome: SaveOutcome): void {
     // Whatever the answer, a typed password does not outlive the attempt.
     clearSensitive()
@@ -612,6 +629,7 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
       case 'invalid':
         errors.value = outcome.errors
         alert.value = outcome.message ? { color: 'error', title: outcome.message } : undefined
+        focusFirstInvalid()
         // D66: a modal save refused under a key that is no field's (a stale
         // `locked` token) stays open and offers a reload, as for a 409.
         if (settings.onSaved !== undefined && hasFieldlessErrors(outcome.errors)) {
@@ -766,6 +784,7 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
         // Owner decision: typed values survive a validation failure, passwords do not.
         clearSensitive()
         errors.value = normalizeErrors(bag)
+        focusFirstInvalid()
       },
       // No answer at all (offline, DNS, CORS, aborted by the network): the
       // values may or may not have reached the server.

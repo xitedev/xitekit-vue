@@ -218,7 +218,7 @@ function when(at: string): string {
         <!-- The line between markers is decorative. -->
         <span
           v-if="index < entries.length - 1"
-          class="absolute top-5 bottom-[-1rem] left-[0.5625rem] w-px bg-(--ui-border)"
+          class="absolute top-5 bottom-[-1rem] start-[0.5625rem] w-px bg-(--ui-border)"
           aria-hidden="true"
         />
         <span

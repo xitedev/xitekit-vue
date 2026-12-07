@@ -927,7 +927,7 @@ function pinnedCellClass(row: { original: Row; index: number }): string {
     // A row the server colours keeps its own background (Nuxt UI's translucent pinned cell).
     return border
   }
-  const base = row.index % 2 === 0 ? 'bg-[color-mix(in_oklab,var(--ui-bg-elevated)_70%,var(--ui-bg))]' : 'bg-default'
+  const base = row.index % 2 === 0 ? 'bg-[color-mix(in_oklab,var(--ui-bg-elevated)_40%,var(--ui-bg))]' : 'bg-default'
   return [base, 'in-data-[selected=true]:bg-[color-mix(in_oklab,var(--ui-bg-elevated)_50%,var(--ui-bg))]', border].join(' ')
 }
 
@@ -937,7 +937,7 @@ const tableMeta = {
   class: {
     tr: (row: { original: Row; index: number }) => {
       const own = cssClass((row.original as { class?: unknown }).class) ?? ''
-      return [own === '' && row.index % 2 === 0 ? 'bg-elevated/70' : '', own, rowMotion(row.original)].filter(Boolean).join(' ')
+      return [own === '' && row.index % 2 === 0 ? 'bg-elevated/40' : '', own, rowMotion(row.original)].filter(Boolean).join(' ')
     },
   },
 }

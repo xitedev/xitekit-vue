@@ -332,7 +332,7 @@ const label = computed(() => (unread.value > 0 ? `${t('ui.notifications.title')}
                   v-if="item.message"
                   class="block text-sm text-muted"
                 >{{ item.message }}</span>
-                <span class="block text-xs text-dimmed">{{ when(item.createdAt) }}</span>
+                <span class="block text-xs text-muted">{{ when(item.createdAt) }}</span>
               </span>
             </button>
           </li>
