@@ -2,7 +2,7 @@
 import { router } from '@inertiajs/vue3'
 import { useToast } from '@nuxt/ui/composables/useToast'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { XitekitPage, createXitekit, type Detail, type Form, type SharedProps, type Table, type TableData } from '../src/index.ts'
+import { XitekitPage, createXitekit, type Dashboard, type Detail, type Form, type SharedProps, type Table, type TableData } from '../src/index.ts'
 import { fillOnCreate, loadModalForm, modalLoadTarget, modalOptions, readFormRef, readLoadedForm } from '../src/form/modal.ts'
 import { appShared, fixture, fixtureDir } from './helpers/fixtures.ts'
 import { installInertiaServer, type StubServer } from './helpers/inertia-server.ts'
@@ -555,5 +555,92 @@ describe('modal commands on a detail page (D59)', () => {
     const reload = server.sent.at(-1)!
     expect(new URL(reload.url, window.location.origin).pathname).toBe('/admin/items/1')
     expect(reload.headers['X-Inertia-Partial-Data'] ?? reload.headers['x-inertia-partial-data']).toBeUndefined()
+  })
+})
+
+describe('page commands on a dashboard (D100)', () => {
+  const ENDPOINT_INVITE = '/_xk/form/admin.invitations.form'
+
+  async function renderDashboard(schema: Dashboard, answer: (call: { method: string; url: string }) => Response = () => json(404, {})) {
+    const calls = stubFetch((call) => (call.url.startsWith('/_xk/form/') ? answer(call) : json(404, {})))
+    server = installInertiaServer()
+    server.route('GET', '/admin', () => ({ page: { component: 'Test', url: '/admin', props: { schema, xk: app } } }))
+    mounted = await mount(XitekitPage, { schema, xk: app, errors: {} }, createXitekit(), '/admin')
+    await flush(10)
+    return calls
+  }
+
+  function commandKeys(): string[] {
+    return [...document.body.querySelectorAll<HTMLElement>('[data-xk-command]')].map((node) => node.getAttribute('data-xk-command')!)
+  }
+
+  it('shows link and modal buttons in the page header, in order', async () => {
+    await renderDashboard(fixture<Dashboard>('dashboard/valid/page-buttons.json'))
+    expect(commandKeys()).toEqual(['invite', 'report'])
+    const link = document.body.querySelector<HTMLAnchorElement>('[data-xk-command="report"]')!
+    expect(link.getAttribute('href')).toBe('/admin/reports/sales')
+  })
+
+  it.each([
+    ['buttons-action', ['invite', 'report']],
+    ['buttons-row-scope', ['invite']],
+    ['buttons-duplicate-key', ['invite']],
+  ])('drops what %s adds and never posts', async (name, keys) => {
+    const calls = await renderDashboard(fixture<Dashboard>(`dashboard/invalid/${name}.json`))
+    expect(commandKeys()).toEqual(keys)
+    expect(document.body.querySelector('[data-xk-command="refresh"]')).toBeNull()
+    expect(server!.sent.filter((request) => request.method.toUpperCase() === 'POST')).toEqual([])
+    expect(calls.filter((call) => call.method !== 'GET')).toEqual([])
+  })
+
+  it('an action first does not hide a valid command with the same key; at most 50 are shown', async () => {
+    const schema = fixture<Dashboard>('dashboard/valid/page-buttons.json')
+    await renderDashboard({ ...schema, buttons: [{ key: 'report', scope: 'global', kind: 'action', title: 'Run' }, ...(schema.buttons as unknown[])] } as Dashboard)
+    expect(commandKeys()).toEqual(['invite', 'report'])
+    mounted!.unmount()
+    await renderDashboard(fixture<Dashboard>('dashboard/invalid/buttons-too-many.json'))
+    expect(commandKeys()).toHaveLength(50)
+  })
+
+  it('loads a modal without a key even when the ref is not keyless', async () => {
+    const schema = fixture<Dashboard>('dashboard/valid/page-buttons.json')
+    const buttons = [{ key: 'invite', scope: 'global', kind: 'modal', title: 'Invite', modal: { form: 'admin.invitations.form' } }]
+    const calls = await renderDashboard({ ...schema, buttons } as Dashboard, () => json(200, editForm(undefined)))
+    document.body.querySelector<HTMLButtonElement>('[data-xk-command="invite"]')!.click()
+    await flush(10)
+    expect(calls.filter((call) => call.url.startsWith('/_xk/form/')).map((call) => call.url)).toEqual([ENDPOINT_INVITE])
+  })
+
+  it('refetches the lazy widgets after a save, and follows a redirect instead when the answer has one', async () => {
+    const create = editForm(undefined, { id: 'admin.invitations.form', endpoint: ENDPOINT_INVITE, values: { name: '' } })
+    let answer: unknown = { status: 'created' }
+    const calls = await renderDashboard(fixture<Dashboard>('dashboard/valid/page-buttons.json'), (call) => (call.method === 'GET' ? json(200, create) : json(201, answer)))
+    const widgetCalls = () => calls.filter((call) => call.url.includes('/widgets/')).length
+    const before = widgetCalls()
+    expect(before).toBeGreaterThan(0)
+    document.body.querySelector<HTMLButtonElement>('[data-xk-command="invite"]')!.click()
+    await flush(10)
+    dialog()!.querySelector<HTMLButtonElement>('[data-xk="submit"]')!.click()
+    await flush(20)
+    expect(widgetCalls()).toBe(before * 2)
+    server!.route('GET', '/admin/members', () => ({ page: { component: 'Test', url: '/admin/members', props: { schema: fixture<Dashboard>('dashboard/valid/page-buttons.json'), xk: app } } }))
+    answer = { status: 'created', redirect: '/admin/members' }
+    document.body.querySelector<HTMLButtonElement>('[data-xk-command="invite"]')!.click()
+    await flush(10)
+    dialog()!.querySelector<HTMLButtonElement>('[data-xk="submit"]')!.click()
+    await flush(20)
+    expect(new URL(server!.sent.at(-1)!.url, window.location.origin).pathname).toBe('/admin/members')
+  })
+
+  it('shows no commands for a dashboard without buttons or with an empty list', async () => {
+    const schema = fixture<Dashboard>('dashboard/valid/page-buttons.json')
+    await renderDashboard({ ...schema, buttons: [] } as Dashboard)
+    expect(commandKeys()).toEqual([])
+    mounted!.unmount()
+    const without: Dashboard = { ...schema }
+    delete without.buttons
+    await renderDashboard(without)
+    expect(commandKeys()).toEqual([])
+    expect(document.body.querySelector('[data-xk="detail-commands"]')).toBeNull()
   })
 })

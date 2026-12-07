@@ -324,6 +324,19 @@ export function tableCommands(table: Pick<Table, 'buttons' | 'can'>): TableComma
  * and modals of its flat `buttons` list (a modal edits `model.key`, D59). `can` is
  * not used on a detail page: a command the actor may not run is absent.
  */
+/**
+ * D100: a dashboard's `buttons`: global `link` and `modal` commands only,
+ * at most 50. Any other kind is left out before keys are compared, so a
+ * dropped `action` never hides a valid command with its key.
+ */
+export function dashboardCommands(buttons: unknown): TableCommand[] {
+  if (!Array.isArray(buttons)) {
+    return []
+  }
+  const allowed = buttons.slice(0, 50).filter((item) => isRecord(item) && (item.kind === 'link' || item.kind === 'modal'))
+  return detailCommands(allowed)
+}
+
 export function detailCommands(buttons: unknown): TableCommand[] {
   return readList(buttons, 'global', {}).filter((command) => command.kind !== 'link' || command.href !== undefined)
 }

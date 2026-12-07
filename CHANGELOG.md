@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Dashboard page commands (XIT-207)
+
+- Pinned spec 0.6.0-alpha.21 (D100).
+- **D100:** a dashboard's `buttons` (global `link` and `modal`) show in the page header like a detail page's commands. A modal opens its form without a key and reloads the dashboard after a save without `redirect`. `action` commands are dropped on dashboards.
+
 ### Activity block load more (XIT-205)
 
 - Pinned spec 0.6.0-alpha.20 (D97, D98 need no renderer change; D99).

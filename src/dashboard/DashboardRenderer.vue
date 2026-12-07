@@ -1,9 +1,16 @@
 <script setup lang="ts">
 import UAlert from '@nuxt/ui/components/Alert.vue'
 import UEmpty from '@nuxt/ui/components/Empty.vue'
-import { computed, inject } from 'vue'
+import { router } from '@inertiajs/vue3'
+import { computed, inject, ref } from 'vue'
 import { LAYOUT_HEADING_KEY, useXitekitI18n } from '../context'
+import DetailHeader from '../detail/DetailHeader.vue'
+import ModalCommandDialog from '../form/ModalCommandDialog.vue'
+import type { ModalRequest } from '../form/modal'
 import type { Dashboard } from '../spec'
+import CommandConfirm from '../table/CommandConfirm.vue'
+import { dashboardCommands, globalCommands } from '../table/commands'
+import { useTableCommands } from '../table/useTableCommands'
 import { gridCols } from './model'
 import WidgetGrid from './WidgetGrid.vue'
 
@@ -15,6 +22,12 @@ import WidgetGrid from './WidgetGrid.vue'
  * payload; nothing here decides visibility. An empty list shows
  * `ui.state.empty`; a payload without a `widgets` list shows
  * `ui.state.error`.
+ *
+ * D100: page commands (`buttons`, global `link` and `modal` only) sit in
+ * the page header as on a detail page, drawn by `DetailHeader`. A modal
+ * loads its form without a key; after a save without `redirect` the
+ * dashboard reloads with a full visit. Any `action` is dropped: a
+ * dashboard has no endpoint to post it to.
  */
 const props = defineProps<{
   schema: Dashboard
@@ -34,6 +47,19 @@ const cols = computed(() => gridCols(props.schema))
 // the friendly empty state of a valid empty list.
 const invalid = computed(() => !Array.isArray(props.schema.widgets))
 const widgets = computed(() => (Array.isArray(props.schema.widgets) ? props.schema.widgets : []))
+
+const runner = useTableCommands()
+const commands = computed(() => globalCommands(undefined, dashboardCommands(props.schema.buttons)))
+const modalRequest = computed<ModalRequest | undefined>(() => {
+  const item = runner.opened.value
+  return item === undefined ? undefined : { ref: item.command.modal, title: item.command.title }
+})
+const commandsDisabled = computed(() => runner.locked.value || runner.opened.value !== undefined)
+// Lazy widgets load once per `url`: after a modal save the reload remounts them, so they ask again.
+const widgetsLoad = ref(0)
+function reloadAfterSave(): void {
+  router.reload({ onSuccess: () => void (widgetsLoad.value += 1) })
+}
 </script>
 
 <template>
@@ -42,20 +68,38 @@ const widgets = computed(() => (Array.isArray(props.schema.widgets) ? props.sche
     data-xk="dashboard"
     :data-xk-dashboard="schema.id"
   >
-    <div v-if="!layoutHeading || description">
-      <h1
-        v-if="!layoutHeading"
-        class="text-xl font-semibold text-highlighted"
+    <div
+      v-if="!layoutHeading || description || commands.length > 0"
+      class="flex flex-wrap items-start justify-between gap-x-4 gap-y-3 empty:hidden"
+    >
+      <div
+        v-if="!layoutHeading || description"
+        class="min-w-0"
       >
-        {{ title }}
-      </h1>
-      <p
-        v-if="description"
-        class="mt-1 text-sm text-muted"
-        data-xk="dashboard-description"
-      >
-        {{ description }}
-      </p>
+        <h1
+          v-if="!layoutHeading"
+          class="text-xl font-semibold text-highlighted"
+        >
+          {{ title }}
+        </h1>
+        <p
+          v-if="description"
+          class="mt-1 text-sm text-muted"
+          data-xk="dashboard-description"
+        >
+          {{ description }}
+        </p>
+      </div>
+      <!-- The commands only: next to the breadcrumbs under the app layout, else here beside the title. -->
+      <DetailHeader
+        v-if="commands.length > 0"
+        page
+        :commands="commands"
+        :disabled="commandsDisabled"
+        :running="runner.running.value"
+        class="ms-auto"
+        @activate="runner.activate"
+      />
     </div>
     <UAlert
       v-if="invalid"
@@ -75,8 +119,21 @@ const widgets = computed(() => (Array.isArray(props.schema.widgets) ? props.sche
     />
     <WidgetGrid
       v-else
+      :key="widgetsLoad"
       :widgets="widgets"
       :cols="cols"
+    />
+    <CommandConfirm
+      :confirm="runner.confirming.value?.command.confirm"
+      :icon="runner.confirming.value?.command.icon"
+      :command="runner.confirming.value?.command.title"
+      @confirm="runner.confirm"
+      @cancel="runner.cancel"
+    />
+    <ModalCommandDialog
+      :request="modalRequest"
+      @close="runner.closeModal"
+      @refresh="reloadAfterSave"
     />
   </div>
 </template>

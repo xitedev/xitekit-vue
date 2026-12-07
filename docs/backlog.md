@@ -91,6 +91,7 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-22 | Renderer side of spec D85–D89 (page tabs, server user menu, default confirmation, time zone, brand version) | P1 | spec 0.6.0-alpha.11 (XIT-181, XIT-183) | In progress (XIT-185) |
 | VUE-24 | Record key on resolve and field options (D94), keyless modal create forms (D95), row confirmation text (D96) | P1 | spec 0.6.0-alpha.18 (XIT-195, XIT-196) | In progress (XIT-201) |
 | VUE-25 | Activity block load more (D99) | P2 | spec 0.6.0-alpha.20 (XIT-198) | In progress (XIT-205) |
+| VUE-26 | Dashboard page commands (D100) | P1 | spec 0.6.0-alpha.21 (XIT-203) | In progress (XIT-207) |
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 
@@ -577,6 +578,28 @@ Not in scope: column totals (a sums row) are not in the spec yet; they need a sp
 - Tests: locale-formatted total, compact phone pager wired to the same navigation, page size select, `simple` mode.
 
 ---
+
+## VUE-26 — Dashboard page commands (D100)
+
+> **Status:** In progress. XIT-207.
+
+- **Priority:** P1
+- **Dependencies:** spec 0.6.0-alpha.21 (spec #45 D100, XIT-203).
+
+### Scope
+
+1. Pin 0.6.0-alpha.21.
+2. A dashboard's `buttons` (global `link` and `modal` only) render in the page header with the detail page's header component: next to the breadcrumbs when the layout offers its page-actions area, else above the widgets.
+3. `action` commands, other scopes and repeated keys are dropped; nothing is ever posted from a dashboard.
+4. A modal loads its form without a key and, after a save without `redirect`, reloads the dashboard with a full visit. Confirmed links ask first (D43).
+
+### Security
+
+- The list is a UI hint filtered by the server; the form's endpoint authorizes every call. No new POST target.
+
+### Acceptance criteria
+
+- Tests against `dashboard/valid/page-buttons.json` and `dashboard/invalid/buttons-{action,row-scope,duplicate-key}.json`, plus the modal load, create and full reload.
 
 ## VUE-25 — Activity block load more (D99)
 

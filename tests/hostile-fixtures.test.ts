@@ -152,14 +152,15 @@ describe('invalid dashboard fixtures', () => {
 
   it.each(
     fixtureDir<Dashboard>('dashboard/invalid').filter(([, schema]) =>
-      (schema.widgets ?? []).some((widget) => widget.type === 'stat' && !isStatValue((widget as { value?: unknown }).value)),
+      // A lazy stat (`url`, no `value`) is not about the value encoding.
+      (schema.widgets ?? []).some((widget) => widget.type === 'stat' && 'value' in widget && !isStatValue((widget as { value?: unknown }).value)),
     ),
   )('%s: a stat value outside the D19 encodings is shown as a dash, never as sent', async (_path, schema) => {
     stubFetch()
     mounted = await mount(XitekitPage, { schema, xk: app, errors: {} }, createXitekit(), '/admin')
     await flush(10)
     for (const widget of schema.widgets) {
-      if (widget.type === 'stat' && !isStatValue(widget.value)) {
+      if (widget.type === 'stat' && 'value' in widget && !isStatValue(widget.value)) {
         const value = mounted.root.querySelector(`[data-xk-widget="${widget.id}"] [data-xk="stat-value"]`)
         expect(value?.textContent, widget.id).toBe('—')
       }
