@@ -28,8 +28,9 @@ import type { WidgetView } from './model'
  * parameters on its `url` (`widgetQueryTarget`: the widget URL is checked,
  * then the whole URL with the query). Embedded widgets may only enable
  * `selection`: the checkboxes, the selection toolbar and the bulk commands
- * (D14), shown for `features.selection: true` on either source. Reorder is
- * a table page feature only. Row and global actions are plain-JSON calls
+ * (D14), shown for `features.selection: true` on either source. A lazy
+ * widget with `features.reorder: true` reorders rows like a page (D92).
+ * Row and global actions are plain-JSON calls
  * (D40), so an action never leaves the dashboard; after one, the widget
  * refreshes (`commanded`).
  *
@@ -415,6 +416,9 @@ function refresh(): void {
 /** Selection and bulk commands are used only with `features.selection: true` (D14). */
 const selection = computed(() => props.view.source !== 'invalid' && props.view.features.selection === true)
 
+/** D92: reorder in a lazy widget with `features.reorder: true` (the table must also have `sortableRows`). */
+const reorderOn = computed(() => props.view.source === 'lazy' && props.view.features.reorder === true)
+
 function retryFailed(): void {
   if (failure.value?.retry) {
     void reload(failure.value.retry)
@@ -513,6 +517,7 @@ const canRetry = computed(
         :messages="failure?.messages"
         :pending="pending !== undefined"
         :selection="selection"
+        :reorder="reorderOn"
         transport="json"
         @change="change"
         @commanded="commanded"

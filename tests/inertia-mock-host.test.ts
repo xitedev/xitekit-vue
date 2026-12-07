@@ -273,6 +273,7 @@ describe('inertia mock host', () => {
       '/_xk/dashboard/admin.dashboard/widgets/recent-orders',
       '/_xk/dashboard/admin.dashboard/widgets/revenue',
       '/_xk/dashboard/admin.dashboard/widgets/revenue-year',
+      '/_xk/dashboard/admin.sales/widgets/menu-items',
       '/_xk/dashboard/admin.sales/widgets/top-products',
       '/_xk/dashboard/widgets/requests',
       '/_xk/items/12/widgets/orders',
@@ -496,6 +497,15 @@ describe('inertia mock host', () => {
     function cookiesOf(answer: Answer): string {
       return (answer.headers['set-cookie'] ?? []).map((cookie) => cookie.split(';')[0]).join('; ')
     }
+
+    it('answers the D92 menu widget from memory and reorders it with an order call', async () => {
+      const titles = () => (JSON.parse(handleWidget('GET', '/_xk/dashboard/admin.sales/widgets/menu-items')!.body!) as { data: { rows: { cells: { title: { v: string } } }[] } }).data.rows.map((row) => row.cells.title.v)
+      expect(titles().slice(0, 3)).toEqual(['Home', 'Catalog', 'Contacts'])
+      const moved = await send('POST', '/_xk/table/admin.sales.menu-items/reorder', { 'Content-Type': 'application/json', 'X-Xitekit': '1' }, { op: 'order', keys: [9, 7] })
+      expect(moved.status).toBe(204)
+      expect(titles().slice(0, 3)).toEqual(['Catalog', 'Home', 'Contacts'])
+      await send('POST', '/_xk/table/admin.sales.menu-items/reorder', { 'Content-Type': 'application/json', 'X-Xitekit': '1' }, { op: 'order', keys: [7, 9] })
+    })
 
     it('carries validation errors through a 303 into props.errors of the next GET', async () => {
       const post = await send('POST', '/_xk/auth/login', inertia, { values: { email: '', password: '' } })

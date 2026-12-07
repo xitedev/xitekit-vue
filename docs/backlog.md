@@ -730,24 +730,29 @@ The spec dictionary has renderer strings that nothing uses yet: `ui.a11y.skip_to
 
 - Tests per item, an axe-style check of the playground pages where practical, screenshots of the visible ones.
 
-## VUE-20 — Reorder in dashboard widget tables (D34)
+## VUE-20 — Reorder in widget and page tables (D92, D93)
 
-> **Status:** Waits XIT-189 (spec `features.reorder` for widget tables). XIT-177.
+> **Status:** In progress. XIT-177.
 
 - **Priority:** P2
-- **Dependencies:** spec `features.reorder` for widget tables (XIT-189).
+- **Dependencies:** spec 0.6.0-alpha.15 (spec #35 D92, XIT-189; spec #36 D93, XIT-191).
 
 ### Scope
 
-1. A lazy widget table with `sortableRows` gets the same handle column, move up/down and drag as a page table, posting `{endpoint}/reorder` as plain JSON (D52 answers), and reloads its rows after each call. Only while the rows are in the default order.
+1. Pin 0.6.0-alpha.15 (D91 needs nothing from a renderer). D93 applies the same rules to page tables: no synthetic handle column, no `up`/`down` across pages, tracked partial reload, query changes wait for a move, refusal held until the next full visit.
+2. A lazy widget with `features.reorder: true` whose table has `sortableRows` shows move up, move down and drag in its own `drag_handle` column; without that column, without the flag or on an embedded widget nothing is offered (the column is not rendered).
+3. Active only when the widget's last answer is in the default order: `meta.sort` equal to `sort.default` (a descending default fails closed), no `meta.filters`, empty search term and fields; otherwise disabled with `ui.table.reorder_default_order`. Disabled while a widget request or a reorder call is in flight.
+4. Every move is `POST {table.endpoint}/reorder` `{op: "order", keys}`: the two adjacent rows on screen for a button (never past the first or last row on screen), every row on screen for a drag.
+5. After a call: rollback on failure; 400/403/404 show the server's `{message}` (escaped) or the state text; re-request the widget's `url` with its query, except after 401/419 (session expiry) and 429 (no re-request before `Retry-After`).
 
 ### Security
 
-- Same as page reorder: keys only from the rows shown, at most 500 keys (D68), refused moves rolled back.
+- Keys only from rows on screen, at most 500 (D68); the flag is presentation only, the server checks every call (D52).
+- No reorder while filters or search hide rows, so a move never permutes rows the user cannot see.
 
 ### Acceptance criteria
 
-- Tests for up, down, drag, failure rollback and the default-order rule in a widget.
+- Tests for up, down, drag, the default-order rule, failure rollback with messages, no re-request after 401/419/429, in-flight lock and the embedded case, against `dashboard/valid/lazy-table-reorder.json` and the `sortable-rows` answer.
 
 ## VUE-17 — Chart widget (D78)
 

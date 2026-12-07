@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Row reorder in lazy table widgets (XIT-177)
+
+- Pinned spec 0.6.0-alpha.15 (D91, D92, D93).
+- **D93 (behaviour change for page tables):** page tables follow the same rules: controls only in the schema's own `drag_handle` column (no handle column is added any more), only in the default order of the current data, moves only within the rows on screen with `{op: "order", keys}` (no more `up`/`down` across a page edge). The reload is a tracked partial visit; sort, filter, page and search changes made during a move wait for it; after a 403/404 the controls stay off until the next full visit; after a 429 until `Retry-After`.
+- **D92:** a lazy table widget with `features.reorder: true` and a `sortableRows` table offers move up, move down and drag in its `drag_handle` column, only in the default order (else disabled with a hint). Moves send `{op: "order", keys}` of rows on screen; a failure rolls back and shows the server's message; the widget re-requests its rows after each call except 401/419 and 429. Embedded widgets never reorder.
+
 ### Column variants, relations, click to filter (XIT-187)
 
 - Pinned spec 0.6.0-alpha.12 (D90).
