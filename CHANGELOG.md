@@ -2,13 +2,17 @@
 
 ## [Unreleased]
 
+### Head survives a server head marked for Inertia (XIT-268)
+
+- `listenToHead` removes `data-inertia` from `title[data-xk-default]` and `meta[data-xk-head]` before Inertia mounts. Inertia v3's head manager removes every `data-inertia` element no `<Head>` renders, so a server that marked the renderer's title that way lost it right after it was set. Do not also pass these tags to Inertia's `serverHead`.
+
 ### Designed error pages and an offline page (XIT-265)
 
 - `XitekitError` pages are drawn by the renderer now (Nuxt UI's `UError` is gone): the brand where the auth pages show it, the locale and theme controls, an icon, the status code in the accent gradient, a title and a short description per status (en, uk), and clear actions: Go back (only with history), Back to home (the brand `href`, else `/`), Sign in (401, 419), Try again (429, 5xx, offline) and Reload (409). Light and dark mode, phones stack the buttons.
 - Statuses: 401, 403, 404, 405, 409, 419 (session expired), 429, 500, 502/504 (service not responding), 503 (maintenance), other 4xx and 5xx; status 0 is the renderer's offline page.
 - Optional page props: `retryAfter` (whole seconds 1–86400; "Try again in N s" counts down on wall time before the retry is enabled, on 429 and 5xx) and `reference` (an opaque support reference, `[A-Za-z0-9][A-Za-z0-9._:-]{0,63}`, shown with a copy button). `message` is shown only on client errors a person can act on (400-range except 401 and 419), cleaned to one line of at most 300 characters; never on 5xx. No other prop reaches the DOM.
 - Offline: a whole-page GET visit that gets no answer at all shows the offline page at the URL asked for (`router.push`, keeping the brand and locale of the page before), and reloads by itself when the browser is back online. Saves, commands, partial reloads and prefetches keep their own handling. `createXitekit({ errorPages: { offline: false } })` turns it off.
-- `createXitekit({ errorPages: { loginUrl } })`: where "Sign in" goes on a 401 page (a same-origin path); without it, and always on 419, the page reloads and the server answers with its login page.
+- `createXitekit({ errorPages: { loginUrl } })`: where "Sign in" goes on 401 and 419 pages (a same-origin path); without it the page reloads and the server answers with its login page. Error pages are always `noindex`.
 - The document title stays the spec dictionary's short status text (D125), so it matches what a server renders first.
 
 ### Gradient primary from stops (XIT-259)

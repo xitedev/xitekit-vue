@@ -345,10 +345,25 @@ export interface HeadRouter {
  */
 let stopListening: (() => void) | undefined
 
+/**
+ * Inertia's head manager removes, on every update, each `data-inertia`
+ * element of the head that no `<Head>` renders. A server that marks the
+ * renderer's own title and tags that way would see them removed right after
+ * they are set, so the renderer takes them back before Inertia mounts (the
+ * plugin installs this listener in the same task). Never hand them to
+ * Inertia's `serverHead` too: Inertia would then add copies of its own.
+ */
+function releaseFromInertia(doc: Document): void {
+  doc.head
+    .querySelectorAll(`title[data-xk-default][data-inertia], ${MANAGED}[data-inertia]`)
+    .forEach((element) => element.removeAttribute('data-inertia'))
+}
+
 export function listenToHead(router: HeadRouter, options: HeadPageOptions): () => void {
   // One listener per document: a second install (HMR, a second app) replaces the first.
   stopListening?.()
   const doc = window.document
+  releaseFromInertia(doc)
   // Read once: a host `<Head title>` may later replace the root template's title element.
   const defaultTitle = defaultTitleOf(doc)
   let current: Pick<Page, 'component' | 'props'> | undefined

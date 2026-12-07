@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import type { Page } from '@inertiajs/core'
+import { createHeadManager } from '@inertiajs/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { h } from 'vue'
 import { applyHeadPlan, headPlan, headTags } from '../src/head.ts'
@@ -56,7 +57,8 @@ function fakeRouter() {
 }
 
 beforeEach(() => {
-  document.head.innerHTML = '<title data-xk-default="Acme">Acme</title><meta name="viewport" content="width=device-width">'
+  // As a server's SSR head renders it: the root title carries `data-inertia` (XIT-268).
+  document.head.innerHTML = '<title data-xk-default="Acme" data-inertia="">Acme</title><meta name="viewport" content="width=device-width">'
   localStorage.clear()
 })
 
@@ -263,7 +265,7 @@ describe('the visit listener (D125 item 4)', () => {
   it('adopts the server tags, updates and removes only marked tags', () => {
     document.head.insertAdjacentHTML(
       'beforeend',
-      '<meta name="description" content="Server text." data-xk-head=""><meta name="description" content="Host tag."><meta property="og:title" content="Stale" data-xk-head="">',
+      '<meta name="description" content="Server text." data-xk-head="" data-inertia="server-head-1"><meta name="description" content="Host tag."><meta property="og:title" content="Stale" data-xk-head="">',
     )
     const original = document.head.querySelector('meta[data-xk-head][name="description"]')
     const { router, fire } = fakeRouter()
@@ -277,8 +279,27 @@ describe('the visit listener (D125 item 4)', () => {
       'robots=noindex, nofollow',
     ])
     expect(document.head.querySelector('meta[data-xk-head][name="description"]')).toBe(original)
+    expect(original?.hasAttribute('data-inertia')).toBe(false)
     expect(document.head.querySelector('meta[name="description"]:not([data-xk-head])')?.getAttribute('content')).toBe('Host tag.')
     expect(document.head.querySelector('meta[name="viewport"]')).not.toBeNull()
+    stop()
+  })
+
+  it("keeps its title and tags through Inertia's first head update (XIT-268)", async () => {
+    document.head.insertAdjacentHTML('beforeend', '<meta name="description" content="Server text." data-xk-head="" data-inertia="server-head-1">')
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const { router, fire } = fakeRouter()
+    const stop = listenToHead(router, OPTIONS)
+    // Inertia's head manager, as it mounts with no `<Head>` on the page: it removes every `data-inertia` element it does not render.
+    const manager = createHeadManager(false, (title) => title, () => undefined)
+    fire('navigate', appPage)
+    manager.createProvider().update([])
+    vi.advanceTimersByTime(5)
+    vi.useRealTimers()
+    expect(document.head.querySelector('[data-inertia]')).toBeNull()
+    expect(document.querySelector('title[data-xk-default]')).not.toBeNull()
+    expect(document.title).toBe('Users · Acme')
+    expect(managed()).toContain('description=All users.')
     stop()
   })
 
