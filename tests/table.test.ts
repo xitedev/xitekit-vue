@@ -881,6 +881,23 @@ describe('table page requests (Inertia partial visits of the page URL)', () => {
     expect(root().querySelector('[data-xk-sort="phone"]')).toBeNull()
   })
 
+  it('offers to remove a chosen descending sort, back to the table default', async () => {
+    await renderTable(richTable(), data(['A'], { sort: '-name' }), () => ({ data: data(['A']) }))
+    const button = root().querySelector<HTMLButtonElement>('[data-xk-sort="name"]')!
+    expect(button.getAttribute('aria-label')).toBe('Name: Remove sorting')
+    button.click()
+    await flush(15)
+    expect(requestUrls()).toEqual(['/items'])
+    // The default (-id) is descending but not chosen: no "remove" there.
+    expect(root().querySelector('[data-xk-sort="id"]')?.getAttribute('aria-label')).not.toContain('Remove sorting')
+  })
+
+  it('never offers to remove the default sort or a sort on the default column', async () => {
+    // -id is the default itself: the next step is ascending.
+    await renderTable(richTable(), data(['A'], { sort: '-id' }))
+    expect(root().querySelector('[data-xk-sort="id"]')?.getAttribute('aria-label')).toBe('ID: Sort ascending')
+  })
+
   it('goes back to the default sort without a sort parameter', async () => {
     // default -id; the user sorted by id ascending; clicking toggles to -id = the default.
     await renderTable(richTable(), data(['A'], { sort: 'id' }))

@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import UDashboardGroup from '@nuxt/ui/components/DashboardGroup.vue'
+import OfflineNotice from './parts/OfflineNotice.vue'
+import SkipLink from './parts/SkipLink.vue'
 import UDashboardNavbar from '@nuxt/ui/components/DashboardNavbar.vue'
 import UDashboardPanel from '@nuxt/ui/components/DashboardPanel.vue'
 import UDashboardSidebar from '@nuxt/ui/components/DashboardSidebar.vue'
@@ -114,6 +116,8 @@ provide(PALETTE_KEY, createPaletteRegistry())
     unit="rem"
     data-xk-layout="app"
   >
+    <SkipLink />
+    <OfflineNotice />
     <div
       class="sr-only"
       role="status"
@@ -218,6 +222,12 @@ provide(PALETTE_KEY, createPaletteRegistry())
         </UDashboardNavbar>
       </template>
       <template #body>
+        <!-- The skip link focuses the page heading (PageNav); this mark only when there is none. -->
+        <span
+          tabindex="-1"
+          class="sr-only"
+          data-xk="content-start"
+        />
         <PageNav
           :chrome="chrome"
           :title="title"

@@ -650,8 +650,8 @@ The spec dictionary has renderer strings that nothing uses yet: `ui.a11y.skip_to
 1. A skip link to the main content in every layout.
 2. Masked values (cells, detail values, masked fields) carry `ui.a11y.masked_value` for screen readers.
 3. Password inputs warn about Caps Lock while focused.
-4. Text inputs with `maxLength` show the characters left; `rulesClient` `max:N` and `required` hints feed the same counter and the required marker (the server stays the judge).
-5. Required fields announce `ui.form.required`; the submit button says `ui.state.saving` while it saves; an offline notice while the browser reports no network.
+4. Text inputs with `maxLength` show the characters left. (`rulesClient` moved to XIT-180: spec D84 defines its vocabulary and client messages.)
+5. The submit button says `ui.state.saving` while it saves; an offline notice while the browser reports no network.
 6. Sort menus offer `ui.table.sort_clear`; money and phone sub-inputs get their accessible names; the theme toggle names light and dark.
 
 ### Security

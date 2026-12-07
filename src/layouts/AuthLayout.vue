@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { MOTION, useMotion } from '../motion'
+import OfflineNotice from './parts/OfflineNotice.vue'
+import SkipLink, { CONTENT_ID } from './parts/SkipLink.vue'
 import UMain from '@nuxt/ui/components/Main.vue'
 import { computed } from 'vue'
 import { useXitekit, usePageContext } from '../context'
@@ -41,6 +43,8 @@ const motion = useMotion()
     :class="['min-h-svh bg-default', panel ? 'lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]' : '']"
     data-xk-layout="auth"
   >
+    <SkipLink />
+    <OfflineNotice />
     <div class="flex min-h-svh flex-col">
       <div class="flex items-center justify-between gap-4 p-4 sm:px-6">
         <div class="min-w-0">
@@ -57,7 +61,11 @@ const motion = useMotion()
           :topbar="false"
         />
       </div>
-      <UMain class="flex flex-1 items-start justify-center px-4 pt-6 pb-16 sm:items-center sm:px-6 sm:pt-0">
+      <UMain
+        :id="CONTENT_ID"
+        tabindex="-1"
+        class="flex flex-1 outline-none items-start justify-center px-4 pt-6 pb-16 sm:items-center sm:px-6 sm:pt-0"
+      >
         <!-- CSS @starting-style, not <Transition appear>: a hydrated
              server-rendered form must not blink out and fade in again. -->
         <div

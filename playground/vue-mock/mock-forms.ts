@@ -74,7 +74,7 @@ export function allFieldsForm(mode: 'page' | 'modal' = 'page'): JsonObject {
       { type: 'phone', name: 'phone', label: 'Supplier phone', countries: ['UA', 'PL', 'US'], country: 'UA', size: 6 },
       { type: 'datetime', name: 'published_at', label: 'Published at', mode: 'single', time: true, allowClear: true, format: 'dd.MM.yyyy HH:mm', size: 3 },
       { type: 'time', name: 'ships_at', label: 'Ships at', allowClear: false, size: 3 },
-      { type: 'textarea', name: 'summary', label: 'Summary', rows: 3, help: 'One or two sentences.', size: 12 },
+      { type: 'textarea', name: 'summary', label: 'Summary', rows: 3, maxLength: 280, help: 'One or two sentences.', size: 12 },
       { type: 'rich_text', name: 'description', label: 'Description', minHeight: 160, toolbar: ['bold', 'italic', 'link', 'bulletList', 'orderedList'], size: 12 },
       { type: 'markdown', name: 'notes', label: 'Internal notes (Markdown)', height: 200, initialEditType: 'markdown', previewStyle: 'tab', size: 12 },
       { type: 'boolean', name: 'is_active', label: 'Active', variant: 'switch', help: 'Inactive products are hidden from the catalogue.', size: 4 },

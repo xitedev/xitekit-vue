@@ -70,6 +70,29 @@ function onNumber(text: string | null): void {
 // bindings, which therefore win.
 const extraAttrs = computed(() => fieldAttrs(props.field))
 
+// Caps Lock is read from key events while a password input has focus; it never leaves the page.
+const capsLockIn = ref<string>()
+function onCapsLock(name: string, event: KeyboardEvent): void {
+  if (!isPassword.value || typeof event.getModifierState !== 'function') {
+    return
+  }
+  capsLockIn.value = event.getModifierState('CapsLock') ? name : undefined
+}
+function capsLockText(name: string): string {
+  return capsLockIn.value === name ? t('ui.password.caps_lock') : ''
+}
+
+/** "Characters left" once a text input with `maxLength` is within a fifth of it. */
+const charactersLeft = computed(() => {
+  const max = props.field.maxLength
+  if (typeof max !== 'number' || max <= 0 || readonly.value || otp.value || isPassword.value || inputType.value === 'number' || inputType.value === 'hidden') {
+    return undefined
+  }
+  // UTF-16 units, as the input's own `maxlength` counts them.
+  const left = Math.max(0, max - stringValue(props.values[props.field.name]).length)
+  return left <= Math.max(1, Math.floor(max / 5)) ? t('ui.form.characters_left', { count: left }) : undefined
+})
+
 function stringValue(value: unknown): string {
   return typeof value === 'number' ? String(value) : typeof value === 'string' ? value : ''
 }
@@ -94,6 +117,7 @@ function onInput(name: string, value: unknown): void {
       :field="field"
       :label="label"
       :errors="errors"
+      :hint="charactersLeft"
     >
       <OtpInput
         v-if="otp"
@@ -160,6 +184,9 @@ function onInput(name: string, value: unknown): void {
         :ui="{ trailing: isPassword ? 'pe-1' : undefined }"
         class="w-full"
         @update:model-value="onInput(field.name, $event)"
+        @keydown="onCapsLock(field.name, $event)"
+        @keyup="onCapsLock(field.name, $event)"
+        @blur="capsLockIn = undefined"
       >
         <template
           v-if="field.prepend"
@@ -187,6 +214,14 @@ function onInput(name: string, value: unknown): void {
           >{{ field.append }}</span>
         </template>
       </UInput>
+      <p
+        v-if="isPassword"
+        :class="['text-xs text-warning', capsLockIn === field.name ? 'mt-1' : '']"
+        role="status"
+        data-xk="caps-lock"
+      >
+        {{ capsLockText(field.name) }}
+      </p>
     </FieldShell>
     <FieldShell
       v-if="hasConfirmation(field)"
@@ -208,7 +243,18 @@ function onInput(name: string, value: unknown): void {
         :aria-invalid="invalid || undefined"
         class="w-full"
         @update:model-value="onInput(confirmationName(field.name), $event)"
+        @keydown="onCapsLock(confirmationName(field.name), $event)"
+        @keyup="onCapsLock(confirmationName(field.name), $event)"
+        @blur="capsLockIn = undefined"
       />
+      <p
+        v-if="isPassword"
+        :class="['text-xs text-warning', capsLockIn === confirmationName(field.name) ? 'mt-1' : '']"
+        role="status"
+        data-xk="caps-lock"
+      >
+        {{ capsLockText(confirmationName(field.name)) }}
+      </p>
     </FieldShell>
   </template>
 </template>

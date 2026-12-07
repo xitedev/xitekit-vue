@@ -218,7 +218,7 @@ describe('every valid column fixture renders in a table page', () => {
     }
     if (column.masked === true) {
       const cell = cells[column.name]!
-      expect(mounted.root.querySelector('tbody [data-xk-masked]')?.textContent).toBe(cell.v)
+      expect(mounted.root.querySelector('tbody [data-xk-masked]')?.textContent).toBe(`Hidden value: ${cell.v}`)
     }
     // Component props are never rendered.
     expect(mounted.root.innerHTML).not.toContain('steps')

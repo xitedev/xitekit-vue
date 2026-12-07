@@ -219,6 +219,7 @@ function onCurrency(next: unknown): void {
       <NumberInput
         v-bind="extraAttrs"
         :id="`xk-${form.id}-${field.name}`"
+        :aria-label="label ? `${label}: ${t('ui.money.amount')}` : t('ui.money.amount')"
         :value="shownAmount"
         :min-fraction="canonical"
         :max-fraction="scale"
@@ -268,6 +269,7 @@ function onCurrency(next: unknown): void {
       <UInput
         v-bind="extraAttrs"
         :id="`xk-${form.id}-${field.name}`"
+        :aria-label="label ? `${label}: ${t('ui.money.amount')}` : t('ui.money.amount')"
         :model-value="text"
         :name="`${field.name}[amount]`"
         type="text"

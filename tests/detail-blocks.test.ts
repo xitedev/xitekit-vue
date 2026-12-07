@@ -37,7 +37,7 @@ describe('detail blocks on their own (XIT-161)', () => {
     expect(root.querySelector('[data-xk-item="number"] dd')?.textContent?.trim()).toBe('ORD-0100')
     expect(root.querySelector('[data-xk-item="notes"] [data-xk="detail-empty"]')?.textContent).toBe('—')
     expect(root.querySelector('[data-xk-item="notes"]')?.className).toContain('sm:col-span-2')
-    expect(root.querySelector('[data-xk-item="phone"] [data-xk-masked]')?.textContent).toBe('•••• 4567')
+    expect(root.querySelector('[data-xk-item="phone"] [data-xk-masked]')?.textContent).toBe('Hidden value: •••• 4567')
     expect(root.querySelector('[data-xk="cell-reveal-toggle"]')).toBeNull()
   })
 
