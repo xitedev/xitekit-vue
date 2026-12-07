@@ -83,6 +83,11 @@ export function refreshDelay(refreshMs: number, failures: number, retryAfterMs =
   return Math.min(Math.max(backoff, refreshMs, Math.min(retryAfterMs, MAX_RETRY_AFTER_MS)), MAX_TIMER_MS)
 }
 
+/** `refreshMs` as the spec allows it (an integer from 15000 to 3600000, D78, D110), else none. */
+export function validRefreshMs(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 15_000 && value <= HOUR ? value : undefined
+}
+
 const stops = new Set<() => void>()
 
 /** A live chart registers how to stop; returns the unregister function. */

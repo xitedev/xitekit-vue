@@ -8,17 +8,17 @@ Related repositories: [xitekit-spec](https://github.com/xitedev/xitekit-spec), [
 
 | Pin | Value |
 | --- | --- |
-| Last code merge | `e8d96a9` — `[XIT-212]` (#72) |
-| Pinned spec | `0.6.0-alpha.29` at `496597e0f26c3db147af485bfc475a66a10c045c` (`spec.lock`, D35–D108) |
-| xitekit-rs `main` | `2c0f165` — `[XIT-211]` (#62), same spec pin |
+| Last code merge | `b9c0139` — `[XIT-223]` (#74) |
+| Pinned spec | `0.6.0-alpha.31` at `e397e4c03e999c3d30432c4ae60694d091128f0c` (`spec.lock`, D35–D110) |
+| xitekit-rs `main` | `bf36179` — XIT-215 (#65), spec 0.6.0-alpha.30 |
 
-Done: VUE-1 to VUE-28 (see the task index). The renderer side of every merged decision up to
-D108 is in; D97, D98 and D101 to D107 needed no renderer change (`CHANGELOG.md`). Earlier repins: XIT-087 (D35–D53), XIT-094 (D54–D57), XIT-093 (D58–D59), XIT-110 (D60),
+Done: VUE-1 to VUE-30 (see the task index). The renderer side of every merged decision up to
+D110 is in; D97, D98 and D101 to D107 needed no renderer change (`CHANGELOG.md`). Earlier repins: XIT-087 (D35–D53), XIT-094 (D54–D57), XIT-093 (D58–D59), XIT-110 (D60),
 XIT-113 (D61–D62), XIT-114 (D63–D64), XIT-118 (D65–D67), XIT-119 (D68, breaking). Since
 0.6.0-alpha.2: forms, tables, menus, auth pages and detail blocks (the vue tasks from XIT-142 to XIT-161), two-factor
 (XIT-172), charts (XIT-167, D108 axis XIT-212), D79–D84 (XIT-180), D85–D89 (XIT-185), D90
 (XIT-187), D92–D93 reorder (XIT-177), D94–D96 (XIT-201), D99 (XIT-205), D100 (XIT-207), select
-actions as input-group addons (XIT-213). See `CHANGELOG.md`.
+actions as input-group addons (XIT-213), phone accounts D109 (XIT-223), live lazy stats D110 (XIT-222). See `CHANGELOG.md`.
 
 Motion for base interactions is done (XIT-140: CSS only, `createXitekit({ motion })`). The command palette is done (XIT-144: menu pages, page commands, recent pages; the server search `GET /_xk/palette` waits for the spec to define its response). Open: animated number counters. Design references for later full blocks: UI Stacks (uistacks.dev) and more the owner will send. Copy the style, never the code; check a source's licence before borrowing any asset. The README "Not built in yet" list stays open. Re-read `origin/main` and the pinned
 `vendor/xitekit-spec` before starting.
@@ -92,7 +92,8 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-26 | Dashboard page commands (D100) | P1 | spec 0.6.0-alpha.21 (XIT-203) | Done (XIT-207, vue#69) |
 | VUE-27 | Chart value axis: fitted line and scatter axes, `yScale`/`yMin`/`yMax`, distinct tick labels (D108) | P1 | spec 0.6.0-alpha.29 | Done (XIT-212, vue#72) |
 | VUE-28 | Select actions (`create`, `edit`) as input-group addons of the select | P2 | none | Done (XIT-213, vue#71) |
-| VUE-29 | Phone accounts: `phone` on auth forms, the `auth.otp` code page (D109) | P1 | spec 0.6.0-alpha.30 (XIT-210) | Done (XIT-223) |
+| VUE-29 | Phone accounts: `phone` on auth forms, the `auth.otp` code page (D109) | P1 | spec 0.6.0-alpha.30 (XIT-210) | Done (XIT-223, vue#74) |
+| VUE-30 | Live lazy stats: `refreshMs` (D110) | P1 | spec 0.6.0-alpha.31 | Done (XIT-222) |
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 
@@ -580,9 +581,33 @@ Not in scope: column totals (a sums row) are not in the spec yet; they need a sp
 
 ---
 
+## VUE-30 — Live lazy stats (D110)
+
+> **Status:** Done. XIT-222.
+
+- **Priority:** P1
+- **Dependencies:** spec 0.6.0-alpha.31 (spec #56 D110).
+
+### Scope
+
+1. Pin 0.6.0-alpha.31.
+2. A lazy stat with a valid `refreshMs` refreshes exactly like a live chart (D78 item 7): `app` layout only, visible page only (one request on return), the page-wide cap of 4 widget requests with refreshes behind first loads, one request per stat, backoff `min(10 × refreshMs, 1 hour)`, never before `Retry-After`.
+3. The timer starts after the first successful answer, for stats and charts; a failed first load shows D56's error state and retry, no timer.
+4. Failed refreshes keep the value, marked stale with `ui.dashboard.stale` (text and icon, not color alone; no retry control, no 429 message). 403/404 drop the value and stop; 401/419 drop it, stop and run session expiry. Stop on unmount, navigation, sign-out and user change. Nothing is announced.
+
+### Security
+
+- Every refresh is a new request the server re-authorizes; the renderer keeps no cache of its own, drops the value on any refusal or user change, and never polls outside the `app` layout. Not extending an idle session is the server's duty (it knows the URL); the renderer sends the same plain-JSON GET as the first load.
+
+### Acceptance criteria
+
+- Tests: `dashboard/defs/stat/valid/lazy-live.json` refreshes, backoff and `Retry-After`, stale on an unfitting answer, 403/401 stop, hidden pause, guest layout, invalid `refreshMs`, sign-out, no timer after a failed first load (stat and chart).
+
+---
+
 ## VUE-29 — Phone accounts and the code page (D109)
 
-> **Status:** Done. XIT-223.
+> **Status:** Done. XIT-223 (vue#74).
 
 - **Priority:** P1
 - **Dependencies:** spec 0.6.0-alpha.30 (spec #55 D109, XIT-210); xitekit-rs #64/#65 (XIT-215) for the backend side.

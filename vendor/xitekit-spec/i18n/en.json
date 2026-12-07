@@ -119,6 +119,7 @@
   "ui.dashboard.delta_flat": "No change",
   "ui.dashboard.delta_up": "Increase",
   "ui.dashboard.no_value": "No value yet",
+  "ui.dashboard.stale": "Not updated",
   "ui.dashboard.title": "Dashboard",
   "ui.detail.activity_all": "Show all",
   "ui.detail.activity_more": "Load more",

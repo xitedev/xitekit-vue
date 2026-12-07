@@ -2,11 +2,14 @@
 import { MOTION, useMotion } from '../motion'
 import UBadge from '@nuxt/ui/components/Badge.vue'
 import UButton from '@nuxt/ui/components/Button.vue'
+import UIcon from '@nuxt/ui/components/Icon.vue'
 import ULink from '@nuxt/ui/components/Link.vue'
 import UPageCard from '@nuxt/ui/components/PageCard.vue'
 import USkeleton from '@nuxt/ui/components/Skeleton.vue'
-import { computed, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
-import { useXitekit, useXitekitI18n } from '../context'
+import { router } from '@inertiajs/vue3'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { usePageContext, useXitekit, useXitekitI18n } from '../context'
+import { onStopChartRefresh, refreshDelay, validRefreshMs } from '../chart/refresh'
 import { safeLocalHref } from '../security/href'
 import type { StatWidget } from '../spec'
 import { TONE_COLORS } from './format'
@@ -24,7 +27,12 @@ import { statDisplay, type StatDisplay } from './stat'
  * `GET {url}` per mount (and per explicit retry, never before a 429's
  * `Retry-After`), a skeleton while it loads, and `ui.state.forbidden`,
  * `ui.state.not_found` or `ui.state.error` (with a retry) in place of the
- * value. No timer, focus or visibility reload.
+ * value. No timer, focus or visibility reload, except with `refreshMs`
+ * (D110): in the `app` layout, after the first successful answer, it
+ * re-requests every `refreshMs` while the page is visible (backoff after
+ * failures, never before `Retry-After`), keeps the shown value meanwhile and
+ * marks it stale (`ui.dashboard.stale`) when a refresh fails; 403/404 and
+ * 401/419 drop it. Refreshes are not announced.
  *
  * Stats are never masked: a stat the actor may not see is absent from the
  * payload. A stat that carries a `masked` key anyway, or a value that breaks
@@ -46,44 +54,192 @@ const lazy = computed(() => props.widget.url !== undefined && !('value' in props
 const hasCardHref = computed(() => props.widget.href !== undefined)
 
 const loaded = shallowRef<LazyStatResult | { state: 'loading' }>({ state: 'loading' })
+/** D110: a refresh failed; the shown value stays, marked stale. */
+const stale = ref(false)
+/** A refreshed value switches in place; only the first one rises in. */
+const refreshed = ref(false)
 let controller: AbortController | undefined
 
-async function load(): Promise<void> {
+// --- D110 live refresh, as a live chart (D78 item 7) ----------------------
+const { shared } = usePageContext()
+const refreshMs = computed(() => (lazy.value ? validRefreshMs(props.widget.refreshMs) : undefined))
+/** `refreshMs` without `url`, or out of its bounds: the stat is invalid, like a chart (fail closed). */
+const badRefresh = computed(() => 'refreshMs' in props.widget && refreshMs.value === undefined)
+const mayRefresh = computed(() => refreshMs.value !== undefined && shared.value?.layout?.kind === 'app')
+let timer: ReturnType<typeof setTimeout> | undefined
+let failures = 0
+let notBefore = 0
+let dueWhileHidden = false
+let live = false
+let mounted = false
+
+function stop(): void {
+  live = false
+  clearTimeout(timer)
+  timer = undefined
+  dueWhileHidden = false
   controller?.abort()
-  const current = new AbortController()
-  controller = current
-  loaded.value = { state: 'loading' }
-  try {
-    const result = await loadStatWidget(props.widget.url, valueType.value, { signal: current.signal })
-    if (current.signal.aborted) {
-      return
-    }
-    loaded.value = result
-    if (result.state === 'expired') {
-      options.onSessionExpired(result.status)
-    }
-  } catch {
-    // Aborted: unmounted or a new url.
+  controller = undefined
+}
+
+function schedule(): void {
+  clearTimeout(timer)
+  timer = undefined
+  const every = refreshMs.value
+  // The timer runs only after a successful answer is on screen.
+  if (!live || every === undefined || loaded.value.state !== 'ready' || lazyState.value !== undefined) {
+    return
+  }
+  timer = setTimeout(tick, refreshDelay(every, failures, Math.max(0, notBefore - Date.now())))
+}
+
+function tick(): void {
+  timer = undefined
+  if (document.visibilityState === 'hidden') {
+    dueWhileHidden = true
+    return
+  }
+  void load(true)
+}
+
+function onVisibility(): void {
+  if (live && dueWhileHidden && document.visibilityState === 'visible') {
+    dueWhileHidden = false
+    void load(true)
   }
 }
 
-onMounted(() => {
-  if (lazy.value && !masked.value) {
+/** A refresh answer: a fitting value replaces the shown one; anything else marks it stale. */
+function applyRefresh(result: LazyStatResult): void {
+  if (result.state === 'ready' && statDisplay(result.part, locale.value, hasCardHref.value).kind !== 'invalid') {
+    refreshed.value = true
+    loaded.value = result
+    stale.value = false
+    failures = 0
+    notBefore = 0
+    return
+  }
+  if (result.state === 'forbidden' || result.state === 'not_found' || result.state === 'expired' || (result.state === 'error' && result.reason === 'refused')) {
+    stale.value = false
+    loaded.value = result
+    stop()
+    if (result.state === 'expired') {
+      options.onSessionExpired(result.status)
+    }
+    return
+  }
+  failures += 1
+  notBefore = result.state === 'error' && result.notBefore !== undefined ? result.notBefore : 0
+  stale.value = true
+}
+
+async function load(refresh = false): Promise<void> {
+  controller?.abort()
+  const current = new AbortController()
+  controller = current
+  if (!refresh) {
+    loaded.value = { state: 'loading' }
+    stale.value = false
+    refreshed.value = false
+  }
+  try {
+    const result = await loadStatWidget(props.widget.url, valueType.value, { signal: current.signal, refresh })
+    if (current.signal.aborted) {
+      return
+    }
+    if (refresh) {
+      applyRefresh(result)
+    } else {
+      loaded.value = result
+      if (result.state === 'ready') {
+        failures = 0
+        notBefore = 0
+      } else if (result.state === 'error') {
+        notBefore = result.notBefore ?? 0
+      }
+      if (result.state === 'expired') {
+        stop()
+        options.onSessionExpired(result.status)
+      }
+    }
+  } catch {
+    // Aborted: unmounted, stopped or a newer request.
+    return
+  }
+  if (controller === current) {
+    controller = undefined
+    schedule()
+  }
+}
+
+function start(): void {
+  stop()
+  failures = 0
+  notBefore = 0
+  stale.value = false
+  if (lazy.value && !masked.value && !badRefresh.value) {
+    live = mayRefresh.value
     void load()
   }
+}
+
+// Timers stop on Inertia navigation; a stat still there after a visit to
+// another page starts afresh. A visit that stays on the page leaves it alone.
+let pageUrl = ''
+let offNavigate: (() => void) | undefined
+let offStop: (() => void) | undefined
+function onNavigate(): void {
+  const url = window.location.href
+  if (url === pageUrl) {
+    return
+  }
+  pageUrl = url
+  if (!lazy.value) {
+    return
+  }
+  stop()
+  void nextTick(() => {
+    if (mounted) {
+      start()
+    }
+  })
+}
+
+onMounted(() => {
+  mounted = true
+  pageUrl = window.location.href
+  offStop = onStopChartRefresh(stop)
+  offNavigate = router.on('navigate', onNavigate)
+  document.addEventListener('visibilitychange', onVisibility)
+  start()
 })
 watch(
-  () => props.widget.url,
-  (url, previous) => {
-    if (lazy.value && !masked.value && url !== previous) {
-      void load()
+  () => [props.widget.url, props.widget.refreshMs, valueType.value, mayRefresh.value],
+  (now, before) => {
+    if (mounted && JSON.stringify(now) !== JSON.stringify(before)) {
+      start()
     }
   },
 )
-onBeforeUnmount(() => controller?.abort())
+// Another user (or none): nothing of the previous one's value stays.
+watch(
+  () => JSON.stringify(shared.value?.user ?? null),
+  () => {
+    if (mounted && lazy.value) {
+      start()
+    }
+  },
+)
+onBeforeUnmount(() => {
+  mounted = false
+  stop()
+  offStop?.()
+  offNavigate?.()
+  document.removeEventListener('visibilitychange', onVisibility)
+})
 
 const display = computed<StatDisplay | undefined>(() => {
-  if (masked.value || ('value' in props.widget && props.widget.url !== undefined)) {
+  if (masked.value || badRefresh.value || ('value' in props.widget && props.widget.url !== undefined)) {
     return { kind: 'invalid' }
   }
   if (!lazy.value) {
@@ -98,7 +254,7 @@ const display = computed<StatDisplay | undefined>(() => {
 
 /** The lazy load's state shown in place of the value; `undefined` once a value shows. */
 const lazyState = computed<'loading' | 'forbidden' | 'not_found' | 'error' | undefined>(() => {
-  if (!lazy.value || masked.value) {
+  if (!lazy.value || masked.value || badRefresh.value) {
     return undefined
   }
   const result = loaded.value
@@ -115,7 +271,7 @@ const lazyState = computed<'loading' | 'forbidden' | 'not_found' | 'error' | und
 })
 const lazyMessage = computed(() => (loaded.value.state === 'error' ? loaded.value.message : undefined))
 /** A refused url never loads; every other failure (an invalid answer included) may retry. */
-const canRetry = computed(() => !(loaded.value.state === 'error' && loaded.value.reason === 'refused'))
+const canRetry = computed(() => loaded.value.state !== 'expired' && !(loaded.value.state === 'error' && loaded.value.reason === 'refused'))
 
 function retry(): void {
   const result = loaded.value
@@ -123,6 +279,7 @@ function retry(): void {
   if (result.state === 'error' && result.notBefore !== undefined && Date.now() < result.notBefore) {
     return
   }
+  live = mayRefresh.value
   void load()
 }
 
@@ -146,6 +303,7 @@ const statKey = computed(() => (display.value ? JSON.stringify(display.value) : 
     class="h-full"
     :ui="{ title: 'text-sm font-medium text-muted', description: 'mt-1' }"
     :data-xk-stat-state="lazyState"
+    :data-xk-stale="stale ? '' : undefined"
     :aria-busy="lazyState === 'loading' ? 'true' : undefined"
   >
     <template #description>
@@ -183,7 +341,7 @@ const statKey = computed(() => (display.value ? JSON.stringify(display.value) : 
       <div
         v-else-if="display"
         :key="statKey"
-        :class="['flex flex-wrap items-center gap-2', motion(MOTION.rise)]"
+        :class="['flex flex-wrap items-center gap-2', refreshed ? undefined : motion(MOTION.rise)]"
       >
         <UBadge
           v-if="display.kind === 'badge'"
@@ -230,6 +388,15 @@ const statKey = computed(() => (display.value ? JSON.stringify(display.value) : 
             data-xk="stat-delta-period"
           >{{ display.delta.period }}</span>
         </UBadge>
+        <span
+          v-if="stale"
+          class="inline-flex items-center gap-1 text-xs text-warning"
+          data-xk="stat-stale"
+        ><UIcon
+          name="i-lucide-clock-alert"
+          class="size-3.5"
+          aria-hidden="true"
+        />{{ t('ui.dashboard.stale') }}</span>
       </div>
     </template>
   </UPageCard>

@@ -171,6 +171,25 @@ describe('chart widget (D78)', () => {
     expect(calls).toHaveLength(4)
   })
 
+  it('starts no refresh timer when the first load fails (D110)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    let answer: Answer = () => json(500, {})
+    stubFetch(() => answer())
+    await render([LIVE])
+    const element = widgetEl(LIVE.id as string)
+    expect(element.getAttribute('data-xk-state')).toBe('error')
+    await vi.advanceTimersByTimeAsync(3_600_000)
+    await flush()
+    expect(calls).toHaveLength(1)
+    answer = () => json(200, SERIES)
+    element.querySelector<HTMLButtonElement>('[data-xk="chart-retry"]')!.click()
+    await flush(10)
+    expect(element.getAttribute('data-xk-state')).toBe('ready')
+    await vi.advanceTimersByTimeAsync(60_000)
+    await flush()
+    expect(calls).toHaveLength(3)
+  })
+
   it('pauses while the page is hidden and resumes with one request', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout', 'Date'] })
     stubFetch(() => json(200, SERIES))

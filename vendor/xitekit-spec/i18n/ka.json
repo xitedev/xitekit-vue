@@ -119,6 +119,7 @@
   "ui.dashboard.delta_flat": "ცვლილების გარეშე",
   "ui.dashboard.delta_up": "ზრდა",
   "ui.dashboard.no_value": "მნიშვნელობა ჯერ არ არის",
+  "ui.dashboard.stale": "არ განახლდა",
   "ui.dashboard.title": "მართვის პანელი",
   "ui.detail.activity_all": "ყველას ჩვენება",
   "ui.detail.activity_more": "მეტის ჩატვირთვა",
