@@ -8,7 +8,7 @@ import type { ChartFormat, ChartXType, ChartXUnit, Figure } from './model'
  * axis ticks are chosen and labelled in `axis.ts` (D108).
  */
 
-function fractionDigits(figure: Figure): number {
+export function fractionDigits(figure: Figure): number {
   const text = String(figure)
   const dot = text.indexOf('.')
   return dot < 0 ? 0 : text.length - dot - 1

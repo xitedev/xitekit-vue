@@ -19,6 +19,8 @@ export interface AxisInput {
   decimals?: number
   /** Wanted number of intervals between ticks. */
   intervals: number
+  /** Keep the data off the plot edge (lines and scatter); bars, areas and stacks end at their data (D108 item 5). */
+  margin?: boolean
 }
 
 export interface ValueAxis {
@@ -37,6 +39,7 @@ interface Step {
 
 const MANTISSAS = [1, 2, 5] as const
 const MAX_DIGITS = 6
+// Within the spec's "up to 10 %"; rounding outward to a tick step adds the rest.
 const MARGIN = 0.05
 const NARROWEST: Step = { mantissa: 1, exponent: -MAX_DIGITS }
 
@@ -89,7 +92,8 @@ function ticksWithin(min: number, max: number, step: Step): number[] {
 /** The axis of `input`, or undefined when there is nothing to fit. */
 export function fitAxis(input: AxisInput): ValueAxis | undefined {
   const values = input.values.filter(Number.isFinite)
-  if (values.length === 0) {
+  const bounds = [input.min, input.max].filter((bound) => bound !== undefined)
+  if (values.length === 0 || !bounds.every(Number.isFinite)) {
     return undefined
   }
   const dataMin = Math.min(...values)
@@ -112,15 +116,18 @@ export function fitAxis(input: AxisInput): ValueAxis | undefined {
   }
   const positive = low >= 0
   const negative = high <= 0
+  if (!Number.isFinite(high - low)) {
+    return undefined
+  }
   if (low === high) {
     if (low === 0) {
-      return finish(0, 1, undefined, undefined, input)
+      return fixedHigh === 0 && fixedLow !== 0 ? finish(-1, 0, undefined, 0, input) : finish(0, 1, fixedLow, undefined, input)
     }
     const spread = Math.abs(low) * 0.1
     low = fixedLow ?? low - spread
     high = fixedHigh ?? high + spread
   } else {
-    const pad = (high - low) * MARGIN
+    const pad = input.margin === false ? 0 : (high - low) * MARGIN
     low = fixedLow ?? low - pad
     high = fixedHigh ?? high + pad
   }
@@ -140,6 +147,10 @@ function finish(low: number, high: number, fixedLow: number | undefined, fixedHi
   for (;;) {
     const unit = size(step)
     const ends = { min: fixedLow ?? multiple(Math.floor(low / unit + 1e-9), step), max: fixedHigh ?? multiple(Math.ceil(high / unit - 1e-9), step) }
+    // Values far below the step's epsilon would round onto the minimum: keep the axis open by one step.
+    if (ends.max <= ends.min) {
+      ends.max = fixedHigh ?? ends.min + unit
+    }
     const ticks = ticksWithin(ends.min, ends.max, step)
     // Fewer than two ticks inside the axis: a finer step, past `decimals` if need be (the axis alone shows more digits).
     if (ticks.length >= 2 || size(step) <= size(NARROWEST)) {
@@ -202,9 +213,11 @@ export function tickLabels(axis: Pick<ValueAxis, 'ticks' | 'digits'>, format: Ch
   const base = styleOptions(format)
   const largest = Math.max(...axis.ticks.map(Math.abs))
   if (largest >= 10_000) {
+    // Compact only when lossless too: "$2M" for 1,500,000 would be distinct but wrong.
+    const exact = labelsWith(axis.ticks, locale, { ...base, notation: 'compact', minimumFractionDigits: 0, maximumFractionDigits: 6 })
     for (const fraction of [0, 1, 2]) {
       const compact = labelsWith(axis.ticks, locale, { ...base, notation: 'compact', minimumFractionDigits: 0, maximumFractionDigits: fraction })
-      if (compact !== undefined && distinct(compact)) {
+      if (compact !== undefined && exact !== undefined && distinct(compact) && compact.every((label, index) => label === exact[index])) {
         return compact
       }
     }

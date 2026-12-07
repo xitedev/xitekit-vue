@@ -2,7 +2,7 @@ import type { BarSeriesOption, FunnelSeriesOption, GaugeSeriesOption, LineSeries
 import type { GridComponentOption, LegendComponentOption, RadarComponentOption, TooltipComponentOption } from 'echarts/components'
 import type { ComposeOption } from 'echarts/core'
 import { fitAxis, formatDecimals, tickLabels, type AxisInput } from './axis'
-import { axisLabel, formatFigure, formatPlain, fullLabel } from './format'
+import { axisLabel, formatFigure, formatPlain, fractionDigits, fullLabel } from './format'
 import { CATEGORY_KINDS, PART_KINDS, showsLegend, type CategorySeries, type ChartData, type ChartSpec, type Figure, type ScatterSeries } from './model'
 import { seriesColor, type ChartTheme } from './theme'
 
@@ -141,15 +141,10 @@ function axisCommon(context: ChartOptionContext) {
   }
 }
 
-function fractionDigits(figure: Figure): number {
-  const text = String(figure)
-  const dot = text.indexOf('.')
-  return dot < 0 ? 0 : text.length - dot - 1
-}
-
 /**
  * A fitted value axis (D108) as ECharts options: exact ends, the ticks we
- * chose and their distinct labels. Without values ECharts' own axis stays.
+ * chose and their distinct labels. Without values the chart shows its
+ * empty state (`isEmptyChart`) and is never drawn, so no stale axis lingers.
  */
 function valueAxisFit(input: Omit<AxisInput, 'intervals'>, format: ChartSpec['format'], context: ChartOptionContext) {
   const axis = fitAxis({ ...input, intervals: context.narrow ? 3 : 5 })
@@ -215,6 +210,7 @@ function categoryOption(spec: ChartSpec, data: Extract<ChartData, { group: 'cate
       {
         values: categoryExtents(data.series, spec.stacked),
         mode: fitted ? spec.yScale : 'zero',
+        margin: fitted,
         ...(fitted ? { min: bound(spec.yMin), max: bound(spec.yMax) } : {}),
         decimals: formatDecimals(spec.format, locale),
       },

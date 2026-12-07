@@ -101,6 +101,22 @@ describe('fitted value axis (D108)', () => {
     expectDistinct(labels({ values: [100_000, 100_400] }))
     expect(labels({ values: [0, 2_000_000] })).toContain('2M')
   })
+
+  it('never rounds a compact label to another value', () => {
+    expect(tickLabels({ ticks: [0, 500_000, 1_000_000, 1_500_000], digits: 0 }, { style: 'money', currency: 'USD' }, 'en')).toEqual(['$0', '$500K', '$1M', '$1.5M'])
+    expect(tickLabels({ ticks: [0, 12_500], digits: 0 }, { style: 'number' }, 'en')).toEqual(['0', '12.5K'])
+  })
+
+  it('draws bars without a margin past their data', () => {
+    expect(axis({ values: [20, 100, 60], mode: 'zero', margin: false })).toMatchObject({ min: 0, max: 100 })
+  })
+
+  it('ends at a zero bound for all-zero data, and keeps tiny values on an open axis', () => {
+    expect(axis({ values: [0], max: 0 })).toMatchObject({ min: -1, max: 0 })
+    const tiny = axis({ values: [0, 1e-16] })
+    expect(tiny.max).toBeGreaterThan(tiny.min)
+    expect(fitAxis({ values: [1, 2], max: Infinity, mode: 'auto', intervals: 5 })).toBeUndefined()
+  })
 })
 
 describe('chart options with a fitted axis', () => {
@@ -125,6 +141,10 @@ describe('chart options with a fitted axis', () => {
   })
 
   it('keeps zero on bars', () => {
-    expect(yAxisOf('bar-money').min).toBeLessThanOrEqual(0)
+    const bar = chartView(valid.find(([path]) => path.endsWith('/bar-money.json'))![1])
+    if (bar.source !== 'embedded') throw new Error('bar-money is not embedded')
+    const option = chartOption(bar.spec, bar.data, context) as { xAxis: { min?: number }; yAxis: { min?: number } }
+    const value = bar.spec.kind === 'bar_horizontal' ? option.xAxis : option.yAxis
+    expect(value.min).toBe(0)
   })
 })
