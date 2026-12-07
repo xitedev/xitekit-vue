@@ -1,4 +1,4 @@
-/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.7.0-alpha.2. Do not edit. */
+/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.7.0-alpha.3. Do not edit. */
 
 /**
  * Auth and profile pages (§8.6): an ordinary `kind: "form"` page form with a `preset` (`auth.*` or `profile.*`). This schema is the form schema plus a required `preset`; the preset rules (page mode, no model, `/_xk/auth|profile/*` endpoint, `autocomplete` on password and email inputs) live in form.schema.json and apply to every form that carries a preset.
@@ -816,10 +816,16 @@ export type CaseFactor =
       type: "wrong";
     };
 /**
- * Manifest `case.json` of a conformance case (§7, docs/fixtures.md). `scenario` cases run requests per actor against `seed.sql` and `input.json`; `search` cases assert the set of matching ids; `money`, `phone` and `mask` cases are codec vectors; `widgetQuery` cases are the D72 mapping between the page URL and the query of a lazy table widget.
+ * Manifest `case.json` of a conformance case (§7, docs/fixtures.md). `scenario` cases run requests per actor against `seed.sql` and `input.json`; `search` cases assert the set of matching ids; `money`, `phone` and `mask` cases are codec vectors; `widgetQuery` cases are the D72 mapping between the page URL and the query of a lazy table widget; `documentTitle` cases are the D125 title chain.
  */
 export type ConformanceCase =
-  ScenarioCase | SearchCase | MoneyCase | PhoneCase | WidgetQueryCase | MaskCase;
+  | ScenarioCase
+  | SearchCase
+  | MoneyCase
+  | PhoneCase
+  | WidgetQueryCase
+  | MaskCase
+  | DocumentTitleCase;
 /**
  * Files next to the manifest: `input.json`, `seed.sql`, `actor.json`, `request.json`, and per actor `expected.<actor>.protocol.json` plus optional `expected.<actor>.schema.json` and `expected.<actor>.rows.json`. A `dashboard` subject declares `dashboard` in `input.json`; its expected schema files are `kind: "dashboard"`. An `auth` subject declares `auth` in `input.json` and runs one actor with credentials (D76).
  */
@@ -1071,6 +1077,16 @@ export type MaskCase = CaseHead & {
    * @minItems 1
    */
   vectors: [MaskVector, ...MaskVector[]];
+};
+/**
+ * D125: vectors of the document title chain; `check:vectors` computes each title and compares.
+ */
+export type DocumentTitleCase = CaseHead & {
+  kind?: "documentTitle";
+  /**
+   * @minItems 1
+   */
+  vectors: [DocumentTitleVector, ...DocumentTitleVector[]];
 };
 /**
  * Table column (§2.2 v1.1). Ten primitives: `text`, `badge`, `relation`, `media`, `link`, `stack`, `actions`, `checkbox`, `drag_handle`, `component`. `text` takes a `format` from the registry; any column takes composable `decorations`. Legacy class names (IdColumn, MoneyColumn, ...) are server-side presets that expand to these primitives (docs/columns.md). There is no `html` type. A column the actor may not see is absent; a masked column stays with `masked: true` and is never sortable, filterable or searchable (§6a.2-3).
@@ -11421,7 +11437,7 @@ export interface CaseHead {
    * Path of the case directory under `fixtures/`.
    */
   id: string;
-  kind: "scenario" | "search" | "money" | "phone" | "widgetQuery" | "mask";
+  kind: "scenario" | "search" | "money" | "phone" | "widgetQuery" | "mask" | "documentTitle";
   title: string;
   description?: string;
   /**
@@ -11494,6 +11510,59 @@ export interface MaskVector {
     value: string | number | boolean | unknown[] | {} | null;
   };
   expected: string | null;
+}
+/**
+ * `title`: a page's `shared.xk.head` (present) and the fallbacks → the document title. Placeholders are replaced in one pass; substituted text is never rescanned.
+ */
+export interface DocumentTitleVector {
+  op: "title";
+  note?: string;
+  input: {
+    head: HeadSettings;
+    breadcrumb?: string;
+    payloadTitle?: string;
+    dictionaryTitle?: string;
+    brandTitle?: string;
+    defaultTitle?: string;
+  };
+  expected: string;
+}
+/**
+ * D125: the document head. Absent: the renderer manages no tag and no title on that page (and on a full visit to it removes the tags it manages and restores the default title). The server renders the same title and tags, marked `data-xk-head`, into the initial HTML document; the renderer keeps them in step after every full visit (partial reloads and plain-JSON loads change nothing) and owns only the tags it marks. Texts are plain text without control, line-separator or bidi-override characters: set as `document.title` or an attribute value, never parsed as HTML.
+ *
+ * This interface was referenced by `SharedProps`'s JSON-Schema
+ * via the `definition` "head".
+ */
+export interface HeadSettings {
+  /**
+   * The page's own title, without the application name (`Price requests`, `Sign in`). Whitespace-only counts as absent. Absent: the last breadcrumb title, the payload's title, then the dictionary title (D125 item 2). Never a masked, sensitive or reveal-only value, and on `auth` pages never the account name or identifier.
+   */
+  title?: string;
+  /**
+   * The application name as the actor's locale shows it (`Acme`). Whitespace-only counts as absent. Absent: `layout.brand.title`, if any.
+   */
+  appName?: string;
+  /**
+   * How the page title and the application name combine into the document title: `{title}` exactly once, `{app}` at most once, no other braces. Default `{title} · {app}`. Placeholders are replaced in one pass; substituted text is never rescanned. Without a page title the document title is the application name; without an application name it is the page title (D125 item 2).
+   */
+  titleTemplate?: string;
+  /**
+   * `<meta name="description">` and, where Open Graph tags are emitted, `og:description`. Absent: the renderer removes the tag.
+   */
+  description?: string;
+  /**
+   * `<meta name="theme-color">`: one colour, or one per colour scheme (`media="(prefers-color-scheme: …)"`).
+   */
+  themeColor?:
+    | string
+    | {
+        light: string;
+        dark: string;
+      };
+  /**
+   * `noindex` emits `<meta name="robots" content="noindex, nofollow">`; `index` emits none and turns on Open Graph (`<meta property="og:title|og:site_name|og:description|og:type">`). On `app` and `auth` pages (the effective layout kind, D18, D65) the renderer always emits `noindex, nofollow` and no Open Graph, whatever this says or when it is absent. On `guest` pages an absent `robots` leaves robots unmanaged. `index` is valid only with `layout.kind: "guest"` (`check:schema`), and servers send it only on pages that are public without a session and whose URL carries no token; a renderer treats `index` on any other page as `noindex`.
+   */
+  robots?: "noindex" | "index";
 }
 export interface TextFormatOptions {
   /**
@@ -12498,6 +12567,7 @@ export interface SharedProps {
   userMenu?: UserMenu;
   layout?: Layout1;
   page?: PageChrome;
+  head?: HeadSettings1;
   notify?: Toast[];
   notifications?: NotificationSettings;
   i18n: I18NDictionary;
@@ -12521,6 +12591,40 @@ export interface UserMenuItem {
   href: LocalHref;
   badge?: Badge;
   active?: boolean;
+}
+/**
+ * D125: the document head. Absent: the renderer manages no tag and no title on that page (and on a full visit to it removes the tags it manages and restores the default title). The server renders the same title and tags, marked `data-xk-head`, into the initial HTML document; the renderer keeps them in step after every full visit (partial reloads and plain-JSON loads change nothing) and owns only the tags it marks. Texts are plain text without control, line-separator or bidi-override characters: set as `document.title` or an attribute value, never parsed as HTML.
+ */
+export interface HeadSettings1 {
+  /**
+   * The page's own title, without the application name (`Price requests`, `Sign in`). Whitespace-only counts as absent. Absent: the last breadcrumb title, the payload's title, then the dictionary title (D125 item 2). Never a masked, sensitive or reveal-only value, and on `auth` pages never the account name or identifier.
+   */
+  title?: string;
+  /**
+   * The application name as the actor's locale shows it (`Acme`). Whitespace-only counts as absent. Absent: `layout.brand.title`, if any.
+   */
+  appName?: string;
+  /**
+   * How the page title and the application name combine into the document title: `{title}` exactly once, `{app}` at most once, no other braces. Default `{title} · {app}`. Placeholders are replaced in one pass; substituted text is never rescanned. Without a page title the document title is the application name; without an application name it is the page title (D125 item 2).
+   */
+  titleTemplate?: string;
+  /**
+   * `<meta name="description">` and, where Open Graph tags are emitted, `og:description`. Absent: the renderer removes the tag.
+   */
+  description?: string;
+  /**
+   * `<meta name="theme-color">`: one colour, or one per colour scheme (`media="(prefers-color-scheme: …)"`).
+   */
+  themeColor?:
+    | string
+    | {
+        light: string;
+        dark: string;
+      };
+  /**
+   * `noindex` emits `<meta name="robots" content="noindex, nofollow">`; `index` emits none and turns on Open Graph (`<meta property="og:title|og:site_name|og:description|og:type">`). On `app` and `auth` pages (the effective layout kind, D18, D65) the renderer always emits `noindex, nofollow` and no Open Graph, whatever this says or when it is absent. On `guest` pages an absent `robots` leaves robots unmanaged. `index` is valid only with `layout.kind: "guest"` (`check:schema`), and servers send it only on pages that are public without a session and whose URL carries no token; a renderer treats `index` on any other page as `noindex`.
+   */
+  robots?: "noindex" | "index";
 }
 /**
  * This interface was referenced by `SharedProps`'s JSON-Schema

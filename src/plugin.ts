@@ -5,6 +5,7 @@ import { safeEndpoint, safeLocalHref } from './security/href'
 import { isIconToken } from './dashboard/cells'
 import { disarmLeaveGuard } from './form/leaveGuard'
 import { applyTheme, type XitekitTheme } from './theme'
+import { listenToHead } from './head'
 import type { App, DefineComponent } from 'vue'
 import XitekitErrorPage from './components/XitekitErrorPage.vue'
 import XitekitPage from './components/XitekitPage.vue'
@@ -175,6 +176,11 @@ export function createXitekit(options: XitekitOptions = {}): Xitekit {
       // The icons the renderer and Nuxt UI use, so they draw without the
       // Iconify API: offline, under SSR, behind a strict CSP.
       addCollection(lucideIcons)
+      // D125: the document head follows every full visit, host pages included.
+      if (typeof window !== 'undefined') {
+        const stop = listenToHead(router, resolved)
+        app.onUnmount?.(stop)
+      }
     },
     resolve(name) {
       if (name === resolved.pageComponent) {

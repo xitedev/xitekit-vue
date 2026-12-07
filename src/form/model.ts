@@ -635,7 +635,13 @@ export function formTitle(form: Form, t: Translator): string | undefined {
   if (form.title) {
     return form.title
   }
-  return form.preset ? t.t(PRESET_TITLES[form.preset]) : undefined
+  const key = presetTitleKey(form.preset)
+  return key ? t.t(key) : undefined
+}
+
+/** The dictionary key of a preset's title (D15), if the preset is known. */
+export function presetTitleKey(preset: FormPreset | undefined): string | undefined {
+  return preset !== undefined && Object.hasOwn(PRESET_TITLES, preset) ? PRESET_TITLES[preset] : undefined
 }
 
 // D15 (docs/dashboard.md, "Preset titles, submit labels and field labels").

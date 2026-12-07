@@ -45,6 +45,7 @@ export const VENDOR_PATHS = [
   'fixtures/field',
   'fixtures/filter',
   'fixtures/form',
+  'fixtures/head',
   'fixtures/i18n',
   'fixtures/layout',
   'fixtures/mask',

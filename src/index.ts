@@ -6,6 +6,8 @@ export { themeCss } from './theme'
 export { lucideIcons } from './icons/lucide'
 export { commandIcon, submitIcon } from './icons/defaults'
 export type { XitekitTheme } from './theme'
+export { documentTitle, headText, listenToHead, readHead } from './head'
+export type { HeadPageOptions, HeadRouter, HeadSettings, TitleSources } from './head'
 
 export { defineRegistry, mergeRegistries, resolveBlockComponent, resolveField, resolveColumnComponent, resolveFieldComponent, resolveKind, LAYOUT_NAMES } from './registry'
 export type { KindComponentProps, LayoutName, Registry, RegistryInput } from './registry'

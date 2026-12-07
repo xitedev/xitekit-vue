@@ -12,12 +12,23 @@ const KEY = 'vueuse-color-scheme'
 type Stored = 'auto' | 'light' | 'dark'
 
 function read(): Stored {
+  return forcedColorScheme() ?? 'auto'
+}
+
+/** The theme the user forced with the toggle, or `undefined` while the system decides. */
+export function forcedColorScheme(): 'light' | 'dark' | undefined {
   try {
     const value = window.localStorage.getItem(KEY)
-    return value === 'light' || value === 'dark' ? value : 'auto'
+    return value === 'light' || value === 'dark' ? value : undefined
   } catch {
-    return 'auto'
+    return undefined
   }
+}
+
+/** Whether a `storage` or `vueuse-storage` event is about the colour scheme (`null`: storage cleared). */
+export function isColorSchemeEvent(event: Event): boolean {
+  const key = event instanceof StorageEvent ? event.key : (event as CustomEvent<{ key?: string } | undefined>).detail?.key
+  return key === KEY || key === null
 }
 
 function systemDark(): boolean {
@@ -38,8 +49,7 @@ export function useDarkMode(): { dark: Ref<boolean | undefined>; set: (dark: boo
     apply(dark.value)
   }
   const heard = (event: Event) => {
-    const key = event instanceof StorageEvent ? event.key : (event as CustomEvent<{ key?: string }>).detail?.key
-    if (key === KEY) {
+    if (isColorSchemeEvent(event)) {
       sync()
     }
   }

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useXitekitI18n } from '../context'
+import { statusMessageKey } from './errorStatus'
 
 // Renderless: resolves translated texts for an HTTP status inside the shell.
 const props = defineProps<{
@@ -10,18 +11,7 @@ const props = defineProps<{
 
 const { t } = useXitekitI18n()
 
-const statusMessage = computed(() => {
-  if (props.status === 404) {
-    return t('ui.state.not_found')
-  }
-  if (props.status === 403) {
-    return t('ui.state.forbidden')
-  }
-  if (props.status === 409) {
-    return t('ui.state.conflict')
-  }
-  return t('ui.state.error')
-})
+const statusMessage = computed(() => t(statusMessageKey(props.status)))
 </script>
 
 <template>

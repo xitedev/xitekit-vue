@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+### Spec 0.7.0-alpha.3, document head (XIT-249)
+
+- Pinned spec 0.7.0-alpha.3 (D125); `fixtures/head` is vendored.
+- `createXitekit` installs an app-level Inertia listener that applies `shared.xk.head` after the first render and every full visit (push, replace, history, and visits that end with errors), on host pages too. It sets `document.title` from the D125 chain: `head.title`, the last breadcrumb, the payload title, then the dictionary title (preset title, `ui.dashboard.title`, an error page's status message). The app name is `head.appName`, else the brand title, joined by `titleTemplate` (default `{title} · {app}`) in one pass. It also adds, updates or removes only `meta[data-xk-head]` tags (description, theme-color, robots, og:*), adopting the ones the server rendered.
+- `app` and `auth` pages (an `auth.*` preset always counts as `auth`) always get `noindex, nofollow` and no Open Graph. `robots: index` turns on Open Graph only on an explicit `guest` Xitekit page; anywhere else it counts as `noindex`.
+- A page without `head` removes the managed tags and restores `<title data-xk-default>`. An app that never sends `head` keeps its own head.
+- A `{light, dark}` theme colour becomes one tag with the active colour while the user forces a theme, at boot and on every toggle or cross-tab change.
+- Invalid fields are dropped one by one (development builds warn). Titles and descriptions are cleaned like the server cleans them, never parsed as HTML.
+- The error page no longer uses Inertia `<Head>`, whose title element would replace the root template's default title. Hosts that send `head` should not set titles with `<Head>` or a `title` callback either.
+- New exports: `documentTitle`, `headText`, `readHead`, `listenToHead`.
+
 ### Peer dependency ranges (XIT-238)
 
 - Peers are `^major` ranges from the tested minimum: `vue` `^3.5.47`, `@inertiajs/core` and `@inertiajs/vue3` `^3.11.0`, `@nuxt/ui` `^4.13.1`, `tailwindcss` `^4.3.5` (`@iconify/vue` stays `^5.0.5`). `reka-ui` stays exact (`2.11.0`, the version `@nuxt/ui` depends on): a second copy would split its injection contexts. Dev dependencies, the lockfile and the runtime dependencies (`echarts`, `libphonenumber-js`, `uqr`) stay exact. The lockfile tests the minimum; `scripts/check-peer-range.sh` (manual, before a release) installs the newest versions in range, fails on a duplicate `reka-ui`, `@inertiajs/core` or `vue`, and runs typecheck, vitest, the build and the licence check (and e2e with `--e2e`).

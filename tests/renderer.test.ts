@@ -328,7 +328,8 @@ describe('layouts', () => {
   })
 
   it('renders error pages in the error layout', async () => {
-    mounted = await mount(XitekitErrorPage, { status: 404, xk: guest })
+    // The mount helper names every page `Test`; the head listener titles the error page by its component name (D125).
+    mounted = await mount(XitekitErrorPage, { status: 404, xk: guest }, createXitekit({ errorComponent: 'Test' }))
     expectClean(mounted)
     expect(mounted.root.querySelector('[data-xk-layout]')?.getAttribute('data-xk-layout')).toBe('error')
     expect(mounted.root.textContent).toContain('404')

@@ -101,6 +101,7 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-35 | CI for the self-hosted runner, manual runs only; `scripts/check-all.sh`; `docs/ci.md` (roadmap P1.3) | P1 | none | Done (XIT-236) |
 | VUE-36 | Repo hygiene: `SECURITY.md`, `CONTRIBUTING.md`, stale README (roadmap P1.4) | P1 | none | Done (XIT-237) |
 | VUE-37 | Peer dependencies as `^major` ranges, both ends tested (roadmap P4.3) | P1 | none | Done (XIT-238) |
+| VUE-38 | Document head (D125): title chain, managed meta tags, theme-colour swap, noindex on app and auth pages | P1 | spec 0.7.0-alpha.3 | Done (XIT-249) |
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 
