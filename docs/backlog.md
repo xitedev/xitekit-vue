@@ -111,6 +111,7 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-45 | Designed error pages (401, 403, 404, 405, 409, 419, 429, 500, 502/503/504, offline) | P1 | Spec question: error page props `retryAfter` and `reference` are renderer conventions until the spec names them | Done (XIT-265). `src/components/ErrorPageBody.vue`, `errorStatus.ts`, `src/offline.ts`, `src/layouts/ErrorLayout.vue`; playground `/mock/error/{status}`. |
 | VUE-46 | Keep the renderer's head when the server marks it `data-inertia` | P1 | None | Done (XIT-268). `releaseFromInertia` in `src/head.ts`; head tests start from a root title carrying `data-inertia`. |
 | VUE-47 | Spec 0.7.0-alpha.19: D127 error page props | P1 | None | Done (XIT-270). `readErrorRetryAfter` (429 and 503 only); D127 fixtures in `tests/error-pages.test.ts`. D124 and D126 need nothing in the renderer. |
+| VUE-48 | Publishing preparation (roadmap P6.4, vue part) | P2 | Owner: npm name, numbering, trusted publishing on a hosted runner | Done (XIT-271), nothing published. `docs/release.md`, `scripts/check-pack.mjs`, `publishConfig`, `prepublishOnly`; `private: true` stays as the latch. |
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 

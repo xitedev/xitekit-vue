@@ -21,6 +21,24 @@ Related repositories:
 - https://github.com/xitedev/xitekit-rs
 - https://github.com/xitedev/xitekit-php
 
+## Install
+
+From npm, once the first release is out (nothing is published yet; [`docs/release.md`](docs/release.md) is the checklist):
+
+```bash
+npm install @xitedev/xitekit @iconify/vue @inertiajs/core @inertiajs/vue3 @nuxt/ui reka-ui@2.11.0 tailwindcss vue
+```
+
+The registry package carries the built `dist/` (no install script runs), its types (`dist/index.d.ts`, the spec types inlined), the licence and `THIRD-PARTY-NOTICES.md`, and a provenance statement that links it to the commit and workflow that built it (`npm audit signatures` checks it). The [Setup](#setup) (Vite, CSS, Inertia) is the same for both installs.
+
+### Compatibility
+
+| `@xitedev/xitekit` | xitekit-spec | Vue | Inertia | Nuxt UI |
+| --- | --- | --- | --- | --- |
+| git `main` (unreleased) | 0.7.0-alpha.19 (`spec.lock`) | `^3.5.47` | `^3.11.0` | `^4.13.1` (reka-ui `2.11.0`) |
+
+A release adds its row here; the spec version is the one in `spec.lock` at the release commit. A backend (xitekit-rs, xitekit-php) must speak the same spec version.
+
 ## Install from git
 
 The package is not on npm yet. Pin it as a git dependency by commit SHA (or by a release tag once they exist), never by branch:
@@ -29,6 +47,7 @@ The package is not on npm yet. Pin it as a git dependency by commit SHA (or by a
 {
   "dependencies": {
     "@xitedev/xitekit": "github:xitedev/xitekit-vue#<commit-sha>",
+    "@iconify/vue": "^5.0.5",
     "@inertiajs/core": "^3.11.0",
     "@inertiajs/vue3": "^3.11.0",
     "@nuxt/ui": "^4.13.1",
@@ -70,7 +89,9 @@ npm writes `"resolved": "git+ssh://git@github.com/xitedev/xitekit-vue.git#<sha>"
   ```
 
   With this rewrite, git reaches `ssh://git@github.com/xitedev/xitekit-vue.git` over HTTPS with SSH blocked (checked with `git ls-remote`). Run it in the CI job only, not on a developer machine where SSH works. Never put a token into the dependency URL: npm keeps an authenticated `https://` URL in the lockfile as it is.
-- The bundle imports Nuxt UI components from `@nuxt/ui/components/*.vue`, so it has to go through your Vite build with the Nuxt UI plugin. Plain Node cannot import it.
+## Setup
+
+The bundle imports Nuxt UI components from `@nuxt/ui/components/*.vue`, so it has to go through your Vite build with the Nuxt UI plugin. Plain Node cannot import it.
 
 `vite.config.ts`:
 
@@ -97,6 +118,7 @@ Then wire it into `createInertiaApp` as shown in [Usage](#usage).
 ## Docs
 
 - [`docs/inertia-compat.md`](docs/inertia-compat.md) — how the renderer talks to an Inertia backend
+- [`docs/release.md`](docs/release.md) — publishing preparation and the release checklist (nothing is published yet)
 - [`docs/backlog.md`](docs/backlog.md) — planned work, as self-sufficient briefs for the next tasks
 - [`docs/ci.md`](docs/ci.md) — CI jobs, the self-hosted runner and its threat model
 - [`docs/theme.md`](docs/theme.md) — theme tokens: radius, density, fonts, shadows and colours

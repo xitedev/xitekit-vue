@@ -2,6 +2,19 @@
   "name": "@xitedev/xitekit",
   "version": "0.0.0",
   "description": "Vue 3 + Inertia v3 + Nuxt UI v4 renderer for xitekit.",
+  "keywords": [
+    "xitekit",
+    "vue",
+    "inertia",
+    "nuxt-ui",
+    "admin",
+    "renderer",
+    "server-driven-ui"
+  ],
+  "homepage": "https://github.com/xitedev/xitekit-vue#readme",
+  "bugs": {
+    "url": "https://github.com/xitedev/xitekit-vue/issues"
+  },
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -20,8 +33,14 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
-    }
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   },
   "workspaces": [
     "playground/vue-mock"
@@ -38,11 +57,13 @@
     "e2e": "playwright test -c e2e/playwright.config.ts",
     "build": "vite build",
     "prepare": "vite build",
+    "prepublishOnly": "npm run lint && npm run typecheck && npm test && npm run check:spec && npm run check:licenses && npm run check:scrub && npm run check:pack",
     "dev:playground": "npm run dev -w @xitedev/xitekit-playground-vue-mock",
     "check:spec": "node scripts/check-spec-lock.mjs",
     "check:licenses": "node scripts/check-licenses.mjs",
     "check:scrub": "bash scripts/check-scrub.sh",
     "check:agents": "node scripts/check-agents.mjs",
+    "check:pack": "node scripts/check-pack.mjs",
     "sync:spec": "node scripts/sync-spec.mjs"
   },
   "peerDependencies": {

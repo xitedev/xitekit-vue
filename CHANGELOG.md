@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Publishing preparation (XIT-271)
+
+- Nothing is published. `package.json` gains `keywords`, `homepage`, `bugs`, `exports["./package.json"]`, `publishConfig` (`access: public`, `provenance: true`) and a `prepublishOnly` gate (lint, typecheck, full unit suite, spec, licence, scrub and pack checks); `private: true` and `0.0.0` stay until the owner decides the name and numbering.
+- `npm run check:pack` (in `check-all.sh` and CI): the tarball holds exactly the built `dist/`, licence, notices, README and `package.json`; the bundle imports only declared peers and dependencies; the types name no repository path.
+- README "Install" (npm, once released) with a compatibility table; `docs/release.md`: owner decisions, release steps in order, provenance plan and a publish workflow sketch for a GitHub-hosted runner (not added).
+
 ### Spec 0.7.0-alpha.19: error page props (XIT-270)
 
 - Pinned to xitekit-spec `c1f7984` (0.7.0-alpha.19). D127 names the `XitekitError` props; the page already read them one by one and fails safe on each: a status outside 400–599 shows as 500 (status 0 stays the renderer's own offline page), `retryAfter` counts down only on 429 and 503 (no longer on 500, 502 or 504), a `reference` off the pattern is not shown, and a missing or empty `message` changes nothing and a message over 300 characters shows its start. Sign in on 401 and 419 goes to `errorPages.loginUrl`, else to `onSessionExpired` (D127 item 4). Unknown props are never rendered. The spec's `errorProps` and `errorPage` fixtures run against the page.

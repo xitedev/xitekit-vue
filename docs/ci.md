@@ -4,7 +4,7 @@
 
 | Job | What it runs |
 |---|---|
-| `ci` | `npm ci`, lint, `check:spec`, typecheck, vitest, library and playground builds, `typecheck:playground`, `check:licenses`, `check:scrub`, `check:agents` |
+| `ci` | `npm ci`, lint, `check:spec`, typecheck, vitest, library and playground builds, `typecheck:playground`, `check:licenses`, `check:scrub`, `check:agents`, `check:pack` |
 | `e2e` | Playwright (Chromium) against the built playground; screenshots and the report are uploaded when it fails |
 | `gitleaks` | gitleaks 8.28.0 (pinned sha256) over the whole history |
 

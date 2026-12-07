@@ -79,6 +79,7 @@ ci() {
   step check:licenses; npm run check:licenses
   step check:scrub; npm run check:scrub
   step check:agents; npm run check:agents
+  step check:pack; npm run check:pack
 }
 
 e2e() {

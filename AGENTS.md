@@ -24,7 +24,7 @@ Read this file, then `docs/agents/` for the task at hand. Humans read `README.md
 | `tests/` | vitest (happy-dom); `tests/helpers/` mounts pages and loads spec fixtures. |
 | `e2e/` | Playwright against `playground/vue-mock` (mock Inertia host, synthetic data). |
 | `scripts/` | Spec sync, licence, scrub, agent-doc and CI scripts. |
-| `docs/` | `backlog.md` (tasks), `inertia-compat.md`, `theme.md`, `a11y.md`, `ci.md`, `agents/`. |
+| `docs/` | `backlog.md` (tasks), `inertia-compat.md`, `theme.md`, `a11y.md`, `ci.md`, `release.md` (publishing checklist), `agents/`. |
 
 ## Commands
 
