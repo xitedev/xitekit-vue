@@ -12,10 +12,10 @@ Related repositories: [xitekit-spec](https://github.com/xitedev/xitekit-spec), [
 | Pinned spec | `0.6.0-alpha.29` at `496597e0f26c3db147af485bfc475a66a10c045c` (`spec.lock`, D35–D108) |
 | xitekit-rs `main` | `2c0f165` — `[XIT-211]` (#62), same spec pin |
 
-Done: VUE-1 to VUE-27 (see the task index). The renderer side of every merged decision up to
+Done: VUE-1 to VUE-28 (see the task index). The renderer side of every merged decision up to
 D108 is in; D97, D98 and D101 to D107 needed no renderer change (`CHANGELOG.md`). Earlier repins: XIT-087 (D35–D53), XIT-094 (D54–D57), XIT-093 (D58–D59), XIT-110 (D60),
 XIT-113 (D61–D62), XIT-114 (D63–D64), XIT-118 (D65–D67), XIT-119 (D68, breaking). Since
-0.6.0-alpha.2: forms, tables, menus, auth pages and detail blocks (XIT-142 to XIT-161), two-factor
+0.6.0-alpha.2: forms, tables, menus, auth pages and detail blocks (the vue tasks from XIT-142 to XIT-161), two-factor
 (XIT-172), charts (XIT-167, D108 axis XIT-212), D79–D84 (XIT-180), D85–D89 (XIT-185), D90
 (XIT-187), D92–D93 reorder (XIT-177), D94–D96 (XIT-201), D99 (XIT-205), D100 (XIT-207), select
 actions as input-group addons (XIT-213). See `CHANGELOG.md`.
@@ -30,7 +30,7 @@ Motion for base interactions is done (XIT-140: CSS only, `createXitekit({ motion
 3. Branch from a fresh `origin/main`: `xit-NNN-short-slug`.
 4. Open a pull request titled `[XIT-NNN] …` (English body: What / Why / How verified / Deferred / Open questions). No private names, no AI trailers.
 5. Review loop: fix, then re-review, until the review is **clean (0 blocker, 0 should)** before asking to merge.
-6. Merge only on the owner's explicit word for that specific merge. Squash unless the owner says otherwise. No tags, no npm publish, no reserved package name, without a separate word. When you squash through the API, pass `commit_title` and `commit_message` yourself (the message may be empty): GitHub's default squash message adds a `Co-authored-by` trailer for every commit author who is not the merging account.
+6. Merge only on the owner's explicit word for that specific merge. Squash unless the owner says otherwise. No tags, no npm publish, no reserved package name, without a separate word. When you squash through the API, pass `commit_title` and a non-empty `commit_message` you wrote yourself, then check the resulting commit: GitHub's default squash message adds a `Co-authored-by` trailer for every PR commit author other than the squash commit's author.
 7. Git identity **only in this repository** (never `git config --global`): `user.name=xitedev-cyber`, `user.email=364788883+xitedev-cyber@users.noreply.github.com`.
 8. Commits: small conventional commits. No `Co-Authored-By`, `Made-with`, `Generated-with`, or similar trailers.
 9. Never print environment secrets or access tokens.
