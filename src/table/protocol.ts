@@ -328,7 +328,8 @@ export function reorderRequest(op: 'up' | 'down' | 'order', keys: readonly unkno
   }
   const safe = keys as (string | number)[]
   if (op === 'order') {
-    const unique = new Set(safe.map((key) => `${typeof key}:${String(key)}`))
+    // D112 item 6: a row is named once by `String(key)`, so `1` and `"1"` are the same row.
+    const unique = new Set(safe.map((key) => String(key)))
     return safe.length >= 2 && safe.length <= MAX_REORDER_KEYS && unique.size === safe.length ? { op, keys: [...safe] } : undefined
   }
   return safe.length === 1 ? { op, key: safe[0]! } : undefined

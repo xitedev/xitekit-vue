@@ -1,4 +1,4 @@
-/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.6.0-alpha.31. Do not edit. */
+/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.7.0-alpha.0. Do not edit. */
 
 /**
  * Auth and profile pages (§8.6): an ordinary `kind: "form"` page form with a `preset` (`auth.*` or `profile.*`). This schema is the form schema plus a required `preset`; the preset rules (page mode, no model, `/_xk/auth|profile/*` endpoint, `autocomplete` on password and email inputs) live in form.schema.json and apply to every form that carries a preset.
@@ -205,7 +205,7 @@ export type FieldBase = {
   prepend?: PlainText | null;
   append?: PlainText | null;
   /**
-   * Optional explicit HTML autocomplete token (§8.6), e.g. `username`, `current-password`, `new-password`, `one-time-code`, `off`. The server is not required to send it. A renderer SHOULD set `autocomplete="current-password"` itself on the password input named `current_password` when the field has no `autocomplete`. If the field named `current_password` does send `autocomplete`, it MUST be `current-password` (D51). Label rows match the value on the wire, not a value the renderer fills in.
+   * Optional explicit HTML autocomplete token (§8.6), e.g. `username`, `current-password`, `new-password`, `one-time-code`, `off`. The server is not required to send it on other inputs. The field named `current_password` MUST send `autocomplete: "current-password"` (D51; `check:schema` since D112), and on `auth.twofactor` `code` sends `one-time-code` and `recovery_code` sends `off` (D112). Label rows match the value on the wire, not a value the renderer fills in.
    */
   autocomplete?: string;
 };
@@ -464,7 +464,7 @@ export type MediaGalleryField = FieldBase & {
 export type TagsField = FieldBase & {
   type?: "tags";
   /**
-   * Labels offered while typing, in display order. A server SHOULD send them unique, not empty and at most 255 characters each (not machine-checked: it would reject fields that validated before).
+   * Labels offered while typing, in display order: unique, not empty, at most 255 characters each (D112).
    */
   suggestions?: string[];
   /**
@@ -532,6 +532,14 @@ export type NavHref = LocalHref;
  * via the `definition` "ability".
  */
 export type Ability = string;
+/**
+ * E.164: `+`, country calling code, national number, 8 to 15 digits in total. Non-geographic calling codes are rejected.
+ */
+export type E164 = string;
+/**
+ * Region of the number, derived from `number`.
+ */
+export type CountryCode = string;
 /**
  * Column, field, filter or attribute name.
  */
@@ -667,6 +675,43 @@ export type CaseAggregate =
  * via the `definition` "widgetUrl".
  */
 export type WidgetUrl = Endpoint;
+/**
+ * Sign-in flow with the TOTP two-factor challenge (D76) as a backend declares it, for `subject: "auth"` cases. `check:cases` replays the steps against this declaration, the actor's credentials (`actor.json` `password`, `twoFactor`) and the step times (`clock` plus `at`) and checks that every expected answer is the one D76 requires: the challenge opens only after a correct password and signs in only after a valid code; a code is valid for the steps `t-1`, `t` and `t+1` and only after the last accepted step, a recovery code once; a challenge dies after `lifetimeSeconds`, after `maxAttempts` failed codes, and when the credentials change (a password reset); the per-actor throttle refuses every second-factor check after `throttle.maxFailures` failures within `throttle.windowSeconds`, across challenges; a password reset and a remember-me cookie never sign the actor in; the `settings` actions are plain-JSON only, re-authenticated, refused with `403` when not offered now, and a session that must enroll is confined to them (D76 item 7). Storage and policy stay the backend's: a runner provisions the declared credentials through the backend's test adapter.
+ *
+ * This interface was referenced by `CaseInput`'s JSON-Schema
+ * via the `definition` "auth".
+ */
+export type CaseAuth = {
+  [k: string]: unknown | undefined;
+} & {
+  login: CaseAuthPage;
+  challenge: CaseAuthPage1;
+  forgot?: CaseAuthPage2;
+  register?: CaseAuthRegister;
+  reset?: CaseAuthReset;
+  settings?: CaseAuthPage3;
+  home: LocalHref5;
+  /**
+   * Lifetime of a challenge and of a pending setup; at most 15 minutes (D76 items 2, 3). A step exactly at the boundary is ambiguous and fails `check:cases`.
+   */
+  lifetimeSeconds: number;
+  /**
+   * Failed codes a challenge allows; the last one discards it (at most 5). The same cap applies to the confirms of a pending setup.
+   */
+  maxAttempts: number;
+  throttle: CaseTwoFactorThrottle;
+  /**
+   * Endpoints and pages the enrollment guard lets through besides the settings (sign-out, the locale switch; D76 item 7). A step on one of them is not checked against the guard.
+   */
+  exempt?: LocalHref[];
+  /**
+   * D111: how the case's accounts are named. `email` (the default) or `phone` (D109): a phone case sends `values.phone` (`phone.schema.json`) in place of `values.email` on login, forgot and register, declares `codeLogin`, `code` and `codes`, and the actor carries a `phone`.
+   */
+  identifier?: "email" | "phone";
+  codeLogin?: CaseAuthPage4;
+  code?: CaseAuthPage5;
+  codes?: CaseAuthCodes;
+};
 /**
  * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
  */
@@ -909,7 +954,7 @@ export type PhoneVector = (
     country?: string;
   };
   expected?: {
-    value: Phone;
+    value: Phone1;
     international: string;
     national: string;
     uri: string;
@@ -933,21 +978,13 @@ export type PhoneVector = (
       country?: string;
     };
     expected?: {
-      value: Phone;
+      value: Phone1;
       international: string;
       national: string;
       uri: string;
     };
     error?: "not_a_number" | "non_geographic" | "invalid_number";
   };
-/**
- * E.164: `+`, country calling code, national number, 8 to 15 digits in total. Non-geographic calling codes are rejected.
- */
-export type E164 = string;
-/**
- * Region of the number, derived from `number`.
- */
-export type CountryCode = string;
 /**
  * D72 vectors. `read`: the page query and a lazy table widget (`id`, `features`) give the query the renderer sends on the widget's `url`. `write`: the page query and the widget's current state (bare pairs) give the new page query. `serialize`: the page query as the serialized query string (D74).
  */
@@ -1521,7 +1558,7 @@ export type Cell = {
   v?:
     | ((string | boolean | null) | SafeInteger)
     | Money
-    | Phone
+    | Phone1
     | ((string | boolean) | SafeInteger)[];
   text?: PlainText;
   format?: TextFormat;
@@ -2217,7 +2254,7 @@ export type Cell1 = {
   v?:
     | ((string | boolean | null) | SafeInteger)
     | Money
-    | Phone
+    | Phone1
     | ((string | boolean) | SafeInteger)[];
   text?: PlainText;
   format?: TextFormat;
@@ -2708,7 +2745,7 @@ export interface XitekitSpec {
   notifications?: NotificationsPage;
   options?: OptionsResponse;
   page?: XitekitPage;
-  phone?: Phone;
+  phone?: Phone1;
   reveal?: RevealResponse;
   search?: SearchSpec;
   selection?: Selection;
@@ -2985,7 +3022,7 @@ export interface FormRef {
   };
   parent?: ParentHandle;
   /**
-   * D95: load the form with no `key` (the form creates). Only on the `modal` ref of a `scope: "global"` command; it matters on a detail page's `buttons`, whose commands otherwise send the page's `model.key`. The owner of an owner-scoped create form travels in `endpoint`, preferably a create-only form endpoint, that the server re-authorizes on every call. `false` is the default. `true` is invalid on row and bulk commands, column refs, `createForm` / `editForm` and form field refs (`check:schema`). Send it only to renderers pinned on 0.6.0-alpha.17 or later.
+   * D95: load the form with no `key` (the form creates). Only on the `modal` ref of a `scope: "global"` command; it matters on a detail page's `buttons`, whose commands otherwise send the page's `model.key`. The owner of an owner-scoped create form travels in `endpoint`, preferably a create-only form endpoint, that the server re-authorizes on every call. `false` is the default. `true` is invalid on row and bulk commands, column refs and form field refs (`check:schema`). Send it only to renderers pinned on 0.6.0-alpha.17 or later.
    */
   keyless?: boolean;
 }
@@ -3231,6 +3268,7 @@ export interface CaseActor {
    */
   twoFactorRequired?: boolean;
   twoFactor?: CaseTwoFactor;
+  phone?: Phone;
 }
 /**
  * Confirmed TOTP two-factor of the actor (D76), provisioned by the runner: the secret (RFC 4648 base32, at least 160 bits), the recovery codes in clear (the backend stores hashes) and the last accepted time step, if any. Synthetic values only; `check:cases` computes the codes a case submits from them.
@@ -3330,6 +3368,13 @@ export interface CaseTwoFactor {
    * Last accepted TOTP time step (`floor(unix seconds / 30)`).
    */
   lastStep?: number;
+}
+/**
+ * D111: the actor's phone number, the account identifier of a phone case (`input.json` `auth.identifier: "phone"`), as the phone field sends it.
+ */
+export interface Phone {
+  number: E164;
+  country: CountryCode;
 }
 /**
  * Language-neutral DSL `input.json` of a conformance case (§7): the resource, its row scope, and the table, form, dashboard, sign-in flow, notifications inbox and/or palette search as a backend would declare them, including server-only rules (abilities, masks, per-row policies) that never reach the client. Abilities are plain strings matched against `actor.json` abilities.
@@ -3675,34 +3720,6 @@ export interface TableWidgetFeatures {
   reorder?: boolean;
 }
 /**
- * Sign-in flow with the TOTP two-factor challenge (D76) as a backend declares it, for `subject: "auth"` cases. `check:cases` replays the steps against this declaration, the actor's credentials (`actor.json` `password`, `twoFactor`) and the step times (`clock` plus `at`) and checks that every expected answer is the one D76 requires: the challenge opens only after a correct password and signs in only after a valid code; a code is valid for the steps `t-1`, `t` and `t+1` and only after the last accepted step, a recovery code once; a challenge dies after `lifetimeSeconds`, after `maxAttempts` failed codes, and when the credentials change (a password reset); the per-actor throttle refuses every second-factor check after `throttle.maxFailures` failures within `throttle.windowSeconds`, across challenges; a password reset and a remember-me cookie never sign the actor in; the `settings` actions are plain-JSON only, re-authenticated, refused with `403` when not offered now, and a session that must enroll is confined to them (D76 item 7). Storage and policy stay the backend's: a runner provisions the declared credentials through the backend's test adapter.
- *
- * This interface was referenced by `CaseInput`'s JSON-Schema
- * via the `definition` "auth".
- */
-export interface CaseAuth {
-  login: CaseAuthPage;
-  challenge: CaseAuthPage1;
-  forgot?: CaseAuthPage2;
-  register?: CaseAuthRegister;
-  reset?: CaseAuthReset;
-  settings?: CaseAuthPage3;
-  home: LocalHref5;
-  /**
-   * Lifetime of a challenge and of a pending setup; at most 15 minutes (D76 items 2, 3). A step exactly at the boundary is ambiguous and fails `check:cases`.
-   */
-  lifetimeSeconds: number;
-  /**
-   * Failed codes a challenge allows; the last one discards it (at most 5). The same cap applies to the confirms of a pending setup.
-   */
-  maxAttempts: number;
-  throttle: CaseTwoFactorThrottle;
-  /**
-   * Endpoints and pages the enrollment guard lets through besides the settings (sign-out, the locale switch; D76 item 7). A step on one of them is not checked against the guard.
-   */
-  exempt?: LocalHref[];
-}
-/**
  * The `auth.login` page and its endpoint. A successful login answers the redirect to `challenge.url` while the actor has two-factor (D76 item 2).
  */
 export interface CaseAuthPage {
@@ -3752,6 +3769,37 @@ export interface CaseAuthPage3 {
 export interface CaseTwoFactorThrottle {
   maxFailures: number;
   windowSeconds: number;
+}
+/**
+ * D111: the sign-in-by-code number form (D109 item 2) and its own endpoint. Every accepted submit answers `200` `auth.schema.json#/$defs/response` `{redirect: code.url, message: auth.otp.sent}` to a JSON client, or `303` to `code.url` with one `success` toast.
+ */
+export interface CaseAuthPage4 {
+  url: LocalHref3;
+  endpoint: Endpoint4;
+}
+/**
+ * D111: the `auth.otp` code page and its endpoint (D109).
+ */
+export interface CaseAuthPage5 {
+  url: LocalHref3;
+  endpoint: Endpoint4;
+}
+/**
+ * D111: the backend's per-number sending limits (D109 item 4) and failure budget (item 3), so `check:cases` can predict which codes the sender fake records (`effects.sms`). The case keeps every number under `failureBudget` failed code submits over the whole case (stricter than any window the backend uses) and sends at most one wrong code per pending request.
+ */
+export interface CaseAuthCodes {
+  /**
+   * At most one code per number in this many seconds, across purposes.
+   */
+  resendSeconds: number;
+  /**
+   * At most this many codes per number in 24 hours, across purposes.
+   */
+  dailyCap: number;
+  /**
+   * Failed code submits per number before its codes are locked (D109 item 3).
+   */
+  failureBudget: number;
 }
 /**
  * D104: the notifications inbox of `GET /_xk/notifications` (§8.9) as a backend would declare it. Rows of `table` whose `owner` column equals the actor's `id` are the actor's notifications, newest first (`createdAt` descending, then `key` descending), all on page 1 (a case keeps 20 or fewer per actor). Each item is `{id: String(key), title, message (omitted when NULL), url, read: readAt IS NOT NULL, createdAt}`; `unreadCount` counts the actor's unread rows; `hasMore` is `false`. `POST /_xk/notifications/{id}/read` marks the actor's own row read (`204`) and answers `404` for any other id; `POST /_xk/notifications/read-all` marks only the actor's own rows (`204`). `badges`, when present, make every answer carry `menuBadges` (D75).
@@ -11225,7 +11273,7 @@ export interface CasePalette {
  * This interface was referenced by `CaseInput`'s JSON-Schema
  * via the `definition` "authPage".
  */
-export interface CaseAuthPage4 {
+export interface CaseAuthPage6 {
   url: LocalHref3;
   endpoint: Endpoint4;
 }
@@ -11258,6 +11306,13 @@ export interface CaseEffects {
         }[]
       | undefined;
   };
+  /**
+   * D111: complete ordered list of the one-time codes the backend's sender fake recorded during the case (D109 item 5): the E.164 number and the purpose, never the code. `check:cases` predicts it for phone cases from the code requests, the actor's number and `auth.codes`.
+   */
+  sms?: {
+    number: string;
+    purpose: "sign-in" | "sign-up" | "reset";
+  }[];
 }
 /**
  * Server-side audit record. It is never sent to the client; fixtures use it to assert side effects.
@@ -11382,7 +11437,7 @@ export interface Money {
 /**
  * Phone wire value (§8.13). `number` is E.164. `country` is ISO 3166-1 alpha-2 of the region the number itself belongs to, derived from the number (libphonenumber metadata), not the default region the user typed it in: `+1 202 555 0143` entered on a UA form is `US`. The default region for national input is a field option (`field.schema.json#/$defs/phone` `country`). Non-geographic numbers (calling codes +800, +808, +870, +878, +881, +882, +883, +888, +979) have no region and are rejected. Display strings are computed from these two keys.
  */
-export interface Phone {
+export interface Phone1 {
   number: E164;
   country: CountryCode;
 }
@@ -11573,8 +11628,6 @@ export interface Table {
   title?: PlainText;
   endpoint: Endpoint;
   can?: Can;
-  createForm?: FormRef1;
-  editForm?: FormRef2;
   /**
    * @minItems 1
    */
@@ -11610,62 +11663,6 @@ export interface Table {
   sortableRows?: boolean;
   breadcrumbs?: Breadcrumb[];
   i18n?: string;
-}
-/**
- * Reference to a form opened by a `modal` command (D59), with an optional presentation override. The client loads the form with a plain JSON `GET` of its endpoint: `endpoint` when present, otherwise `/_xk/form/` + `encodeURIComponent(form)` (D25, the path of every fixture). The query carries `key` (the row key of a row command, `model.key` of a detail page; none for a global command, which creates; none either for a detail-page command whose ref has `keyless`, D95) and `fill[<name>]` for each entry of `fill` (`form.schema.json#/$defs/loadRequest`). The answer is a bare form (`form.schema.json`), never an Inertia page. On the `create` and `edit` refs of a form field it may also carry `fillFrom` and the `parent` handle of a child form (D73).
- */
-export interface FormRef1 {
-  form: Identifier;
-  endpoint?: Endpoint1;
-  /**
-   * Presentation override of the loaded form: `modal` (dialog) or `slideover` (drawer). `page` is not loaded as a modal: a renderer shows it as `modal`; a command that opens a form page is a `link` (D59).
-   */
-  mode?: "modal" | "slideover" | "page";
-  /**
-   * Prefill map, sent as `fill[<name>]=<v>` on the load request with the encoding of D58 (booleans `1`/`0`, `null` empty). `$q` is replaced by the current search text. The server still applies its fill allowlist (§6a.6): names the form does not have, read-only, hidden and masked fields are ignored.
-   */
-  fill?: {
-    [k: string]: string | boolean | null | SafeInteger | undefined;
-  };
-  /**
-   * D73: prefill from the opening form's current values: child field name → field name of the opening form. The client sends each as `fill[<child name>]` with the D58 encoding of the parent field's current value (an object is not sent); on the same child name `fillFrom` wins over `fill`. Only on the `create` and `edit` refs of an `async_select` field (`check:schema`). The fill goes into the load query, so a source is key-like: `select`, `async_select`, `radio`, `checkbox`, `boolean`, `datetime`, `time` or a number `text`, never masked, `sensitive` or `visible: false` (`check:schema`). The values are untrusted fill: the server applies its fill allowlist (§6a.6).
-   */
-  fillFrom?: {
-    [k: string]: Name | undefined;
-  };
-  parent?: ParentHandle;
-  /**
-   * D95: load the form with no `key` (the form creates). Only on the `modal` ref of a `scope: "global"` command; it matters on a detail page's `buttons`, whose commands otherwise send the page's `model.key`. The owner of an owner-scoped create form travels in `endpoint`, preferably a create-only form endpoint, that the server re-authorizes on every call. `false` is the default. `true` is invalid on row and bulk commands, column refs, `createForm` / `editForm` and form field refs (`check:schema`). Send it only to renderers pinned on 0.6.0-alpha.17 or later.
-   */
-  keyless?: boolean;
-}
-/**
- * Reference to a form opened by a `modal` command (D59), with an optional presentation override. The client loads the form with a plain JSON `GET` of its endpoint: `endpoint` when present, otherwise `/_xk/form/` + `encodeURIComponent(form)` (D25, the path of every fixture). The query carries `key` (the row key of a row command, `model.key` of a detail page; none for a global command, which creates; none either for a detail-page command whose ref has `keyless`, D95) and `fill[<name>]` for each entry of `fill` (`form.schema.json#/$defs/loadRequest`). The answer is a bare form (`form.schema.json`), never an Inertia page. On the `create` and `edit` refs of a form field it may also carry `fillFrom` and the `parent` handle of a child form (D73).
- */
-export interface FormRef2 {
-  form: Identifier;
-  endpoint?: Endpoint1;
-  /**
-   * Presentation override of the loaded form: `modal` (dialog) or `slideover` (drawer). `page` is not loaded as a modal: a renderer shows it as `modal`; a command that opens a form page is a `link` (D59).
-   */
-  mode?: "modal" | "slideover" | "page";
-  /**
-   * Prefill map, sent as `fill[<name>]=<v>` on the load request with the encoding of D58 (booleans `1`/`0`, `null` empty). `$q` is replaced by the current search text. The server still applies its fill allowlist (§6a.6): names the form does not have, read-only, hidden and masked fields are ignored.
-   */
-  fill?: {
-    [k: string]: string | boolean | null | SafeInteger | undefined;
-  };
-  /**
-   * D73: prefill from the opening form's current values: child field name → field name of the opening form. The client sends each as `fill[<child name>]` with the D58 encoding of the parent field's current value (an object is not sent); on the same child name `fillFrom` wins over `fill`. Only on the `create` and `edit` refs of an `async_select` field (`check:schema`). The fill goes into the load query, so a source is key-like: `select`, `async_select`, `radio`, `checkbox`, `boolean`, `datetime`, `time` or a number `text`, never masked, `sensitive` or `visible: false` (`check:schema`). The values are untrusted fill: the server applies its fill allowlist (§6a.6).
-   */
-  fillFrom?: {
-    [k: string]: Name | undefined;
-  };
-  parent?: ParentHandle;
-  /**
-   * D95: load the form with no `key` (the form creates). Only on the `modal` ref of a `scope: "global"` command; it matters on a detail page's `buttons`, whose commands otherwise send the page's `model.key`. The owner of an owner-scoped create form travels in `endpoint`, preferably a create-only form endpoint, that the server re-authorizes on every call. `false` is the default. `true` is invalid on row and bulk commands, column refs, `createForm` / `editForm` and form field refs (`check:schema`). Send it only to renderers pinned on 0.6.0-alpha.17 or later.
-   */
-  keyless?: boolean;
 }
 /**
  * This interface was referenced by `Table`'s JSON-Schema
@@ -12205,7 +12202,7 @@ export interface DiffValues {
     | null
     | SafeInteger
     | Money
-    | Phone
+    | Phone1
     | ((string | boolean) | SafeInteger)[]
     | undefined;
 }
@@ -12818,7 +12815,7 @@ export interface XitekitPartialProps {
  * Reveal v1 (§6a.5, §8.16): `POST {endpoint}/reveal {key, column}` (exactly `endpoint + "/reveal"`, D25) returns the raw value only when the actor holds the reveal right for that column. The row is loaded through the actor scope first (out of scope is 404), then the right is checked (403). Every successful call writes an audit entry (common.schema.json#/$defs/auditEntry). This is the only way a client receives a raw sensitive value.
  */
 export interface RevealResponse {
-  value: ((string | boolean | null) | SafeInteger) | Money | Phone;
+  value: ((string | boolean | null) | SafeInteger) | Money | Phone1;
 }
 /**
  * This interface was referenced by `RevealResponse`'s JSON-Schema

@@ -320,14 +320,18 @@ export function initialValues(form: Form): Record<string, unknown> {
 }
 
 /**
- * A one-time code input (D76, D109): on an `auth.*` or `profile.*` preset form,
- * a text input with `autocomplete: "one-time-code"`, and `code` on `auth.otp`.
+ * A one-time code input (D76, D109, D112 item 1): on an `auth.*` or
+ * `profile.*` preset form, a text input with `autocomplete: "one-time-code"`;
+ * `code` on `auth.otp`; `code` and `recovery_code` on both two-factor presets.
  * Its value is never echoed by the server and never kept by the renderer.
  */
 export function isOneTimeCodeInput(form: Pick<Form, 'preset'>, field: Field): boolean {
   const preset = form.preset
   if (typeof preset !== 'string' || !(preset.startsWith('auth.') || preset.startsWith('profile.')) || field.type !== 'text') {
     return false
+  }
+  if ((preset === 'auth.twofactor' || preset === 'profile.twofactor') && (field.name === 'code' || field.name === 'recovery_code')) {
+    return true
   }
   return (field as { autocomplete?: unknown }).autocomplete === 'one-time-code' || (preset === 'auth.otp' && field.name === 'code')
 }
@@ -364,8 +368,7 @@ export function isNumberForm(form: Form): boolean {
 export function sensitiveNames(form: Form): string[] {
   const names: string[] = []
   for (const field of form.fields) {
-    // A recovery code is single-use too (D76), whatever its autocomplete.
-    if (isOneTimeCodeInput(form, field) || (form.preset === 'auth.twofactor' && field.name === 'recovery_code' && field.type === 'text')) {
+    if (isOneTimeCodeInput(form, field)) {
       names.push(field.name)
       continue
     }
@@ -709,12 +712,17 @@ export function fieldLabelWithSource(field: Field, t: Translator): { text: strin
 /**
  * The `autocomplete` of a text input: the field's own, except on the
  * password input named `current_password`, which always gets
- * `current-password` (D51: a renderer SHOULD set it when the field omits
- * it, and any other token on that input is a server error).
+ * `current-password` (D51, D112 item 4: any other token on that input is a
+ * server error). On `auth.twofactor`, `code` always gets `one-time-code` and
+ * `recovery_code` always `off` (D112 item 5).
  */
-export function inputAutocomplete(field: Field): string | undefined {
+export function inputAutocomplete(field: Field, preset?: Form['preset']): string | undefined {
   if (isCurrentPasswordInput(field)) {
     return 'current-password'
+  }
+  // D112 item 5: the challenge's tokens are pinned, so a browser never fills an SMS code into the recovery input.
+  if (preset === 'auth.twofactor' && field.type === 'text' && (field.name === 'code' || field.name === 'recovery_code')) {
+    return field.name === 'code' ? 'one-time-code' : 'off'
   }
   const autocomplete = (field as { autocomplete?: unknown }).autocomplete
   return typeof autocomplete === 'string' ? autocomplete : undefined

@@ -28,7 +28,7 @@ const isPassword = computed(() => isPasswordField(props.field))
 const inputType = computed(() => (isPassword.value ? 'password' : (props.field.inputType ?? 'text')))
 const domType = computed(() => (inputType.value === 'number' ? 'text' : inputType.value))
 const inputMode = computed(() => (inputType.value === 'number' ? 'decimal' : undefined))
-const autocomplete = computed(() => inputAutocomplete(props.field))
+const autocomplete = computed(() => inputAutocomplete(props.field, props.form.preset))
 const revealed = ref(false)
 // D76 sign-in challenge: the TOTP code as one box per digit; a full code submits the form.
 const otp = computed(() => props.form.preset === 'auth.twofactor' && props.field.name === 'code')

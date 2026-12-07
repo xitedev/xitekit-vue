@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+### Spec 0.7.0-alpha.0, the breaking batch (XIT-225)
+
+- Pinned spec 0.7.0-alpha.0 (D111 needs nothing from a renderer; D112 is breaking for servers).
+- **D112 item 2:** `table.createForm` / `table.editForm` are gone from the spec; the renderer never read them, so nothing changes here.
+- **D112 item 1:** secret `dependsOn` sources are never sent with an options request (`sendableDependencies`): passwords, masked and `sensitive` fields (D74), one-time codes, and `code` / `recovery_code` on both two-factor presets whatever their `autocomplete`; bulk command fields go through the same check.
+- **D112 items 4, 5:** `current_password` keeps `current-password`; on `auth.twofactor`, `code` always gets `one-time-code` and `recovery_code` always `off`, whatever the server sends.
+- **D112 item 6:** an `order` request names each row once by `String(key)`: `[1, "1"]` is refused before sending.
+- **D112 item 8:** a lazy table widget with `history: true` and the id `filter`, `search`, `sort`, `page` or `strict` is invalid: error state, nothing fetched, nothing written to the URL.
+- **D112 item 9:** a table whose cell names repeat (columns, stack children in place of the stack) is not shown (fail closed, as forms with repeated input names).
+- **D112 item 10:** tag suggestions that are empty or longer than 255 characters are not offered; repeats were already dropped.
+- **D112 item 3:** unlabelled preset fields keep the humanized name and the development warning; the server is the one at fault.
+
 ### Live lazy stats (XIT-222)
 
 - Pinned spec 0.6.0-alpha.31 (D110).
