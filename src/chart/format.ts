@@ -5,7 +5,7 @@ import type { ChartFormat, ChartXType, ChartXUnit, Figure } from './model'
 /**
  * Display of chart values (D78 `valueFormat`) and time-axis labels. Tooltips
  * and the table view show the figure the server sent, digit for digit;
- * axes may use compact notation on the plotted float.
+ * axis ticks are chosen and labelled in `axis.ts` (D108).
  */
 
 function fractionDigits(figure: Figure): number {
@@ -37,16 +37,6 @@ export function formatFigure(figure: Figure, format: ChartFormat, locale: string
     return typeof figure === 'number' ? intl.format(figure) : formatString(intl, figure)
   } catch {
     return String(figure)
-  }
-}
-
-/** A value-axis tick: compact notation, at most one fraction digit. */
-export function formatTick(value: number, format: ChartFormat, locale: string): string {
-  const base = format.style === 'money' ? { style: 'currency', currency: format.currency } : format.style === 'percent' ? { style: 'unit', unit: 'percent' } : {}
-  try {
-    return numberFormat(locale, { ...base, notation: 'compact', maximumFractionDigits: 1, minimumFractionDigits: 0 } as Intl.NumberFormatOptions).format(value)
-  } catch {
-    return String(value)
   }
 }
 

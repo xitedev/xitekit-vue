@@ -7,8 +7,8 @@ const INVALID = fixtureDir('dashboard/defs/chart/invalid')
 
 describe('chart widget model (D78)', () => {
   it('reads the spec fixture sets in full', () => {
-    expect(VALID).toHaveLength(13)
-    expect(INVALID).toHaveLength(42)
+    expect(VALID).toHaveLength(22)
+    expect(INVALID).toHaveLength(53)
   })
 
   it.each(VALID)('accepts %s', (_, widget) => {

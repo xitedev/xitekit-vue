@@ -1,4 +1,4 @@
-/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.6.0-alpha.21. Do not edit. */
+/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.6.0-alpha.29. Do not edit. */
 
 /**
  * Auth and profile pages (§8.6): an ordinary `kind: "form"` page form with a `preset` (`auth.*` or `profile.*`). This schema is the form schema plus a required `preset`; the preset rules (page mode, no model, `/_xk/auth|profile/*` endpoint, `autocomplete` on password and email inputs) live in form.schema.json and apply to every form that carries a preset.
@@ -679,6 +679,14 @@ export type Endpoint4 = string;
  */
 export type LocalHref4 = string;
 /**
+ * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
+ */
+export type LocalHref5 = string;
+/**
+ * Column, field, filter or attribute name.
+ */
+export type Name5 = string;
+/**
  * This interface was referenced by `CaseProtocol`'s JSON-Schema
  * via the `definition` "step".
  */
@@ -687,7 +695,7 @@ export type CaseProtocolStep = {
 } & {
   id: string;
   status: 200 | 201 | 204 | 302 | 303 | 400 | 403 | 404 | 409 | 422 | 429;
-  location?: LocalHref5;
+  location?: LocalHref6;
   /**
    * Expected response headers, by name (compared case-insensitively). Only the listed headers are compared: a string value must equal the header's value exactly, `null` means the header must be absent. `Location` is not listed here; it is `location`. `Retry-After` is whole seconds (`"60"`), computed against the case's frozen `clock`; a 429 to a rate-limited plain-JSON call carries it, the 303 to an Inertia visit must not (`"Retry-After": null`, D26, D47).
    */
@@ -719,7 +727,7 @@ export type CaseProtocolStep = {
 /**
  * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
  */
-export type LocalHref5 = string;
+export type LocalHref6 = string;
 /**
  * What the second-factor value of the step body is (`values.code`, or `values.recovery_code`), so `check:cases` can verify it against the actor's `twoFactor` and the step time: `totp` with `offset` is the RFC 6238 code (HMAC-SHA1, 6 digits, 30-second steps) of the step `floor(time / 30) + offset`; `recovery` is the actor's recovery code at `index`; `wrong` is a code that is none of these. Runners send the body as written and ignore this key.
  */
@@ -744,7 +752,7 @@ export type ConformanceCase = ScenarioCase | SearchCase | MoneyCase | PhoneCase 
  */
 export type ScenarioCase = CaseHead & {
   kind?: "scenario";
-  subject: "table" | "form" | "dashboard" | "auth";
+  subject: "table" | "form" | "dashboard" | "auth" | "notifications" | "palette";
   /**
    * @minItems 1
    */
@@ -791,7 +799,7 @@ export type SearchCase = CaseHead & {
   seed: RelativeFile;
   input: RelativeFile;
   actors?: RelativeFile;
-  actor?: Name5;
+  actor?: Name6;
   spec: SearchSpec;
   url: string;
   /**
@@ -807,7 +815,7 @@ export type RelativeFile = string;
 /**
  * Column, field, filter or attribute name.
  */
-export type Name5 = string;
+export type Name6 = string;
 export type MoneyCase = CaseHead & {
   kind?: "money";
   /**
@@ -1161,7 +1169,7 @@ export type Command = {
   description?: InlineText;
   color?: Color;
   class?: CssClass;
-  href?: LocalHref6;
+  href?: LocalHref7;
   target?: "_self" | "_blank";
   modal?: FormRef;
   confirm?: Confirm;
@@ -1179,7 +1187,7 @@ export type Command = {
 /**
  * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
  */
-export type LocalHref6 = string;
+export type LocalHref7 = string;
 /**
  * Confirmation shown before a command runs or a confirmed `link` navigates. A string is the message. `""` still shows the dialog (title only; D43). D87: an `action` command that runs without a form (every row and global `action`, and a bulk `action` without `fields`) is confirmed by default: without `confirm` the renderer shows the default dialog (`ui.confirm.title`, `ui.confirm.run` with the command title); only `confirm: false` runs it in one click. `false` on a `link` or `modal` command means the same as no `confirm`. A renderer drops a command whose `confirm` is malformed rather than run it unconfirmed (D43). D96: a `table-data` row may reword it for that row (`rows[].confirms`), never remove or weaken it.
  *
@@ -1199,11 +1207,11 @@ export type Confirm =
 /**
  * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
  */
-export type LocalHref7 = string;
+export type LocalHref8 = string;
 /**
  * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
  */
-export type LocalHref8 = string;
+export type LocalHref9 = string;
 /**
  * Calendar date without time.
  *
@@ -1296,7 +1304,7 @@ export type StatWidget = {} & {
     url?: WidgetUrl1;
     delta?: StatDelta;
     icon?: Icon;
-    href?: LocalHref9;
+    href?: LocalHref10;
     span?: GridSize1;
   };
 /**
@@ -1386,7 +1394,7 @@ export type Tone = "success" | "danger" | "warning" | "neutral" | "info";
 /**
  * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
  */
-export type LocalHref9 = string;
+export type LocalHref10 = string;
 /**
  * Width on a 12-column grid.
  */
@@ -1575,7 +1583,7 @@ export type Key1 = SafeInteger | string;
  */
 export type GridSize3 = number;
 /**
- * D78: a chart widget (also a detail block, D77). `title` is required (the accessible name). Exactly one of `data` (embedded) and `url` (lazy, loaded like a lazy stat, D56, answered with `#/$defs/chartWidgetResponse`); `refreshMs` only with `url`. `stacked` only on `line`, `area`, `bar` and `bar_horizontal`; `xType` only on category charts; `xUnit` only with `xType` `date` or `datetime` (`hour` only with `datetime`); `xLabel` and `yLabel` only on line, area, bars and scatter. Values are computed in the actor's scope; a chart whose figures derive from values the actor would only see masked or not at all is absent. Labels, series labels and tooltips are plain text rendered escaped; colors are tokens.
+ * D78: a chart widget (also a detail block, D77). `title` is required (the accessible name). Exactly one of `data` (embedded) and `url` (lazy, loaded like a lazy stat, D56, answered with `#/$defs/chartWidgetResponse`); `refreshMs` only with `url`. `stacked` only on `line`, `area`, `bar` and `bar_horizontal`; `xType` only on category charts; `xUnit` only with `xType` `date` or `datetime` (`hour` only with `datetime`); `xLabel` and `yLabel` only on line, area, bars and scatter; `yScale`, `yMin` and `yMax` only on unstacked line and scatter charts, `yMin` not with `yScale: "zero"` (D108). Values are computed in the actor's scope; a chart whose figures derive from values the actor would only see masked or not at all is absent. Labels, series labels and tooltips are plain text rendered escaped; colors are tokens.
  *
  * This interface was referenced by `Dashboard`'s JSON-Schema
  * via the `definition` "chart".
@@ -1624,6 +1632,18 @@ export type DashboardChart = {
    * Axis title of the value (or scatter y) axis, plain text.
    */
   yLabel?: PlainText;
+  /**
+   * D108: where the value axis of an unstacked `line` or `scatter` chart starts. `auto` (the default) fits the axis to the data and to `yMin`/`yMax`, never extending it to zero for its own sake (it includes zero when the data or a bound crosses it), so 41 to 45 is not drawn as a flat line on a zero-based axis; `zero` always includes zero and covers every value, with an optional positive `yMax`. Bars, areas and stacked lines always include zero, so they never carry these keys; radar, part-of-whole charts and gauges have no such axis. The keys sit on the widget, never in a lazy answer.
+   */
+  yScale?: "auto" | "zero";
+  /**
+   * A figure: a safe integer or a canonical decimal string (D68).
+   */
+  yMin?: SafeInteger | Decimal;
+  /**
+   * A figure: a safe integer or a canonical decimal string (D68).
+   */
+  yMax?: SafeInteger | Decimal;
 };
 /**
  * D78: the ten base chart types. Category charts (`line`, `area`, `bar`, `bar_horizontal`, `radar`) plot `series[].values` against `labels`; part-of-whole charts (`pie`, `donut`, `funnel`) plot one series against `labels`; `scatter` plots `series[].points`; `gauge` shows one `value` between `min` and `max`.
@@ -2267,7 +2287,7 @@ export type DetailBlock =
 /**
  * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
  */
-export type LocalHref10 = string;
+export type LocalHref11 = string;
 /**
  * Same-origin absolute path under `/_xk/` for a lazily loaded widget (or a detail activity page, D99), without query or fragment. Segment-wise (`common.schema.json#/$defs/endpoint`): no `.` or `..` segment, no empty segment (`//`), no `%` at all (so no `%2e`, `%2f` or `%5c`), no `\`, no whitespace or control characters; the first segment is exactly `_xk` and the next one starts with `a-z` or `0-9`. A URL parser therefore cannot resolve it outside `/_xk/`. Transport: docs/dashboard.md, lazy widget transport. `GET` answers 200 with `#/$defs/tableWidgetResponse` (table widget), `#/$defs/statWidgetResponse` (lazy stat, D56) or `#/$defs/chartWidgetResponse` (lazy chart, D78), or 403/404 with an empty body or `common.schema.json#/$defs/errorBody`.
  */
@@ -2289,7 +2309,7 @@ export type Layout = {
 /**
  * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
  */
-export type LocalHref11 = string;
+export type LocalHref12 = string;
 /**
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "slot".
@@ -2333,7 +2353,7 @@ export type Key2 = SafeInteger | string;
 export type XitekitPage = InertiaPageEnvelope & {
   component: "Xitekit";
   props: XitekitPageProps | XitekitPartialProps;
-  url: LocalHref12;
+  url: LocalHref13;
 };
 /**
  * This interface was referenced by `undefined`'s JSON-Schema
@@ -2626,7 +2646,7 @@ export type PaletteCursor = string;
 /**
  * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
  */
-export type LocalHref12 = string;
+export type LocalHref13 = string;
 /**
  * Opaque handle of a temporary upload (D69): a handle as in D66 item 1 (at least 128 bits from a CSPRNG, or a reference with a MAC of at least 128 bits under a server-only key covering its bindings), bound to the actor and login session, the form id and the field name (D66 item 2 terms), single-use and short-lived. The client sends it back unchanged in the field value only and never parses it, puts it in a URL, persists it beyond the Inertia page object, or logs it.
  *
@@ -3307,7 +3327,7 @@ export interface CaseTwoFactor {
   lastStep?: number;
 }
 /**
- * Language-neutral DSL `input.json` of a conformance case (§7): the resource, its row scope, and the table, form, dashboard and/or sign-in flow as a backend would declare them, including server-only rules (abilities, masks, per-row policies) that never reach the client. Abilities are plain strings matched against `actor.json` abilities.
+ * Language-neutral DSL `input.json` of a conformance case (§7): the resource, its row scope, and the table, form, dashboard, sign-in flow, notifications inbox and/or palette search as a backend would declare them, including server-only rules (abilities, masks, per-row policies) that never reach the client. Abilities are plain strings matched against `actor.json` abilities.
  */
 export interface CaseInput {
   $v: SchemaVersion;
@@ -3317,6 +3337,8 @@ export interface CaseInput {
   form?: CaseForm;
   dashboard?: CaseDashboard;
   auth?: CaseAuth;
+  notifications?: CaseNotifications;
+  palette?: CasePalette;
 }
 /**
  * This interface was referenced by `CaseInput`'s JSON-Schema
@@ -3563,6 +3585,12 @@ export interface CaseFormField {
     in: [string | number | boolean, ...(string | number | boolean)[]];
   };
   dependsOn?: Name[];
+  /**
+   * D101: the options of an `async_select` field are the case resource's own rows inside the actor's scope (`scope`), ordered by `resource.key` ascending, each `{value: <key>, label: <this column>}`; `GET {form.endpoint}/options/{name}` answers them all with `hasMore: false` (a case keeps them at 20 or fewer). Without the field's `see` ability, or for a name that is not such a field, the request answers `404`.
+   */
+  source?: {
+    label: Name;
+  };
 }
 /**
  * Dashboard page (docs/dashboard.md) as a backend would declare it. `url` is the page URL; a runner compares the page payload (`props.schema` of the Xitekit page, D16) with `expected.<actor>.schema.json`. Widgets keep their order; a widget whose `see` ability the actor lacks is absent from the payload.
@@ -3650,9 +3678,11 @@ export interface TableWidgetFeatures {
 export interface CaseAuth {
   login: CaseAuthPage;
   challenge: CaseAuthPage1;
+  forgot?: CaseAuthPage2;
+  register?: CaseAuthRegister;
   reset?: CaseAuthReset;
-  settings?: CaseAuthPage2;
-  home: LocalHref4;
+  settings?: CaseAuthPage3;
+  home: LocalHref5;
   /**
    * Lifetime of a challenge and of a pending setup; at most 15 minutes (D76 items 2, 3). A step exactly at the boundary is ambiguous and fails `check:cases`.
    */
@@ -3682,6 +3712,21 @@ export interface CaseAuthPage1 {
   endpoint: Endpoint4;
 }
 /**
+ * D106: the `auth.forgot` page and its endpoint. Every accepted request, for a known or an unknown email, answers the same: `200` `auth.schema.json#/$defs/response` `{redirect: forgot.url, message: auth.forgot.sent}` to a JSON client; `303` to `forgot.url` to an Inertia visit, whose next visit carries the message as one `success` toast in `xk.notify`.
+ */
+export interface CaseAuthPage2 {
+  url: LocalHref3;
+  endpoint: Endpoint4;
+}
+/**
+ * D107: the `auth.register` page and its endpoint. A sign-up never signs in, and an email that already has an account answers exactly like a new one: `200` `auth.schema.json#/$defs/response` `{redirect: done, message: auth.register.sent}` to a JSON client; `303` to `done` to an Inertia visit, whose next visit carries the message as one `success` toast in `xk.notify`. A refused sign-up answers the same errors for both and never says the email is taken. `done` is a guest page (default `login.url`), never `home`.
+ */
+export interface CaseAuthRegister {
+  url: LocalHref;
+  endpoint: Endpoint;
+  done?: LocalHref4;
+}
+/**
  * The `auth.reset` page and its endpoint; the actor's `resetToken` is valid there once. `endsAt` is where a successful reset of an actor with two-factor sends the actor: `login` (default) or a fresh `challenge` (D76 item 2 allows both); never signed in.
  */
 export interface CaseAuthReset {
@@ -3692,7 +3737,7 @@ export interface CaseAuthReset {
 /**
  * The `profile.twofactor` page and its form endpoint; its actions are `{endpoint}/enable`, `/confirm`, `/recovery-codes` and `/disable`.
  */
-export interface CaseAuthPage2 {
+export interface CaseAuthPage3 {
   url: LocalHref3;
   endpoint: Endpoint4;
 }
@@ -3704,15 +3749,7483 @@ export interface CaseTwoFactorThrottle {
   windowSeconds: number;
 }
 /**
+ * D104: the notifications inbox of `GET /_xk/notifications` (§8.9) as a backend would declare it. Rows of `table` whose `owner` column equals the actor's `id` are the actor's notifications, newest first (`createdAt` descending, then `key` descending), all on page 1 (a case keeps 20 or fewer per actor). Each item is `{id: String(key), title, message (omitted when NULL), url, read: readAt IS NOT NULL, createdAt}`; `unreadCount` counts the actor's unread rows; `hasMore` is `false`. `POST /_xk/notifications/{id}/read` marks the actor's own row read (`204`) and answers `404` for any other id; `POST /_xk/notifications/read-all` marks only the actor's own rows (`204`). `badges`, when present, make every answer carry `menuBadges` (D75).
+ *
+ * This interface was referenced by `CaseInput`'s JSON-Schema
+ * via the `definition` "notifications".
+ */
+export interface CaseNotifications {
+  table: Name;
+  key: Name;
+  owner: Name5;
+  title: Name;
+  message?: Name;
+  url: Name;
+  readAt: Name;
+  createdAt: Name;
+  /**
+   * D104: live menu badges (D75). For each entry whose `see` ability the actor holds, the badge text is the number of rows of the case resource inside the actor's scope (`scope`) matching every `where` condition; `0` is `null` (no badge). An entry without `see` for the actor is never named.
+   *
+   * @minItems 1
+   * @maxItems 20
+   */
+  badges?:
+    | [
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+      ]
+    | [
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+      ]
+    | [
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+      ]
+    | [
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+      ]
+    | [
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+      ]
+    | [
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+      ]
+    | [
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+      ]
+    | [
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+      ]
+    | [
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+      ]
+    | [
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+      ]
+    | [
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+      ]
+    | [
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+      ]
+    | [
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+      ]
+    | [
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+      ]
+    | [
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+      ]
+    | [
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+      ]
+    | [
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+      ]
+    | [
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+      ]
+    | [
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+      ]
+    | [
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+        {
+          id: Identifier;
+          see: Ability;
+          where?: {
+            column: Name;
+            /**
+             * @minItems 1
+             */
+            in: [string | number, ...(string | number)[]];
+          }[];
+        },
+      ];
+}
+/**
+ * D105: the server search of the command palette (`GET /_xk/palette`, D79) as a backend would declare it, over the case resource. An actor without `ability` gets `403`. A term is `q` trimmed of Unicode White_Space first (the N3 and D37 set, not U+FEFF; D41 order); a missing `q`, or a trimmed term shorter than `minLength` code points (default 2), longer than 200 or with a control character, answers `{modules: []}`. Each module the actor holds `see` for lists the rows of the case resource inside the actor's scope where any `search` column the actor may match contains the term anywhere (case-insensitive for ASCII letters; `%` and `_` are plain characters, never wildcards), ordered by key ascending, each `{id: String(key), title: <title column>, subtitle: <subtitle column, omitted when NULL>, action: {url: <url with {key} replaced by the URL-encoded key>}}`; a module without results is omitted. A `search` column with `unmask` is matched only for actors holding that ability (a masked value is never an oracle). A case keeps 50 or fewer results per module and issues no cursor, so every `module` or `cursor` request answers `{modules: []}`.
+ *
+ * This interface was referenced by `CaseInput`'s JSON-Schema
+ * via the `definition` "palette".
+ */
+export interface CasePalette {
+  ability: Ability;
+  minLength?: number;
+  /**
+   * @minItems 1
+   * @maxItems 20
+   */
+  modules:
+    | [
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+      ]
+    | [
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+      ]
+    | [
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+      ]
+    | [
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+      ]
+    | [
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+      ]
+    | [
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+      ]
+    | [
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+      ]
+    | [
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+      ]
+    | [
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+      ]
+    | [
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+      ]
+    | [
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+      ]
+    | [
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+      ]
+    | [
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+      ]
+    | [
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+      ]
+    | [
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+      ]
+    | [
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+      ]
+    | [
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+      ]
+    | [
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+      ]
+    | [
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+      ]
+    | [
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+        {
+          id: Identifier;
+          title: PlainText;
+          see: Ability;
+          /**
+           * @minItems 1
+           */
+          search: [
+            {
+              column: Name;
+              unmask?: Ability;
+            },
+            ...{
+              column: Name;
+              unmask?: Ability;
+            }[],
+          ];
+          titleColumn: Name;
+          subtitleColumn?: Name;
+          /**
+           * Result URL; `{key}` is replaced by the row key.
+           */
+          url: string;
+        },
+      ];
+}
+/**
  * This interface was referenced by `CaseInput`'s JSON-Schema
  * via the `definition` "authPage".
  */
-export interface CaseAuthPage3 {
+export interface CaseAuthPage4 {
   url: LocalHref3;
   endpoint: Endpoint4;
 }
 /**
- * `expected.<actor>.protocol.json`: expected response of every request step for one actor, and the side effects after the last step. Bodies compare as canonical JSON, except values at the `ignore` JSON pointers (server-generated tokens, run ids, and the text of an error `{message}` that a step pins as a shape, D52), which only need to exist. A step without `body` and `bodyFile` expects no body: for 204, 302 and 303 the body is empty; for 400, 403 and 404 the body is empty or exactly `{message}` (common.schema.json#/$defs/errorBody), whose text is not compared; a 429 (a rate-limited plain-JSON call, docs/decisions.md D26, D50) always has that body, so a 429 step without a body expects exactly `{message}`. A 200 step with `schema: "page.schema.json"` and neither `body` nor `bodyFile` checks the body against that schema only, plus the pointers in `has` (a page whose content the backend chooses, such as the pages of a sign-in case). In a `subject: "auth"` case a step whose `schema` is `auth.schema.json#/$defs/response` compares only `/redirect` (the optional `message` is the server's), and a runner accepts 302 or 303 for a `GET` step that expects 302 (D91); a `POST` redirect is always 303. Besides the case `leaks`, a runner of an `auth` case treats the actor's `password`, `resetToken`, TOTP `secret`, `recoveryCodes` and every submitted `code` or `recovery_code` of a `totp` or `recovery` factor as leak values (D91). A step compares the response headers it lists in `headers` (names case-insensitively, values exactly; `null` means the header must be absent) and `Location` through `location`; other headers are not compared (D47). Runners apply the case `leaks` to the actual responses of every step, error bodies included.
+ * `expected.<actor>.protocol.json`: expected response of every request step for one actor, and the side effects after the last step. Bodies compare as canonical JSON, except values at the `ignore` JSON pointers (server-generated tokens, run ids, and the text of an error `{message}` that a step pins as a shape, D52), which only need to exist. A step without `body` and `bodyFile` expects no body: for 204, 302 and 303 the body is empty; for 400, 403 and 404 the body is empty or exactly `{message}` (common.schema.json#/$defs/errorBody), whose text is not compared; a 429 (a rate-limited plain-JSON call, docs/decisions.md D26, D50) always has that body, so a 429 step without a body expects exactly `{message}`. A 200 step with `schema: "page.schema.json"` and neither `body` nor `bodyFile` checks the body against that schema only, plus the pointers in `has` (a page whose content the backend chooses, such as the pages of a sign-in case). In a `subject: "auth"` case a step whose `schema` is `auth.schema.json#/$defs/response` compares only `/redirect` (the optional `message` is the server's) except on a step of an enumeration pair (a step with `sameAs` and the step it names, D106), which compares the whole body, and a runner accepts 302 or 303 for a `GET` step that expects 302 (D91); a `POST` redirect is always 303. Besides the case `leaks`, a runner of an `auth` case treats the actor's `password`, `resetToken`, TOTP `secret`, `recoveryCodes` and every submitted `code` or `recovery_code` of a `totp` or `recovery` factor as leak values (D91). A step compares the response headers it lists in `headers` (names case-insensitively, values exactly; `null` means the header must be absent) and `Location` through `location`; other headers are not compared (D47). Runners apply the case `leaks` to the actual responses of every step, error bodies included.
  */
 export interface CaseProtocol {
   /**
@@ -3791,6 +11304,10 @@ export interface CaseRequestStep {
    */
   restart?: true;
   factor?: CaseFactor;
+  /**
+   * D106, `subject: "auth"` cases only: this step is the unknown-account twin of the earlier step named here, a `POST` submit of `auth.login`, `auth.forgot`, `auth.register` (D107) or `auth.reset` or the Inertia visit that follows one. A twin submit has the same method, URL and headers and a body that differs only in `values.email`; a twin visit opens the same redirect. Both run in the same guest session, which the runner keeps (cookies, CSRF token); the test adapter lifts the D26 submit limits for the case (not a per-account resend limit, which must answer like a success), and a run whose limits cannot be lifted fails. Besides comparing each answer with its expected step, the runner compares the two actual answers with each other after replacing, in the unknown twin's answer, every string exactly equal to its email (for a visit, the email of the submit before it) by the known email, case-sensitively: for submits the status, `Location` and whole body; for visits the status, `component`, `url`, `props.errors`, `props.schema` and `props.xk.notify` without toast `id`s. On pair visits it also checks that `props.errors` is exactly `{email: <catalog text>}` after a login or reset pair and `props.xk.notify` exactly one `success` toast with the `auth.forgot.sent` text after a forgot pair (`auth.register.sent` after an accepted sign-up pair; `{password: <catalog text>}` errors after a refused one). `Set-Cookie` and other headers are not compared. Any difference is an account-enumeration failure.
+   */
+  sameAs?: string;
 }
 export interface CaseHead {
   $v: SchemaVersion;
@@ -3886,7 +11403,7 @@ export interface TextFormatOptions {
  */
 export interface RowCommandRequest {
   rowKey: Key;
-  return?: LocalHref7;
+  return?: LocalHref8;
 }
 /**
  * `POST {endpoint}/buttons/{key}` (the target rule of `#/$defs/buttonRequest`, D25) with no `rowKey`, for the case that resolves to a `scope: "global"`, `kind: "action"` command (D39). An optional `return` is the table page URL the 303 lands on (D40). A server MUST ignore any key in the body other than `return`. How a body with `rowKey` is routed is defined on `#/$defs/buttonRequest` and in D39. A key that resolves to no command is 404. Answers: D40 (`#/$defs/buttonResponse` for a JSON client).
@@ -3895,7 +11412,7 @@ export interface RowCommandRequest {
  * via the `definition` "globalButtonRequest".
  */
 export interface GlobalCommandRequest {
-  return?: LocalHref8;
+  return?: LocalHref9;
 }
 /**
  * Answer to a JSON client (`X-Xitekit: 1`, D24) of a row or global `action` command, including every row or global action of a dashboard widget table: `200` with `{redirect?, notify?}`, or `204` without a body, which a renderer reads as `{}` (D40). Bulk `actions/{key}` calls answer `runStarted` instead. The renderer applies `notify`, follows `redirect` when present, and otherwise reloads the table's rows (an embedded widget table by a full Inertia visit of the dashboard page). An Inertia visit gets `303 See Other` instead, with the toasts flashed into `xk.notify` of the next visit. Failures: 422 `validation-error.schema.json` (key `rowKey` or the command key), 403/404/409 `common.schema.json#/$defs/errorBody`, 429 with `Retry-After` and `errorBody` (D26).
@@ -4271,7 +11788,7 @@ export interface LazyTableWidget {
   url: WidgetUrl;
 }
 /**
- * D78: how the renderer formats values on axes, tooltips and the table view with the locale's `Intl.NumberFormat`: `number` (the default, also for `{}`), `percent` (the value is already a percentage, `12.5` shows as 12.5 %), or `money` with an ISO 4217 `currency` (values are amounts in currency units as canonical chart figures, `"1250.5"`, not money amounts at the currency scale; the renderer shows the currency's own fraction digits and ignores `decimals`). `decimals` fixes the fraction digits for `number` and `percent` (0 to 6); without it the renderer's default applies. Axes MAY use compact notation; tooltips and the table view never do. On `scatter` the format applies to `y`; `x` is a plain number.
+ * D78: how the renderer formats values on axes, tooltips and the table view with the locale's `Intl.NumberFormat`: `number` (the default, also for `{}`), `percent` (the value is already a percentage, `12.5` shows as 12.5 %), or `money` with an ISO 4217 `currency` (values are amounts in currency units as canonical chart figures, `"1250.5"`, not money amounts at the currency scale; the renderer shows the currency's own fraction digits and ignores `decimals`). `decimals` fixes the fraction digits for `number` and `percent` (0 to 6); without it, tooltips and the table view use the renderer's default. Axis ticks (D108) never repeat a label: with `decimals` (or the currency's digits for `money`) the tick step is a multiple of that precision; without it, ticks show the fewest fraction digits (at most 6) that keep adjacent labels distinct, so 41.5, 42, 42.5 are not all shown as 42; when that is not enough, the renderer draws fewer ticks, but always at least two distinct labels, adding fraction digits on the axis only when `decimals` cannot give two. Axes MAY use compact notation while every formatted tick stays distinct; tooltips and the table view never do. On `scatter` the format applies to `y`; `x` is a plain number.
  *
  * This interface was referenced by `Dashboard`'s JSON-Schema
  * via the `definition` "chartFormat".
@@ -4590,7 +12107,7 @@ export interface DetailActivityBlock {
    * @maxItems 100
    */
   items: [DetailActivityEntry, ...DetailActivityEntry[]];
-  href?: LocalHref10;
+  href?: LocalHref11;
   url?: WidgetUrl2;
   /**
    * D99: opaque position after the last embedded entry, bound by the server to the actor, the login session, the record and this block; present only when older entries exist; together with `url`.
@@ -4724,7 +12241,7 @@ export interface I18NDictionary {
 export interface LayoutBrand {
   title: PlainText;
   logo?: Href;
-  href?: LocalHref11;
+  href?: LocalHref12;
   /**
    * D89: the application's version (`0.2.0`, `2026.12.1`, `0.2.0+81a1f5a`), plain text shown small and muted next to the brand in the `app` layout. Servers send it only on `app` pages to a signed-in actor (never in `guest` or `auth` layouts, where it would help fingerprint the deployment); a renderer ignores it elsewhere.
    */

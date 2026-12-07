@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Chart value axis (XIT-212)
+
+- Pinned spec 0.6.0-alpha.29 (D108; D101 to D107 need no change in this release).
+- **D108:** the value axis of an unstacked `line` and of a `scatter` (both axes) is fitted to the data: never extended to zero for its own sake, a small margin rounded outward to a tick step, recomputed from every lazy or refreshed answer. `yScale: "zero"` keeps zero; `yMin` and `yMax` are the exact axis ends while the data lies within them and never clip it. Bars, areas and stacked lines keep zero.
+- Tick labels never repeat on any value axis: the step is a multiple of `valueFormat.decimals` (the currency's own digits for money), otherwise the fewest fraction digits that keep labels apart; finer only when the precision cannot give two ticks. Compact notation only for large values and only while labels stay distinct. Tooltips and the table view are unchanged.
+- The widget keys are checked as the spec says (only on unstacked line and scatter, `zero` with a positive `yMax` and no `yMin`, `yMin` below `yMax` compared exactly); a widget that breaks them shows the error state.
+
 ### Select actions as input-group addons
 
 - The create (`+`), edit and clear buttons of `select` and `async_select` fields are attached to the menu as input-group addons: shared border, joined corners and the input's height, in light and dark themes and on mobile.
