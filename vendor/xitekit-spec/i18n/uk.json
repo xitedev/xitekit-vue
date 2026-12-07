@@ -119,6 +119,7 @@
   "ui.dashboard.delta_flat": "Без змін",
   "ui.dashboard.delta_up": "Зростання",
   "ui.dashboard.no_value": "Ще немає значення",
+  "ui.dashboard.stale": "Не оновлено",
   "ui.dashboard.title": "Панель керування",
   "ui.detail.activity_all": "Показати все",
   "ui.detail.activity_more": "Завантажити ще",

@@ -1,4 +1,4 @@
-/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.6.0-alpha.30. Do not edit. */
+/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.6.0-alpha.31. Do not edit. */
 
 /**
  * Auth and profile pages (§8.6): an ordinary `kind: "form"` page form with a `preset` (`auth.*` or `profile.*`). This schema is the form schema plus a required `preset`; the preset rules (page mode, no model, `/_xk/auth|profile/*` endpoint, `autocomplete` on password and email inputs) live in form.schema.json and apply to every form that carries a preset.
@@ -1286,7 +1286,7 @@ export type Identifier1 = string;
  */
 export type DashboardWidget = StatWidget | TableWidget | DashboardChart;
 /**
- * A single figure or value with an optional change indicator. Without `valueType` the value is a number or money (D14, D19); with `valueType` it is a text, a date, an instant, a badge or a link (D55). The client formats `value` (and `delta.value`) with the display locale; there is no `formatted` key. A stat carries either `value` (embedded) or `url` (lazy, D56), never both and never neither. A stat the actor may not see, or whose value derives from a value the actor would only see masked, is absent: stats are hidden, never masked.
+ * A single figure or value with an optional change indicator. Without `valueType` the value is a number or money (D14, D19); with `valueType` it is a text, a date, an instant, a badge or a link (D55). The client formats `value` (and `delta.value`) with the display locale; there is no `formatted` key. A stat carries either `value` (embedded) or `url` (lazy, D56), never both and never neither; a lazy stat MAY refresh itself with `refreshMs` (D110). A stat the actor may not see, or whose value derives from a value the actor would only see masked, is absent: stats are hidden, never masked.
  *
  * This interface was referenced by `Dashboard`'s JSON-Schema
  * via the `definition` "stat".
@@ -1307,6 +1307,10 @@ export type StatWidget = {} & {
     icon?: Icon;
     href?: LocalHref10;
     span?: GridSize1;
+    /**
+     * D110: live update of a lazy stat, as a lazy chart (D78 item 7): re-`GET {url}` every `refreshMs` milliseconds (15000 to 3600000) while the page is visible, keeping the shown value meanwhile; failures keep it marked stale with `ui.dashboard.stale`. Only with `url`. Table widgets have no timer. See docs/dashboard.md, "Lazy stats".
+     */
+    refreshMs?: number;
   };
 /**
  * Rules shared by an embedded stat and the answer of a lazy stat (`#/$defs/statWidgetResponse`) over `valueType`, `value` and `delta`. Without `valueType` the value follows the number rule (D19) and `delta` may be present; with `valueType` there is no `delta`, and the value is the variant's encoding or `null` (no value yet, D55).

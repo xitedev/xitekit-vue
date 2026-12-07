@@ -121,7 +121,9 @@ export async function loadTableWidget(url: unknown, options: LoadOptions = {}): 
 /**
  * Outcome of a lazy stat load (D56): `ready` with the value part of the
  * stat (`statWidgetResponse`), or the states of a lazy table widget. A 429
- * (D50) carries its `{message}` and when the user may retry (`notBefore`).
+ * (D50) carries its `{message}` and when the user may retry (`notBefore`);
+ * a 503 with `Retry-After` carries `notBefore` too. `refresh` loads queue
+ * behind first loads in the page's widget slots (D110).
  */
 export type LazyStatResult =
   | { state: 'ready'; part: { valueType?: string; value: unknown; delta?: unknown } }
@@ -138,12 +140,17 @@ export type LazyStatResult =
  * the widget has one); anything else is the error state. Throws only when
  * `signal` aborts.
  */
-export async function loadStatWidget(url: unknown, valueType: string | undefined, options: GetJsonOptions = {}): Promise<LazyStatResult> {
+export async function loadStatWidget(
+  url: unknown,
+  valueType: string | undefined,
+  options: GetJsonOptions & { refresh?: boolean } = {},
+): Promise<LazyStatResult> {
   const target = safeWidgetUrl(url)
   if (target === undefined) {
     return { state: 'error', reason: 'refused' }
   }
-  const answer = await widgetJson(target, options)
+  const { refresh, ...rest } = options
+  const answer = await widgetJson(target, rest, refresh)
   if (answer === 'network') {
     return { state: 'error', reason: 'network' }
   }
@@ -160,7 +167,10 @@ export async function loadStatWidget(url: unknown, valueType: string | undefined
     case 429:
       return { state: 'error', reason: 'status', status: 429, message: throttleMessage(answer), notBefore: retryNotBefore(answer) }
     default:
-      return { state: 'error', reason: 'status', status: answer.status }
+      // A 503 may carry `Retry-After` too; a live refresh waits for it (D110).
+      return answer.retryAfter === undefined
+        ? { state: 'error', reason: 'status', status: answer.status }
+        : { state: 'error', reason: 'status', status: answer.status, notBefore: Date.now() + answer.retryAfter * 1000 }
   }
   const body = answer.json ? answer.body : undefined
   if (typeof body !== 'object' || body === null || Array.isArray(body)) {

@@ -119,6 +119,7 @@
   "ui.dashboard.delta_flat": "Без изменений",
   "ui.dashboard.delta_up": "Рост",
   "ui.dashboard.no_value": "Пока нет значения",
+  "ui.dashboard.stale": "Не обновлено",
   "ui.dashboard.title": "Панель управления",
   "ui.detail.activity_all": "Показать всё",
   "ui.detail.activity_more": "Загрузить ещё",
