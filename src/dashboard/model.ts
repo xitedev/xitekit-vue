@@ -110,7 +110,8 @@ export function readonlyColumns(table: Table): Column[] {
 
 /**
  * A table schema the renderer can show: `kind: "table"`, an identifier
- * `id`, a string `endpoint`, and at least one column with a name and type.
+ * `id`, a string `endpoint`, and at least one column with a name and type,
+ * cell names unique (D112 item 9).
  */
 export function isTableSchema(value: unknown): value is Table {
   return (
@@ -120,8 +121,33 @@ export function isTableSchema(value: unknown): value is Table {
     typeof value.endpoint === 'string' &&
     Array.isArray(value.columns) &&
     value.columns.length > 0 &&
-    value.columns.every(isColumn)
+    value.columns.every(isColumn) &&
+    uniqueCellNames(value.columns as Column[])
   )
+}
+
+/**
+ * D112 item 9: a table's cell names (its columns, with the children of a
+ * stack in place of the stack) are unique; with a repeat the renderer
+ * cannot tell which cell a value belongs to, so the table is not shown.
+ */
+export function uniqueCellNames(columns: readonly Column[]): boolean {
+  const seen = new Set<string>()
+  for (const column of columns) {
+    const children = (column as { columns?: unknown }).columns
+    const names = column.type === 'stack' && Array.isArray(children)
+      ? children.map((child) => (isRecord(child) ? child.name : undefined))
+      : [column.name]
+    for (const name of names) {
+      if (typeof name === 'string') {
+        if (seen.has(name)) {
+          return false
+        }
+        seen.add(name)
+      }
+    }
+  }
+  return true
 }
 
 /**
@@ -170,6 +196,9 @@ export type WidgetView =
   /** A widget type the renderer does not know (invalid per spec). */
   | { type: 'unknown'; widgetType: string }
 
+/** Ids a history widget may not have: the page query's own names (D112 item 8). */
+export const HISTORY_RESERVED_IDS: ReadonlySet<string> = new Set(['filter', 'search', 'sort', 'page', 'strict'])
+
 function features(value: unknown): TableWidgetFeatures {
   if (!isRecord(value)) {
     return {}
@@ -200,7 +229,12 @@ export function widgetView(widget: unknown): WidgetView {
     const hasUrl = 'url' in widget
     const hasTable = 'table' in widget || 'data' in widget
     if (hasUrl && !hasTable) {
-      return { type: 'table', source: 'lazy', url: widget.url, features: features(widget.features) }
+      const flags = features(widget.features)
+      // D112 item 8: a history widget named like the page query's own keys would collide with them.
+      if (flags.history === true && typeof widget.id === 'string' && HISTORY_RESERVED_IDS.has(widget.id)) {
+        return { type: 'table', source: 'invalid' }
+      }
+      return { type: 'table', source: 'lazy', url: widget.url, features: flags }
     }
     if (!hasUrl && isTableSchema(widget.table) && isTableData(widget.data)) {
       // `history` (D72) and `reorder` (D92) are for lazy widgets only: an embedded widget never touches the page URL and has no `url` to re-request.

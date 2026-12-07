@@ -8,17 +8,17 @@ Related repositories: [xitekit-spec](https://github.com/xitedev/xitekit-spec), [
 
 | Pin | Value |
 | --- | --- |
-| Last code merge | `b9c0139` — `[XIT-223]` (#74) |
-| Pinned spec | `0.6.0-alpha.31` at `e397e4c03e999c3d30432c4ae60694d091128f0c` (`spec.lock`, D35–D110) |
+| Last code merge | `a7c4824` — `[XIT-222]` (#75) |
+| Pinned spec | `0.7.0-alpha.0` at `21b983dd3521a8d640073c04ac56c34587c8e505` (`spec.lock`, D35–D112) |
 | xitekit-rs `main` | `bf36179` — XIT-215 (#65), spec 0.6.0-alpha.30 |
 
-Done: VUE-1 to VUE-30 (see the task index). The renderer side of every merged decision up to
-D110 is in; D97, D98 and D101 to D107 needed no renderer change (`CHANGELOG.md`). Earlier repins: XIT-087 (D35–D53), XIT-094 (D54–D57), XIT-093 (D58–D59), XIT-110 (D60),
+Done: VUE-1 to VUE-31 (see the task index). The renderer side of every merged decision up to
+D112 is in; D97, D98 and D101 to D107 needed no renderer change (`CHANGELOG.md`). Earlier repins: XIT-087 (D35–D53), XIT-094 (D54–D57), XIT-093 (D58–D59), XIT-110 (D60),
 XIT-113 (D61–D62), XIT-114 (D63–D64), XIT-118 (D65–D67), XIT-119 (D68, breaking). Since
 0.6.0-alpha.2: forms, tables, menus, auth pages and detail blocks (the vue tasks from XIT-142 to XIT-161), two-factor
 (XIT-172), charts (XIT-167, D108 axis XIT-212), D79–D84 (XIT-180), D85–D89 (XIT-185), D90
 (XIT-187), D92–D93 reorder (XIT-177), D94–D96 (XIT-201), D99 (XIT-205), D100 (XIT-207), select
-actions as input-group addons (XIT-213), phone accounts D109 (XIT-223), live lazy stats D110 (XIT-222). See `CHANGELOG.md`.
+actions as input-group addons (XIT-213), phone accounts D109 (XIT-223), live lazy stats D110 (XIT-222), the 0.7.0-alpha.0 breaking batch D112 (XIT-225). See `CHANGELOG.md`.
 
 Motion for base interactions is done (XIT-140: CSS only, `createXitekit({ motion })`). The command palette is done (XIT-144: menu pages, page commands, recent pages; the server search `GET /_xk/palette` waits for the spec to define its response). Open: animated number counters. Design references for later full blocks: UI Stacks (uistacks.dev) and more the owner will send. Copy the style, never the code; check a source's licence before borrowing any asset. The README "Not built in yet" list stays open. Re-read `origin/main` and the pinned
 `vendor/xitekit-spec` before starting.
@@ -93,7 +93,8 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-27 | Chart value axis: fitted line and scatter axes, `yScale`/`yMin`/`yMax`, distinct tick labels (D108) | P1 | spec 0.6.0-alpha.29 | Done (XIT-212, vue#72) |
 | VUE-28 | Select actions (`create`, `edit`) as input-group addons of the select | P2 | none | Done (XIT-213, vue#71) |
 | VUE-29 | Phone accounts: `phone` on auth forms, the `auth.otp` code page (D109) | P1 | spec 0.6.0-alpha.30 (XIT-210) | Done (XIT-223, vue#74) |
-| VUE-30 | Live lazy stats: `refreshMs` (D110) | P1 | spec 0.6.0-alpha.31 | Done (XIT-222) |
+| VUE-30 | Live lazy stats: `refreshMs` (D110) | P1 | spec 0.6.0-alpha.31 | Done (XIT-222, vue#75) |
+| VUE-31 | Repin 0.7.0-alpha.0, the breaking batch (D111, D112) | P1 | spec 0.7.0-alpha.0 (XIT-216) | Done (XIT-225) |
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 
@@ -581,9 +582,32 @@ Not in scope: column totals (a sums row) are not in the spec yet; they need a sp
 
 ---
 
+## VUE-31 — Spec 0.7.0-alpha.0, the breaking batch (D112)
+
+> **Status:** Done. XIT-225.
+
+- **Priority:** P1
+- **Dependencies:** spec 0.7.0-alpha.0 (spec #58 D112, XIT-216; D111 is backend-only).
+
+### Scope
+
+1. Pin 0.7.0-alpha.0.
+2. Drop any reading of `table.createForm` / `table.editForm` (none existed).
+3. Renderer duties of D112: `current_password` and `auth.twofactor` autocomplete tokens; `order` keys unique by `String(key)`; history widgets with a page-query id invalid; repeated cell names make a table invalid; tag suggestions limited to non-empty, at most 255 characters; secret `dependsOn` sources never sent (already, D74).
+
+### Security
+
+- Fail closed on the new invalid shapes: no fetch for a colliding history widget (its keys would mix with the page query), no table whose cells are ambiguous.
+
+### Acceptance criteria
+
+- Tests against the D112 fixtures (`dashboard/invalid/history-id-*.json`, `table/invalid/{duplicate-column-name,stack-child-name-duplicate}.json`, `form/invalid/current-password-*.json`, `auth/invalid/twofactor-recovery-code-autocomplete.json`, `field/invalid/tags-suggestions-too-long.json`); full suite green after the repin.
+
+---
+
 ## VUE-30 — Live lazy stats (D110)
 
-> **Status:** Done. XIT-222.
+> **Status:** Done. XIT-222 (vue#75).
 
 - **Priority:** P1
 - **Dependencies:** spec 0.6.0-alpha.31 (spec #56 D110).

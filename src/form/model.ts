@@ -709,15 +709,23 @@ export function fieldLabelWithSource(field: Field, t: Translator): { text: strin
 /**
  * The `autocomplete` of a text input: the field's own, except on the
  * password input named `current_password`, which always gets
- * `current-password` (D51: a renderer SHOULD set it when the field omits
- * it, and any other token on that input is a server error).
+ * `current-password` (D51, D112 item 4: any other token on that input is a
+ * server error). On `auth.twofactor` a missing token is `one-time-code` for
+ * `code` and `off` for `recovery_code` (D112 item 5).
  */
-export function inputAutocomplete(field: Field): string | undefined {
+export function inputAutocomplete(field: Field, preset?: Form['preset']): string | undefined {
   if (isCurrentPasswordInput(field)) {
     return 'current-password'
   }
   const autocomplete = (field as { autocomplete?: unknown }).autocomplete
-  return typeof autocomplete === 'string' ? autocomplete : undefined
+  if (typeof autocomplete === 'string') {
+    return autocomplete
+  }
+  // D112 item 5: the challenge's tokens, should a server leave them out.
+  if (preset === 'auth.twofactor' && field.type === 'text') {
+    return field.name === 'code' ? 'one-time-code' : field.name === 'recovery_code' ? 'off' : undefined
+  }
+  return undefined
 }
 
 /** The label text of `fieldLabelWithSource`. */

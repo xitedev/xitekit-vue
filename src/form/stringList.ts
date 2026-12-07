@@ -54,7 +54,7 @@ export function acceptableItem(value: string): boolean {
  * previous value is kept.
  */
 export function nextTags(field: Extract<Field, { type: 'tags' }>, previous: readonly string[], next: readonly unknown[]): string[] {
-  const suggestions = new Set(Array.isArray(field.suggestions) ? field.suggestions.filter((item) => typeof item === 'string') : [])
+  const suggestions = new Set(Array.isArray(field.suggestions) ? field.suggestions.filter(isSuggestion) : [])
   const had = new Set(previous)
   const out: string[] = []
   for (const raw of next) {
@@ -71,4 +71,9 @@ export function nextTags(field: Extract<Field, { type: 'tags' }>, previous: read
     out.push(item)
   }
   return out.length > itemLimit(field) && out.length > previous.length ? [...previous] : out
+}
+
+/** D112 item 10: a tag suggestion is a non-empty string of at most 255 characters (repeats are dropped by the callers' sets). */
+export function isSuggestion(item: unknown): item is string {
+  return typeof item === 'string' && item !== '' && codePoints(item) <= 255
 }

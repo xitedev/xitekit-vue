@@ -149,8 +149,8 @@ describe('reorder requests (D34)', () => {
   it('builds up, down and order', () => {
     expect(reorderRequest('up', [3])).toEqual({ op: 'up', key: 3 })
     expect(reorderRequest('order', ['b', 'a'])).toEqual({ op: 'order', keys: ['b', 'a'] })
-    // A number and its string are different keys.
-    expect(reorderRequest('order', [1, '1'])).toEqual({ op: 'order', keys: [1, '1'] })
+    // D112 item 6: a number and its string name the same row.
+    expect(reorderRequest('order', [1, '1'])).toBeUndefined()
   })
 
   it('refuses bad keys, one key for order, and duplicates', () => {

@@ -7,7 +7,7 @@ import type { Field } from '../../spec'
 import { isMasked } from '../../security/masked'
 import FieldShell from '../FieldShell.vue'
 import { itemErrorKeys } from '../model'
-import { itemLimit, nextTags, stringList } from '../stringList'
+import { isSuggestion, itemLimit, nextTags, stringList } from '../stringList'
 import type { FieldComponentEmits, FieldComponentProps } from '../types'
 
 /**
@@ -27,7 +27,7 @@ const { t } = useXitekitI18n()
 const current = computed(() => stringList(props.values[props.field.name]))
 const masked = computed(() => isMasked(props.field.masked))
 const items = computed(() => {
-  const suggestions = Array.isArray(props.field.suggestions) ? props.field.suggestions.filter((item) => typeof item === 'string' && item !== '') : []
+  const suggestions = Array.isArray(props.field.suggestions) ? props.field.suggestions.filter(isSuggestion) : []
   return [...new Set([...suggestions, ...current.value])]
 })
 const full = computed(() => current.value.length >= itemLimit(props.field))
