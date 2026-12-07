@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Select actions as input-group addons
+
+- The create (`+`), edit and clear buttons of `select` and `async_select` fields are attached to the menu as input-group addons: shared border, joined corners and the input's height, in light and dark themes and on mobile.
+
 ### Dashboard page commands (XIT-207)
 
 - Pinned spec 0.6.0-alpha.21 (D100).

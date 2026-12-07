@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import UButton from '@nuxt/ui/components/Button.vue'
+import UFieldGroup from '@nuxt/ui/components/FieldGroup.vue'
 import UInput from '@nuxt/ui/components/Input.vue'
 import USelectMenu from '@nuxt/ui/components/SelectMenu.vue'
 import { computed } from 'vue'
@@ -74,9 +75,10 @@ function onClear(): void {
       class="w-full"
       data-xk-masked=""
     />
-    <div
+    <UFieldGroup
       v-else
-      class="flex w-full items-center gap-1"
+      class="w-full"
+      data-xk="select-group"
     >
       <USelectMenu
         v-bind="selectAttrs(field)"
@@ -93,7 +95,7 @@ function onClear(): void {
         :required="field.required"
         :name="field.name"
         :aria-invalid="invalid || undefined"
-        class="w-full"
+        class="min-w-0 flex-1"
         :data-xk-select="field.name"
         @update:model-value="onUpdate"
       >
@@ -105,12 +107,11 @@ function onClear(): void {
         v-if="clearable"
         icon="i-lucide-x"
         color="neutral"
-        variant="ghost"
-        size="sm"
+        variant="outline"
         :aria-label="t('ui.action.clear')"
         data-xk="select-clear"
         @click="onClear"
       />
-    </div>
+    </UFieldGroup>
   </FieldShell>
 </template>
