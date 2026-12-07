@@ -1,4 +1,4 @@
-/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.7.0-alpha.0. Do not edit. */
+/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.7.0-alpha.1. Do not edit. */
 
 /**
  * Auth and profile pages (§8.6): an ordinary `kind: "form"` page form with a `preset` (`auth.*` or `profile.*`). This schema is the form schema plus a required `preset`; the preset rules (page mode, no model, `/_xk/auth|profile/*` endpoint, `autocomplete` on password and email inputs) live in form.schema.json and apply to every form that carries a preset.
@@ -230,6 +230,24 @@ export type GridSize = number;
  * via the `definition` "cssClass".
  */
 export type CssClass = string;
+/**
+ * How a sensitive value is masked before it leaves the server (D113; vectors in `fixtures/mask/apply/case.json`). The server masks a cell's `v` or a form's `values[name]` (a phone value by its `number`); the masked string replaces it on the wire, and a null value stays null. `phone` (`keep` 0 to 8, default 0): `•••• ••`, followed by a space and the last `keep` digits only when `keep` ≥ 1 and the number is E.164 with at least `keep + 7` digits. `full`: always `••••••••` (eight U+2022); no `keep`. `partial` (`keep` 1 to 4): the value trimmed of White_Space; when it has at least `2 × keep + 4` code points and its last `keep` code points are all `[0-9A-Za-z]`, `•••• ` plus those code points, otherwise `••••••••`; a non-string value gets `••••••••`. Prefixes are constant, so the length does not leak. There is no `email` mask.
+ *
+ * This interface was referenced by `Common`'s JSON-Schema
+ * via the `definition` "mask".
+ */
+export type Mask =
+  | {
+      kind: "phone";
+      keep?: number;
+    }
+  | {
+      kind: "full";
+    }
+  | {
+      kind: "partial";
+      keep: number;
+    };
 /**
  * BCP 47 language tag limited to language or language-REGION.
  *
@@ -790,9 +808,10 @@ export type CaseFactor =
       type: "wrong";
     };
 /**
- * Manifest `case.json` of a conformance case (§7, docs/fixtures.md). `scenario` cases run requests per actor against `seed.sql` and `input.json`; `search` cases assert the set of matching ids; `money` and `phone` cases are codec vectors; `widgetQuery` cases are the D72 mapping between the page URL and the query of a lazy table widget.
+ * Manifest `case.json` of a conformance case (§7, docs/fixtures.md). `scenario` cases run requests per actor against `seed.sql` and `input.json`; `search` cases assert the set of matching ids; `money`, `phone` and `mask` cases are codec vectors; `widgetQuery` cases are the D72 mapping between the page URL and the query of a lazy table widget.
  */
-export type ConformanceCase = ScenarioCase | SearchCase | MoneyCase | PhoneCase | WidgetQueryCase;
+export type ConformanceCase =
+  ScenarioCase | SearchCase | MoneyCase | PhoneCase | WidgetQueryCase | MaskCase;
 /**
  * Files next to the manifest: `input.json`, `seed.sql`, `actor.json`, `request.json`, and per actor `expected.<actor>.protocol.json` plus optional `expected.<actor>.schema.json` and `expected.<actor>.rows.json`. A `dashboard` subject declares `dashboard` in `input.json`; its expected schema files are `kind: "dashboard"`. An `auth` subject declares `auth` in `input.json` and runs one actor with credentials (D76).
  */
@@ -1023,6 +1042,16 @@ export type WidgetQueryVector = {
  * A decoded query string (`application/x-www-form-urlencoded`, as `URLSearchParams` yields it) as ordered `[key, value]` pairs; keys are flat strings, never decoded into nested objects.
  */
 export type QueryPairs = [string, string][];
+/**
+ * D113: vectors of the mask kinds; `check:vectors` applies each mask and compares.
+ */
+export type MaskCase = CaseHead & {
+  kind?: "mask";
+  /**
+   * @minItems 1
+   */
+  vectors: [MaskVector, ...MaskVector[]];
+};
 /**
  * Table column (§2.2 v1.1). Ten primitives: `text`, `badge`, `relation`, `media`, `link`, `stack`, `actions`, `checkbox`, `drag_handle`, `component`. `text` takes a `format` from the registry; any column takes composable `decorations`. Legacy class names (IdColumn, MoneyColumn, ...) are server-side presets that expand to these primitives (docs/columns.md). There is no `html` type. A column the actor may not see is absent; a masked column stays with `masked: true` and is never sortable, filterable or searchable (§6a.2-3).
  */
@@ -2865,16 +2894,6 @@ export interface Attrs {
  */
 export interface Can {
   [k: string]: boolean | undefined;
-}
-/**
- * How a sensitive value is masked before it leaves the server. v1 defines only `phone`: `•••• •• ` followed by the last `keep` digits (constant prefix, so the length does not leak). Other kinds (email, partial, full) are not defined yet and are rejected until they come with vectors.
- *
- * This interface was referenced by `Common`'s JSON-Schema
- * via the `definition` "mask".
- */
-export interface Mask {
-  kind: "phone";
-  keep?: number;
 }
 /**
  * Choice for select, checkbox, radio and async options.
@@ -11375,7 +11394,7 @@ export interface CaseHead {
    * Path of the case directory under `fixtures/`.
    */
   id: string;
-  kind: "scenario" | "search" | "money" | "phone" | "widgetQuery";
+  kind: "scenario" | "search" | "money" | "phone" | "widgetQuery" | "mask";
   title: string;
   description?: string;
   /**
@@ -11440,6 +11459,21 @@ export interface Money {
 export interface Phone1 {
   number: E164;
   country: CountryCode;
+}
+/**
+ * `apply`: the value an unmasked actor would receive (for `phone`, the E.164 string) and the mask → the masked string on the wire, or null for a null value.
+ */
+export interface MaskVector {
+  op: "apply";
+  note?: string;
+  input: {
+    mask: Mask;
+    /**
+     * A cell's `v` or a form's `values[name]`.
+     */
+    value: string | number | boolean | unknown[] | {} | null;
+  };
+  expected: string | null;
 }
 export interface TextFormatOptions {
   /**

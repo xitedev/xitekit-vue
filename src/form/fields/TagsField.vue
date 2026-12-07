@@ -35,7 +35,7 @@ const full = computed(() => current.value.length >= itemLimit(props.field))
 const createItem = computed(() => (props.field.allowCreate !== false && !full.value ? 'always' : false))
 const maskText = computed(() => {
   const value = props.values[props.field.name]
-  return typeof value === 'string' ? value : current.value.join(', ')
+  return typeof value === 'string' ? value : ''
 })
 const errorKeys = computed(() => itemErrorKeys(props.field.name, props.errors))
 // `tags.<index>` is the index as sent: name the label when the value still has it there.

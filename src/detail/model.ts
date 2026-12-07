@@ -1,3 +1,4 @@
+import { isMasked } from '../security/masked'
 import { badgeColor, isIconToken, mediaUrl, type BadgeColor, type CellView } from '../dashboard/cells'
 import { gridCols, isIdentifier, widgetSpan, widgetView, type WidgetView } from '../dashboard/model'
 import { chartView, isEmptyChart } from '../chart/model'
@@ -78,7 +79,7 @@ function readItems(raw: unknown[], columns: number, names: Names, spans: boolean
     }
     names.add(name)
     const span = spans && typeof item.span === 'number' && Number.isInteger(item.span) && item.span >= 1 ? Math.min(item.span, columns) : 1
-    items.push({ name, label, span, column: itemColumn(name, item.value), cell: item.value as Cell, masked: item.value.masked === true })
+    items.push({ name, label, span, column: itemColumn(name, item.value), cell: item.value as Cell, masked: isMasked(item.value.masked) })
   }
   return items
 }

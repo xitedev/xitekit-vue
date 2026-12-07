@@ -34,7 +34,7 @@ const canAdd = computed(() => !locked.value && items.value.length < itemLimit(pr
 const fieldErrorKeys = computed(() => itemErrorKeys(props.field.name, props.errors).filter((key, at) => at === 0 || Number(key.slice(props.field.name.length + 1)) >= items.value.length))
 const maskText = computed(() => {
   const value = props.values[props.field.name]
-  return typeof value === 'string' ? value : items.value.join(', ')
+  return typeof value === 'string' ? value : ''
 })
 
 function itemError(index: number): string | undefined {

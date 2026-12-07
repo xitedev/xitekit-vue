@@ -130,7 +130,7 @@ const menuProps = computed(() =>
 const clearable = computed(() => props.field.nullable === true && props.field.disabled !== true && props.field.readonly !== true && values.value.length > 0)
 const maskText = computed(() => {
   const value = props.values[props.field.name]
-  return typeof value === 'string' || typeof value === 'number' ? String(value) : ''
+  return typeof value === 'string' ? value : ''
 })
 
 /** The options source the calls go to; a `404` under the key stops it (D94). */
