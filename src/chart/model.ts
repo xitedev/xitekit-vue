@@ -58,6 +58,10 @@ export interface ChartSpec {
   height: ChartHeight
   legend?: boolean
   format: ChartFormat
+  /** Value axis of an unstacked line or scatter (D108); stays `auto` elsewhere and is unused there. */
+  yScale: 'auto' | 'zero'
+  yMin?: Figure
+  yMax?: Figure
 }
 
 export type ChartView =
@@ -70,7 +74,7 @@ export const PART_KINDS: ReadonlySet<ChartKind> = new Set(['pie', 'donut', 'funn
 const STACKABLE: ReadonlySet<ChartKind> = new Set(['line', 'area', 'bar', 'bar_horizontal'])
 const AXIS_TITLES: ReadonlySet<ChartKind> = new Set(['line', 'area', 'bar', 'bar_horizontal', 'scatter'])
 const X_UNITS: readonly ChartXUnit[] = ['hour', 'day', 'week', 'month', 'quarter', 'year']
-const WIDGET_KEYS = new Set(['type', 'id', 'title', 'description', 'span', 'chart', 'stacked', 'xType', 'xUnit', 'xLabel', 'yLabel', 'height', 'legend', 'valueFormat', 'data', 'url', 'refreshMs'])
+const WIDGET_KEYS = new Set(['type', 'id', 'title', 'description', 'span', 'chart', 'stacked', 'xType', 'xUnit', 'xLabel', 'yLabel', 'height', 'legend', 'valueFormat', 'data', 'url', 'refreshMs', 'yScale', 'yMin', 'yMax'])
 const COLOR = /^[a-z][a-z0-9-]*$/
 const CURRENCY = /^[A-Z]{3}$/
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/
@@ -219,6 +223,10 @@ export function chartView(widget: unknown): ChartView {
   if (format === undefined) {
     return invalid
   }
+  const axis = readValueAxis(widget, chart)
+  if (axis === undefined) {
+    return invalid
+  }
   const spec: ChartSpec = {
     id: widget.id,
     title,
@@ -232,6 +240,7 @@ export function chartView(widget: unknown): ChartView {
     height: (widget.height ?? 'md') as ChartHeight,
     ...(typeof widget.legend === 'boolean' ? { legend: widget.legend } : {}),
     format,
+    ...axis,
   }
   const hasData = 'data' in widget
   const hasUrl = 'url' in widget
@@ -254,6 +263,33 @@ export function chartView(widget: unknown): ChartView {
   }
   const data = readChartData(widget.data, spec)
   return data === undefined ? invalid : { source: 'embedded', spec, data }
+}
+
+/**
+ * `yScale`, `yMin`, `yMax` (D108): only on unstacked line and scatter; `zero`
+ * takes a positive `yMax` and no `yMin`; `yMin` below `yMax`, compared exactly.
+ */
+function readValueAxis(widget: Record<string, unknown>, kind: ChartKind): Pick<ChartSpec, 'yScale' | 'yMin' | 'yMax'> | undefined {
+  const { yScale, yMin, yMax } = widget
+  if (yScale === undefined && yMin === undefined && yMax === undefined) {
+    return { yScale: 'auto' }
+  }
+  if ((kind !== 'line' && kind !== 'scatter') || widget.stacked === true) {
+    return undefined
+  }
+  if (yScale !== undefined && yScale !== 'auto' && yScale !== 'zero') {
+    return undefined
+  }
+  if ((yMin !== undefined && !isFigure(yMin)) || (yMax !== undefined && !isFigure(yMax))) {
+    return undefined
+  }
+  if (yScale === 'zero' && (yMin !== undefined || (yMax !== undefined && compareFigures(yMax, 0) <= 0))) {
+    return undefined
+  }
+  if (yMin !== undefined && yMax !== undefined && compareFigures(yMin, yMax) >= 0) {
+    return undefined
+  }
+  return { yScale: yScale ?? 'auto', ...(yMin === undefined ? {} : { yMin }), ...(yMax === undefined ? {} : { yMax }) }
 }
 
 function readSeriesHead(value: Record<string, unknown>, keys: Set<string>): { key: string; label: string; color?: string } | undefined {

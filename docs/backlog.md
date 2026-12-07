@@ -93,6 +93,7 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-24 | Record key on resolve and field options (D94), keyless modal create forms (D95), row confirmation text (D96) | P1 | spec 0.6.0-alpha.18 (XIT-195, XIT-196) | Done (XIT-201, vue#67) |
 | VUE-25 | Activity block load more (D99) | P2 | spec 0.6.0-alpha.20 (XIT-198) | Done (XIT-205, vue#68) |
 | VUE-26 | Dashboard page commands (D100) | P1 | spec 0.6.0-alpha.21 (XIT-203) | Done (XIT-207, vue#69) |
+| VUE-27 | Chart value axis: fitted line and scatter axes, `yScale`/`yMin`/`yMax`, distinct tick labels (D108) | P1 | spec 0.6.0-alpha.29 | Done (XIT-212) |
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 

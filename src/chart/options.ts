@@ -1,7 +1,8 @@
 import type { BarSeriesOption, FunnelSeriesOption, GaugeSeriesOption, LineSeriesOption, PieSeriesOption, RadarSeriesOption, ScatterSeriesOption } from 'echarts/charts'
 import type { GridComponentOption, LegendComponentOption, RadarComponentOption, TooltipComponentOption } from 'echarts/components'
 import type { ComposeOption } from 'echarts/core'
-import { axisLabel, formatFigure, formatPlain, formatTick, fullLabel } from './format'
+import { fitAxis, formatDecimals, tickLabels, type AxisInput } from './axis'
+import { axisLabel, formatFigure, formatPlain, fractionDigits, fullLabel } from './format'
 import { CATEGORY_KINDS, PART_KINDS, showsLegend, type CategorySeries, type ChartData, type ChartSpec, type Figure, type ScatterSeries } from './model'
 import { seriesColor, type ChartTheme } from './theme'
 
@@ -140,6 +141,50 @@ function axisCommon(context: ChartOptionContext) {
   }
 }
 
+/**
+ * A fitted value axis (D108) as ECharts options: exact ends, the ticks we
+ * chose and their distinct labels. Without values the chart shows its
+ * empty state (`isEmptyChart`) and is never drawn, so no stale axis lingers.
+ */
+function valueAxisFit(input: Omit<AxisInput, 'intervals'>, format: ChartSpec['format'], context: ChartOptionContext) {
+  const axis = fitAxis({ ...input, intervals: context.narrow ? 3 : 5 })
+  if (axis === undefined) {
+    return {}
+  }
+  const labels = tickLabels(axis, format, context.locale)
+  const byTick = new Map(axis.ticks.map((tick, index) => [tick, labels[index]!]))
+  return {
+    min: axis.min,
+    max: axis.max,
+    axisLabel: { ...axisCommon(context).axisLabel, customValues: axis.ticks, formatter: (value: number) => byTick.get(value) ?? '' },
+    axisTick: { show: false, customValues: axis.ticks },
+  }
+}
+
+/** Every plotted extent of a category chart: stack sums when stacked, else the values. */
+function categoryExtents(series: CategorySeries[], stacked: boolean): number[] {
+  if (!stacked) {
+    return series.flatMap((one) => one.values.flatMap((value) => (value === null ? [] : [Number(value)])))
+  }
+  const length = Math.max(0, ...series.map((one) => one.values.length))
+  const sums: number[] = []
+  for (let index = 0; index < length; index++) {
+    let up = 0
+    let down = 0
+    for (const one of series) {
+      const value = Number(one.values[index] ?? 0)
+      if (value >= 0) up += value
+      else down += value
+    }
+    sums.push(up, down)
+  }
+  return sums
+}
+
+function bound(figure: Figure | undefined): number | undefined {
+  return figure === undefined ? undefined : Number(figure)
+}
+
 function categoryOption(spec: ChartSpec, data: Extract<ChartData, { group: 'category' }>, context: ChartOptionContext): ChartOption {
   const { locale, theme } = context
   const horizontal = spec.kind === 'bar_horizontal'
@@ -155,12 +200,23 @@ function categoryOption(spec: ChartSpec, data: Extract<ChartData, { group: 'cate
     splitLine: { show: false },
     ...(spec.xLabel === undefined ? {} : { name: spec.xLabel, nameLocation: 'middle' as const, nameGap: horizontal ? 56 : 30 }),
   }
+  // Bars, areas and stacks keep zero (D78); an unstacked line follows `yScale` and its bounds (D108).
+  const fitted = spec.kind === 'line' && !spec.stacked
   const valueAxis = {
     type: 'value' as const,
     ...common,
     axisLine: { show: false },
-    axisLabel: { ...common.axisLabel, formatter: (value: number) => formatTick(value, spec.format, locale) },
-    splitNumber: context.narrow ? 3 : 5,
+    ...valueAxisFit(
+      {
+        values: categoryExtents(data.series, spec.stacked),
+        mode: fitted ? spec.yScale : 'zero',
+        margin: fitted,
+        ...(fitted ? { min: bound(spec.yMin), max: bound(spec.yMax) } : {}),
+        decimals: formatDecimals(spec.format, locale),
+      },
+      spec.format,
+      context,
+    ),
     ...(spec.yLabel === undefined ? {} : { name: spec.yLabel, nameLocation: 'middle' as const, nameGap: horizontal ? 30 : 48 }),
   }
   const dense = data.labels.length > (context.narrow ? 24 : 60)
@@ -347,17 +403,25 @@ function scatterOption(spec: ChartSpec, data: { series: ScatterSeries[] }, conte
     grid: { left: 8, right: 16, top: 16, bottom: (showsLegend(spec, chartData) ? 40 : 8) + (spec.xLabel === undefined ? 0 : 20), outerBoundsMode: 'same', outerBoundsContain: 'axisLabel' },
     xAxis: {
       type: 'value',
-      scale: true,
       ...common,
-      axisLabel: { ...common.axisLabel, formatter: (value: number) => formatTick(value, { style: 'number' }, locale) },
+      ...valueAxisFit({ values: data.series.flatMap((one) => one.points.map((point) => Number(point.x))), mode: 'auto' }, { style: 'number' }, context),
       ...(spec.xLabel === undefined ? {} : { name: spec.xLabel, nameLocation: 'middle' as const, nameGap: 30 }),
     },
     yAxis: {
       type: 'value',
-      scale: true,
       ...common,
       axisLine: { show: false },
-      axisLabel: { ...common.axisLabel, formatter: (value: number) => formatTick(value, spec.format, locale) },
+      ...valueAxisFit(
+        {
+          values: data.series.flatMap((one) => one.points.map((point) => Number(point.y))),
+          mode: spec.yScale,
+          min: bound(spec.yMin),
+          max: bound(spec.yMax),
+          decimals: formatDecimals(spec.format, locale),
+        },
+        spec.format,
+        context,
+      ),
       ...(spec.yLabel === undefined ? {} : { name: spec.yLabel, nameLocation: 'middle' as const, nameGap: 48 }),
     },
     legend: legend(spec, chartData, context),
@@ -396,6 +460,7 @@ function gaugeOption(spec: ChartSpec, data: Extract<ChartData, { group: 'gauge' 
   const color = seriesColor(undefined, 0, theme)
   const min = Number(data.min)
   const max = Number(data.max)
+  const [minLabel, maxLabel] = tickLabels({ ticks: [min, max], digits: Math.max(fractionDigits(data.min), fractionDigits(data.max)) }, spec.format, locale)
   return {
     series: [
       {
@@ -413,7 +478,7 @@ function gaugeOption(spec: ChartSpec, data: Extract<ChartData, { group: 'gauge' 
         anchor: { show: false },
         axisTick: { show: false },
         splitLine: { show: false },
-        axisLabel: { color: theme.muted, fontSize: 11, distance: 20, formatter: (value: number) => (value === min || value === max ? formatTick(value, spec.format, locale) : '') },
+        axisLabel: { color: theme.muted, fontSize: 11, distance: 20, formatter: (value: number) => (value === min ? minLabel! : value === max ? maxLabel! : '') },
         title: { show: false },
         detail: {
           valueAnimation: !context.still,
