@@ -228,8 +228,8 @@ describe('code page auth.otp (D109)', () => {
     expect(code!.value).toBe('')
   })
 
-  it('has the resend keys in en, uk and ru', () => {
-    for (const locale of ['en', 'uk', 'ru']) {
+  it('has the resend keys in en and uk', () => {
+    for (const locale of ['en', 'uk']) {
       expect(rendererDictionaries[locale]?.['ui.otp.resend']).toBeTruthy()
       expect(rendererDictionaries[locale]?.['ui.otp.resend_in']).toContain('{seconds}')
     }

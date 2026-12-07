@@ -398,7 +398,7 @@ describe('i18n', () => {
   it('prefers the server dictionary over the built-in one', async () => {
     const page = await render({
       schema: fixture('auth/valid/twofactor.json'),
-      xk: { i18n: { 'auth.twofactor.title': 'Server title' }, locale: 'ka' },
+      xk: { i18n: { 'auth.twofactor.title': 'Server title' }, locale: 'uk' },
     })
     expect(page.root.querySelector('h1')?.textContent).toBe('Server title')
   })

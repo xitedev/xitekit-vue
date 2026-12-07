@@ -9,8 +9,8 @@ import {
 import { dictionary, fixture } from './helpers/fixtures.ts'
 
 describe('built-in dictionaries', () => {
-  it('are the vendored spec dictionaries for en, uk, ru and ka', () => {
-    expect([...builtinLocales].sort()).toEqual(['en', 'ka', 'ru', 'uk'])
+  it('are the vendored spec dictionaries for en and uk', () => {
+    expect([...builtinLocales].sort()).toEqual(['en', 'uk'])
     for (const locale of builtinLocales) {
       expect(builtinDictionaries[locale]).toEqual(dictionary(locale))
     }
@@ -48,26 +48,38 @@ describe('translator', () => {
   it('resolves BCP 47 tags to dictionary locales', () => {
     expect(resolveLocale('uk')).toBe('uk')
     expect(resolveLocale('uk-UA')).toBe('uk')
-    expect(resolveLocale('KA')).toBe('ka')
+    expect(resolveLocale('UK')).toBe('uk')
+    // ka and ru are not shipped for now: they fall back to en.
+    expect(resolveLocale('ka')).toBe('en')
+    expect(resolveLocale('ru-RU')).toBe('en')
     expect(resolveLocale('de')).toBe('en')
     expect(resolveLocale(undefined)).toBe('en')
   })
 
   it('layers built-in en < app en < built-in locale < app locale < server for a page', () => {
-    const t = createPageTranslator('ru', { 'ui.action.save': 'server' }, {
+    const t = createPageTranslator('uk', { 'ui.action.save': 'server' }, {
       en: { 'app.only': 'app en', 'ui.action.cancel': 'app cancel en' },
-      ru: { 'ui.action.cancel': 'app cancel ru', 'ui.action.save': 'app save ru' },
+      uk: { 'ui.action.cancel': 'app cancel uk', 'ui.action.save': 'app save uk' },
     })
-    expect(t.locale).toBe('ru')
+    expect(t.locale).toBe('uk')
     expect(t.t('ui.action.save')).toBe('server')
-    expect(t.t('ui.action.cancel')).toBe('app cancel ru')
+    expect(t.t('ui.action.cancel')).toBe('app cancel uk')
     expect(t.t('app.only')).toBe('app en')
-    expect(t.t('ui.action.back')).toBe(dictionary('ru')['ui.action.back'])
+    expect(t.t('ui.action.back')).toBe(dictionary('uk')['ui.action.back'])
+  })
+
+  it('uses the app messages for a locale that is not built in, en below them', () => {
+    const t = createPageTranslator('ka', undefined, { ka: { 'ui.action.save': 'შენახვა' } })
+    expect(t.locale).toBe('ka')
+    expect(t.t('ui.action.save')).toBe('შენახვა')
+    expect(t.t('ui.action.cancel')).toBe(dictionary('en')['ui.action.cancel'])
+    expect(createPageTranslator('ka-GE', undefined, { ka: { 'ui.action.save': 'x' } }).locale).toBe('ka')
+    expect(createPageTranslator('ka').locale).toBe('en')
   })
 
   it('keeps the built-in translation when an app overrides a key only in en', () => {
     const messages = { en: { 'ui.action.cancel': 'Dismiss' } }
-    expect(createPageTranslator('ru', undefined, messages).t('ui.action.cancel')).toBe(dictionary('ru')['ui.action.cancel'])
+    expect(createPageTranslator('uk', undefined, messages).t('ui.action.cancel')).toBe(dictionary('uk')['ui.action.cancel'])
     expect(createPageTranslator('en', undefined, messages).t('ui.action.cancel')).toBe('Dismiss')
     expect(createPageTranslator('de', undefined, messages).t('ui.action.cancel')).toBe('Dismiss')
   })

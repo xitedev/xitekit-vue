@@ -1,7 +1,5 @@
 import type { I18NDictionary } from '../../vendor/xitekit-spec/types/index'
 import en from '../../vendor/xitekit-spec/i18n/en.json'
-import ka from '../../vendor/xitekit-spec/i18n/ka.json'
-import ru from '../../vendor/xitekit-spec/i18n/ru.json'
 import uk from '../../vendor/xitekit-spec/i18n/uk.json'
 import { rendererDictionaries } from './renderer'
 
@@ -18,12 +16,11 @@ export interface Translator {
 /**
  * Dictionaries shipped with the spec (`xitekit-spec/i18n/*.json`), vendored
  * at the commit in spec.lock. Every locale has the same keys as `en`.
+ * Only `en` and `uk` ship for now; other locales come later.
  */
 export const builtinDictionaries: Readonly<Record<string, I18NDictionary>> = Object.freeze({
   en,
   uk,
-  ru,
-  ka,
 })
 
 export const builtinLocales: readonly string[] = Object.freeze(Object.keys(builtinDictionaries))
@@ -99,7 +96,8 @@ export function createPageTranslator(
   shared?: I18NDictionary,
   messages?: Readonly<Record<string, I18NDictionary>>,
 ): Translator {
-  const resolved = resolveLocale(locale)
+  // An app's own messages make a locale available even when none is built in (`ka` while only en/uk ship).
+  const resolved = resolveLocale(locale, [...builtinLocales, ...Object.keys(messages ?? {})])
   const localized = resolved !== FALLBACK_LOCALE
   return createTranslator(
     resolved,

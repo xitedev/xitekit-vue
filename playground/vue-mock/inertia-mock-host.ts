@@ -222,8 +222,6 @@ export const AUTH_SUCCESS_PATH = '/dashboard/overview'
 export const LOCALES: readonly { code: string; label: string }[] = [
   { code: 'en', label: 'English' },
   { code: 'uk', label: 'Українська' },
-  { code: 'ru', label: 'Русский' },
-  { code: 'ka', label: 'ქართული' },
 ]
 
 function readJson<T = JsonObject>(path: string): T {

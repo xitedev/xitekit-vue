@@ -97,6 +97,7 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-31 | Repin 0.7.0-alpha.0, the breaking batch (D111, D112) | P1 | spec 0.7.0-alpha.0 (XIT-216) | Done (XIT-225, vue#76) |
 | VUE-32 | Full and partial masks (D113) | P1 | spec 0.7.0-alpha.1 (XIT-217) | Done (XIT-228, vue#77) |
 | VUE-33 | Non-geographic phone numbers (D114) | P1 | spec 0.7.0-alpha.2 (XIT-218) | Done (XIT-230) |
+| VUE-34 | Ship only the en and uk locales | P1 | none | Done (XIT-231) |
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 
@@ -581,6 +582,24 @@ Not in scope: column totals (a sums row) are not in the spec yet; they need a sp
 
 - Screenshots before and after: light, dark, phone; owner feedback before merging.
 - Tests: locale-formatted total, compact phone pager wired to the same navigation, page size select, `simple` mode.
+
+---
+
+## VUE-34 — Ship only the en and uk locales
+
+> **Status:** Done. XIT-231.
+
+- **Priority:** P1
+- **Dependencies:** none (owner decision 2026-12-07: the interface is English for now; other languages later).
+
+### Scope
+
+1. Drop `ka` and `ru` from the built-in dictionaries, the renderer dictionary, the Nuxt UI locale map, the vendored spec files and the playground locale switch.
+2. `ka`, `ru` and any other locale fall back to `en`; apps may still bring their own messages.
+
+### Acceptance criteria
+
+- `builtinLocales` is `en`, `uk`; `resolveLocale('ka')` is `en`; tests and docs no longer expect `ru` or `ka`.
 
 ---
 

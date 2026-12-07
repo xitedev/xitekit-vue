@@ -552,8 +552,8 @@ table pages and dashboard table widgets (`src/table/commands.ts`,
   `role="alert"`) lists each parameter the server dropped, as
   `param` or `param=value` (cut to 120 characters, at most 20 entries),
   with `ui.table.ignored.<reason>`. The spec dictionaries have no such keys
-  yet: the renderer ships them in its own dictionary (`en`, `uk`, `ru`;
-  Georgian falls back to English) below the spec dictionaries, the app's
+  yet: the renderer ships them in its own dictionary (`en`, `uk`; other
+  locales fall back to English) below the spec dictionaries, the app's
   messages and `xk.i18n`. Closing the notice hides that list; another list
   shows it again.
 
@@ -750,7 +750,7 @@ What the renderer does for the decisions of 0.3.0-alpha.2 that constrain it.
   command for that row, a `link` with `confirm` is a button. New: a global
   `action` is rendered, and `confirm: ""` asks.
 - **D44, the `meta.ignored` notice** uses the spec dictionary keys
-  `ui.table.ignored.*` (all four locales, Georgian included); the renderer's
+  `ui.table.ignored.*` (every shipped locale); the renderer's
   own copies of those keys are gone. Lines stay escaped text.
 - **D45, `select` values.** A `multiple` select always sends a list (`[]`
   for nothing, also when the value it got was `null` or absent); a single

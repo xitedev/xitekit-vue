@@ -295,7 +295,7 @@ What the server sends:
 | `Xitekit` | `schema` (the page payload, told apart by `kind`: `form`, `table`, `dashboard`), `xk` (`shared-props.schema.json`), `errors` (one string per key), `data` (table pages only) |
 | `XitekitError` | `status`, optional `message`, `xk` |
 
-`XitekitPage` picks the component for `schema.kind` from the registry (an unknown kind shows a visible error, it does not throw) and a layout: `auth` for forms with an `auth.*` preset, always (D18; development builds warn when the server sends another layout kind for one), otherwise `shared.xk.layout.kind` (`app`, `guest` or `auth`). Texts come from the spec dictionaries (`en`, `uk`, `ru`, `ka`), overridden by `xk.i18n` from the server. Layers, lowest first: built-in `en`, app `en` (`createXitekit({ messages })`), built-in locale, app locale, `xk.i18n`.
+`XitekitPage` picks the component for `schema.kind` from the registry (an unknown kind shows a visible error, it does not throw) and a layout: `auth` for forms with an `auth.*` preset, always (D18; development builds warn when the server sends another layout kind for one), otherwise `shared.xk.layout.kind` (`app`, `guest` or `auth`). Texts come from the spec dictionaries `en` and `uk` (other locales come later; an app can still supply its own through `createXitekit({ messages })` or `xk.i18n`), overridden by `xk.i18n` from the server. Layers, lowest first: built-in `en`, app `en` (`createXitekit({ messages })`), built-in locale, app locale, `xk.i18n`.
 
 A page form's actions stick to the bottom of the screen: Save, and Cancel to the page's back link, else the nearest linked breadcrumb (auth and profile presets keep a plain submit row). Under a layout that shows the title as the last breadcrumb, the form card does not repeat it.
 

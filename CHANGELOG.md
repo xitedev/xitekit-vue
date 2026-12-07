@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Only en and uk ship (XIT-231)
+
+- The renderer ships the `en` and `uk` dictionaries only (spec dictionaries, renderer dictionary, Nuxt UI strings); `ka` and `ru` are no longer vendored or built in and fall back to `en`, like any other locale. Other languages come later. An app can still bring its own: `createXitekit({ messages: { ka: {...} } })` makes `ka` a page locale again (its messages over `en`, and Georgian number and date formats); with only `xk.i18n`, a `ka` page gets the server's texts but English formats. The playground offers English and Ukrainian.
+
 ### Spec 0.7.0-alpha.2, non-geographic numbers (XIT-230)
 
 - Pinned spec 0.7.0-alpha.2 (D114).

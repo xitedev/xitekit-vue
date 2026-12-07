@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import UApp from '@nuxt/ui/components/App.vue'
-import { en, ka, ru, uk } from '@nuxt/ui/locale'
+import { en, uk } from '@nuxt/ui/locale'
 import { computed } from 'vue'
 import { providePageContext, useXitekit } from '../context'
 import type { LayoutName } from '../registry'
@@ -20,7 +20,7 @@ const { registry } = useXitekit()
 const { translator } = providePageContext(computed(() => props.shared))
 
 // Nuxt UI's own strings (close buttons, pagination, ...) follow the page locale.
-const nuxtLocales = { en, uk, ru, ka }
+const nuxtLocales = { en, uk }
 const nuxtLocale = computed(() => nuxtLocales[translator.value.locale as keyof typeof nuxtLocales] ?? en)
 const layoutComponent = computed(() => registry.layouts[props.layout])
 const resolvedTitle = computed(() => props.title ?? (props.titleKey ? translator.value.t(props.titleKey) : undefined))

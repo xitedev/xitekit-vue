@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { XitekitPage, createPageTranslator, createXitekit, type SharedProps, type Table, type TableData } from '../src/index.ts'
 import { rendererDictionaries } from '../src/i18n/renderer.ts'
+import { builtinLocales } from '../src/i18n/translator.ts'
 import { readIgnored } from '../src/table/ignored.ts'
 import { appShared, dictionary } from './helpers/fixtures.ts'
 import { installInertiaServer, type StubServer } from './helpers/inertia-server.ts'
@@ -55,8 +56,8 @@ describe('meta.ignored reader', () => {
 })
 
 describe('dictionary keys (D44)', () => {
-  it('come from the spec dictionaries in every locale, each reason with {param}', () => {
-    for (const locale of ['en', 'uk', 'ru', 'ka']) {
+  it('come from the spec dictionaries in every shipped locale, each reason with {param}', () => {
+    for (const locale of builtinLocales) {
       const messages = dictionary(locale)
       expect(messages['ui.table.ignored.title'], locale).toBeTruthy()
       for (const reason of ['unknown', 'masked', 'not_allowed', 'disabled']) {
@@ -69,14 +70,13 @@ describe('dictionary keys (D44)', () => {
     for (const [locale, messages] of Object.entries(rendererDictionaries)) {
       for (const key of Object.keys(messages)) {
         expect(key.startsWith('ui.table.ignored.'), key).toBe(false)
-        expect(dictionary(locale === 'ka' ? 'en' : locale)[key], key).toBeUndefined()
+        expect(dictionary(locale)[key], key).toBeUndefined()
       }
     }
   })
 
   it('sit below app messages and the server dictionary', () => {
     expect(createPageTranslator('uk').t('ui.table.ignored.title')).toBe(dictionary('uk')['ui.table.ignored.title'])
-    expect(createPageTranslator('ka').t('ui.table.ignored.title')).toBe(dictionary('ka')['ui.table.ignored.title'])
     expect(createPageTranslator('uk', undefined, { uk: { 'ui.table.ignored.title': 'app' } }).t('ui.table.ignored.title')).toBe('app')
     expect(createPageTranslator('en', { 'ui.table.ignored.title': 'server' }).t('ui.table.ignored.title')).toBe('server')
   })
