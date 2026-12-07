@@ -304,7 +304,7 @@ describe('form identity and sensitive values', () => {
       'password_confirmation',
     ])
     expect(sensitiveNames(fixture<Form>('auth/valid/login.json'))).toEqual(['password'])
-    expect(sensitiveNames(fixture<Form>('auth/valid/twofactor.json'))).toEqual([])
+    expect(sensitiveNames(fixture<Form>('auth/valid/twofactor.json'))).toEqual(['code'])
   })
 
   it('treats currentPassword: true as a password, with or without inputType', () => {

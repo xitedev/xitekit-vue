@@ -320,12 +320,55 @@ export function initialValues(form: Form): Record<string, unknown> {
 }
 
 /**
+ * A one-time code input (D76, D109): on an `auth.*` or `profile.*` preset form,
+ * a text input with `autocomplete: "one-time-code"`, and `code` on `auth.otp`.
+ * Its value is never echoed by the server and never kept by the renderer.
+ */
+export function isOneTimeCodeInput(form: Pick<Form, 'preset'>, field: Field): boolean {
+  const preset = form.preset
+  if (typeof preset !== 'string' || !(preset.startsWith('auth.') || preset.startsWith('profile.')) || field.type !== 'text') {
+    return false
+  }
+  return (field as { autocomplete?: unknown }).autocomplete === 'one-time-code' || (preset === 'auth.otp' && field.name === 'code')
+}
+
+/**
+ * A code page of a phone flow (D109): `auth.otp`, or an `auth.reset` whose
+ * code replaces the emailed token (it has a one-time code input).
+ */
+export function isCodePage(form: Form): boolean {
+  if (form.preset === 'auth.otp') {
+    return true
+  }
+  return form.preset === 'auth.reset' && (form.fields ?? []).some((field) => isOneTimeCodeInput(form, field))
+}
+
+/**
+ * A form that asks for the account's number (D109): `auth.login`,
+ * `auth.register` or `auth.forgot` with a `phone` field of type `phone`.
+ */
+export function isNumberForm(form: Form): boolean {
+  const preset = form.preset
+  return (
+    (preset === 'auth.login' || preset === 'auth.register' || preset === 'auth.forgot') &&
+    (form.fields ?? []).some((field) => field.name === 'phone' && field.type === 'phone')
+  )
+}
+
+/**
  * Names of values that must not outlive a save attempt: password inputs
- * (`isPasswordField`: current, new) and their confirmation values.
+ * (`isPasswordField`: current, new) and their confirmation values, the
+ * one-time code inputs of auth and profile forms (D76, D109) and the
+ * recovery code of the two-factor challenge.
  */
 export function sensitiveNames(form: Form): string[] {
   const names: string[] = []
   for (const field of form.fields) {
+    // A recovery code is single-use too (D76), whatever its autocomplete.
+    if (isOneTimeCodeInput(form, field) || (form.preset === 'auth.twofactor' && field.name === 'recovery_code' && field.type === 'text')) {
+      names.push(field.name)
+      continue
+    }
     if (!isPasswordField(field)) {
       continue
     }
@@ -578,6 +621,7 @@ const PRESET_TITLES: Record<FormPreset, string> = {
   'auth.reset': 'auth.reset.title',
   'auth.verify': 'auth.verify.title',
   'auth.twofactor': 'auth.twofactor.title',
+  'auth.otp': 'auth.otp.title',
   'profile.edit': 'auth.profile.title',
   'profile.password': 'auth.profile.password',
   'profile.twofactor': 'auth.profile.twofactor',
@@ -599,6 +643,7 @@ const PRESET_SUBMITS: Record<FormPreset, string> = {
   'auth.reset': 'auth.reset.submit',
   'auth.verify': 'auth.verify.submit',
   'auth.twofactor': 'auth.twofactor.submit',
+  'auth.otp': 'auth.otp.submit',
   'profile.edit': 'auth.profile.save',
   'profile.password': 'auth.profile.update_password',
   // No generic submit on this preset (D76): its actions are their own buttons.

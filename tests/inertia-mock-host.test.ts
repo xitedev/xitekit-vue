@@ -210,6 +210,24 @@ describe('inertia mock host', () => {
     expect(handleSave('POST', '/_xk/form/nope', {}, 'en')).toBeUndefined()
   })
 
+  it('mocks the D109 phone flows: code requests, code pages, phone password login', () => {
+    const body = (response: { body?: string }) => JSON.parse(response.body!)
+    const sent = handleSave('POST', '/_xk/auth/login-code', { values: { phone: { number: '+380501234567', country: 'UA' } } }, 'en', 'json')!
+    expect(body(sent)).toEqual({ redirect: '/auth/otp', message: 'If this number can receive a code, we have sent one.' })
+    expect(body(handleSave('POST', '/_xk/auth/forgot-password', { values: { phone: { number: '+380501234567', country: 'UA' } } }, 'en', 'json')!).redirect).toBe('/auth/reset-phone-code')
+    expect(body(handleSave('POST', '/_xk/auth/forgot-password', { values: { email: 'a@example.com' } }, 'en', 'json')!).redirect).toBe(AUTH_SUCCESS_PATH)
+
+    const wrong = handleSave('POST', '/_xk/auth/code', { values: { code: '000000' } }, 'en', 'json')!
+    expect(wrong.status).toBe(422)
+    expect(body(wrong)).toEqual({ errors: { code: ['This code is invalid or has expired.'] } })
+    expect(body(handleSave('POST', '/_xk/auth/code', { values: { code: '123456' } }, 'en', 'json')!).redirect).toBe(AUTH_SUCCESS_PATH)
+
+    const failed = handleSave('POST', '/_xk/auth/login', { values: { phone: { number: '+380501234567', country: 'UA' }, password: 'wrong-password' } }, 'en', 'json')!
+    expect(body(failed).errors.phone).toHaveLength(1)
+    const reset = handleSave('POST', '/_xk/auth/reset-password', { values: { code: '12345678', password: 'p', password_confirmation: 'p' } }, 'en')!
+    expect(reset.headers?.Location).toBe('/auth/login-phone')
+  })
+
   it('picks the JSON fallback only when asked for it', () => {
     expect(saveProtocol('/_xk/auth/login')).toBe('inertia')
     expect(saveProtocol('/_xk/auth/login', { referer: 'http://localhost:5173/auth/login' })).toBe('inertia')

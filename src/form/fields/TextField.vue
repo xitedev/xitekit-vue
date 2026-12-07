@@ -14,7 +14,7 @@ import NumberInput from '../NumberInput.vue'
 import OtpInput from '../OtpInput.vue'
 import { useShownNumber } from '../numberInput'
 import { FORM_GENERATE, canGenerate } from '../generate'
-import { confirmationName, hasConfirmation, inputAutocomplete, isPasswordField } from '../model'
+import { confirmationName, hasConfirmation, inputAutocomplete, isOneTimeCodeInput, isPasswordField } from '../model'
 import type { FieldComponentEmits, FieldComponentProps } from '../types'
 
 type TextFieldSpec = Extract<Field, { type: 'text' }>
@@ -32,6 +32,8 @@ const autocomplete = computed(() => inputAutocomplete(props.field))
 const revealed = ref(false)
 // D76 sign-in challenge: the TOTP code as one box per digit; a full code submits the form.
 const otp = computed(() => props.form.preset === 'auth.twofactor' && props.field.name === 'code')
+// D109 phone codes (6 to 8 digits, so not one box per digit): one wide input, digits spaced out.
+const codeInput = computed(() => !otp.value && isOneTimeCodeInput(props.form, props.field) && inputType.value === 'text')
 function submitCode(event: string): void {
   if (event.length > 0) {
     document.getElementById(`xk-${props.form.id}-${props.field.name}`)?.closest('form')?.requestSubmit()
@@ -41,7 +43,7 @@ const readonly = computed(() => props.field.readonly === true || isMasked(props.
 
 // D81: a generate button inside the input; a generated password is shown (reveal on).
 const generator = inject(FORM_GENERATE, undefined)
-const generates = computed(() => generator !== undefined && !otp.value && canGenerate(props.form, props.field))
+const generates = computed(() => generator !== undefined && !otp.value && !codeInput.value && canGenerate(props.form, props.field))
 const generatingNow = computed(() => generator?.busy.value.has(props.field.name) === true)
 const now = ref(Date.now())
 let waitTimer: ReturnType<typeof setTimeout> | undefined
@@ -128,7 +130,7 @@ function capsLockText(name: string): string {
 /** "Characters left" once a text input with `maxLength` is within a fifth of it. */
 const charactersLeft = computed(() => {
   const max = props.field.maxLength
-  if (typeof max !== 'number' || max <= 0 || readonly.value || otp.value || isPassword.value || inputType.value === 'number' || inputType.value === 'hidden') {
+  if (typeof max !== 'number' || max <= 0 || readonly.value || otp.value || codeInput.value || isPassword.value || inputType.value === 'number' || inputType.value === 'hidden') {
     return undefined
   }
   // UTF-16 units, as the input's own `maxlength` counts them.
@@ -212,7 +214,7 @@ function onInput(name: string, value: unknown): void {
         :model-value="stringValue(values[field.name])"
         :name="field.name"
         :type="isPassword && revealed ? 'text' : domType"
-        :inputmode="inputMode ?? extraAttrs.inputmode"
+        :inputmode="inputMode ?? extraAttrs.inputmode ?? (codeInput ? 'numeric' : undefined)"
         :autocomplete="autocomplete"
         :placeholder="field.placeholder ?? undefined"
         :required="field.required"
@@ -224,7 +226,14 @@ function onInput(name: string, value: unknown): void {
         :max="field.max"
         :step="field.step"
         :aria-invalid="invalid || undefined"
-        :ui="{ trailing: isPassword || generates ? 'pe-1' : undefined }"
+        :size="codeInput ? 'xl' : undefined"
+        :autofocus="codeInput && form.preset === 'auth.otp'"
+        :spellcheck="codeInput ? false : undefined"
+        :ui="{
+          trailing: isPassword || generates ? 'pe-1' : undefined,
+          base: codeInput ? 'h-14 text-center font-mono text-2xl font-semibold tracking-[0.4em] indent-[0.4em] tabular-nums' : undefined,
+        }"
+        :data-xk="codeInput ? 'code-input' : undefined"
         class="w-full"
         @update:model-value="onInput(field.name, $event)"
         @keydown="onCapsLock(field.name, $event)"

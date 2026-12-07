@@ -1216,12 +1216,18 @@ export function handleSave(
   // Several fixtures save to the same URL (`model-version*` reuse the record
   // of `with-model`); the save answers for the page that owns it.
   const owner = SAVE_OWNERS[path]
-  const route = matches.find((entry) => entry.path === owner) ?? matches[0]
+  const values = ((body as { values?: unknown } | null)?.values ?? {}) as JsonObject
+  // Auth fixtures share endpoints (email and phone login, the two code pages):
+  // the first form that has every submitted input answers.
+  const route = matches.find((entry) => entry.path === owner) ?? submittedBy(matches, values) ?? matches[0]
   if (!route || (method !== 'POST' && method !== 'PUT')) {
     return undefined
   }
   const messages = dictionary(resolveLocale(locale))
-  const values = ((body as { values?: unknown } | null)?.values ?? {}) as JsonObject
+  const phoneStep = phoneFlow(route, values, messages, protocol)
+  if (phoneStep !== undefined) {
+    return phoneStep
+  }
   // D26: the login is rate limited per email. A throttled submit is refused
   // before the credentials are checked.
   const throttled = route.schema.preset === 'auth.login'
@@ -1275,6 +1281,79 @@ export function handleSave(
     return json(200, { ...readFixture<JsonObject>('auth/defs/response/valid/redirect.json'), redirect: AUTH_SUCCESS_PATH })
   }
   return json(200, readFixture('form/defs/saveResponse/valid/updated.json'))
+}
+
+function submittedBy(matches: readonly MockRoute[], values: JsonObject): MockRoute | undefined {
+  const inputs = (route: MockRoute) => {
+    const names = new Set<string>()
+    for (const field of route.schema.fields as MockField[]) {
+      names.add(field.name)
+      if (field.confirmation) {
+        names.add(`${field.name}_confirmation`)
+      }
+    }
+    return names
+  }
+  return matches.find((route) => Object.keys(values).every((name) => inputs(route).has(name)))
+}
+
+/** The mock's wrong one-time code (D109): every other code of the right shape passes. */
+export const MOCK_WRONG_CODE = '000000'
+
+/**
+ * D109 phone flows over the fixtures, after the ordinary checks pass:
+ * - a number form (sign-in by code, phone sign-up, reset request) always
+ *   answers `auth.otp.sent` and goes to its code page;
+ * - a code page refuses `MOCK_WRONG_CODE` with `auth.otp.invalid` under `code`;
+ *   a reset by code ends at the phone login page, never signed in;
+ * - a password login by phone fails under `phone`.
+ * No code is ever sent or shown; the mock keeps no pending request.
+ */
+function phoneFlow(route: MockRoute, values: JsonObject, messages: Record<string, string>, protocol: SaveProtocol): MockResponse | undefined {
+  const fields = route.schema.fields as MockField[]
+  const names = new Set(fields.map((field) => field.name))
+  const preset = route.schema.preset
+  const phone =
+    (preset === 'auth.login' || preset === 'auth.register' || preset === 'auth.forgot') &&
+    fields.some((field) => field.name === 'phone' && (field as { type?: unknown }).type === 'phone') &&
+    !names.has('email')
+  const codePage = preset === 'auth.otp' || (preset === 'auth.reset' && fields.some((field) => (field as { autocomplete?: unknown }).autocomplete === 'one-time-code'))
+  if (!phone && !codePage) {
+    return undefined
+  }
+  const errors: Record<string, string[]> = {}
+  for (const field of fields) {
+    if (field.required && isEmpty(values[field.name])) {
+      errors[field.name] = [messages['form.validation.required']!.replace('{attribute}', attributeName(field, messages))]
+    }
+    if (field.confirmation && values[field.name] !== values[`${field.name}_confirmation`]) {
+      errors[field.name] = [messages['form.validation.confirmed']!.replace('{attribute}', attributeName(field, messages))]
+    }
+  }
+  let next: string
+  let message: string | undefined
+  if (Object.keys(errors).length === 0 && codePage) {
+    if (values.code === MOCK_WRONG_CODE) {
+      errors.code = [messages['auth.otp.invalid']!]
+    }
+    next = preset === 'auth.reset' ? '/auth/login-phone' : AUTH_SUCCESS_PATH
+    message = preset === 'auth.reset' ? messages['ui.state.saved'] : undefined
+  } else if (Object.keys(errors).length === 0 && preset === 'auth.login' && names.has('password')) {
+    if (values.password === MOCK_WRONG_PASSWORD) {
+      errors.phone = [messages['auth.failed']!]
+    }
+    next = AUTH_SUCCESS_PATH
+  } else {
+    next = preset === 'auth.forgot' ? '/auth/reset-phone-code' : preset === 'auth.register' ? '/auth/otp-sign-up-password' : '/auth/otp'
+    message = messages['auth.otp.sent']
+  }
+  if (protocol === 'json') {
+    return Object.keys(errors).length > 0 ? json(422, { errors }) : json(200, { redirect: next, ...(message ? { message } : {}) })
+  }
+  if (Object.keys(errors).length > 0) {
+    return seeOther(route.path, [flashCookie(ERRORS_COOKIE, { path: route.path, errors })])
+  }
+  return seeOther(next, message ? [flashCookie(FLASH_COOKIE, [{ id: toastId(), type: 'success', message } satisfies MockToast])] : [])
 }
 
 /**
