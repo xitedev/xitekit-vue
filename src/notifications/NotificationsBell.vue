@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { instantOptions } from '../datetime'
 import { router } from '@inertiajs/vue3'
 import UButton from '@nuxt/ui/components/Button.vue'
 import UIcon from '@nuxt/ui/components/Icon.vue'
@@ -239,9 +240,9 @@ function when(createdAt: string): string {
     return ''
   }
   try {
-    return new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short' }).format(date)
+    return new Intl.DateTimeFormat(locale.value, instantOptions(true)).format(date)
   } catch {
-    return new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' }).format(date)
+    return new Intl.DateTimeFormat('en', instantOptions(true)).format(date)
   }
 }
 

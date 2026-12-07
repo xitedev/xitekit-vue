@@ -1,16 +1,25 @@
 <script setup lang="ts">
+import { usePage } from '@inertiajs/vue3'
+import UBadge from '@nuxt/ui/components/Badge.vue'
 import UBreadcrumb from '@nuxt/ui/components/Breadcrumb.vue'
 import UButton from '@nuxt/ui/components/Button.vue'
-import { computed, inject } from 'vue'
+import UIcon from '@nuxt/ui/components/Icon.vue'
+import ULink from '@nuxt/ui/components/Link.vue'
+import { computed, inject, nextTick, ref, watch } from 'vue'
 import { PAGE_ACTIONS_KEY, useXitekitI18n } from '../../context'
 import type { PageChrome } from '../../spec'
 import { breadcrumbItems, compactBreadcrumbItems } from '../chrome'
+import { pageTabs } from '../pageLinks'
+import { datetimeView } from '../../datetime'
+
 import { CONTENT_ID } from './SkipLink.vue'
 
 const props = defineProps<{
   chrome?: PageChrome
   /** The page title: the last crumb (and the page's <h1>), not repeated in the header. */
   title?: string
+  /** `xk.page.tabs` (D85); only the `app` layout passes them. */
+  tabs?: unknown
 }>()
 
 const { t } = useXitekitI18n()
@@ -29,6 +38,22 @@ function setActionsTarget(el: unknown): void {
 }
 const compact = computed(() => compactBreadcrumbItems(items.value))
 const crumbUi = { item: 'max-w-48 sm:max-w-64' }
+
+const page = usePage()
+/** D88 item 4: the server's zone could not be resolved, so times are in the browser's zone, named once here. */
+const fallbackZone = computed(() => datetimeView().fallbackZone)
+const tabLinks = computed(() => pageTabs(props.tabs, page.url))
+// On phones the bar scrolls sideways; the current tab is brought into view.
+const tabBar = ref<HTMLElement | null>(null)
+watch(
+  () => tabLinks.value.findIndex((tab) => tab.current),
+  async (index) => {
+    await nextTick()
+    const current = index === -1 ? undefined : tabBar.value?.querySelectorAll<HTMLElement>('[data-xk-tab]')[index]
+    current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
@@ -105,4 +130,54 @@ const crumbUi = { item: 'max-w-48 sm:max-w-64' }
       />
     </div>
   </div>
+  <p
+    v-if="fallbackZone"
+    class="flex items-center gap-1.5 text-xs text-muted"
+    data-xk="time-zone-note"
+  >
+    <UIcon
+      name="i-lucide-clock"
+      class="size-3.5 shrink-0"
+    />
+    <span>{{ fallbackZone }}</span>
+  </p>
+  <!-- D85: each tab is a page of its own, reached by a visit; the bar sits under the title and breadcrumbs. -->
+  <nav
+    v-if="tabLinks.length > 0"
+    ref="tabBar"
+    :aria-label="t('ui.a11y.page_tabs')"
+    class="-mx-4 flex shrink-0 overflow-x-auto border-b border-default px-4 [scrollbar-width:none] sm:mx-0 sm:px-0"
+    data-xk="page-tabs"
+  >
+    <ULink
+      v-for="tab in tabLinks"
+      :key="tab.id"
+      :to="tab.href"
+      :active="tab.current"
+      :aria-current="tab.current ? 'page' : undefined"
+      raw
+      :class="[
+        'relative flex shrink-0 items-center gap-1.5 px-3 py-2.5 text-sm font-medium whitespace-nowrap transition-colors',
+        'after:absolute after:inset-x-2 after:-bottom-px after:h-0.5 after:rounded-full',
+        'focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2',
+        tab.current ? 'text-highlighted after:bg-primary' : 'text-muted hover:text-default hover:after:bg-accented',
+      ]"
+      :data-xk-tab="tab.id"
+    >
+      <UIcon
+        v-if="tab.icon"
+        :name="tab.icon"
+        :class="['size-4 shrink-0', tab.current ? 'text-primary' : 'text-dimmed']"
+      />
+      <span>{{ tab.title }}</span>
+      <UBadge
+        v-if="tab.badge"
+        :label="tab.badge.text"
+        :color="tab.badge.color"
+        variant="soft"
+        size="sm"
+        class="rounded-full"
+      />
+    </ULink>
+  </nav>
 </template>

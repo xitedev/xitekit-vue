@@ -4,6 +4,7 @@ import type { Cell, Column } from '../spec'
 import { parsePhoneNumberFromString } from 'libphonenumber-js/max'
 import { figureOptions, formatCellNumber, formatFigureWith, formatStatValue, isMoneyValue, isZeroFigure } from './format'
 import { DATE_LETTERS, TIME_LETTERS, formatPattern } from './pattern'
+import { datetimeView, instantOptions } from '../datetime'
 
 /**
  * What a table cell shows (dashboard widgets and table pages). Every value
@@ -164,8 +165,11 @@ function dateFormat(locale: string, options: Intl.DateTimeFormatOptions): Intl.D
  * A `date` (`YYYY-MM-DD`) or `datetime` (UTC instant, Q5) value in the
  * display locale. The server's `text` wins when it sends one. A CLDR
  * `formatOptions.pattern` is applied when it is one `formatPattern` supports,
- * else the locale's medium style is used. `undefined` for any other value:
- * the caller shows it as text.
+ * else the locale's style is used. D88: an instant is shown in
+ * `xk.datetime.timeZone` (else the browser's zone) with its `hourCycle`;
+ * both kinds use its `dateStyle` (default `medium`); a pattern fixes the
+ * layout and the hour cycle, only the zone still applies. `undefined` for
+ * any other value: the caller shows it as text.
  */
 export function formatDateValue(value: unknown, format: 'date' | 'datetime', locale: string, pattern?: unknown): string | undefined {
   if (typeof value !== 'string') {
@@ -177,14 +181,15 @@ export function formatDateValue(value: unknown, format: 'date' | 'datetime', loc
       if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
         return undefined
       }
-      return formatPattern(date, pattern, locale, 'UTC', DATE_LETTERS) ?? dateFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(date)
+      return formatPattern(date, pattern, locale, 'UTC', DATE_LETTERS) ?? dateFormat(locale, { dateStyle: datetimeView().dateStyle, timeZone: 'UTC' }).format(date)
     }
     if (INSTANT.test(value)) {
       const date = new Date(value)
       if (Number.isNaN(date.getTime())) {
         return undefined
       }
-      return formatPattern(date, pattern, locale, undefined, format === 'date' ? DATE_LETTERS : DATE_LETTERS + TIME_LETTERS) ?? dateFormat(locale, format === 'date' ? { dateStyle: 'medium' } : { dateStyle: 'medium', timeStyle: 'short' }).format(date)
+      const view = datetimeView()
+      return formatPattern(date, pattern, locale, view.timeZone, format === 'date' ? DATE_LETTERS : DATE_LETTERS + TIME_LETTERS) ?? dateFormat(locale, instantOptions(format === 'datetime', view)).format(date)
     }
   } catch {
     return undefined
@@ -202,9 +207,12 @@ function formattedValue(column: Partial<Column>, cell: Record<string, unknown>, 
   if (format === 'date' || format === 'datetime') {
     return formatDateValue(v, format, locale, pattern) ?? scalarText(v, locale, labels)
   }
-  // A wall-clock `time` is shown as sent unless a pattern says otherwise.
+  // A wall-clock `time` is shown as sent unless a pattern or `xk.datetime.hourCycle` (D88) says otherwise; never converted between zones.
   if (format === 'time' && typeof v === 'string' && TIME.test(v)) {
-    return formatPattern(new Date(`1970-01-01T${v.length === 5 ? `${v}:00` : v}Z`), pattern, locale, 'UTC', TIME_LETTERS) ?? v
+    const date = new Date(`1970-01-01T${v.length === 5 ? `${v}:00` : v}Z`)
+    const hourCycle = datetimeView().hourCycle
+    const cycled = hourCycle ? dateFormat(locale, { hour: hourCycle === 'h23' ? '2-digit' : 'numeric', minute: '2-digit', ...(v.length > 5 ? { second: '2-digit' } : {}), hourCycle, timeZone: 'UTC' }).format(date) : v
+    return formatPattern(date, pattern, locale, 'UTC', TIME_LETTERS) ?? cycled
   }
   return scalarText(v, locale, labels)
 }

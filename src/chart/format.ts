@@ -1,4 +1,5 @@
 import { formatString, numberFormat } from '../dashboard/format'
+import { datetimeView, instantOptions } from '../datetime'
 import type { ChartFormat, ChartXType, ChartXUnit, Figure } from './model'
 
 /**
@@ -84,14 +85,17 @@ export function axisLabel(label: string, xType: ChartXType, unit: ChartXUnit, lo
     return label
   }
   const date = instant(label, xType)
-  const timeZone = xType === 'date' ? 'UTC' : undefined
+  // D88: instants in `xk.datetime.timeZone` (else the browser's); dates are never converted.
+  const view = datetimeView()
+  const timeZone = xType === 'date' ? 'UTC' : view.timeZone
   if (unit === 'quarter') {
-    const month = xType === 'date' ? date.getUTCMonth() : date.getMonth()
+    const month = Number(dateFormat('en-US', { month: 'numeric', timeZone }).format(date)) - 1
     const year = dateFormat(locale, { year: 'numeric', timeZone }).format(date)
     return `Q${Math.floor(month / 3) + 1} ${year}`
   }
   const unitOptions = xType === 'date' && unit === 'hour' ? UNIT_OPTIONS.day : UNIT_OPTIONS[unit]
-  return dateFormat(locale, { ...unitOptions, timeZone }).format(date)
+  const hourCycle = xType === 'datetime' && unit === 'hour' && view.hourCycle ? { hourCycle: view.hourCycle } : {}
+  return dateFormat(locale, { ...unitOptions, ...hourCycle, timeZone }).format(date)
 }
 
 /** A category label in full, for the tooltip and the table view. */
@@ -104,6 +108,6 @@ export function fullLabel(label: string, xType: ChartXType, unit: ChartXUnit, lo
   }
   const date = instant(label, xType)
   return xType === 'date'
-    ? dateFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(date)
-    : dateFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(date)
+    ? dateFormat(locale, { dateStyle: datetimeView().dateStyle, timeZone: 'UTC' }).format(date)
+    : dateFormat(locale, instantOptions(true)).format(date)
 }

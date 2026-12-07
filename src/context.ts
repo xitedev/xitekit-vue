@@ -1,5 +1,6 @@
 import type { RealtimeClient } from './realtime'
-import { computed, inject, provide, type ComputedRef, type InjectionKey, type Component, type ShallowRef } from 'vue'
+import { computed, inject, provide, watch, type ComputedRef, type InjectionKey, type Component, type ShallowRef } from 'vue'
+import { setDatetimeSettings } from './datetime'
 import { createPageTranslator, type Translator } from './i18n/translator'
 import type { Registry } from './registry'
 import type { I18NDictionary, SharedProps } from './spec'
@@ -98,6 +99,8 @@ export function providePageContext(shared: ComputedRef<SharedProps | undefined>)
   const translator = computed(() => createPageTranslator(shared.value?.locale, shared.value?.i18n, messages))
   const context: PageContext = { shared, translator }
   provide(PAGE_KEY, context)
+  // D88: the zone, hour cycle and date style of every instant shown below.
+  watch(() => shared.value?.datetime, setDatetimeSettings, { immediate: true, flush: 'sync' })
   return context
 }
 

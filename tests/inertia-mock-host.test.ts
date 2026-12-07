@@ -113,7 +113,8 @@ describe('inertia mock host', () => {
     const xk = buildPageObject('/form/create')?.props.xk as Record<string, unknown>
     const full = readFixture('shared-props/valid/full.json')
     expect(xk.menu).toEqual(full.menu)
-    expect(xk.layout).toEqual(full.layout)
+    // The playground adds a build version to the brand (D89).
+    expect(xk.layout).toEqual({ ...(full.layout as object), brand: { ...(full.layout as { brand: object }).brand, version: '0.7.0+4c1f18b' } })
     expect(xk.page).toEqual(full.page)
     expect(xk.user).toEqual(full.user)
   })

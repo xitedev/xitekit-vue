@@ -1176,6 +1176,7 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
       <CommandConfirm
         :confirm="runner.confirming.value?.command.confirm"
         :icon="runner.confirming.value?.command.icon"
+        :command="runner.confirming.value?.command.title"
         @confirm="runner.confirm"
         @cancel="runner.cancel"
       />
@@ -1208,6 +1209,8 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
         v-if="selectionOn"
         :confirm="confirmingRun?.command.confirm"
         :icon="confirmingRun?.command.icon"
+        :command="confirmingRun?.command.title"
+        :selected="selection.state.value.count"
         @confirm="confirmRun"
         @cancel="confirmingRun = undefined"
       />

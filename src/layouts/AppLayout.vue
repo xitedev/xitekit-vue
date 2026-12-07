@@ -141,6 +141,7 @@ provide(PALETTE_KEY, createPaletteRegistry())
         <Brand
           :brand="layout?.brand"
           :compact="collapsed"
+          show-version
         />
       </template>
       <template #default="{ collapsed }">
@@ -217,6 +218,7 @@ provide(PALETTE_KEY, createPaletteRegistry())
             <UserMenu
               v-if="shared?.user"
               :user="shared.user"
+              :menu="shared.userMenu"
             />
           </template>
         </UDashboardNavbar>
@@ -231,6 +233,7 @@ provide(PALETTE_KEY, createPaletteRegistry())
         <PageNav
           :chrome="chrome"
           :title="title"
+          :tabs="shared?.page?.tabs"
         />
         <slot />
       </template>

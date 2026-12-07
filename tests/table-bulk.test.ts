@@ -46,7 +46,7 @@ function table(patch: Record<string, unknown> = {}): Table {
     sort: { default: 'position', allowed: ['position', 'name'] },
     pagination: { perPage: 25 },
     actions: [
-      { key: 'publish', scope: 'bulk', kind: 'action', title: 'Publish' },
+      { key: 'publish', scope: 'bulk', kind: 'action', title: 'Publish', confirm: false },
       { key: 'archive', scope: 'bulk', kind: 'action', title: 'Archive', confirm: { title: 'Archive them?', message: 'They will be hidden.' } },
       { key: 'label', scope: 'bulk', kind: 'action', title: 'Label', description: 'Adds a <b>label</b>. <a href="javascript:alert(1)">x</a><img src=x>', size: 8, class: 'tracking-wide', fields: [{ type: 'text', name: 'label', label: 'Label' }] },
       { key: 'later', scope: 'bulk', kind: 'action', title: 'Later', fields: [{ type: 'file', name: 'at', label: 'At' }] },
@@ -397,7 +397,7 @@ describe('bulk commands (POST {endpoint}/actions/{key})', () => {
         return left
       },
     }
-    const schema = table({ actions: [{ key: 'publish', scope: 'bulk', kind: 'action', title: 'Publish', realtime: true }] })
+    const schema = table({ actions: [{ key: 'publish', scope: 'bulk', kind: 'action', title: 'Publish', confirm: false, realtime: true }] })
     await render(schema, data(), undefined, createXitekit({ realtime }))
     await selectOne(calls)
     ;(await inAside<HTMLButtonElement>('[data-xk-bulk="publish"]'))!.click()
@@ -421,7 +421,7 @@ describe('bulk commands (POST {endpoint}/actions/{key})', () => {
   it('a run without a realtime client, or with a refused subscription, polls every second', async () => {
     const calls = stubFetch((call) => (call.url.endsWith('/selection') ? selectionAnswer(1) : call.url.endsWith('/actions/publish') ? json(202, { runId: 'run_8' }) : json(200, { done: 1, total: 1, failed: 0, finished: true })))
     const realtime = { subscribe: (_c: string, _e: string, _l: unknown, onError?: () => void) => (onError?.(), () => undefined) }
-    const schema = table({ actions: [{ key: 'publish', scope: 'bulk', kind: 'action', title: 'Publish', realtime: true }] })
+    const schema = table({ actions: [{ key: 'publish', scope: 'bulk', kind: 'action', title: 'Publish', confirm: false, realtime: true }] })
     await render(schema, data(), undefined, createXitekit({ realtime }))
     await selectOne(calls)
     ;(await inAside<HTMLButtonElement>('[data-xk-bulk="publish"]'))!.click()
@@ -461,6 +461,21 @@ describe('bulk commands (POST {endpoint}/actions/{key})', () => {
     document.querySelector<HTMLButtonElement>('[data-xk="command-confirm-ok"]')!.click()
     await settle()
     expect(calls[1]!.url).toBe(`${ENDPOINT}/actions/archive`)
+  })
+
+  it('without confirm: asks "Run “{command}”?" with the selected count before running (D87)', async () => {
+    const calls = stubFetch((call) =>
+      call.url.endsWith('/selection') ? selectionAnswer(1) : json(200, { runId: 'r', progress: { done: 1, total: 1, failed: 0, finished: true } }),
+    )
+    await render(table({ actions: [{ key: 'refresh', scope: 'bulk', kind: 'action', title: 'Refresh' }] }))
+    await selectOne(calls)
+    ;(await inAside<HTMLButtonElement>('[data-xk-bulk="refresh"]'))!.click()
+    await settle()
+    expect(calls).toHaveLength(1)
+    expect(document.querySelector('[data-xk="command-confirm"]')?.closest('[role="dialog"]')?.textContent).toContain('Run “Refresh”? Selected rows: 1')
+    document.querySelector<HTMLButtonElement>('[data-xk="command-confirm-ok"]')!.click()
+    await settle()
+    expect(calls[1]!.url).toBe(`${ENDPOINT}/actions/refresh`)
   })
 
   it('with fields: the aside asks them in a step; the values are sent; a 422 keeps the step with the messages', async () => {
@@ -533,7 +548,7 @@ describe('bulk commands (POST {endpoint}/actions/{key})', () => {
   })
 
   it('`backgroundOnly` commands are sent with `background: true`', async () => {
-    const schema = table({ actions: [{ key: 'export', scope: 'bulk', kind: 'action', title: 'Export', backgroundOnly: true }] })
+    const schema = table({ actions: [{ key: 'export', scope: 'bulk', kind: 'action', title: 'Export', confirm: false, backgroundOnly: true }] })
     const calls = stubFetch((call) =>
       call.url.endsWith('/selection') ? selectionAnswer(1) : json(200, { runId: 'r', progress: { done: 0, total: 0, failed: 0, finished: true } }),
     )

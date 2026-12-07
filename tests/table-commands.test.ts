@@ -14,7 +14,9 @@ import {
   type TableCommand,
 } from '../src/table/commands.ts'
 import CommandConfirmDialog from '../src/table/CommandConfirm.vue'
+import { confirmGrace } from '../src/table/confirmGrace.ts'
 import { useLastDefined } from '../src/table/lastDefined.ts'
+import { readBulkCommand } from '../src/table/protocol.ts'
 import { appShared, fixture, fixtureDir } from './helpers/fixtures.ts'
 import { installInertiaServer, type StubAnswer, type StubRequest, type StubServer } from './helpers/inertia-server.ts'
 import { flush, mount, type Mounted } from './helpers/mount.ts'
@@ -624,7 +626,7 @@ describe('table page: global buttons and row commands', () => {
 
   it("echoes the XSRF-TOKEN cookie as X-XSRF-TOKEN on the action (Inertia's own CSRF handling), never in the URL", async () => {
     const table = itemsTable()
-    delete (table.buttons!.row![2] as { confirm?: unknown }).confirm
+    ;(table.buttons!.row![2] as { confirm?: unknown }).confirm = false
     document.cookie = 'XSRF-TOKEN=synthetic-token-1'
     try {
       await renderItems(table)
@@ -645,9 +647,9 @@ describe('table page: global buttons and row commands', () => {
     expect(root().querySelectorAll('thead th')).toHaveLength(2)
   })
 
-  it('sends an action without confirm at once; a string key stays a string', async () => {
+  it('sends an action with confirm: false at once; a string key stays a string (D87)', async () => {
     const table = itemsTable()
-    delete (table.buttons!.row![2] as { confirm?: unknown }).confirm
+    ;(table.buttons!.row![2] as { confirm?: unknown }).confirm = false
     const data = itemsData(['Alpha'])
     ;(data.rows[0] as { key: unknown }).key = 'ord-7'
     await renderItems(table, data)
@@ -684,7 +686,7 @@ describe('table page: global buttons and row commands', () => {
 
   it('disables every command while an action is on its way: a double click sends once', async () => {
     const table = itemsTable()
-    delete (table.buttons!.row![2] as { confirm?: unknown }).confirm
+    ;(table.buttons!.row![2] as { confirm?: unknown }).confirm = false
     await renderItems(table, itemsData(), { delay: 60 })
     const button = command('archive') as HTMLButtonElement
     button.click()
@@ -712,7 +714,7 @@ describe('table page: global buttons and row commands', () => {
     [400, 'Something went wrong'],
   ])('a plain %i shows an error toast and keeps the table usable', async (status, title) => {
     const table = itemsTable()
-    delete (table.buttons!.row![2] as { confirm?: unknown }).confirm
+    ;(table.buttons!.row![2] as { confirm?: unknown }).confirm = false
     await renderItems(table, itemsData(), { archive: () => ({ status, body: { message: 'x' } }) })
     command('archive')!.click()
     await flush(15)
@@ -728,7 +730,7 @@ describe('table page: global buttons and row commands', () => {
 
   it('an Inertia error page (403) is not rendered: the table stays and a toast says why', async () => {
     const table = itemsTable()
-    delete (table.buttons!.row![2] as { confirm?: unknown }).confirm
+    ;(table.buttons!.row![2] as { confirm?: unknown }).confirm = false
     await renderItems(table, itemsData(), {
       archive: () => ({ page: { component: 'XitekitError', url: '/admin/items', props: { status: 403, xk: app } }, status: 403 }),
     })
@@ -740,7 +742,7 @@ describe('table page: global buttons and row commands', () => {
 
   it('a plain 422 shows its messages as escaped text', async () => {
     const table = itemsTable()
-    delete (table.buttons!.row![2] as { confirm?: unknown }).confirm
+    ;(table.buttons!.row![2] as { confirm?: unknown }).confirm = false
     await renderItems(table, itemsData(), { archive: () => ({ status: 422, body: { message: 'Invalid', errors: { rowKey: ['<b>Gone</b>'] } } }) })
     command('archive')!.click()
     await flush(15)
@@ -752,7 +754,7 @@ describe('table page: global buttons and row commands', () => {
 
   it('a 303 back with props.errors under the command key shows them in the table error area (D40)', async () => {
     const schema = itemsTable()
-    delete (schema.buttons!.row![2] as { confirm?: unknown }).confirm
+    ;(schema.buttons!.row![2] as { confirm?: unknown }).confirm = false
     await renderItems(schema, itemsData(), { archive: () => ({ redirect: '/admin/items?failed=1' }) })
     server!.route('GET', '/admin/items', (request) => ({
       page: {
@@ -771,7 +773,7 @@ describe('table page: global buttons and row commands', () => {
 
   it('a network error shows an error toast and re-enables the command', async () => {
     const table = itemsTable()
-    delete (table.buttons!.row![2] as { confirm?: unknown }).confirm
+    ;(table.buttons!.row![2] as { confirm?: unknown }).confirm = false
     await renderItems(table, itemsData(), { archive: () => ({ networkError: true }) })
     command('archive')!.click()
     await flush(15)
@@ -782,7 +784,7 @@ describe('table page: global buttons and row commands', () => {
   it.each([401, 419])('a %i shows an error and calls onSessionExpired', async (status) => {
     const onSessionExpired = vi.fn()
     const table = itemsTable()
-    delete (table.buttons!.row![2] as { confirm?: unknown }).confirm
+    ;(table.buttons!.row![2] as { confirm?: unknown }).confirm = false
     await renderItems(table, itemsData(), { xitekit: createXitekit({ onSessionExpired }), archive: () => ({ status, body: {} }) })
     command('archive')!.click()
     await flush(15)
@@ -793,7 +795,7 @@ describe('table page: global buttons and row commands', () => {
   describe('a plain-JSON answer to the visit (tolerated fallback)', () => {
     async function answer(body: unknown, status = 200): Promise<void> {
       const table = itemsTable()
-      delete (table.buttons!.row![2] as { confirm?: unknown }).confirm
+      ;(table.buttons!.row![2] as { confirm?: unknown }).confirm = false
       await renderItems(table, itemsData(), { archive: () => ({ status, body }) })
       server!.route('GET', '/admin/items/done', () => ({ page: { component: 'Test', url: '/admin/items/done', props: { schema: table, xk: app, data: itemsData(['Done']) } } }))
       command('archive')!.click()
@@ -961,7 +963,7 @@ describe('lazy table widget: row commands and global buttons', () => {
 
   function widgetTable(): Table {
     const table = itemsTable({ id: 'admin.home.items' } as never)
-    delete (table.buttons!.row![2] as { confirm?: unknown }).confirm
+    ;(table.buttons!.row![2] as { confirm?: unknown }).confirm = false
     return table
   }
 
@@ -988,7 +990,7 @@ describe('lazy table widget: row commands and global buttons', () => {
     expect(root().querySelectorAll('[data-xk="table-widget"] tbody tr[data-slot="tr"]')).toHaveLength(1)
   })
 
-  it('posts a global action of a widget as plain JSON with {} (no rowKey, no return)', async () => {
+  it('posts a global action of a widget as plain JSON with {} (no rowKey, no return), after the default confirmation (D87)', async () => {
     const table = widgetTable()
     table.buttons!.global!.push({ key: 'recalc', scope: 'global', kind: 'action', title: 'Recalculate' } as never)
     const calls: WidgetCall[] = []
@@ -1001,6 +1003,10 @@ describe('lazy table widget: row commands and global buttons', () => {
     )
     await mountDashboard()
     root().querySelector<HTMLButtonElement>('[data-xk="table-widget"] [data-xk="table-toolbar"] [data-xk-command="recalc"]')!.click()
+    await flush(10)
+    expect(calls.filter((call) => call.method === 'POST')).toEqual([])
+    expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain('Run “Recalculate”?')
+    okButton()!.click()
     await flush(20)
     expect(calls.filter((call) => call.method === 'POST').map((call) => [call.url, call.body])).toEqual([[`${ENDPOINT}/buttons/recalc`, {}]])
   })
@@ -1284,7 +1290,7 @@ describe('links with confirm', () => {
 
   it('every link with confirm is disabled while an action is on its way', async () => {
     const table = confirmLinkTable('Sure?')
-    delete (table.buttons!.row![2] as { confirm?: unknown }).confirm
+    ;(table.buttons!.row![2] as { confirm?: unknown }).confirm = false
     await renderItems(table, itemsData(), { delay: 60 })
     ;(command('archive') as HTMLButtonElement).click()
     await flush(1)
@@ -1326,7 +1332,7 @@ describe('one action at a time across tables', () => {
   async function renderDashboard(): Promise<{ calls: string[]; release: () => void }> {
     // Both widgets use the same endpoint, command keys and row keys: only the owner shows the spinner.
     const table = itemsTable()
-    delete (table.buttons!.row![2] as { confirm?: unknown }).confirm
+    ;(table.buttons!.row![2] as { confirm?: unknown }).confirm = false
     const calls: string[] = []
     // The action answers only when the test releases it, so a slow runner cannot end the lock early.
     let release: () => void = () => {}
@@ -1381,7 +1387,7 @@ describe('one action at a time across tables', () => {
 
   it('releases the lock when the action visit is interrupted by another visit', async () => {
     const table = itemsTable()
-    delete (table.buttons!.row![2] as { confirm?: unknown }).confirm
+    ;(table.buttons!.row![2] as { confirm?: unknown }).confirm = false
     await renderItems(table, itemsData(), { delay: 60 })
     ;(command('archive') as HTMLButtonElement).click()
     await flush(1)
@@ -1435,7 +1441,7 @@ describe('confirm dialog while it closes', () => {
       const current = shallowRef<ReturnType<typeof readConfirm>>(
         readConfirm({ title: 'Archive item?', message: 'It will be hidden.', confirmLabel: 'Archive', cancelLabel: 'Keep', danger: true }),
       )
-      const Host = defineComponent(() => () => h(CommandConfirmDialog, { confirm: current.value ?? undefined }))
+      const Host = defineComponent(() => () => h(CommandConfirmDialog, { confirm: current.value || undefined }))
       mounted = await mount(Host)
       await flush(5)
       const dialog = (): HTMLElement | null => document.body.querySelector<HTMLElement>('[data-xk="dialog"]')
@@ -1458,5 +1464,126 @@ describe('confirm dialog while it closes', () => {
     } finally {
       style.remove()
     }
+  })
+})
+
+describe('commands: default confirmation (D87)', () => {
+  const action = { key: 'archive', scope: 'row', kind: 'action', title: 'Archive' }
+
+  it('confirms an action without confirm by default, and not one with confirm: false', () => {
+    expect(readCommand(action, 'row')?.confirm).toEqual({ message: '', danger: false, implicit: true })
+    expect(readCommand({ ...action, scope: 'global' }, 'global')?.confirm?.implicit).toBe(true)
+    expect(readCommand({ ...action, confirm: false }, 'row')?.confirm).toBeUndefined()
+    expect(readCommand({ ...action, confirm: 'Sure?' }, 'row')?.confirm).toEqual({ message: 'Sure?', danger: false })
+    expect(readCommand({ ...action, confirm: '' }, 'row')?.confirm).toEqual({ message: '', danger: false })
+    expect(readCommand({ ...action, confirm: true }, 'row')).toBeUndefined()
+  })
+
+  it('never adds a default confirmation to a link or a modal; confirm: false there means none', () => {
+    const link = { key: 'open', scope: 'row', kind: 'link', title: 'Open', href: '/items' }
+    const modal = { key: 'edit', scope: 'row', kind: 'modal', title: 'Edit', modal: { form: 'items.edit' } }
+    expect(readCommand(link, 'row')?.confirm).toBeUndefined()
+    expect(readCommand({ ...link, confirm: false }, 'row')?.confirm).toBeUndefined()
+    expect(readCommand(modal, 'row')?.confirm).toBeUndefined()
+    expect(readCommand({ ...modal, confirm: false }, 'row')?.confirm).toBeUndefined()
+  })
+
+  it('confirms a bulk action without fields by default; one with fields is confirmed by its fields step', () => {
+    const bulk = { key: 'archive', scope: 'bulk', kind: 'action', title: 'Archive' }
+    const fields = [{ type: 'text', name: 'reason', label: 'Reason' }]
+    expect(readBulkCommand(bulk)?.confirm?.implicit).toBe(true)
+    expect(readBulkCommand({ ...bulk, fields: [] })?.confirm?.implicit).toBe(true)
+    expect(readBulkCommand({ ...bulk, confirm: false })?.confirm).toBeUndefined()
+    expect(readBulkCommand({ ...bulk, fields })?.confirm).toBeUndefined()
+    expect(readBulkCommand({ ...bulk, fields, confirm: false })?.confirm).toBeUndefined()
+    expect(readBulkCommand({ ...bulk, fields, confirm: 'Sure?' })?.confirm?.message).toBe('Sure?')
+    expect(readBulkCommand({ ...bulk, confirm: true })).toBeUndefined()
+  })
+
+  it('a row action without confirm asks "Run “{command}”?" and posts only after the confirm button', async () => {
+    const table = itemsTable()
+    delete (table.buttons!.row![2] as { confirm?: unknown }).confirm
+    await renderItems(table)
+    command('archive')!.click()
+    await flush(10)
+    expect(posts()).toEqual([])
+    const dialog = document.body.querySelector('[role="dialog"]')!
+    expect(dialog.textContent).toContain('Are you sure?')
+    expect(dialog.textContent).toContain('Run “Archive”?')
+    okButton()!.click()
+    await flush(15)
+    expect(posts()).toHaveLength(1)
+  })
+
+  it('starts on the confirm button, or on cancel when the confirmation is danger', async () => {
+    const current = shallowRef<ReturnType<typeof readConfirm>>(readConfirm('Run it?'))
+    const Host = defineComponent(() => () => h(CommandConfirmDialog, { confirm: current.value || undefined, command: 'Archive' }))
+    mounted = await mount(Host)
+    await flush(10)
+    expect(document.activeElement?.getAttribute('data-xk')).toBe('command-confirm-ok')
+    current.value = undefined
+    await flush(10)
+    current.value = readConfirm({ message: 'Delete it?', danger: true })
+    await flush(10)
+    expect(document.activeElement?.getAttribute('data-xk')).toBe('command-confirm-cancel')
+  })
+
+  it('names the command and the selected count in the default message of a bulk run', async () => {
+    const Host = defineComponent(() => () => h(CommandConfirmDialog, { confirm: { message: '', danger: false, implicit: true }, command: 'Mark read', selected: 12 }))
+    mounted = await mount(Host)
+    await flush(10)
+    expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain('Run “Mark read”? Selected rows: 12')
+  })
+
+  it('ignores the confirm button for 300 ms after opening and presses that began before, then answers once', async () => {
+    confirmGrace.ms = 300
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000)
+    const confirmed = vi.fn()
+    const Host = defineComponent(() => () => h(CommandConfirmDialog, { confirm: { message: 'Sure?', danger: false }, onConfirm: confirmed }))
+    mounted = await mount(Host)
+    await flush(10)
+    const ok = okButton()!
+    // The second click of a double click: within the grace time.
+    now.mockReturnValue(1100)
+    ok.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+    ok.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
+    ok.click()
+    // A press that began within the grace time and ends after it.
+    ok.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+    now.mockReturnValue(1400)
+    ok.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
+    // A key held since before the dialog: auto-repeat reaches the button.
+    ok.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', repeat: true, bubbles: true }))
+    ok.click()
+    expect(confirmed).not.toHaveBeenCalled()
+    ok.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    ok.click()
+    ok.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+    ok.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
+    expect(confirmed).toHaveBeenCalledTimes(1)
+  })
+
+  it('accepts a click without a pointer press once settled, and a keyboard click after a held key is released', async () => {
+    confirmGrace.ms = 300
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000)
+    const confirmed = vi.fn()
+    const current = shallowRef(true)
+    const Host = defineComponent(() => () => h(CommandConfirmDialog, { confirm: current.value ? { message: 'Sure?', danger: false } : undefined, onConfirm: confirmed }))
+    mounted = await mount(Host)
+    await flush(10)
+    now.mockReturnValue(1400)
+    okButton()!.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
+    expect(confirmed).toHaveBeenCalledTimes(1)
+    current.value = false
+    await flush(10)
+    now.mockReturnValue(2000)
+    current.value = true
+    await flush(10)
+    now.mockReturnValue(2400)
+    const ok = okButton()!
+    ok.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true }))
+    ok.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', bubbles: true }))
+    ok.click()
+    expect(confirmed).toHaveBeenCalledTimes(2)
   })
 })

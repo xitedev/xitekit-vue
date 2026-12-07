@@ -1,28 +1,52 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
+import UBadge from '@nuxt/ui/components/Badge.vue'
 import UButton from '@nuxt/ui/components/Button.vue'
 import UDropdownMenu from '@nuxt/ui/components/DropdownMenu.vue'
+import { usePage } from '@inertiajs/vue3'
 import { computed } from 'vue'
 import { useXitekit, useXitekitI18n } from '../../context'
 import { safeHref } from '../../security/href'
+import { userMenuGroups } from '../pageLinks'
 import { signOut } from '../session'
 import type { SharedUser } from '../../spec'
 
 const props = defineProps<{
   user: SharedUser
+  /** `xk.userMenu` (D86): when sent, it replaces the host's links. */
+  menu?: unknown
 }>()
 
 const { options } = useXitekit()
 const { t, translator } = useXitekitI18n()
 
-// Host links (`createXitekit({ userMenu })`), checked at start-up; a label that is a dictionary key is translated, any other is text.
-const links = computed<DropdownMenuItem[]>(() =>
-  options.userMenu.map((item) => ({ label: translator.value.has(item.label) ? t(item.label) : item.label, icon: item.icon, to: item.href, 'data-xk-user-link': item.href })),
-)
+const page = usePage()
+
+// D86: the server's entries win; without them the host links
+// (`createXitekit({ userMenu })`), checked at start-up, where a label that
+// is a dictionary key is translated and any other is text.
+const groups = computed<DropdownMenuItem[][]>(() => {
+  const server = userMenuGroups(props.menu, page.url)
+  if (server !== undefined) {
+    return server.map((group) =>
+      group.map((link) => ({
+        label: link.title,
+        icon: link.icon,
+        to: link.href,
+        active: link.current,
+        badge: link.badge,
+        'aria-current': link.current ? 'page' : undefined,
+        'data-xk-user-link': link.href,
+      })),
+    )
+  }
+  const links = options.userMenu.map((item) => ({ label: translator.value.has(item.label) ? t(item.label) : item.label, icon: item.icon, to: item.href, 'data-xk-user-link': item.href }))
+  return links.length > 0 ? [links] : []
+})
 
 const items = computed<DropdownMenuItem[][]>(() => [
   [{ type: 'label', label: props.user.name, description: props.user.email, avatar: avatar.value }],
-  ...(links.value.length > 0 ? [links.value] : []),
+  ...groups.value,
   [
     {
       label: t('auth.logout'),
@@ -52,5 +76,15 @@ const avatar = computed(() => ({ src: safeHref(props.user.avatar), alt: props.us
       class="ms-1 max-lg:p-2"
       data-xk="user-menu"
     />
+    <template #item-trailing="{ item }">
+      <UBadge
+        v-if="item.badge"
+        :label="item.badge.text"
+        :color="item.badge.color"
+        variant="soft"
+        size="sm"
+        class="rounded-full"
+      />
+    </template>
   </UDropdownMenu>
 </template>

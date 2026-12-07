@@ -1,4 +1,4 @@
-/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.6.0-alpha.10. Do not edit. */
+/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.6.0-alpha.11. Do not edit. */
 
 /**
  * Auth and profile pages (§8.6): an ordinary `kind: "form"` page form with a `preset` (`auth.*` or `profile.*`). This schema is the form schema plus a required `preset`; the preset rules (page mode, no model, `/_xk/auth|profile/*` endpoint, `autocomplete` on password and email inputs) live in form.schema.json and apply to every form that carries a preset.
@@ -1100,7 +1100,7 @@ export type ComponentColumn = ColumnBase & {
   props?: {};
 };
 /**
- * Single model for buttons and actions (§2.3). `scope` says where it appears: `global` (toolbar), `row` (per row, visibility in `rows[].buttons`), `bulk` (runs on the server-side selection). `kind` says what it does: `link` navigates, `modal` opens a form, `action` posts to the server. `can.*` and visibility are UI hints; the server re-checks policy and scope for every row on every call (§6a.7, §8.3.2). A renderer MUST NOT show or run a command that does not validate against this schema for its scope; the whole command is dropped (D43). A command's `key` MUST be unique within its scope (`buttons.global`, `buttons.row` or `actions` separately); the same `key` MAY appear in more than one scope (D39; `check:schema` checks it on tables and detail pages, D68).
+ * Single model for buttons and actions (§2.3). `scope` says where it appears: `global` (toolbar), `row` (per row, visibility in `rows[].buttons`), `bulk` (runs on the server-side selection). `kind` says what it does: `link` navigates, `modal` opens a form, `action` posts to the server. `can.*` and visibility are UI hints; the server re-checks policy and scope for every row on every call (§6a.7, §8.3.2). A renderer MUST NOT show or run a command that does not validate against this schema for its scope; the whole command is dropped (D43). A command's `key` MUST be unique within its scope (`buttons.global`, `buttons.row` or `actions` separately); the same `key` MAY appear in more than one scope (D39; `check:schema` checks it on tables and detail pages, D68). D87: an `action` without a form (row, global, bulk with absent or empty `fields`) is confirmed by default; only `confirm: false` runs it in one click.
  */
 export type Command = {
   key: string;
@@ -1131,7 +1131,7 @@ export type Command = {
  */
 export type LocalHref4 = string;
 /**
- * Confirmation shown before a command runs or a confirmed `link` navigates. A string is the message. `""` still shows the dialog (title only); a server that wants no confirmation sends no `confirm` (D43). A renderer drops a command whose `confirm` is malformed rather than run it unconfirmed (D43).
+ * Confirmation shown before a command runs or a confirmed `link` navigates. A string is the message. `""` still shows the dialog (title only; D43). D87: an `action` command that runs without a form (every row and global `action`, and a bulk `action` without `fields`) is confirmed by default: without `confirm` the renderer shows the default dialog (`ui.confirm.title`, `ui.confirm.run` with the command title); only `confirm: false` runs it in one click. `false` on a `link` or `modal` command means the same as no `confirm`. A renderer drops a command whose `confirm` is malformed rather than run it unconfirmed (D43).
  *
  * This interface was referenced by `Common`'s JSON-Schema
  * via the `definition` "confirm".
@@ -1144,7 +1144,8 @@ export type Confirm =
       confirmLabel?: PlainText;
       cancelLabel?: PlainText;
       danger?: boolean;
-    };
+    }
+  | false;
 /**
  * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
  */
@@ -1513,7 +1514,7 @@ export type DashboardChart = {
   chart: ChartKind;
   stacked?: boolean;
   /**
-   * Category axis of a category chart: `category` (default, plain labels in the order sent), `date` (labels `YYYY-MM-DD`, strictly ascending, shown without time-zone conversion: the server buckets days in the application's or actor's zone) or `datetime` (labels UTC instants, strictly ascending, shown in the browser's time zone as D55 `datetime`). A time axis is spaced evenly, one step per label.
+   * Category axis of a category chart: `category` (default, plain labels in the order sent), `date` (labels `YYYY-MM-DD`, strictly ascending, shown without time-zone conversion: the server buckets days in the application's or actor's zone) or `datetime` (labels UTC instants, strictly ascending, shown in the browser's time zone or `xk.datetime.timeZone` (D88) as D55 `datetime`). A time axis is spaced evenly, one step per label.
    */
   xType?: "category" | "date" | "datetime";
   /**
@@ -2262,6 +2263,254 @@ export type XitekitPageProps = {
  * via the `definition` "payload".
  */
 export type XitekitPagePayload = Form | Table | Dashboard | Detail;
+/**
+ * D86: entries of the user dropdown above sign-out; only with a signed-in `user` on `app` layout pages.
+ *
+ * @maxItems 20
+ */
+export type UserMenu =
+  | []
+  | [UserMenuItem | MenuDivider]
+  | [UserMenuItem | MenuDivider, UserMenuItem | MenuDivider]
+  | [UserMenuItem | MenuDivider, UserMenuItem | MenuDivider, UserMenuItem | MenuDivider]
+  | [
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+    ]
+  | [
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+    ]
+  | [
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+    ]
+  | [
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+    ]
+  | [
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+    ]
+  | [
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+    ]
+  | [
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+    ]
+  | [
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+    ]
+  | [
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+    ]
+  | [
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+    ]
+  | [
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+    ]
+  | [
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+    ]
+  | [
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+    ]
+  | [
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+    ]
+  | [
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+    ]
+  | [
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+    ]
+  | [
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+      UserMenuItem | MenuDivider,
+    ];
 /**
  * `shared.xk.layout` (§8.5). `kind` picks the page chrome: `app` (signed-in shell with sidebar and topbar), `guest` (public pages that are not auth pages) and `auth` (sign-in, registration, password reset, email verification and two-factor pages: a centered card without app navigation). `auth` allows only `brand`, `showLocaleSwitcher` and `showThemeToggle`; `topbar`, `showNotifications` and `collapsibleSidebar` are invalid with it. A form with an `auth.*` preset is always rendered with `kind: "auth"`: the server must send it for those pages, overriding any global layout (docs/decisions.md, D18); without `shared.xk.layout` the client falls back to `auth` for them, and renders every other page in `guest`, never inferring `app` from `user` (D65). A server SHOULD send `layout` on every page. Page-level chrome (breadcrumbs, back) is `$defs/page`. Named slot zones: `brand`, `sidebar`, `headerLeft`, `topbar`, `breadcrumbs`, `actions`, `footer`.
  */
@@ -4142,6 +4391,10 @@ export interface LayoutBrand {
   title: PlainText;
   logo?: Href;
   href?: LocalHref9;
+  /**
+   * D89: the application's version (`0.2.0`, `2026.12.1`, `0.2.0+81a1f5a`), plain text shown small and muted next to the brand in the `app` layout. Servers send it only on `app` pages to a signed-in actor (never in `guest` or `auth` layouts, where it would help fingerprint the deployment); a renderer ignores it elsewhere.
+   */
+  version?: string;
 }
 /**
  * This interface was referenced by `undefined`'s JSON-Schema
@@ -4158,7 +4411,7 @@ export interface TopbarItem {
   action: ClientAction;
 }
 /**
- * Per-page breadcrumbs and an explicit back link (`null` means none; there is no automatic back).
+ * Per-page breadcrumbs, an explicit back link (`null` means none; there is no automatic back) and optional sibling-page `tabs` (D85).
  *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "page".
@@ -4174,6 +4427,66 @@ export interface PageChrome {
   back: {
     href: LocalHref;
   } | null;
+  /**
+   * D85: sibling pages shown as a tab bar under the page title (Profile / Password / Two-factor). Each tab is its own page with its own URL; a tab is an Inertia visit of `href`, never a client-side panel. 2 to 12 tabs, ids unique, at most one `active` (`check:schema`, `chromeProblems`). A tab the actor may not open is absent.
+   *
+   * @minItems 2
+   * @maxItems 12
+   */
+  tabs?:
+    | [PageTab, PageTab]
+    | [PageTab, PageTab, PageTab]
+    | [PageTab, PageTab, PageTab, PageTab]
+    | [PageTab, PageTab, PageTab, PageTab, PageTab]
+    | [PageTab, PageTab, PageTab, PageTab, PageTab, PageTab]
+    | [PageTab, PageTab, PageTab, PageTab, PageTab, PageTab, PageTab]
+    | [PageTab, PageTab, PageTab, PageTab, PageTab, PageTab, PageTab, PageTab]
+    | [PageTab, PageTab, PageTab, PageTab, PageTab, PageTab, PageTab, PageTab, PageTab]
+    | [PageTab, PageTab, PageTab, PageTab, PageTab, PageTab, PageTab, PageTab, PageTab, PageTab]
+    | [
+        PageTab,
+        PageTab,
+        PageTab,
+        PageTab,
+        PageTab,
+        PageTab,
+        PageTab,
+        PageTab,
+        PageTab,
+        PageTab,
+        PageTab,
+      ]
+    | [
+        PageTab,
+        PageTab,
+        PageTab,
+        PageTab,
+        PageTab,
+        PageTab,
+        PageTab,
+        PageTab,
+        PageTab,
+        PageTab,
+        PageTab,
+        PageTab,
+      ];
+}
+/**
+ * D85: one tab of `page.tabs`. `href` is a same-origin `localHref`; `active: true` marks the current page (without it the renderer marks the tab whose `href` path equals the current URL path). `badge` counts come from the actor's scope.
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "pageTab".
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "pageTab".
+ */
+export interface PageTab {
+  id: Identifier;
+  title: PlainText;
+  href: LocalHref;
+  icon?: Icon;
+  badge?: Badge;
+  active?: boolean;
 }
 export interface MenuGroup {
   type: "group";
@@ -4274,6 +4587,7 @@ export interface TableData2 {
  */
 export interface SharedProps {
   menu?: Menu;
+  userMenu?: UserMenu;
   layout?: Layout1;
   page?: PageChrome;
   notify?: Toast[];
@@ -4286,6 +4600,19 @@ export interface SharedProps {
   }[];
   user?: SharedUser | null;
   palette?: PaletteSettings;
+  datetime?: DatetimeSettings;
+}
+/**
+ * D86: a user dropdown link: an Inertia visit of the same-origin `href`. No external links, no POST (sign-out stays the renderer's own control), no children.
+ */
+export interface UserMenuItem {
+  type: "item";
+  id: Identifier;
+  title: PlainText;
+  icon?: Icon;
+  href: LocalHref;
+  badge?: Badge;
+  active?: boolean;
 }
 /**
  * This interface was referenced by `SharedProps`'s JSON-Schema
@@ -4306,6 +4633,14 @@ export interface SharedUser {
 export interface PaletteSettings {
   search: boolean;
   minLength?: number;
+}
+/**
+ * D88: how instants are shown: the app's or the actor's time zone and hour cycle.
+ */
+export interface DatetimeSettings {
+  timeZone?: string;
+  hourCycle?: "h23" | "h12";
+  dateStyle?: "short" | "medium" | "long";
 }
 /**
  * `POST /_xk/locale` → 204 with cookie/session; core middleware applies the stored locale on every request (§8.11).
@@ -4591,6 +4926,17 @@ export interface PaletteResponse {
         PaletteModule,
         PaletteModule,
       ];
+}
+/**
+ * D88: display settings for dates and times; instants stay UTC on the wire. `timeZone`: an IANA zone (`Europe/Kyiv`, `UTC`) for every instant the renderer shows and for `datetime` inputs (absent: the browser's zone). `hourCycle`: `h23` (24-hour) or `h12` for times formatted without a pattern (absent: the locale's default). `dateStyle`: `short`, `medium` (default) or `long` for dates formatted without a pattern. A CLDR pattern always wins over `hourCycle` and `dateStyle`. Calendar dates and wall times are never converted. The application stores and validates the choice (app default, per-actor override).
+ *
+ * This interface was referenced by `SharedProps`'s JSON-Schema
+ * via the `definition` "datetimeSettings".
+ */
+export interface DatetimeSettings1 {
+  timeZone?: string;
+  hourCycle?: "h23" | "h12";
+  dateStyle?: "short" | "medium" | "long";
 }
 /**
  * Inertia error bag of the page, `{}` when there are no errors. Always flat: a xitekit page never uses a named error bag, renderers do not send `X-Inertia-Error-Bag`, and a server ignores it and never nests `errors` under a bag name (D51). After a failed submit of a page-mode form the server answers 303 See Other to the form page, and this visit carries the errors (docs/decisions.md, D20); a rate-limited Inertia submit is answered the same way, with the message under one key (`email` on `auth.*` presets; D26, D27). Keys are the dotted paths of `validation-error.schema.json`. After a row or global `action` command refused for a reason the user must read (a 422, 409 or 429), the server answers the Inertia visit 303 to the table page and this visit carries the message under the command `key` (D40); the renderer shows it in the table's error area. An Inertia visit of a table page (full or partial) that carries an invalid filter value is answered 200 with that filter dropped and its message here under the Q7 key (`filter.x`, `filter.x.from`, `filter.x.to`), for this response only (D48). Each value is ONE non-empty message string, the Inertia convention (D23): when a key has several messages, the server joins them with a single space (`" "`) before sending; the client never joins or splits. This differs on purpose from the 422 body (`validation-error.schema.json`), which keeps a list of messages per key. A message never quotes a submitted password, and there is no `old` or `values` prop: re-sent input travels only in the form's `values`, never for password inputs.
