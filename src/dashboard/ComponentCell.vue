@@ -19,7 +19,7 @@ const props = defineProps<{
   column: Partial<Column> & Pick<Column, 'type'>
   cell: Cell | undefined
   view: CellView
-  quickFilter?: (filter: CellFilter) => void
+  quickFilter?: (filter: CellFilter, label?: string) => void
 }>()
 
 const { registry } = useXitekit()

@@ -1,4 +1,4 @@
-/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.6.0-alpha.11. Do not edit. */
+/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.6.0-alpha.12. Do not edit. */
 
 /**
  * Auth and profile pages (§8.6): an ordinary `kind: "form"` page form with a `preset` (`auth.*` or `profile.*`). This schema is the form schema plus a required `preset`; the preset rules (page mode, no model, `/_xk/auth|profile/*` endpoint, `autocomplete` on password and email inputs) live in form.schema.json and apply to every form that carries a preset.
@@ -973,7 +973,7 @@ export type ColumnBase = {
    */
   sortable?: boolean | Path;
   /**
-   * `true` or the filter name used by quick filters from cells.
+   * `true` or the name of the filter this column's header offers. Click to filter from cells uses the `quick_filter` decoration and `cell.filter` instead (D90).
    */
   filterable?: boolean | Name;
   searchable?: boolean;
@@ -1022,15 +1022,20 @@ export type ColumnDecoration =
       text: PlainText;
     };
 /**
- * Colored label. Covers enum and state presets; per-row color comes in `cell.color`.
+ * Colored label. Covers enum and state presets; per-row color comes in `cell.color`, per-row icon in `cell.icon`. `variant` (D90) picks the drawing; a status is usually `dot`.
  */
 export type BadgeColumn = ColumnBase & {
   type?: "badge";
   paintOverText?: boolean;
   hideText?: boolean;
+  variant?: BadgeVariant;
 };
 /**
- * Related record(s). Single: `cell.v` + `cell.href`. Many: `cell.items` + `cell.more`. `count: true` shows only the number.
+ * D90: how a badge or a relation chip is drawn: `soft` (default, tinted background), `solid` (filled), `outline`, `subtle` (text color only) or `dot` (a colored dot before plain text, for statuses). The color is `cell.color` (or an item's `color`), a token; the variant never replaces the text, so meaning never rests on color alone.
+ */
+export type BadgeVariant = "soft" | "solid" | "outline" | "subtle" | "dot";
+/**
+ * Related record(s). Single: `cell.v` + `cell.href` (the related record's page). Many: `cell.items` + `cell.more`, drawn as chips (`display: "chips"`, default) or as comma-separated text (`display: "text"`). `count: true` shows only the number in `cell.v`, a link when `cell.href` leads to the related table filtered by this record (D90).
  */
 export type RelationColumn = ColumnBase & {
   type?: "relation";
@@ -1039,6 +1044,8 @@ export type RelationColumn = ColumnBase & {
   count?: boolean;
   icon?: Icon;
   modal?: FormRef;
+  display?: "chips" | "text";
+  variant?: BadgeVariant;
 };
 /**
  * Image, gallery or downloadable file; `cell.media` holds the items.
@@ -1063,7 +1070,7 @@ export type LinkColumn = ColumnBase & {
   modal?: FormRef;
 };
 /**
- * Several columns rendered in one cell. Child cells are keyed by child name in `rows[].cells`.
+ * D90: several columns' cells in one cell (`StackColumn`): `columns` top to bottom, or side by side with `asRow`. Each child is a full column whose cell comes from `row.cells[child.name]`; children show no header and the stack sorts by its own `sortable`. A renderer draws `text`, `badge`, `relation`, `media`, `link` and `component` children and skips `actions`, `checkbox`, `drag_handle` and nested `stack` children.
  */
 export type StackColumn = ColumnBase & {
   type?: "stack";
@@ -1441,6 +1448,9 @@ export type Cell = {
    */
   masked?: boolean;
   id?: Key1;
+  /**
+   * D90: on a `relation` cell (and its `items[].href`) a link only when it is a `localHref`, otherwise plain text; on a single relation, the related record's page; on a `count` or many relation, the related table page filtered by this record (`?filter[<name>]=<key>`), sent only when that page declares the filter, the key is a valid value of it and the actor may open the page, whether or not related rows exist.
+   */
   href?: Href | null;
   class?: CssClass;
   color?: Color;
@@ -1457,7 +1467,7 @@ export type Cell = {
    */
   copy?: string;
   /**
-   * Quick filter applied from this cell: `filter[name]=value`.
+   * Quick filter applied from this cell (D90): `filter[name]=value` on the same table, shown only when the column has a `quick_filter` decoration naming `name` and the table declares that filter for the actor.
    */
   filter?: {
     name: Name;
@@ -2122,6 +2132,9 @@ export type Cell1 = {
    */
   masked?: boolean;
   id?: Key1;
+  /**
+   * D90: on a `relation` cell (and its `items[].href`) a link only when it is a `localHref`, otherwise plain text; on a single relation, the related record's page; on a `count` or many relation, the related table page filtered by this record (`?filter[<name>]=<key>`), sent only when that page declares the filter, the key is a valid value of it and the actor may open the page, whether or not related rows exist.
+   */
   href?: Href | null;
   class?: CssClass;
   color?: Color;
@@ -2138,7 +2151,7 @@ export type Cell1 = {
    */
   copy?: string;
   /**
-   * Quick filter applied from this cell: `filter[name]=value`.
+   * Quick filter applied from this cell (D90): `filter[name]=value` on the same table, shown only when the column has a `quick_filter` decoration naming `name` and the table declares that filter for the actor.
    */
   filter?: {
     name: Name;

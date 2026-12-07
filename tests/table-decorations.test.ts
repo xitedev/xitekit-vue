@@ -168,7 +168,7 @@ describe('decorated cells on a table page', () => {
         brand: { v: 'b', filter: { name: 'brand', value: 'b' } },
       }),
     )
-    const buttons = page.root.querySelectorAll<HTMLButtonElement>('[data-xk="cell-quick-filter"]')
+    const buttons = page.root.querySelectorAll<HTMLButtonElement>('[data-xk="cell-quick-filter-value"]')
     expect(buttons.length).toBe(2)
     expect(buttons[0].getAttribute('aria-label')).toBe('Filter by Draft')
     buttons[0].click()

@@ -304,10 +304,10 @@ describe('table cells', () => {
 
   it('prefers formatted, then text, then v, and keeps only safe hrefs', () => {
     expect(cellView({ type: 'text' }, { v: { amount: '1.00', currency: 'USD' }, formatted: '$1.00' } as never, 'en').text).toBe('$1.00')
-    expect(cellView({ type: 'badge' }, { v: 'paid', text: 'Paid', color: 'success' }, 'en')).toEqual({ text: 'Paid', badge: true, color: 'success', masked: false })
+    expect(cellView({ type: 'badge' }, { v: 'paid', text: 'Paid', color: 'success' }, 'en')).toEqual({ text: 'Paid', badge: true, color: 'success', masked: false, variant: 'soft' })
     expect(cellView({ type: 'text' }, { v: 42 }, 'en').text).toBe('42')
     expect(cellView({ type: 'text' }, { v: ['a', 'b'] }, 'en').text).toBe('a, b')
-    expect(cellView({ type: 'relation' }, { items: [{ label: 'A' }, { label: 'B' }] }, 'en').text).toBe('A, B')
+    expect(cellView({ type: 'relation', many: true } as never, { items: [{ label: 'A' }, { label: 'B' }] }, 'en').text).toBe('A, B')
     expect(cellView({ type: 'link' }, { v: 'x', href: '/admin/items/1' }, 'en').href).toBe('/admin/items/1')
     for (const href of ['javascript:alert(1)', '//evil.example', '/\\evil.example', 'data:text/html,x', '/a\tb']) {
       expect(cellView({ type: 'link' }, { v: 'x', href }, 'en').href).toBeUndefined()

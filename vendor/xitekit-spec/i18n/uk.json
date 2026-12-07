@@ -181,6 +181,7 @@
   "ui.table.ignored.not_allowed": "{param}: не дозволено для цієї таблиці",
   "ui.table.ignored.title": "Деякі параметри адреси не застосовано",
   "ui.table.ignored.unknown": "{param}: не колонка, фільтр чи поле пошуку цієї таблиці",
+  "ui.table.quick_filter": "Фільтрувати за: {value}",
   "ui.table.run_done": "Готово",
   "ui.table.run_failed": "З помилкою: {count}",
   "ui.table.run_progress": "Оброблено {done} з {total}",

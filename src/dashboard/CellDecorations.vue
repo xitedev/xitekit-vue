@@ -12,7 +12,7 @@ import type { CellFilter, CellView } from './cells'
  */
 const props = defineProps<{
   view: CellView
-  quickFilter?: (filter: CellFilter) => void
+  quickFilter?: (filter: CellFilter, label?: string) => void
 }>()
 
 const { t } = useXitekitI18n()
@@ -80,6 +80,6 @@ async function copy(): Promise<void> {
     square
     :aria-label="t('ui.table.quick_filter', { value: view.text === '' ? view.filter.value : view.text })"
     data-xk="cell-quick-filter"
-    @click="quickFilter(view.filter)"
+    @click="quickFilter(view.filter, view.text)"
   />
 </template>

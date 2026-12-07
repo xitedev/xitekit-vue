@@ -29,8 +29,10 @@ const props = withDefaults(
     extra?: readonly FilterChip[]
     /** `id` of the panel, for the toggle's `aria-controls`. */
     panelId?: string
+    /** Labels of async values a cell applied (D90), per filter, used until the options load. */
+    hints?: Readonly<Record<string, Readonly<Record<string, string>>>>
   }>(),
-  { open: true, extra: () => [], panelId: undefined },
+  { open: true, extra: () => [], panelId: undefined, hints: () => ({}) },
 )
 
 const emit = defineEmits<{
@@ -310,7 +312,7 @@ function choicesOf(control: FilterControl): FilterChoice[] {
   const selected = Array.isArray(draft) ? draft : typeof draft === 'string' && draft !== '' ? [draft] : []
   for (const value of selected) {
     if (!items.some((item) => item.value === value)) {
-      items.push({ value, label: labels[control.name]?.[value] ?? value })
+      items.push({ value, label: labels[control.name]?.[value] ?? props.hints[control.name]?.[value] ?? value })
     }
   }
   return items
@@ -328,7 +330,7 @@ function onChoice(control: FilterControl, value: unknown): void {
 const active = computed(() => props.filters.some((control) => props.values[control.name] !== undefined))
 
 function labelOf(control: FilterControl, value: string): string {
-  return choicesOf(control).find((item) => item.value === value)?.label ?? labels[control.name]?.[value] ?? value
+  return choicesOf(control).find((item) => item.value === value)?.label ?? labels[control.name]?.[value] ?? props.hints[control.name]?.[value] ?? value
 }
 
 /** The applied value as chip text: choice labels, `from – to`, lists joined. */

@@ -18,7 +18,6 @@ import { PAGE_ACTIONS_KEY, useXitekit, useXitekitI18n } from '../context'
 import { cellView, cssClass, isIconToken, type CellFilter, type CellLabels } from '../dashboard/cells'
 import ComponentCell from '../dashboard/ComponentCell.vue'
 import TableCell from '../dashboard/TableCell.vue'
-import { readonlyColumns } from '../dashboard/model'
 import { resolveField } from '../registry'
 import { isSafeKey } from '../security/href'
 import { isMasked } from '../security/masked'
@@ -279,21 +278,35 @@ function changeFilter(name: string, value: FilterInput | undefined): void {
   emit('change', next({ page: 1, filters, cleared: [...cleared] }))
 }
 
-/** `quick_filter` (a cell's `filter`): sets that filter, when the table offers it as one value or a list. */
-function quickFilter(filter: CellFilter): void {
+/**
+ * Click to filter (D90 item 5): a scalar filter is set to the cell's value,
+ * a `multiple` one to that one value (replacing the list); other filters,
+ * search and sort stay, the page goes back to 1. Nothing happens when the
+ * filter already holds exactly that value. `label` is the shown text, the
+ * chip's label of an async value until its options load.
+ */
+function quickFilter(filter: CellFilter, label?: string): void {
   const control = props.controls.filters.find((item) => item.name === filter.name)
-  if (control?.shape === 'scalar') {
-    changeFilter(filter.name, filter.value)
-  } else if (control?.shape === 'list') {
-    // Adds to the values already picked.
-    const current = props.query.filters[filter.name]
-    const picked = Array.isArray(current) ? current : []
-    changeFilter(filter.name, picked.includes(filter.value) ? picked : [...picked, filter.value])
+  if (control === undefined || !canQuickFilter(control.name)) {
+    return
   }
+  const current = props.query.filters[filter.name]
+  const applied = control.shape === 'list' ? Array.isArray(current) && current.length === 1 && current[0] === filter.value : current === filter.value
+  if (applied) {
+    return
+  }
+  if (control.type === 'async_select' && label !== undefined && label !== '') {
+    filterHints[filter.name] = { ...filterHints[filter.name], [filter.value]: label }
+  }
+  changeFilter(filter.name, control.shape === 'list' ? [filter.value] : filter.value)
 }
 
+/** Labels of async values applied from a cell, shown until the filter's options load. */
+const filterHints = reactive<Record<string, Record<string, string>>>({})
+
+/** Range and boolean filters are never quick filters (D90). */
 function canQuickFilter(name: string | undefined): boolean {
-  return props.controls.filters.some((item) => item.name === name && item.shape !== 'range')
+  return props.controls.filters.some((item) => item.name === name && item.shape !== 'range' && item.type !== 'boolean')
 }
 
 function clearFilters(): void {
@@ -567,7 +580,6 @@ watch(
 )
 
 // ---- columns --------------------------------------------------------------
-const STACK_DEPTH = 3
 const SELECT_COLUMN = '_xk_select'
 const HANDLE_COLUMN = '_xk_reorder'
 
@@ -696,26 +708,40 @@ function renderCommands(row: Row): ReturnType<typeof h> {
   })
 }
 
-function flagClass(column: Partial<Column>): string | undefined {
+/**
+ * A column's flags as classes. `bold` and `small` style the cells only, so
+ * every header keeps one size and weight (sortable or not).
+ */
+function flagClass(column: Partial<Column>, part: 'th' | 'td'): string | undefined {
   const classes = [
     column.center === true ? 'text-center' : '',
     column.noWrap === true ? 'whitespace-nowrap' : '',
-    column.bold === true ? 'font-semibold' : '',
-    column.small === true ? 'text-xs' : '',
+    part === 'td' && column.bold === true ? 'font-semibold' : '',
+    part === 'td' && column.small === true ? 'text-xs' : '',
     cssClass(column.class) ?? '',
   ].filter((name) => name !== '')
   return classes.length > 0 ? classes.join(' ') : undefined
 }
 
-function renderCell(column: Column, row: Row, depth = 0): ReturnType<typeof h> {
-  if (column.type === 'stack' && depth < STACK_DEPTH) {
-    const children = readonlyColumns({ columns: (column as { columns?: unknown }).columns } as Table)
+/** D90: the children a stack draws; interactive columns and nested stacks are skipped. */
+const STACK_CHILDREN = new Set(['text', 'badge', 'relation', 'media', 'link', 'component'])
+
+function stackChildren(column: Column): Column[] {
+  const children = (column as { columns?: unknown }).columns
+  return Array.isArray(children)
+    ? children.filter((child): child is Column => typeof child === 'object' && child !== null && typeof child.name === 'string' && child.name !== '' && STACK_CHILDREN.has(child.type))
+    : []
+}
+
+function renderCell(column: Column, row: Row): ReturnType<typeof h> {
+  if (column.type === 'stack') {
+    const asRow = (column as { asRow?: unknown }).asRow === true
     return h(
       'div',
-      { class: (column as { asRow?: unknown }).asRow === true ? 'flex flex-wrap items-center gap-2' : 'flex flex-col gap-0.5', 'data-xk': 'cell-stack' },
-      children.map((child) => {
-        const className = cssClass(child.class)
-        return className === undefined ? renderCell(child, row, depth + 1) : h('div', { class: className }, [renderCell(child, row, depth + 1)])
+      { class: asRow ? 'flex items-center gap-x-3 gap-y-1' : 'flex flex-col items-start gap-0.5', 'data-xk': 'cell-stack', 'data-xk-stack': asRow ? 'row' : 'column' },
+      stackChildren(column).map((child) => {
+        const flags = flagClass(child, 'td')
+        return h('div', { class: ['min-w-0', child.center === true ? 'self-center' : '', flags].filter(Boolean).join(' '), 'data-xk-stack-child': child.name }, [renderCell(child, row)])
       }),
     )
   }
@@ -787,7 +813,8 @@ function header(column: Column): string | (() => ReturnType<typeof h>) {
 
 const columns = computed<TableColumn<Row>[]>(() =>
   viewColumns(props.table).map((column) => {
-    const flags = flagClass(column)
+    const th = flagClass(column, 'th')
+    const td = flagClass(column, 'td')
     return {
       id: column.name,
       header: header(column),
@@ -803,10 +830,37 @@ const columns = computed<TableColumn<Row>[]>(() =>
             return renderCell(column, row.original)
         }
       },
-      meta: flags ? { class: { th: flags, td: flags } } : undefined,
+      meta:
+        pinning.value.right.includes(column.name)
+          ? { class: { th: [th, PINNED_TH].filter(Boolean).join(' '), td: (cell: { row: { original: Row; index: number } }) => [td, pinnedCellClass(cell.row)].filter(Boolean).join(' ') } }
+          : th || td
+            ? { class: { th: th ?? '', td: td ?? '' } }
+            : undefined,
     }
   }),
 )
+
+/**
+ * The actions column stays in view on wide tables (pinned right, sticky, from `sm` up).
+ * A sticky cell needs an opaque background: the row's stripe, mixed in.
+ */
+const pinning = computed(() => {
+  // Only a trailing actions column: pinning moves a column to the end, which must not reorder the table.
+  const last = viewColumns(props.table).at(-1)
+  return { left: [], right: last?.type === 'actions' ? [last.name] : [] }
+})
+// Phones scroll the whole row: a pinned column would take a third of the screen.
+const PINNED_TH = 'bg-default shadow-[inset_1px_0_0_var(--ui-border)] max-sm:static max-sm:shadow-none'
+
+function pinnedCellClass(row: { original: Row; index: number }): string {
+  const border = 'shadow-[inset_1px_0_0_var(--ui-border)] max-sm:static max-sm:shadow-none'
+  if (cssClass((row.original as { class?: unknown }).class) !== undefined) {
+    // A row the server colours keeps its own background (Nuxt UI's translucent pinned cell).
+    return border
+  }
+  const base = row.index % 2 === 0 ? 'bg-[color-mix(in_oklab,var(--ui-bg-elevated)_70%,var(--ui-bg))]' : 'bg-default'
+  return [base, 'in-data-[selected=true]:bg-[color-mix(in_oklab,var(--ui-bg-elevated)_50%,var(--ui-bg))]', border].join(' ')
+}
 
 // A row's server `class` (`cssClass`) goes on its `<tr>`.
 const tableMeta = {
@@ -1091,6 +1145,7 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
           :open="filtersOpen"
           :extra="searchChips"
           :panel-id="filtersPanelId"
+          :hints="filterHints"
           @emptied="focusToolbar"
           @change="changeFilter"
           @clear="clearAllNarrowing"
@@ -1155,6 +1210,7 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
         :loading="loading"
         :ui="{ th: 'font-medium text-muted', tbody: [motion(MOTION.dim), loading ? 'opacity-60 delay-150' : ''].filter(Boolean).join(' ') }"
         :meta="tableMeta"
+        :column-pinning="pinning"
         :data-xk-table="table.id"
         @dragover="onDragOver"
         @drop="onDrop"
