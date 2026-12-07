@@ -269,6 +269,8 @@ const editable = computed(() => {
   return !multiple.value && values.value.length === 1 && (typeof key === 'string' || typeof key === 'number') && isSafeKey(key) ? key : undefined
 })
 const editRef = computed(() => (!childAllowed.value || editable.value === undefined ? undefined : readFormRef(props.field.edit, true)))
+// Nuxt UI's tags menu counts its hidden inputs as group siblings, so alone it would lose its end corners.
+const grouped = computed(() => editRef.value !== undefined || createRef.value !== undefined || clearable.value)
 const currentLabel = computed(() => items.value.find((item) => item.value === current.value)?.label)
 const dialog = shallowRef<{ request: ModalRequest; edited?: string | number }>()
 
@@ -361,7 +363,7 @@ onBeforeUnmount(() => {
         :required="field.required"
         :name="field.name"
         :aria-invalid="invalid || undefined"
-        class="min-w-0 flex-1"
+        :class="['min-w-0 flex-1', tags && !grouped ? 'rounded-e-md!' : undefined]"
         :data-xk-async-select="field.name"
         @update:open="onOpen"
         @update:search-term="onSearchTerm"

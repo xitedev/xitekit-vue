@@ -318,6 +318,23 @@ describe('async select create and edit (D59 forms)', () => {
     expect(await saved(visit)).toEqual({ brand_id: 9 })
   })
 
+  it('attaches the create button to the menu as an input-group addon', async () => {
+    stubFetch(() => answer({ items: [], hasMore: false }))
+    await render(form([BRAND], { brand_id: 3 }))
+    const group = mounted!.root.querySelector('[data-xk-field="brand_id"] [data-xk="select-group"]')!
+    expect(group.querySelector('[data-xk="async-select-create"]')).not.toBeNull()
+    expect(group.querySelector('[data-xk-async-select="brand_id"]')).not.toBeNull()
+  })
+
+  it('tags without addons keep their end corners', async () => {
+    stubFetch(() => answer({ items: [], hasMore: false }))
+    const plain = { ...BRAND, create: null, multiple: true, selected: [] } as Form['fields'][number]
+    await render(form([plain], { brand_id: [] }))
+    const menu = mounted!.root.querySelector('[data-xk-async-select="brand_id"]')!.closest('[data-slot="base"]')!
+    expect(menu.className).toContain('rounded-e-md!')
+    expect(mounted!.root.querySelector('[data-xk="async-select-create"]')).toBeNull()
+  })
+
   it('adds a created record to a multiple value', async () => {
     const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
     stubFetch((url) => (url.startsWith('/_xk/form/admin.brands.modal-form') ? answer(brandForm()) : answer({ status: 'created', model: { key: 'z', label: 'Zeta' } }, 201)))
