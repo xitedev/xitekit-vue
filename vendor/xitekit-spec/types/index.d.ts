@@ -1,4 +1,4 @@
-/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.6.0-alpha.20. Do not edit. */
+/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.6.0-alpha.21. Do not edit. */
 
 /**
  * Auth and profile pages (§8.6): an ordinary `kind: "form"` page form with a `preset` (`auth.*` or `profile.*`). This schema is the form schema plus a required `preset`; the preset rules (page mode, no model, `/_xk/auth|profile/*` endpoint, `autocomplete` on password and email inputs) live in form.schema.json and apply to every form that carries a preset.
@@ -1150,7 +1150,7 @@ export type ComponentColumn = ColumnBase & {
   props?: {};
 };
 /**
- * Single model for buttons and actions (§2.3). `scope` says where it appears: `global` (toolbar), `row` (per row, visibility in `rows[].buttons`), `bulk` (runs on the server-side selection). `kind` says what it does: `link` navigates, `modal` opens a form, `action` posts to the server. `can.*` and visibility are UI hints; the server re-checks policy and scope for every row on every call (§6a.7, §8.3.2). A renderer MUST NOT show or run a command that does not validate against this schema for its scope; the whole command is dropped (D43). A command's `key` MUST be unique within its scope (`buttons.global`, `buttons.row` or `actions` separately); the same `key` MAY appear in more than one scope (D39; `check:schema` checks it on tables and detail pages, D68). D87: an `action` without a form (row, global, bulk with absent or empty `fields`) is confirmed by default; only `confirm: false` runs it in one click.
+ * Single model for buttons and actions (§2.3). `scope` says where it appears: `global` (toolbar), `row` (per row, visibility in `rows[].buttons`), `bulk` (runs on the server-side selection). `kind` says what it does: `link` navigates, `modal` opens a form, `action` posts to the server. `can.*` and visibility are UI hints; the server re-checks policy and scope for every row on every call (§6a.7, §8.3.2). A renderer MUST NOT show or run a command that does not validate against this schema for its scope; the whole command is dropped (D43). A command's `key` MUST be unique within its scope (`buttons.global`, `buttons.row` or `actions` separately); the same `key` MAY appear in more than one scope (D39; `check:schema` checks it on tables, detail pages and dashboards, D68, D100). D87: an `action` without a form (row, global, bulk with absent or empty `fields`) is confirmed by default; only `confirm: false` runs it in one click.
  */
 export type Command = {
   key: string;
@@ -3977,7 +3977,7 @@ export interface ErrorBody {
   message: PlainText;
 }
 /**
- * Dashboard page (`kind: "dashboard"`, docs/dashboard.md): a page payload like `table` and `form`, holding an ordered list of widgets. A widget the actor may not see is absent, never flagged; an empty `widgets` list is valid. There is no access key on the wire. Widget ids are unique within the page, and so are the `table.id` values of embedded tables; every `span` is <= `grid.cols` (12 without `grid`). `check:schema` checks these rules, which JSON Schema cannot express.
+ * Dashboard page (`kind: "dashboard"`, docs/dashboard.md): a page payload like `table` and `form`, holding an ordered list of widgets. A widget the actor may not see is absent, never flagged; an empty `widgets` list is valid. There is no access key on the wire. Page commands (`buttons`, D100) are global `link` or `modal` commands with unique keys. Widget ids are unique within the page, and so are the `table.id` values of embedded tables; every `span` is <= `grid.cols` (12 without `grid`). `check:schema` checks these rules, which JSON Schema cannot express.
  */
 export interface Dashboard {
   $v: SchemaVersion;
@@ -3989,6 +3989,15 @@ export interface Dashboard {
   title?: PlainText;
   description?: PlainText;
   grid?: DashboardGrid;
+  /**
+   * D100: page commands of the dashboard in display order, already filtered for the actor, shown in the page header. Every command has `scope: "global"`; `kind` is `link` or `modal` (no `action`: a dashboard has no endpoint to post to). A `modal` loads its form as D59 says (no `key`; D95 `keyless` allowed), after a save follows the answer's `redirect`, otherwise reloads the dashboard (D59 item 6). Keys are unique in this list (`check:schema`). Send it only to renderers pinned on 0.6.0-alpha.21 or later.
+   *
+   * @maxItems 50
+   */
+  buttons?: (Command & {
+    scope?: "global";
+    kind?: "link" | "modal";
+  })[];
   /**
    * Widgets in display order, already filtered for the actor. May be empty.
    */
