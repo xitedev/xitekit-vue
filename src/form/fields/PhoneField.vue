@@ -20,8 +20,10 @@ import type { FieldComponentEmits, FieldComponentProps } from '../types'
  * is parsed with libphonenumber metadata (`phone.ts`): a valid number sends
  * `{number, country}` with the region of the number itself; empty input
  * sends `null`; text that is not a valid phone number (or a non-geographic
- * one) sends `null` too and the field says so (`ui.phone.invalid`), so an
- * old number is never kept behind new text. The region picker (or the fixed
+ * one on a field without `nonGeographic`, D114) sends `null` too and the
+ * field says so (`ui.phone.invalid`), so an old number is never kept behind
+ * new text. A non-geographic number shows in full international form; the
+ * picker keeps naming the default region for national input. The region picker (or the fixed
  * region's calling code) and the number are one input group; the number is
  * shown without the calling code the group already shows (`localNumber`),
  * and a valid number gets a check mark. A masked field shows its mask,
@@ -35,7 +37,10 @@ const { t, locale } = useXitekitI18n()
 
 const masked = computed(() => isMasked(props.field.masked))
 const extraAttrs = computed(() => fieldAttrs(props.field))
-const value = computed(() => readPhone(props.values[props.field.name]))
+// A phone account needs a number with a region (D114 item 3), whatever an auth or profile form says.
+const accountForm = computed(() => typeof props.form.preset === 'string' && /^(auth|profile)\./.test(props.form.preset))
+const phoneOptions = computed(() => ({ nonGeographic: props.field.nonGeographic === true && !accountForm.value }))
+const value = computed(() => readPhone(props.values[props.field.name], phoneOptions.value))
 
 const regions = computed<string[]>(() => (Array.isArray(props.field.countries) ? [...new Set(props.field.countries.filter(isRegion))] : []))
 const picked = ref<string>()
@@ -44,7 +49,7 @@ const region = computed(() => {
     return picked.value
   }
   const own = value.value?.country
-  if (own !== undefined && regions.value.includes(own)) {
+  if (typeof own === 'string' && regions.value.includes(own)) {
     return own
   }
   if (isRegion(props.field.country)) {
@@ -61,25 +66,28 @@ watch(
   value,
   (next) => {
     if (next === undefined) {
-      if (props.values[props.field.name] === null || props.values[props.field.name] === undefined) {
+      const raw = props.values[props.field.name]
+      // A `country: null` value the field no longer accepts (the option dropped by a resolve patch) is not shown.
+      const refused = typeof raw === 'object' && raw !== null && (raw as Record<string, unknown>).country === null
+      if (raw === null || raw === undefined || refused) {
         if (!invalid.value) {
           text.value = ''
         }
       }
       return
     }
-    const parsed = parsePhone(text.value, region.value)
+    const parsed = parsePhone(text.value, region.value, phoneOptions.value)
     if (!parsed.ok || parsed.value.number !== next.number) {
       // A new number from outside: its own region wins over an earlier pick.
       picked.value = undefined
-      text.value = localNumber(next.number, region.value)
+      text.value = localNumber(next.number, region.value, phoneOptions.value)
     }
     invalid.value = false
   },
   { immediate: true },
 )
 
-const valid = computed(() => props.field.disabled !== true && props.field.readonly !== true && text.value.trim() !== '' && parsePhone(text.value, region.value).ok)
+const valid = computed(() => props.field.disabled !== true && props.field.readonly !== true && text.value.trim() !== '' && parsePhone(text.value, region.value, phoneOptions.value).ok)
 // A number of another calling code is shown in full, so the fixed prefix would mislead.
 const prefix = computed(() => (regions.value.length > 1 || region.value === undefined || text.value.trim().startsWith('+') ? undefined : callingCode(region.value)))
 
@@ -87,14 +95,15 @@ const prefix = computed(() => (regions.value.length > 1 || region.value === unde
 // (when offered) and drops the calling code the group shows.
 function onLeave(): void {
   left.value = true
-  const parsed = parsePhone(text.value, region.value)
+  const parsed = parsePhone(text.value, region.value, phoneOptions.value)
   if (!parsed.ok) {
     return
   }
-  if (regions.value.includes(parsed.value.country) && parsed.value.country !== region.value) {
-    picked.value = parsed.value.country
+  const own = parsed.value.country
+  if (own !== null && regions.value.includes(own) && own !== region.value) {
+    picked.value = own
   }
-  text.value = localNumber(parsed.value.number, region.value)
+  text.value = localNumber(parsed.value.number, region.value, phoneOptions.value)
 }
 
 const maskText = computed(() => {
@@ -118,7 +127,7 @@ function commit(): void {
     emit('update', props.field.name, null)
     return
   }
-  const parsed = parsePhone(text.value, region.value)
+  const parsed = parsePhone(text.value, region.value, phoneOptions.value)
   invalid.value = !parsed.ok
   emit('update', props.field.name, parsed.ok ? parsed.value : null)
 }
@@ -200,7 +209,7 @@ function onRegion(next: unknown): void {
           :name="`${field.name}[number]`"
           type="tel"
           inputmode="tel"
-          :autocomplete="regions.length > 1 || prefix ? 'tel-national' : 'tel'"
+          :autocomplete="(regions.length > 1 && !text.trim().startsWith('+')) || prefix ? 'tel-national' : 'tel'"
           :placeholder="field.placeholder ?? undefined"
           :disabled="field.disabled"
           :readonly="field.readonly || undefined"

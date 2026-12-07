@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Spec 0.7.0-alpha.2, non-geographic numbers (XIT-230)
+
+- Pinned spec 0.7.0-alpha.2 (D114).
+- **D114:** a phone field with `nonGeographic: true` (strictly `true`, and never on `auth.*` or `profile.*` forms) accepts +800, +808, +870, +878, +881, +882, +883, +888 and +979 numbers and sends them as `{number, country: null}`; they show in international form with no calling-code prefix or region of their own. Without the option they are refused as before. `parsePhone(text, region, { nonGeographic })`, `readPhone(value, { nonGeographic })` and `localNumber(number, region, { nonGeographic })`; `PhoneValue` is a union narrowed by `country`. A stored `country: null` value on a field without the option shows empty and is sent back unchanged (the server refuses it); a resolve patch that carries one for a patched phone field without the option is refused. Phone cells show such numbers in international form and link them with `tel:`; a cell whose `country` does not match its calling code (null with a geographic code, a region with a non-geographic one) gets no link. Reveals accept `{number, country: null}`, and a revealed phone now shows in international form (`+380 50 123 4567`), not raw E.164. When a resolve patch drops the option, a held `country: null` value stops showing. The number input autocompletes `tel` when it holds a full international number. Passes the new `phone/parse` vectors and the phone, field and form fixtures.
+
 ### Spec 0.7.0-alpha.1, full and partial masks (XIT-228)
 
 - Pinned spec 0.7.0-alpha.1 (D113).

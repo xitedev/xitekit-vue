@@ -238,6 +238,7 @@ function formattedValue(column: Partial<Column>, cell: Record<string, unknown>, 
 }
 
 const E164 = /^\+[1-9][0-9]{6,14}$/
+const NON_GEOGRAPHIC = /^\+(?:800|808|870|878|881|882|883|888|979)/
 // No `%`: mail clients decode it, which would let a value smuggle in headers or recipients.
 const EMAIL_LOCAL = /^[A-Za-z0-9_+-]+(\.[A-Za-z0-9_+-]+)*$/
 const EMAIL_DOMAIN = /^([A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$/
@@ -246,6 +247,10 @@ const EMAIL_DOMAIN = /^([A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?\.)+[A-Za-z]{2,63}
 function parsedPhone(value: unknown) {
   const number = isRecord(value) ? value.number : value
   if (typeof number !== 'string' || !E164.test(number)) {
+    return undefined
+  }
+  // D114: `country: null` only with a non-geographic calling code, a region only without one.
+  if (isRecord(value) && 'country' in value && (value.country === null) !== NON_GEOGRAPHIC.test(number)) {
     return undefined
   }
   try {

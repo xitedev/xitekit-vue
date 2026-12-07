@@ -9,7 +9,7 @@ Related repositories: [xitekit-spec](https://github.com/xitedev/xitekit-spec), [
 | Pin | Value |
 | --- | --- |
 | Last code merge | `a7c4824` — `[XIT-222]` (#75) |
-| Pinned spec | `0.7.0-alpha.1` at `ebb633a037713d30ce195558c9ffd9d98b3bfd78` (`spec.lock`, D35–D113) |
+| Pinned spec | `0.7.0-alpha.2` at `509603b4534cb91affeb4e9da8cd5adcfac6d4f5` (`spec.lock`, D35–D114) |
 | xitekit-rs `main` | `bf36179` — XIT-215 (#65), spec 0.6.0-alpha.30 |
 
 Done: VUE-1 to VUE-31 (see the task index). The renderer side of every merged decision up to
@@ -95,7 +95,8 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-29 | Phone accounts: `phone` on auth forms, the `auth.otp` code page (D109) | P1 | spec 0.6.0-alpha.30 (XIT-210) | Done (XIT-223, vue#74) |
 | VUE-30 | Live lazy stats: `refreshMs` (D110) | P1 | spec 0.6.0-alpha.31 | Done (XIT-222, vue#75) |
 | VUE-31 | Repin 0.7.0-alpha.0, the breaking batch (D111, D112) | P1 | spec 0.7.0-alpha.0 (XIT-216) | Done (XIT-225, vue#76) |
-| VUE-32 | Full and partial masks (D113) | P1 | spec 0.7.0-alpha.1 (XIT-217) | Done (XIT-228) |
+| VUE-32 | Full and partial masks (D113) | P1 | spec 0.7.0-alpha.1 (XIT-217) | Done (XIT-228, vue#77) |
+| VUE-33 | Non-geographic phone numbers (D114) | P1 | spec 0.7.0-alpha.2 (XIT-218) | Done (XIT-230) |
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 
@@ -583,9 +584,31 @@ Not in scope: column totals (a sums row) are not in the spec yet; they need a sp
 
 ---
 
+## VUE-33 — Non-geographic phone numbers (D114)
+
+> **Status:** Done. XIT-230.
+
+- **Priority:** P1
+- **Dependencies:** spec 0.7.0-alpha.2 (spec #60 D114, XIT-218).
+
+### Scope
+
+1. Pin 0.7.0-alpha.2.
+2. The phone parser takes `nonGeographic`; a field with `nonGeographic: true` accepts the nine non-geographic calling codes as `{number, country: null}` and shows them in international form, with no prefix or region of their own. `PhoneValue` narrows by `country`.
+
+### Security
+
+- The option counts only as a strict `true` and is ignored on `auth.*` and `profile.*` forms, so a phone account never gets a number without a region from this renderer. A `country: null` value on a field without the option is not shown or re-parsed.
+
+### Acceptance criteria
+
+- Tests: every `phone/parse` vector (with `input.nonGeographic`), the `phone/valid` and `phone/invalid` fixtures with and without the option, `form/valid/phone-non-geographic-value.json`, `form/invalid/phone-non-geographic-value-without-option.json`, `auth/invalid/login-phone-non-geographic.json`, typed input and phone cells.
+
+---
+
 ## VUE-32 — Full and partial masks (D113)
 
-> **Status:** Done. XIT-228.
+> **Status:** Done. XIT-228 (vue#77).
 
 - **Priority:** P1
 - **Dependencies:** spec 0.7.0-alpha.1 (spec #59 D113, XIT-217); xitekit-rs #69 for the server side.

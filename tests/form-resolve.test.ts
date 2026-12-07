@@ -273,3 +273,17 @@ describe('dependent fields in a form', () => {
     expect(options[0]!.url).toBe(`${ENDPOINT}/options/model_id?limit=25&values[brand_id]=3`)
   })
 })
+
+describe('resolve patches with non-geographic values (D114)', () => {
+  const value = { number: '+80012345678', country: null }
+
+  it('refuses a null country for a patched phone field without the option, lists included', () => {
+    expect(readResolveResponse({ fields: [{ name: 'mobile', type: 'phone' }], values: { mobile: [value] } })).toBeUndefined()
+    expect(readResolveResponse({ fields: [{ name: 'mobile', type: 'phone', nonGeographic: 'true' }], values: { mobile: value } })).toBeUndefined()
+  })
+
+  it('accepts it for a field that opts in, and leaves a value patched without its field to that field', () => {
+    expect(readResolveResponse({ fields: [{ name: 'mobile', type: 'phone', nonGeographic: true }], values: { mobile: value } })).toBeDefined()
+    expect(readResolveResponse({ fields: [], values: { mobile: value } })).toBeDefined()
+  })
+})

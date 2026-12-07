@@ -112,7 +112,11 @@ export interface ResolvePatch {
   values: JsonRecord
 }
 
-/** A `resolveResponse`: `{fields, values}` (closed); every field a record with a string `name` and `type`. */
+/**
+ * A `resolveResponse`: `{fields, values}` (closed); every field a record with
+ * a string `name` and `type`, and no `country: null` phone value for a
+ * patched phone field without `nonGeographic` (D114).
+ */
 export function readResolveResponse(body: unknown): ResolvePatch | undefined {
   if (!isRecord(body) || !Array.isArray(body.fields) || !isRecord(body.values) || Object.keys(body).some((key) => key !== 'fields' && key !== 'values')) {
     return undefined
@@ -121,7 +125,23 @@ export function readResolveResponse(body: unknown): ResolvePatch | undefined {
   if (!fields.every((field) => isRecord(field) && typeof field.name === 'string' && field.name !== '' && typeof field.type === 'string')) {
     return undefined
   }
-  return { fields: fields as Field[], values: body.values }
+  const values = body.values
+  if (fields.some((field) => refusesNullCountry(field, values[field.name as string]))) {
+    return undefined
+  }
+  return { fields: fields as Field[], values }
+}
+
+/**
+ * D114: a patch never carries `country: null` for a patched phone field
+ * that does not opt in (lists flattened, as the spec's check does). A value
+ * patched without its field is left to the field, which does not show it.
+ */
+function refusesNullCountry(field: JsonRecord, value: unknown): boolean {
+  if (field.type !== 'phone' || field.nonGeographic === true) {
+    return false
+  }
+  return [value].flat().some((item) => isRecord(item) && item.country === null)
 }
 
 /**

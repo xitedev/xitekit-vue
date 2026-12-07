@@ -5,6 +5,7 @@ import { inlinePlainText } from '../security/inline'
 import { computedTarget, isSafeKey } from '../security/href'
 import { isMasked } from '../security/masked'
 import type { Column, Field, Row, Table } from '../spec'
+import { E164, NON_GEOGRAPHIC_E164, internationalNumber, type PhoneValue } from '../form/phone'
 import { IMPLICIT_CONFIRM, isCommandKey, readConfirm, type CommandConfirm } from './commands'
 
 /**
@@ -355,9 +356,8 @@ export function isRevealable(column: Partial<Column>): boolean {
 }
 
 const AMOUNT = /^(?!-0(\.0+)?$)-?(0|[1-9][0-9]*)(\.[0-9]+)?$/
-const E164 = /^\+(?!(?:800|808|870|878|881|882|883|888|979))[1-9][0-9]{6,14}$/
 
-export type RevealedValue = string | number | boolean | null | { amount: string; currency: string } | { number: string; country: string }
+export type RevealedValue = string | number | boolean | null | { amount: string; currency: string } | PhoneValue
 
 /**
  * The `value` of a reveal answer (`{value}` and nothing else): a scalar, a
@@ -382,8 +382,14 @@ export function readRevealResponse(body: unknown): { value: RevealedValue } | un
   if (hasOnly(value, ['amount', 'currency']) && typeof value.amount === 'string' && value.amount.length <= 40 && AMOUNT.test(value.amount) && typeof value.currency === 'string' && /^[A-Z]{3}$/.test(value.currency)) {
     return { value: { amount: value.amount, currency: value.currency } }
   }
-  if (hasOnly(value, ['number', 'country']) && typeof value.number === 'string' && E164.test(value.number) && typeof value.country === 'string' && /^[A-Z]{2}$/.test(value.country)) {
-    return { value: { number: value.number, country: value.country } }
+  if (hasOnly(value, ['number', 'country']) && typeof value.number === 'string') {
+    if (typeof value.country === 'string' && /^[A-Z]{2}$/.test(value.country) && E164.test(value.number)) {
+      return { value: { number: value.number, country: value.country } }
+    }
+    // D114: a non-geographic number an opted-in field stored.
+    if (value.country === null && NON_GEOGRAPHIC_E164.test(value.number)) {
+      return { value: { number: value.number, country: null } }
+    }
   }
   return undefined
 }
@@ -405,8 +411,8 @@ export function isSelectableRow(row: Row | unknown): row is Row {
 
 /**
  * Display text of a revealed value: money in the locale's currency format
- * (formatted from the amount string, else `amount currency`), a phone as its
- * E.164 number, any other value formatted by the column `format` like an
+ * (formatted from the amount string, else `amount currency`), a phone in
+ * international form, any other value formatted by the column `format` like an
  * unmasked cell (plain text, rendered escaped).
  */
 export function revealedText(column: Partial<Column>, value: RevealedValue, locale: string, labels: CellLabels): string {
@@ -421,7 +427,7 @@ export function revealedText(column: Partial<Column>, value: RevealedValue, loca
       }
       return `${amount} ${currency}`
     }
-    return (value as { number: string }).number
+    return internationalNumber(value as PhoneValue)
   }
   const format = (column as JsonRecord).format
   const plain = { type: 'text', name: typeof column.name === 'string' ? column.name : 'value', format } as unknown as Column

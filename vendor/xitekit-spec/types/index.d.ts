@@ -1,4 +1,4 @@
-/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.7.0-alpha.1. Do not edit. */
+/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.7.0-alpha.2. Do not edit. */
 
 /**
  * Auth and profile pages (§8.6): an ordinary `kind: "form"` page form with a `preset` (`auth.*` or `profile.*`). This schema is the form schema plus a required `preset`; the preset rules (page mode, no model, `/_xk/auth|profile/*` endpoint, `autocomplete` on password and email inputs) live in form.schema.json and apply to every form that carries a preset.
@@ -385,7 +385,7 @@ export type CurrencyCode = string;
  */
 export type DecimalAmount = string;
 /**
- * Value is `{number, country}` (phone.schema.json), where `country` is the region of the number itself. The field option `country` is only the default region for national input (`050 123 4567` with `UA`); it is not copied into the value.
+ * Value is `{number, country}` (phone.schema.json), where `country` is the region of the number itself, or null for a non-geographic number on a field with `nonGeographic` (D114). The field option `country` is only the default region for national input (`050 123 4567` with `UA`); it is not copied into the value.
  */
 export type PhoneField = FieldBase & {
   type?: "phone";
@@ -399,6 +399,10 @@ export type PhoneField = FieldBase & {
    * @minItems 1
    */
   countries?: [string, ...string[]];
+  /**
+   * D114: accept non-geographic numbers (+800, +808, +870, +878, +881, +882, +883, +888, +979), sent with `country: null`. Absent or `false`: they are refused like today (`non_geographic`). Never on an `auth.*` or `profile.*` form (`check:schema`): a phone account needs a number with a region (D109).
+   */
+  nonGeographic?: boolean;
 };
 /**
  * Checkbox group (§8.12). A single checkbox is `boolean` with `variant: checkbox`.
@@ -551,7 +555,11 @@ export type NavHref = LocalHref;
  */
 export type Ability = string;
 /**
- * E.164: `+`, country calling code, national number, 8 to 15 digits in total. Non-geographic calling codes are rejected.
+ * D111: the actor's phone number, the account identifier of a phone case (`input.json` `auth.identifier: "phone"`), as the phone field sends it.
+ */
+export type Phone = GeographicPhone | NonGeographicPhone;
+/**
+ * E.164: `+`, country calling code, national number, 7 to 15 digits in total, with a geographic calling code.
  */
 export type E164 = string;
 /**
@@ -953,7 +961,7 @@ export type PhoneCase = CaseHead & {
   vectors: [PhoneVector, ...PhoneVector[]];
 };
 /**
- * `parse`: user input plus the field's default region (`input.country`) → wire value and display strings (libphonenumber metadata), or an error. `value.country` is the region of the parsed number, not `input.country`. Errors, checked in this order: `not_a_number` (nothing parseable), `non_geographic` (calling code +800, +808, +870, +878, +881, +882, +883, +888 or +979: no region, rejected), `invalid_number` (possible but not valid for its region).
+ * `parse`: user input plus the field's default region (`input.country`) → wire value and display strings (libphonenumber metadata), or an error. `value.country` is the region of the parsed number, not `input.country`. Errors, checked in this order: `not_a_number` (nothing parseable), `non_geographic` (calling code +800, +808, +870, +878, +881, +882, +883, +888 or +979: no region; rejected unless `input.nonGeographic`, D114, which yields `country: null`), `invalid_number` (possible but not valid for its region or, for a non-geographic number, its calling code).
  */
 export type PhoneVector = (
   | {
@@ -971,6 +979,10 @@ export type PhoneVector = (
      * Default region for input without a `+` prefix (the field option).
      */
     country?: string;
+    /**
+     * D114: the field option `nonGeographic`.
+     */
+    nonGeographic?: boolean;
   };
   expected?: {
     value: Phone1;
@@ -995,6 +1007,10 @@ export type PhoneVector = (
        * Default region for input without a `+` prefix (the field option).
        */
       country?: string;
+      /**
+       * D114: the field option `nonGeographic`.
+       */
+      nonGeographic?: boolean;
     };
     expected?: {
       value: Phone1;
@@ -1004,6 +1020,10 @@ export type PhoneVector = (
     };
     error?: "not_a_number" | "non_geographic" | "invalid_number";
   };
+/**
+ * Phone wire value (§8.13). `number` is E.164. `country` is ISO 3166-1 alpha-2 of the region the number itself belongs to, derived from the number (libphonenumber metadata), not the default region the user typed it in: `+1 202 555 0143` entered on a UA form is `US`. The default region for national input is a field option (`field.schema.json#/$defs/phone` `country`). A non-geographic number (calling codes +800, +808, +870, +878, +881, +882, +883, +888, +979) has no region: its `country` is null, and a field accepts it only with `nonGeographic: true` (D114). Display strings are computed from these two keys.
+ */
+export type Phone1 = GeographicPhone | NonGeographicPhone;
 /**
  * D72 vectors. `read`: the page query and a lazy table widget (`id`, `features`) give the query the renderer sends on the widget's `url`. `write`: the page query and the widget's current state (bare pairs) give the new page query. `serialize`: the page query as the serialized query string (D74).
  */
@@ -3388,12 +3408,19 @@ export interface CaseTwoFactor {
    */
   lastStep?: number;
 }
-/**
- * D111: the actor's phone number, the account identifier of a phone case (`input.json` `auth.identifier: "phone"`), as the phone field sends it.
- */
-export interface Phone {
+export interface GeographicPhone {
   number: E164;
   country: CountryCode;
+}
+export interface NonGeographicPhone {
+  /**
+   * D114: E.164 with a non-geographic calling code and a national number of 7 to 12 digits (10 to 15 digits in total).
+   */
+  number: string;
+  /**
+   * D114: a non-geographic number has no region.
+   */
+  country: null;
 }
 /**
  * Language-neutral DSL `input.json` of a conformance case (§7): the resource, its row scope, and the table, form, dashboard, sign-in flow, notifications inbox and/or palette search as a backend would declare them, including server-only rules (abilities, masks, per-row policies) that never reach the client. Abilities are plain strings matched against `actor.json` abilities.
@@ -11454,14 +11481,7 @@ export interface Money {
   currency: CurrencyCode;
 }
 /**
- * Phone wire value (§8.13). `number` is E.164. `country` is ISO 3166-1 alpha-2 of the region the number itself belongs to, derived from the number (libphonenumber metadata), not the default region the user typed it in: `+1 202 555 0143` entered on a UA form is `US`. The default region for national input is a field option (`field.schema.json#/$defs/phone` `country`). Non-geographic numbers (calling codes +800, +808, +870, +878, +881, +882, +883, +888, +979) have no region and are rejected. Display strings are computed from these two keys.
- */
-export interface Phone1 {
-  number: E164;
-  country: CountryCode;
-}
-/**
- * `apply`: the value an unmasked actor would receive (for `phone`, the E.164 string) and the mask → the masked string on the wire, or null for a null value.
+ * `apply`: the value an unmasked actor would receive (for `phone`, the E.164 string or a phone value `{number, country}`, read by its number) and the mask → the masked string on the wire, or null for a null value.
  */
 export interface MaskVector {
   op: "apply";

@@ -58,7 +58,7 @@ describe('form reveal (§6a.5)', () => {
     const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
     expect(url).toBe('/_xk/form/admin.clients/reveal')
     expect(JSON.parse(String(init.body))).toEqual({ key: 12, column: 'phone' })
-    expect(page.root.querySelector('[data-xk="field-revealed"]')?.textContent).toBe('+380501234567')
+    expect(page.root.querySelector('[data-xk="field-revealed"]')?.textContent).toBe('+380 50 123 4567')
     submit()
     await flush()
     // The masked field stays unsent, revealed or not.

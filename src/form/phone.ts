@@ -7,21 +7,26 @@ import { getCountryCallingCode, isSupportedCountry, parsePhoneNumberFromString, 
  * metadata, as the spec's reference oracle). The field's `country` is only
  * the default region for national input; `+1 202 555 0143` typed on a UA
  * form is `US`. Non-geographic numbers (+800, +808, +870, +878, +881, +882,
- * +883, +888, +979) have no region and are rejected.
+ * +883, +888, +979) have no region: a field accepts them only with
+ * `nonGeographic: true`, as `{number, country: null}` (D114).
  */
 
-export interface PhoneValue {
-  number: string
-  country: string
+export type PhoneValue = { number: string; country: string } | { number: string; country: null }
+
+export interface PhoneOptions {
+  /** D114: the field's `nonGeographic` option. */
+  nonGeographic?: boolean
 }
 
 export type PhoneParse =
   | { ok: true; value: PhoneValue; international: string; national: string; uri: string }
   | { ok: false; error: 'not_a_number' | 'non_geographic' | 'invalid_number' }
 
-/** `phone.schema.json#/properties/number`. */
-const E164 = /^\+(?!(?:800|808|870|878|881|882|883|888|979))[1-9][0-9]{6,14}$/
-const NON_GEOGRAPHIC = /^\+(?:800|808|870|878|881|882|883|888|979)/
+/** `phone.schema.json` geographic `number`. */
+export const E164 = /^\+(?!(?:800|808|870|878|881|882|883|888|979))[1-9][0-9]{6,14}$/
+export const NON_GEOGRAPHIC = /^\+(?:800|808|870|878|881|882|883|888|979)/
+/** `phone.schema.json` non-geographic `number`: one of the nine calling codes, 7 to 12 more digits. */
+export const NON_GEOGRAPHIC_E164 = /^\+(?:800|808|870|878|881|882|883|888|979)[0-9]{7,12}$/
 const REGION = /^[A-Z]{2}$/
 
 /** An ISO 3166-1 alpha-2 code that libphonenumber has metadata for. */
@@ -32,9 +37,10 @@ export function isRegion(value: unknown): value is CountryCode {
 /**
  * Parses what the user typed, with `region` as the default for national
  * input (the field's `country`). Errors in the spec's order: nothing
- * parseable, a non-geographic number, a number not valid for its region.
+ * parseable, a non-geographic number without `nonGeographic`, a number not
+ * valid for its region or, for a non-geographic one, its calling code.
  */
-export function parsePhone(text: string, region?: unknown): PhoneParse {
+export function parsePhone(text: string, region?: unknown, options: PhoneOptions = {}): PhoneParse {
   const trimmed = text.trim()
   if (trimmed === '' || trimmed.length > 64) {
     return { ok: false, error: 'not_a_number' }
@@ -42,6 +48,18 @@ export function parsePhone(text: string, region?: unknown): PhoneParse {
   const parsed = parsePhoneNumberFromString(trimmed, isRegion(region) ? region : undefined)
   if (parsed === undefined) {
     return { ok: false, error: 'not_a_number' }
+  }
+  if (NON_GEOGRAPHIC.test(parsed.number) && options.nonGeographic === true) {
+    if (!parsed.isValid() || !NON_GEOGRAPHIC_E164.test(parsed.number)) {
+      return { ok: false, error: 'invalid_number' }
+    }
+    return {
+      ok: true,
+      value: { number: parsed.number, country: null },
+      international: parsed.formatInternational(),
+      national: parsed.formatNational(),
+      uri: parsed.getURI(),
+    }
   }
   if (NON_GEOGRAPHIC.test(parsed.number) || parsed.country === undefined) {
     return { ok: false, error: parsed.isPossible() || NON_GEOGRAPHIC.test(parsed.number) ? 'non_geographic' : 'invalid_number' }
@@ -60,10 +78,12 @@ export function parsePhone(text: string, region?: unknown): PhoneParse {
 
 /**
  * A wire value the renderer can show: exactly `{number, country}`, with an
- * E.164 `number` that is valid and whose region is `country`. Anything else
- * (a string, a national number, a lowercase or wrong region) is `undefined`.
+ * E.164 `number` that is valid and whose region is `country`, or, with
+ * `nonGeographic`, a valid non-geographic number and `country: null`.
+ * Anything else (a string, a national number, a lowercase or wrong region,
+ * a null country on a field without the option) is `undefined`.
  */
-export function readPhone(value: unknown): PhoneValue | undefined {
+export function readPhone(value: unknown, options: PhoneOptions = {}): PhoneValue | undefined {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return undefined
   }
@@ -71,7 +91,17 @@ export function readPhone(value: unknown): PhoneValue | undefined {
   if (Object.keys(record).some((key) => key !== 'number' && key !== 'country')) {
     return undefined
   }
-  if (typeof record.number !== 'string' || !E164.test(record.number) || typeof record.country !== 'string' || !REGION.test(record.country)) {
+  if (typeof record.number !== 'string') {
+    return undefined
+  }
+  if (record.country === null) {
+    if (options.nonGeographic !== true || !NON_GEOGRAPHIC_E164.test(record.number)) {
+      return undefined
+    }
+    const parsed = parsePhone(record.number, undefined, options)
+    return parsed.ok && parsed.value.country === null ? parsed.value : undefined
+  }
+  if (!E164.test(record.number) || typeof record.country !== 'string' || !REGION.test(record.country)) {
     return undefined
   }
   const parsed = parsePhone(record.number)
@@ -89,11 +119,17 @@ export function callingCode(region: string): string | undefined {
  * `44 123 4567`), else the full international form. Typed back with that
  * region as the default, it parses to the same number.
  */
-export function localNumber(number: string, region?: string): string {
-  const parsed = parsePhone(number)
+export function localNumber(number: string, region?: string, options: PhoneOptions = {}): string {
+  const parsed = parsePhone(number, undefined, options)
   if (!parsed.ok) {
     return number
   }
   const code = region === undefined ? undefined : callingCode(region)
   return code !== undefined && parsed.international.startsWith(`${code} `) ? parsed.international.slice(code.length + 1) : parsed.international
+}
+
+/** A phone wire value in international form (`+800 1234 5678`); the E.164 number when it does not parse. */
+export function internationalNumber(value: PhoneValue): string {
+  const parsed = parsePhone(value.number, undefined, { nonGeographic: value.country === null })
+  return parsed.ok ? parsed.international : value.number
 }

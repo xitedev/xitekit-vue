@@ -150,3 +150,105 @@ describe('phone field', () => {
     expect(await saved(visit)).not.toHaveProperty('phone')
   })
 })
+
+describe('non-geographic numbers (D114)', () => {
+  const NON_GEO = fixture<Form['fields'][number]>('field/valid/phone-non-geographic.json')
+  const FIXED = { type: 'phone', name: 'phone', label: 'Phone', country: 'UA', nonGeographic: true } as Form['fields'][number]
+
+  it('renders the spec form fixture: international form, no calling-code prefix', async () => {
+    // The fixture is a modal form; render its fields and values as a page form.
+    const schema = { ...fixture<Form>('form/valid/phone-non-geographic-value.json'), mode: 'page' } as Form
+    const page = await render(schema)
+    expect(page.errors).toEqual([])
+    expect(input().value).toBe('+800 1234 5678')
+    expect(page.root.querySelector('[data-xk="phone-valid"]')).not.toBeNull()
+    expect(page.root.querySelector('[data-xk="phone-prefix"]')).toBeNull()
+  })
+
+  it('shows nothing of a country: null value on a field without the option, and does not rewrite it', async () => {
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
+    const schema = { ...fixture<Form>('form/invalid/phone-non-geographic-value-without-option.json'), mode: 'page' } as Form
+    await render(schema)
+    expect(input().value).toBe('')
+    expect((await saved(visit)).phone).toEqual({ number: '+80012345678', country: null })
+  })
+
+  it('a fixed region shows no prefix next to a non-geographic number', async () => {
+    await render(form([FIXED], { phone: { number: '+80012345678', country: null } }))
+    expect(mounted!.root.querySelector('[data-xk="phone-prefix"]')).toBeNull()
+    expect(input().value).toBe('+800 1234 5678')
+  })
+
+  it('typed non-geographic numbers send country: null; national input keeps its region', async () => {
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
+    await render(form([NON_GEO], { phone: null }))
+    await type('00 800 1234 5678')
+    expect(await saved(visit)).toEqual({ phone: { number: '+80012345678', country: null } })
+    await leave()
+    expect(input().value).toBe('+800 1234 5678')
+    expect(mounted!.root.querySelector('[data-xk="phone-invalid"]')).toBeNull()
+    await type('050 123 4567')
+    expect(await saved(visit)).toEqual({ phone: { number: '+380501234567', country: 'UA' } })
+    await type('+870 12345678')
+    expect(await saved(visit)).toEqual({ phone: null })
+  })
+
+  it('only a strict true opts in', async () => {
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
+    await render(form([{ ...PHONE, nonGeographic: 'true' } as unknown as Form['fields'][number]], { phone: null }))
+    await type('+800 1234 5678')
+    expect(await saved(visit)).toEqual({ phone: null })
+  })
+
+  it('ignores the option on auth and profile forms (phone accounts need a region)', async () => {
+    await render(fixture<Form>('auth/invalid/login-phone-non-geographic.json'))
+    await type('+800 1234 5678')
+    await leave()
+    expect(mounted!.root.querySelector('[data-xk="phone-invalid"]')).not.toBeNull()
+  })
+
+  it('ignores the option on profile forms too, and shows no stored null-country value there', async () => {
+    const schema = fixture<Form>('auth/invalid/profile-edit-phone-non-geographic.json')
+    const field = schema.fields.find((item) => item.type === 'phone')!
+    await render({ ...schema, values: { ...schema.values, [field.name]: { number: '+80012345678', country: null } } } as Form)
+    expect(input(field.name).value).toBe('')
+    await type('+800 1234 5678', field.name)
+    await leave(field.name)
+    expect(mounted!.root.querySelector('[data-xk="phone-invalid"]')).not.toBeNull()
+  })
+
+  it('with a picker: keeps the picked region, re-commits country: null, autocompletes tel', async () => {
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
+    await render(form([NON_GEO], { phone: { number: '+80012345678', country: null } }))
+    expect(input().value).toBe('+800 1234 5678')
+    expect(input().getAttribute('autocomplete')).toBe('tel')
+    const group = mounted!.root.querySelector<HTMLElement>('[data-xk-phone="phone"]')!
+    expect(group.dataset.xkRegion).toBe('UA')
+    await leave()
+    expect(group.dataset.xkRegion).toBe('UA')
+    mounted!.root.querySelector<HTMLElement>('[data-xk="phone-country"]')!.click()
+    await flush(10)
+    ;[...document.body.querySelectorAll<HTMLElement>('[role="option"]')].find((element) => element.textContent?.includes('United States'))!.click()
+    await flush(10)
+    expect(await saved(visit)).toEqual({ phone: { number: '+80012345678', country: null } })
+    await type('50 123 4567')
+    expect(input().getAttribute('autocomplete')).toBe('tel-national')
+  })
+
+  it('stops showing a null-country value once the option is dropped (resolve patch)', async () => {
+    const { defineComponent, h, shallowRef } = await import('vue')
+    const PhoneField = (await import('../src/form/fields/PhoneField.vue')).default
+    const field = shallowRef({ ...FIXED })
+    const values = { phone: { number: '+80012345678', country: null } }
+    const host = defineComponent({
+      render: () => h(PhoneField as never, { field: field.value, values, label: 'Phone', errors: {}, form: form([field.value], values) }),
+    })
+    mounted = await mount(host)
+    await flush()
+    expect(input().value).toBe('+800 1234 5678')
+    field.value = { ...FIXED, nonGeographic: false } as Form['fields'][number]
+    await flush()
+    expect(input().value).toBe('')
+  })
+})
+

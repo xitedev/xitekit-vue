@@ -10,6 +10,7 @@ import { flush, mount, type Mounted } from './helpers/mount.ts'
 const app: SharedProps = { ...appShared<SharedProps>(), notify: [] }
 const ENDPOINT = '/_xk/table/admin.items'
 const RAW_PHONE = '+380501234567'
+const SHOWN_PHONE = '+380 50 123 4567'
 const TOKEN = 'selection-token-0123456789'
 
 let mounted: Mounted | undefined
@@ -724,14 +725,16 @@ describe('reveal (POST {endpoint}/reveal)', () => {
     expect(calls[0]!.url).toBe(`${ENDPOINT}/reveal`)
     expect(calls[0]!.body).toEqual({ key: 2, column: 'phone' })
     expect(calls[0]!.headers['X-Xitekit']).toBe('1')
-    expect(root().querySelector('[data-xk="cell-revealed"]')?.textContent).toBe(RAW_PHONE)
+    expect(root().querySelector('[data-xk="cell-revealed"]')?.textContent).toBe(SHOWN_PHONE)
     // A revealed value lives in the view only: never in history, storage or the URL.
     expect(keptAnywhere(RAW_PHONE)).toEqual([])
+    expect(keptAnywhere(SHOWN_PHONE)).toEqual([])
     expect(logged.text()).not.toContain(RAW_PHONE)
     expect(revealButton(1).getAttribute('aria-label')).toBe('Hide')
     revealButton(1).click()
     await settle()
     expect(root().innerHTML).not.toContain(RAW_PHONE)
+    expect(root().innerHTML).not.toContain(SHOWN_PHONE)
     expect(root().textContent).toContain('•••• •• 67')
   })
 
