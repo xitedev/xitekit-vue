@@ -1406,7 +1406,7 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
             tabindex="-1"
             aria-current="page"
             class="inline-flex h-11 min-w-11 items-center justify-center rounded-md bg-primary px-2 text-sm font-medium text-inverted tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
-            data-xk="table-page"
+            data-xk="table-page-current"
           ><span class="sr-only">{{ t('ui.pagination.page', { page: paging.page, pages: paging.lastPage }) }}</span><span aria-hidden="true">{{ numberFormat.format(paging.page) }}</span></span>
           <UButton
             v-if="paging.page < paging.lastPage"

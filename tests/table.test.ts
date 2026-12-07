@@ -936,7 +936,7 @@ describe('table page requests (Inertia partial visits of the page URL)', () => {
     expect(root().querySelector('[data-xk="table-pages"]')?.classList.contains('max-sm:hidden')).toBe(true)
     // Page 1: no previous page; the current page between its neighbours.
     expect(compact.querySelector('[data-xk="table-prev"]')).toBeNull()
-    expect(compact.querySelector('[data-xk="table-page"]')?.getAttribute('aria-current')).toBe('page')
+    expect(compact.querySelector('[data-xk="table-page-current"]')?.getAttribute('aria-current')).toBe('page')
     expect(compact.querySelector('[data-xk="table-next"]')?.textContent?.trim()).toBe('2')
     expect(compact.querySelector('[data-xk="table-next"]')?.getAttribute('aria-label')).toBe('Go to page 2')
     compact.querySelector<HTMLButtonElement>('[data-xk="table-next"]')!.click()
@@ -956,7 +956,7 @@ describe('table page requests (Inertia partial visits of the page URL)', () => {
     compact().querySelector<HTMLButtonElement>('[data-xk="table-next"]')!.click()
     await flush(15)
     expect(compact().querySelector('[data-xk="table-next"]')).toBeNull()
-    expect(document.activeElement?.getAttribute('data-xk')).toBe('table-page')
+    expect(document.activeElement?.getAttribute('data-xk')).toBe('table-page-current')
   })
 
   it('pages with previous / next in simple mode', async () => {

@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### CI and local checks (XIT-236)
+
+- `.github/workflows/ci.yml` runs on the self-hosted runner (`["self-hosted","linux","x64"]`, overridable with the `XK_RUNS_ON` variable) and only when started by hand (`workflow_dispatch`): no push or pull request triggers, read-only token, no persisted credentials, actions pinned by commit SHA, timeouts, no sudo. `scripts/check-all.sh` runs every check locally (with `--no-e2e`, `--tools`, `--gitleaks`, `--trailers`); `docs/ci.md` is the runbook and threat model.
+- The pager's current-page pill is `data-xk="table-page-current"`; `data-xk="table-page"` is the table page root only.
+- e2e: confirmations wait past the 300 ms confirm grace (D87) before confirming.
+
 ### Only en and uk ship (XIT-231)
 
 - The renderer ships the `en` and `uk` dictionaries only (spec dictionaries, renderer dictionary, Nuxt UI strings); `ka` and `ru` are no longer vendored or built in and fall back to `en`, like any other locale. Other languages come later. An app can still bring its own: `createXitekit({ messages: { ka: {...} } })` makes `ka` a page locale again (its messages over `en`, and Georgian number and date formats); with only `xk.i18n`, a `ka` page gets the server's texts but English formats. The playground offers English and Ukrainian.

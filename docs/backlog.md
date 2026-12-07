@@ -51,7 +51,7 @@ Walk the whole `git diff origin/main...HEAD` against this list before every hand
 
 ## Checks (every task)
 
-CI jobs: `ci` (`npm ci`, `lint`, `check:spec`, `typecheck`, `test`, `build`, playground `build` and `typecheck:playground`, `check:licenses`, `check:scrub`) and `gitleaks` (full history). Locally also run gitleaks on the tree (`gitleaks dir` / `--no-git`).
+`bash scripts/check-all.sh` runs every check locally (`npm ci`, `lint`, `check:spec`, `typecheck`, `test`, `build`, playground `build` and `typecheck:playground`, `check:licenses`, `check:scrub`, Playwright `e2e`, gitleaks over the history, the trailer check); `--no-e2e` skips the browser tests. CI (`ci`, `e2e`, `gitleaks` on the self-hosted runner) runs only when a maintainer starts it (docs/ci.md), so the local run is the gate. Locally also run gitleaks on the tree (`gitleaks dir` / `--no-git`).
 
 ```sh
 npm ci
@@ -98,6 +98,7 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-32 | Full and partial masks (D113) | P1 | spec 0.7.0-alpha.1 (XIT-217) | Done (XIT-228, vue#77) |
 | VUE-33 | Non-geographic phone numbers (D114) | P1 | spec 0.7.0-alpha.2 (XIT-218) | Done (XIT-230) |
 | VUE-34 | Ship only the en and uk locales | P1 | none | Done (XIT-231) |
+| VUE-35 | CI for the self-hosted runner, manual runs only; `scripts/check-all.sh`; `docs/ci.md` (roadmap P1.3) | P1 | none | Done (XIT-236) |
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 
@@ -212,7 +213,7 @@ Out of scope: VUE-2 features not required by a D35+ rule; new field types (VUE-3
 
 ### Acceptance criteria
 
-- The checks in [Checks](#checks-every-task) are green, including CI `ci` and `gitleaks`.
+- The checks in [Checks](#checks-every-task) are green locally (`scripts/check-all.sh`).
 - `npm run check:spec` is green against the new pin. New and changed vendored fixtures that this renderer can handle are in the existing sweeps and pass.
 - Passwords never echo; a throttled login fixture still has an empty password input.
 - Hostile URLs, confirm bypass, and a 429 `Location` are still refused, with tests.

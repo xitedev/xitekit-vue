@@ -1,4 +1,4 @@
-import { expect, test, toasts } from './fixtures'
+import { expect, test, toasts, confirmDialog } from './fixtures'
 
 test.describe('detail page /page/detail (D54)', () => {
   test('sections of values, the back link, and widgets with a lazy stat (D56)', async ({ page }) => {
@@ -33,7 +33,7 @@ test.describe('detail page /page/detail (D54)', () => {
     const dialog = page.getByRole('alertdialog').or(page.getByRole('dialog'))
     await expect(dialog).toContainText('Archive this item?')
     const post = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith('/_xk/items/12/buttons/archive'))
-    await dialog.getByRole('button', { name: 'Confirm' }).click()
+    await confirmDialog(page)
     expect((await post).postDataJSON()).toEqual({ return: '/page/detail' })
     await expect(toasts(page).filter({ hasText: /Archive/ })).toBeVisible()
     await expect(page).toHaveURL(/\/page\/detail$/)

@@ -37,3 +37,15 @@ export async function reloadingData(page: Page, action: () => Promise<unknown>):
 export function toasts(page: Page) {
   return page.locator('li[data-reka-collection-item][data-slot="base"]')
 }
+
+/**
+ * Confirms the open confirmation dialog. The confirm button ignores presses
+ * in the first 300 ms after the dialog opens (D87: the second click of a
+ * double click must not confirm), so wait past that like a person would.
+ */
+export async function confirmDialog(page: Page): Promise<void> {
+  const dialog = page.getByRole('alertdialog').or(page.getByRole('dialog'))
+  await expect(dialog).toBeVisible()
+  await page.waitForTimeout(400)
+  await dialog.getByRole('button', { name: 'Confirm' }).click()
+}

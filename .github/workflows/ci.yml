@@ -1,24 +1,46 @@
 name: CI
 
+# Runs on the xitedev self-hosted runner (docs/ci.md). Override the labels
+# with the repository variable XK_RUNS_ON (a JSON array of labels).
+#
+# Manual only (owner decision 2026-12-07): no push or pull_request
+# triggers. A maintainer starts a run from the Actions tab when a release
+# or a larger change needs one; day-to-day checks run locally with
+# scripts/check-all.sh.
+#
+# Safety on a public repo (docs/ci.md "Threat model"):
+# - only workflow_dispatch, which needs write access to the repository;
+# - no secrets, read-only token, no persisted git credentials;
+# - third-party actions pinned to full commit SHAs;
+# - no sudo: tools the runner lacks fail with a clear message.
+
 on:
-  push:
-    branches: [main]
-  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   ci:
     name: ci
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.XK_RUNS_ON || '["self-hosted","linux","x64"]') }}
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
+
+      - name: Tools on the runner
+        run: bash scripts/check-all.sh --tools
 
       - name: Install
         run: npm ci
@@ -47,19 +69,19 @@ jobs:
       - name: License check
         run: npm run check:licenses
 
-      - name: Install ripgrep
-        run: sudo apt-get update && sudo apt-get install -y ripgrep
-
       - name: Scrub
         run: npm run check:scrub
 
   e2e:
     name: e2e
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.XK_RUNS_ON || '["self-hosted","linux","x64"]') }}
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -67,15 +89,18 @@ jobs:
       - name: Install
         run: npm ci
 
-      - name: Install Chromium
-        run: npx playwright install --with-deps chromium
+      # Browser only, no system packages (no sudo): the runner image carries
+      # Chromium's system libraries (docs/ci.md). A preinstalled browser in
+      # PLAYWRIGHT_BROWSERS_PATH is reused.
+      - name: Chromium
+        run: npx playwright install chromium
 
       - name: E2E
         run: npm run e2e
 
       - name: Upload failure screenshots
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-results
           path: |
@@ -85,18 +110,13 @@ jobs:
 
   gitleaks:
     name: gitleaks
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.XK_RUNS_ON || '["self-hosted","linux","x64"]') }}
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
+
       - name: Run gitleaks
-        run: |
-          set -euo pipefail
-          VER=8.28.0
-          ARCHIVE="gitleaks_${VER}_linux_x64.tar.gz"
-          SHA256=a65b5253807a68ac0cafa4414031fd740aeb55f54fb7e55f386acb52e6a840eb
-          curl -sSL "https://github.com/gitleaks/gitleaks/releases/download/v${VER}/${ARCHIVE}" -o /tmp/gitleaks.tgz
-          echo "${SHA256}  /tmp/gitleaks.tgz" | sha256sum -c -
-          tar -xzf /tmp/gitleaks.tgz -C /tmp gitleaks
-          /tmp/gitleaks detect --source . --verbose --redact --exit-code 1
+        run: bash scripts/check-all.sh --gitleaks

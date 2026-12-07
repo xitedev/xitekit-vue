@@ -1,4 +1,4 @@
-import { expect, reloadingData, rows, test, toasts } from './fixtures'
+import { expect, reloadingData, rows, test, toasts, confirmDialog } from './fixtures'
 
 test.describe('table page /table/full', () => {
   test.beforeEach(async ({ page }) => {
@@ -67,7 +67,7 @@ test.describe('table page /table/full', () => {
     const dialog = page.getByRole('alertdialog').or(page.getByRole('dialog'))
     await expect(dialog).toContainText('Archive item?')
     const post = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith('/_xk/table/admin.items/buttons/archive'))
-    await dialog.getByRole('button', { name: 'Confirm' }).click()
+    await confirmDialog(page)
     const request = await post
     expect(request.postDataJSON()).toMatchObject({ rowKey: 57, return: '/table/full' })
     await expect(toasts(page).filter({ hasText: /archiv/i })).toBeVisible()
@@ -91,7 +91,7 @@ test.describe('table page /table/full', () => {
     const row = rows(page).filter({ hasText: /\b52\b/ }).first()
     await row.locator('[data-xk-command="archive"]').click()
     const response = page.waitForResponse((answer) => answer.url().endsWith('/_xk/table/admin.items/buttons/archive'))
-    await page.getByRole('button', { name: 'Confirm' }).click()
+    await confirmDialog(page)
     expect((await response).status()).toBe(403)
     await expect(toasts(page).last()).toBeVisible()
   })
@@ -101,7 +101,7 @@ test.describe('table page /table/full', () => {
     const row = rows(page).filter({ hasText: /\b56\b/ }).first()
     await row.locator('[data-xk-command="archive"]').click()
     const response = page.waitForResponse((answer) => answer.url().endsWith('/_xk/table/admin.items/buttons/archive'))
-    await page.getByRole('button', { name: 'Confirm' }).click()
+    await confirmDialog(page)
     expect((await response).status()).toBe(303)
     await expect(page.locator('[data-xk="table-messages"]')).toContainText('Demo refusal')
     await expect(page).toHaveURL(/search=56/)
@@ -112,7 +112,7 @@ test.describe('table page /table/full', () => {
     const dialog = page.getByRole('alertdialog').or(page.getByRole('dialog'))
     await expect(dialog).toContainText('Recalculate all?')
     const post = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith('/_xk/table/admin.items/buttons/recalculate'))
-    await dialog.getByRole('button', { name: 'Confirm' }).click()
+    await confirmDialog(page)
     expect((await post).postDataJSON()).toEqual({ return: '/table/full' })
     await expect(toasts(page).filter({ hasText: /Recalculate all/ })).toBeVisible()
   })
