@@ -77,6 +77,7 @@ function stop(): void {
 
 function schedule(): void {
   clearTimeout(timer)
+  timer = undefined
   const refreshMs = lazy.value?.refreshMs
   // D110 (also for charts): the timer runs only after a successful answer is on screen.
   if (!live || refreshMs === undefined || status.value !== 'ready') {

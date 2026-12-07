@@ -1,6 +1,7 @@
 import { isIdentifier } from '../dashboard/model'
 import { isDecimalString } from '../dashboard/format'
 import { safeWidgetUrl } from '../security/href'
+import { validRefreshMs } from './refresh'
 
 /**
  * The chart widget of D78 as the renderer reads it. Everything the server
@@ -249,7 +250,7 @@ export function chartView(widget: unknown): ChartView {
   }
   if (hasUrl) {
     const refresh = widget.refreshMs
-    if (refresh !== undefined && (typeof refresh !== 'number' || !Number.isInteger(refresh) || refresh < 15_000 || refresh > 3_600_000)) {
+    if (refresh !== undefined && validRefreshMs(refresh) === undefined) {
       return invalid
     }
     const url = safeWidgetUrl(widget.url)

@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { XitekitPage, createXitekit, type SharedProps, type Xitekit } from '../src/index.ts'
 import { stopChartRefreshes, validRefreshMs } from '../src/chart/refresh'
-import { appShared, dictionary, fixture } from './helpers/fixtures.ts'
+import { appShared, dictionary, fixture, fixtureDir } from './helpers/fixtures.ts'
 import { flush, mount, type Mounted } from './helpers/mount.ts'
 
 const en = dictionary('en')
@@ -175,7 +175,7 @@ describe('live lazy stats (D110)', () => {
     expect(calls).toHaveLength(2)
   })
 
-  it('never refreshes outside the app layout, without a valid refreshMs, or after sign-out', async () => {
+  it('never refreshes outside the app layout, with an invalid refreshMs, or after sign-out', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout', 'Date'] })
     stubFetch(() => json(200, { value: 1 }))
     await render(LIVE, { ...app, layout: { ...app.layout!, kind: 'guest' } })
@@ -186,7 +186,7 @@ describe('live lazy stats (D110)', () => {
     stubFetch(() => json(200, { value: 1 }))
     await render({ ...LIVE, refreshMs: 1000 })
     await wait(10 * EVERY)
-    expect(calls).toHaveLength(1)
+    expect(calls).toHaveLength(0)
     mounted!.unmount()
 
     stubFetch(() => json(200, { value: 1 }))
@@ -194,6 +194,98 @@ describe('live lazy stats (D110)', () => {
     stopChartRefreshes()
     await wait(10 * EVERY)
     expect(calls).toHaveLength(1)
+  })
+
+  it.each(fixtureDir<Record<string, unknown>>('dashboard/defs/stat/invalid').filter(([path]) => path.includes('/refresh-')))(
+    'fails closed on %s: no request, no value',
+    async (_path, widget) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+      stubFetch(() => json(200, { value: 1 }))
+      mounted = await mount(XitekitPage, { schema: { $v: 1, kind: 'dashboard', id: 'live', widgets: [widget] }, xk: app, errors: {} }, createXitekit(), '/admin')
+      await flush(10)
+      await wait(3_600_000)
+      expect(calls).toEqual([])
+      const shown = mounted.root.querySelector(`[data-xk-widget="${String(widget.id)}"] [data-xk="stat-value"]`)
+      expect(shown?.textContent?.trim()).toBe('—')
+    },
+  )
+
+  it('drops the value on 404 and keeps it stale on a network error', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    let answer: Answer = () => json(200, { value: 2 })
+    stubFetch(() => answer())
+    await render()
+    answer = () => Promise.reject(new TypeError('offline'))
+    await wait(EVERY)
+    expect(value()).toBe('2')
+    expect(stale()).toBe(true)
+    answer = () => json(404, {})
+    await wait(2 * EVERY)
+    expect(stat().querySelector('[data-xk="stat-state"]')?.getAttribute('data-xk-state')).toBe('not_found')
+    expect(value()).toBeUndefined()
+    await wait(3_600_000)
+    expect(calls).toHaveLength(3)
+  })
+
+  it('offers no retry after 419 on a refresh, so polling cannot resume', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    let status = 200
+    stubFetch(() => json(status, status === 200 ? { value: 4 } : {}))
+    const onSessionExpired = vi.fn()
+    await render(LIVE, app, createXitekit({ onSessionExpired }))
+    status = 419
+    await wait(EVERY)
+    expect(onSessionExpired).toHaveBeenCalledWith(419)
+    expect(value()).toBeUndefined()
+    expect(stat().querySelector('[data-xk="stat-retry"]')).toBeNull()
+  })
+
+  it('keeps the manual retry of a first load that got 503 with Retry-After', async () => {
+    let answer: Answer = () => json(503, {}, { 'Retry-After': '600' })
+    stubFetch(() => answer())
+    await render()
+    answer = () => json(200, { value: 8 })
+    stat().querySelector<HTMLButtonElement>('[data-xk="stat-retry"]')!.click()
+    await flush(10)
+    expect(value()).toBe('8')
+  })
+
+  it('starts afresh for another user and drops what the previous one saw', async () => {
+    const { router } = await import('@inertiajs/vue3')
+    stubFetch(() => json(200, { value: 6 }))
+    await render()
+    expect(value()).toBe('6')
+    const pending: ((response: Response) => void)[] = []
+    stubFetch(() => new Promise<Response>((resolve) => pending.push(resolve)))
+    router.replace({ props: (props: Record<string, unknown>) => ({ ...props, xk: { ...app, user: { ...(app.user as object), id: 99, name: 'Other' } } }) } as never)
+    await flush(10)
+    expect(value()).toBeUndefined()
+    expect(stat().querySelector('[data-xk="stat-loading"]')).not.toBeNull()
+    pending.shift()!(json(200, { value: 1 }))
+    await flush(10)
+    expect(value()).toBe('1')
+  })
+
+  it('stops polling on unmount', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    stubFetch(() => json(200, { value: 1 }))
+    await render()
+    mounted!.unmount()
+    mounted = undefined
+    await wait(10 * EVERY)
+    expect(calls).toHaveLength(1)
+  })
+
+  it('refreshes a live stat in a detail page (detail/valid/widgets-live-stat.json)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    stubFetch(() => json(200, { value: 1 }))
+    window.history.replaceState(null, '', '/admin')
+    mounted = await mount(XitekitPage, { schema: fixture('detail/valid/widgets-live-stat.json'), xk: app, errors: {} }, createXitekit(), '/admin')
+    await flush(10)
+    const first = calls.length
+    expect(first).toBeGreaterThan(0)
+    await wait(3_600_000)
+    expect(calls.length).toBeGreaterThan(first)
   })
 
   it('a lazy stat without refreshMs still loads once', async () => {

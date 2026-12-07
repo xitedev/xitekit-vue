@@ -122,7 +122,7 @@ export async function loadTableWidget(url: unknown, options: LoadOptions = {}): 
  * Outcome of a lazy stat load (D56): `ready` with the value part of the
  * stat (`statWidgetResponse`), or the states of a lazy table widget. A 429
  * (D50) carries its `{message}` and when the user may retry (`notBefore`);
- * a 503 with `Retry-After` carries `notBefore` too. `refresh` loads queue
+ * a 503 with `Retry-After` on a refresh carries `notBefore` too. `refresh` loads queue
  * behind first loads in the page's widget slots (D110).
  */
 export type LazyStatResult =
@@ -168,7 +168,8 @@ export async function loadStatWidget(
       return { state: 'error', reason: 'status', status: 429, message: throttleMessage(answer), notBefore: retryNotBefore(answer) }
     default:
       // A 503 may carry `Retry-After` too; a live refresh waits for it (D110).
-      return answer.retryAfter === undefined
+      // A first load keeps D56's retry, which only a 429 holds back.
+      return answer.retryAfter === undefined || refresh !== true
         ? { state: 'error', reason: 'status', status: answer.status }
         : { state: 'error', reason: 'status', status: answer.status, notBefore: Date.now() + answer.retryAfter * 1000 }
   }

@@ -56,11 +56,15 @@ const hasCardHref = computed(() => props.widget.href !== undefined)
 const loaded = shallowRef<LazyStatResult | { state: 'loading' }>({ state: 'loading' })
 /** D110: a refresh failed; the shown value stays, marked stale. */
 const stale = ref(false)
+/** A refreshed value switches in place; only the first one rises in. */
+const refreshed = ref(false)
 let controller: AbortController | undefined
 
 // --- D110 live refresh, as a live chart (D78 item 7) ----------------------
 const { shared } = usePageContext()
 const refreshMs = computed(() => (lazy.value ? validRefreshMs(props.widget.refreshMs) : undefined))
+/** `refreshMs` without `url`, or out of its bounds: the stat is invalid, like a chart (fail closed). */
+const badRefresh = computed(() => 'refreshMs' in props.widget && refreshMs.value === undefined)
 const mayRefresh = computed(() => refreshMs.value !== undefined && shared.value?.layout?.kind === 'app')
 let timer: ReturnType<typeof setTimeout> | undefined
 let failures = 0
@@ -108,6 +112,7 @@ function onVisibility(): void {
 /** A refresh answer: a fitting value replaces the shown one; anything else marks it stale. */
 function applyRefresh(result: LazyStatResult): void {
   if (result.state === 'ready' && statDisplay(result.part, locale.value, hasCardHref.value).kind !== 'invalid') {
+    refreshed.value = true
     loaded.value = result
     stale.value = false
     failures = 0
@@ -135,6 +140,7 @@ async function load(refresh = false): Promise<void> {
   if (!refresh) {
     loaded.value = { state: 'loading' }
     stale.value = false
+    refreshed.value = false
   }
   try {
     const result = await loadStatWidget(props.widget.url, valueType.value, { signal: current.signal, refresh })
@@ -171,7 +177,7 @@ function start(): void {
   failures = 0
   notBefore = 0
   stale.value = false
-  if (lazy.value && !masked.value) {
+  if (lazy.value && !masked.value && !badRefresh.value) {
     live = mayRefresh.value
     void load()
   }
@@ -208,7 +214,7 @@ onMounted(() => {
   start()
 })
 watch(
-  () => [props.widget.url, props.widget.refreshMs, valueType.value],
+  () => [props.widget.url, props.widget.refreshMs, valueType.value, mayRefresh.value],
   (now, before) => {
     if (mounted && JSON.stringify(now) !== JSON.stringify(before)) {
       start()
@@ -233,7 +239,7 @@ onBeforeUnmount(() => {
 })
 
 const display = computed<StatDisplay | undefined>(() => {
-  if (masked.value || ('value' in props.widget && props.widget.url !== undefined)) {
+  if (masked.value || badRefresh.value || ('value' in props.widget && props.widget.url !== undefined)) {
     return { kind: 'invalid' }
   }
   if (!lazy.value) {
@@ -248,7 +254,7 @@ const display = computed<StatDisplay | undefined>(() => {
 
 /** The lazy load's state shown in place of the value; `undefined` once a value shows. */
 const lazyState = computed<'loading' | 'forbidden' | 'not_found' | 'error' | undefined>(() => {
-  if (!lazy.value || masked.value) {
+  if (!lazy.value || masked.value || badRefresh.value) {
     return undefined
   }
   const result = loaded.value
@@ -265,7 +271,7 @@ const lazyState = computed<'loading' | 'forbidden' | 'not_found' | 'error' | und
 })
 const lazyMessage = computed(() => (loaded.value.state === 'error' ? loaded.value.message : undefined))
 /** A refused url never loads; every other failure (an invalid answer included) may retry. */
-const canRetry = computed(() => !(loaded.value.state === 'error' && loaded.value.reason === 'refused'))
+const canRetry = computed(() => loaded.value.state !== 'expired' && !(loaded.value.state === 'error' && loaded.value.reason === 'refused'))
 
 function retry(): void {
   const result = loaded.value
@@ -335,7 +341,7 @@ const statKey = computed(() => (display.value ? JSON.stringify(display.value) : 
       <div
         v-else-if="display"
         :key="statKey"
-        :class="['flex flex-wrap items-center gap-2', motion(MOTION.rise)]"
+        :class="['flex flex-wrap items-center gap-2', refreshed ? undefined : motion(MOTION.rise)]"
       >
         <UBadge
           v-if="display.kind === 'badge'"
@@ -365,15 +371,6 @@ const statKey = computed(() => (display.value ? JSON.stringify(display.value) : 
           :data-xk-masked="masked ? '' : undefined"
           :class="display.kind === 'empty' ? 'text-base font-normal text-muted' : undefined"
         >{{ display.kind === 'figure' || display.kind === 'text' ? display.text : display.kind === 'empty' ? t('ui.dashboard.no_value') : '—' }}</span>
-        <span
-          v-if="stale"
-          class="inline-flex items-center gap-1 text-xs text-warning"
-          data-xk="stat-stale"
-        ><UIcon
-          name="i-lucide-clock-alert"
-          class="size-3.5"
-          aria-hidden="true"
-        />{{ t('ui.dashboard.stale') }}</span>
         <UBadge
           v-if="display.kind === 'figure' && display.delta"
           :color="TONE_COLORS[display.delta.tone]"
@@ -391,6 +388,15 @@ const statKey = computed(() => (display.value ? JSON.stringify(display.value) : 
             data-xk="stat-delta-period"
           >{{ display.delta.period }}</span>
         </UBadge>
+        <span
+          v-if="stale"
+          class="inline-flex items-center gap-1 text-xs text-warning"
+          data-xk="stat-stale"
+        ><UIcon
+          name="i-lucide-clock-alert"
+          class="size-3.5"
+          aria-hidden="true"
+        />{{ t('ui.dashboard.stale') }}</span>
       </div>
     </template>
   </UPageCard>
