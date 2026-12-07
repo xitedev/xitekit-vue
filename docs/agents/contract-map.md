@@ -1,0 +1,89 @@
+# Contract map (vue)
+
+One row per spec decision from D35 on: the decision, its schemas and fixture directories in the spec, and the renderer files that implement it (files that cite the decision number). `—` in the vue column means the decision has no renderer duty of its own (a backend rule, a case-DSL rule, or behaviour covered by a general component), or the code does not cite the number yet. Read the decision itself in `xitekit-spec/docs/decisions.md` and the schemas in `xitekit-spec/schema/`. This repository vendors the generated types (`vendor/xitekit-spec/types/index.d.ts`) and the fixtures it tests against (`vendor/xitekit-spec/fixtures/`). Rust types live in xitekit-rs (`crates/xitekit-core/src/`).
+
+`npm run check:agents` fails when a backticked repository path below is missing, and (with the pinned spec at hand) when a spec decision from D35 on has no row or a row names no spec decision. After a repin, list the files that cite a new decision with `node scripts/check-agents.mjs --print-vue D<n>`; rows for code that does not cite its decision number are kept by hand.
+
+| Decision | Title | Schemas (spec `schema/`) | Fixtures | Vue |
+|---|---|---|---|---|
+| D35 | Boolean filter: three states | `filter.schema.json` | `fixtures/filter/` | `src/table/query.ts`, `src/table/TableFilters.vue` |
+| D36 | Filter `default`: validated by the server when it builds the schema, applied by the server when the parameter is missing | — | `fixtures/filter/` | `src/table/TableView.vue`, `src/table/query.ts` |
+| D37 | Blank filter values | `search.schema.json` | — | `src/form/stringList.ts`, `src/table/query.ts` |
+| D38 | `meta.filters` reports the typed state | `common.schema.json`, `filter.schema.json`, `table-data.schema.json` | `fixtures/table-data/` | `src/table/query.ts` |
+| D39 | Global `action` commands | `command.schema.json` | `fixtures/command/` | `src/detail/DetailRenderer.vue`, `src/table/TableView.vue`, `src/table/commands.ts`, `src/table/useTableCommands.ts` |
+| D40 | Answers to row and global action calls | `command.schema.json`, `common.schema.json`, `page.schema.json`, `validation-error.schema.json` | `fixtures/command/`, `fixtures/common/`, `fixtures/page/`, `fixtures/validation-error/` | `src/dashboard/TableWidget.vue`, `src/detail/DetailRenderer.vue`, `src/table/TableView.vue`, `src/table/commands.ts` … |
+| D41 | Filter query rules | `filter.schema.json`, `search.schema.json`, `table.schema.json`, `table-data.schema.json` | — | `src/table/query.ts`, `src/layouts/paletteSearch.ts` |
+| D42 | `perPage` and the options request | `options.schema.json`, `table-data.schema.json` | — | `src/table/query.ts`, `src/table/TableFilters.vue` |
+| D48 | Invalid filter values and Inertia visits | `case-request.schema.json`, `page.schema.json`, `validation-error.schema.json` | `fixtures/page/` | `src/table/query.ts` |
+| D43 | Commands in the renderer | `command.schema.json`, `common.schema.json`, `table.schema.json`, `table-data.schema.json` | `fixtures/command/`, `fixtures/common/` | `src/table/commands.ts` |
+| D44 | The `meta.ignored` notice and its dictionary keys | `table-data.schema.json` | — | `src/table/ignored.ts` |
+| D45 | Values of a `select` field | `field.schema.json` | — | `src/form/model.ts` |
+| D46 | Two confirmations | `auth.schema.json`, `common.schema.json`, `form.schema.json`, `layout.schema.json` | — | — |
+| D47 | Response headers and rate limits in the case DSL | `case-input.schema.json`, `case-protocol.schema.json` | — | — |
+| D49 | Proposal, not a decision: a detail page and richer stat values | `command.schema.json` | — | — |
+| D50 | Rate limits beyond submits; the throttle key; a kept email | `common.schema.json`, `validation-error.schema.json` | `fixtures/common/`, `fixtures/page/` | `src/chart/ChartWidget.vue`, `src/dashboard/StatWidget.vue`, `src/dashboard/TableWidget.vue`, `src/dashboard/lazy.ts` … |
+| D51 | Form rules for renderers and backends | `field.schema.json`, `form.schema.json`, `page.schema.json` | — | `src/form/model.ts` |
+| D52 | Reorder request failures | `common.schema.json`, `table.schema.json` | — | — |
+| D53 | Text corrections to earlier decisions | — | `fixtures/case-protocol/` | `src/table/query.ts` |
+| D54 | Detail page kind | `detail.schema.json`, `page.schema.json`, `table-data.schema.json` | `fixtures/detail/`, `fixtures/page/` | `src/dashboard/WidgetGrid.vue`, `src/detail/DetailRenderer.vue`, `src/detail/FieldsBlock.vue`, `src/detail/model.ts` … |
+| D55 | Stat value types | `common.schema.json`, `dashboard.schema.json` | `fixtures/dashboard/` | `src/dashboard/StatWidget.vue`, `src/dashboard/stat.ts` |
+| D56 | Lazy stats | `dashboard.schema.json` | `fixtures/dashboard/` | `src/dashboard/StatWidget.vue`, `src/dashboard/lazy.ts` |
+| D57 | Integer keys are safe integers | `common.schema.json` | `fixtures/command/`, `fixtures/common/`, `fixtures/detail/`, `fixtures/form/` … | — |
+| D58 | Dependency values in an options request | `common.schema.json`, `options.schema.json` | `fixtures/options/` | `src/form/child.ts`, `src/form/modal.ts`, `src/table/query.ts` |
+| D59 | Modal commands: load, save, refresh | `common.schema.json`, `form.schema.json` | `fixtures/command/`, `fixtures/common/`, `fixtures/form/` | `src/detail/DetailRenderer.vue`, `src/form/ModalCommandDialog.vue`, `src/form/ModalForm.vue`, `src/form/fields/AsyncSelectField.vue` … |
+| D60 | `tags` and `text_list` values | `field.schema.json`, `form.schema.json` | `fixtures/field/` | `src/form/fields/TagsField.vue`, `src/form/fields/TextListField.vue`, `src/form/model.ts`, `src/form/stringList.ts` |
+| D61 | `nullable` on every filter type | — | `fixtures/filter/` | `src/table/query.ts`, `src/table/TableFilters.vue` |
+| D62 | Default widget `span` | — | `fixtures/dashboard/` | `src/dashboard/model.ts` |
+| D63 | `attrs` on `select` and `async_select` | `common.schema.json` | `fixtures/field/` | `src/form/fields/SelectField.vue`, `src/security/attrs.ts` |
+| D64 | `delta.label` | `dashboard.schema.json` | `fixtures/dashboard/` | `src/dashboard/format.ts`, `src/dashboard/lazy.ts` |
+| D65 | Layout without `shared.xk.layout` | `layout.schema.json` | `fixtures/shared-props/` | `src/head.ts`, `src/layouts/chrome.ts` |
+| D66 | Who issues and rotates `state.token` | `common.schema.json`, `validation-error.schema.json` | — | `src/form/child.ts`, `src/form/fields/FileField.vue`, `src/form/generate.ts`, `src/form/useSchemaForm.ts` … |
+| D67 | `model.version` | `form.schema.json` | `fixtures/form/` | `src/form/modal.ts`, `src/form/model.ts`, `src/form/useSchemaForm.ts` |
+| D68 | Numbers, display links, machine checks, partial `errors`, reorder bound | `common.schema.json`, `diff.schema.json`, `field.schema.json`, `filter.schema.json` … | `fixtures/common/`, `fixtures/dashboard/`, `fixtures/field/`, `fixtures/form/` … | `src/chart/model.ts`, `src/dashboard/StatWidget.vue`, `src/dashboard/format.ts`, `src/form/fields/TextField.vue` … |
+| D69 | Upload answer and the value of `file` and `media_gallery` | `form.schema.json`, `upload.schema.json`, `validation-error.schema.json` | `fixtures/field/`, `fixtures/upload/` | `src/form/fields/FileField.vue`, `src/form/model.ts`, `src/form/upload.ts`, `src/form/useSchemaForm.ts` … |
+| D70 | The record of a live validation | `common.schema.json`, `validation-error.schema.json` | `fixtures/form/` | `src/form/useSchemaForm.ts`, `src/form/validate.ts` |
+| D71 | Translatable values of every field type | `field.schema.json` | `fixtures/field/`, `fixtures/form/`, `fixtures/validation-error/` | `src/form/FormBody.vue`, `src/form/fields/TranslatableField.vue`, `src/form/model.ts`, `src/form/resolve.ts` |
+| D72 | Widget state in the page URL | `case.schema.json`, `dashboard.schema.json` | `fixtures/dashboard/`, `fixtures/widget-query/` | `src/dashboard/TableWidget.vue`, `src/dashboard/history.ts`, `src/dashboard/model.ts`, `src/detail/model.ts` … |
+| D73 | Child forms, the `parent` handle and the unsaved-changes guard | `common.schema.json` | `fixtures/command/`, `fixtures/common/`, `fixtures/form/`, `fixtures/page/` | `src/form/LeaveConfirm.vue`, `src/form/ModalCommandDialog.vue`, `src/form/ModalForm.vue`, `src/form/child.ts` … |
+| D74 | Security model chapter, a secret shown once, serialized widget queries | `form.schema.json` | `fixtures/form/`, `fixtures/page/`, `fixtures/widget-query/` | `src/dashboard/history.ts`, `src/form/ModalCommandDialog.vue`, `src/form/RecoveryCodesDialog.vue`, `src/form/SecretDialog.vue` … |
+| D75 | Menu badge counts through the notifications poll | `common.schema.json`, `notifications.schema.json` | `fixtures/notifications/` | `src/layouts/AppLayout.vue`, `src/layouts/chrome.ts`, `src/notifications/NotificationsBell.vue`, `src/notifications/inbox.ts` … |
+| D76 | TOTP two-factor: the sign-in challenge, recovery codes and the profile settings | `auth.schema.json`, `common.schema.json`, `form.schema.json` | `fixtures/auth/` | `src/form/FormBody.vue`, `src/form/FormRenderer.vue`, `src/form/RecoveryCodesDialog.vue`, `src/form/TwoFactorSettings.vue` … |
+| D77 | Detail pages built from typed blocks, header status and meta | `common.schema.json` | `fixtures/detail/`, `fixtures/page/` | `src/detail/ActivityBlock.vue`, `src/detail/DetailBlocks.vue`, `src/detail/DetailHeader.vue`, `src/detail/DetailRenderer.vue` … |
+| D78 | Chart widget: ten kinds, a value-only data contract, live refresh | `dashboard.schema.json` | `fixtures/dashboard/`, `fixtures/detail/` | `src/chart/ChartWidget.vue`, `src/chart/format.ts`, `src/chart/model.ts`, `src/chart/options.ts` … |
+| D79 | Server search of the command palette | `shared-props.schema.json` | — | `src/context.ts`, `src/detail/activity.ts`, `src/layouts/paletteSearch.ts`, `src/layouts/parts/CommandPalette.vue` |
+| D80 | `table.createForm`, `table.editForm` and `filter.fillOnCreate` | — | `fixtures/table/` | `src/form/modal.ts`, `src/table/TableView.vue` |
+| D81 | Server value generators (`field.generator`) | `form.schema.json` | — | `src/form/fields/TextField.vue`, `src/form/generate.ts`, `src/form/useSchemaForm.ts` |
+| D82 | Realtime channels: run progress and notifications | `command.schema.json`, `notifications.schema.json` | — | `src/context.ts`, `src/notifications/NotificationsBell.vue`, `src/plugin.ts`, `src/realtime.ts` … |
+| D83 | Dictionary keys of the chart table view | — | — | `src/chart/options.ts` |
+| D84 | `rulesClient` vocabulary | `field.schema.json` | `fixtures/form/`, `fixtures/notifications/`, `fixtures/shared-props/`, `fixtures/table/` | `src/form/FormBody.vue`, `src/form/rules.ts`, `src/form/useSchemaForm.ts` |
+| D85 | Page tabs | `layout.schema.json` | — | `src/layouts/pageLinks.ts`, `src/layouts/parts/PageNav.vue` |
+| D86 | Server-driven user menu | `menu.schema.json` | — | `src/layouts/pageLinks.ts`, `src/layouts/parts/UserMenu.vue` |
+| D87 | One-click actions are confirmed by default | — | — | `src/table/CommandConfirm.vue`, `src/table/commands.ts`, `src/table/confirmGrace.ts`, `src/table/protocol.ts` |
+| D88 | Time zone and hour cycle for instants | `shared-props.schema.json` | — | `src/chart/format.ts`, `src/context.ts`, `src/dashboard/cells.ts`, `src/datetime.ts` … |
+| D89 | Application version next to the brand | `layout.schema.json` | `fixtures/command/`, `fixtures/layout/`, `fixtures/menu/`, `fixtures/shared-props/` … | `src/layouts/parts/Brand.vue` |
+| D90 | Stack, relations, counters, badge variants, click to filter, related tables | `column.schema.json` | `fixtures/column/`, `fixtures/table/`, `fixtures/table-data/` | `src/dashboard/CellBadge.vue`, `src/dashboard/TableCell.vue`, `src/dashboard/cells.ts`, `src/table/TableFilters.vue` … |
+| D91 | Case DSL for sign-in flows: the two-factor rules as access cases | `auth.schema.json`, `page.schema.json` | — | — |
+| D92 | `features.reorder`: row reordering in lazy table widgets | — | `fixtures/dashboard/`, `fixtures/detail/` | `src/dashboard/TableWidget.vue`, `src/dashboard/model.ts`, `src/http.ts`, `src/table/TableView.vue` … |
+| D93 | Page tables reorder only in the default order, with on-screen keys | — | — | `src/http.ts`, `src/table/TableRenderer.vue`, `src/table/TableView.vue`, `src/table/useReorder.ts` |
+| D94 | The record of `/resolve` and options requests | `common.schema.json`, `options.schema.json` | `fixtures/form/`, `fixtures/options/` | `src/form/fields/AsyncSelectField.vue`, `src/form/resolve.ts`, `src/form/useSchemaForm.ts`, `src/table/options.ts` … |
+| D95 | Create forms opened from a detail page: `formRef.keyless` | `common.schema.json` | `fixtures/column/`, `fixtures/command/`, `fixtures/common/`, `fixtures/detail/` … | `src/detail/DetailRenderer.vue`, `src/form/modal.ts`, `src/table/commands.ts` |
+| D96 | Row-specific confirmation text | `common.schema.json` | `fixtures/table-data/` | `src/table/commands.ts` |
+| D97 | Created secrets stay single-line in 1.0 | — | — | — |
+| D98 | What `$v` means | `common.schema.json` | `fixtures/form/` | — |
+| D99 | Loading older entries of an activity block | `dashboard.schema.json`, `detail.schema.json` | `fixtures/detail/` | `src/detail/ActivityBlock.vue`, `src/detail/activity.ts`, `src/detail/model.ts` |
+| D100 | Page commands on dashboards | `command.schema.json`, `dashboard.schema.json` | `fixtures/dashboard/` | `src/dashboard/DashboardRenderer.vue`, `src/table/commands.ts` |
+| D101 | Options scoping as a required access case (SEC-1) | `case-input.schema.json`, `options.schema.json` | — | — |
+| D102 | Live validation as a required access case (SEC-1) | `case-protocol.schema.json`, `validation-error.schema.json` | — | — |
+| D103 | Resolve as a required access case (SEC-1) | — | — | — |
+| D104 | Notifications and menu badges as a required access case (SEC-1) | `case-input.schema.json`, `notifications.schema.json` | — | — |
+| D105 | Palette search as a required access case (SEC-1) | `case-input.schema.json` | — | — |
+| D106 | No account enumeration on login, reset-link and reset as a required access case (SEC-1); palette trim corrected | `auth.schema.json`, `page.schema.json` | — | — |
+| D107 | Enumeration-safe registration: a sign-up never signs in (open question 32) | `auth.schema.json` | — | — |
+| D108 | Chart value axis: a fitted baseline for lines and scatter, tick precision | `dashboard.schema.json` | `fixtures/dashboard/` | `src/chart/axis.ts`, `src/chart/format.ts`, `src/chart/model.ts`, `src/chart/options.ts` |
+| D109 | Phone as the account identifier: sign-up, sign-in by one-time code, reset | `phone.schema.json` | `fixtures/auth/`, `fixtures/page/` | `src/form/CodeResend.vue`, `src/form/FormRenderer.vue`, `src/form/codeTrail.ts`, `src/form/fields/TextField.vue` … |
+| D110 | Live refresh of lazy stats (open question 5) | `dashboard.schema.json` | `fixtures/dashboard/`, `fixtures/detail/` | `src/chart/ChartWidget.vue`, `src/chart/refresh.ts`, `src/dashboard/StatWidget.vue`, `src/dashboard/lazy.ts` |
+| D111 | Phone accounts as a required access case | `phone.schema.json` | — | — |
+| D112 | The breaking batch before 1.0 | — | `fixtures/auth/`, `fixtures/command/`, `fixtures/dashboard/`, `fixtures/field/` … | `src/dashboard/model.ts`, `src/form/model.ts`, `src/form/resolve.ts`, `src/form/stringList.ts` … |
+| D113 | `full` and `partial` masks | — | `fixtures/common/`, `fixtures/mask/` | `src/security/masked.ts`, `src/form/model.ts`, `src/form/fields/BooleanField.vue`, `src/form/fields/CheckboxField.vue`, `src/form/fields/RadioField.vue` |
+| D114 | Non-geographic numbers with `country: null` | `field.schema.json`, `phone.schema.json` | `fixtures/auth/`, `fixtures/field/`, `fixtures/form/`, `fixtures/phone/` | `src/dashboard/cells.ts`, `src/form/fields/PhoneField.vue`, `src/form/phone.ts`, `src/form/resolve.ts` … |
+| D125 | Document head metadata | `shared-props.schema.json`, `table.schema.json` | `fixtures/head/`, `fixtures/page/`, `fixtures/shared-props/`, `fixtures/table-data/` | `src/components/XitekitErrorPage.vue`, `src/head.ts`, `src/plugin.ts` |

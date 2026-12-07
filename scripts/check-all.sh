@@ -78,6 +78,7 @@ ci() {
   step 'typecheck playground'; npm run typecheck:playground
   step check:licenses; npm run check:licenses
   step check:scrub; npm run check:scrub
+  step check:agents; npm run check:agents
 }
 
 e2e() {

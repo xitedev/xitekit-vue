@@ -42,6 +42,7 @@
     "check:spec": "node scripts/check-spec-lock.mjs",
     "check:licenses": "node scripts/check-licenses.mjs",
     "check:scrub": "bash scripts/check-scrub.sh",
+    "check:agents": "node scripts/check-agents.mjs",
     "sync:spec": "node scripts/sync-spec.mjs"
   },
   "peerDependencies": {

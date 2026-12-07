@@ -104,6 +104,7 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-38 | Document head (D125): title chain, managed meta tags, theme-colour swap, noindex on app and auth pages | P1 | spec 0.7.0-alpha.3 | Done (XIT-249) |
 | VUE-39 | Theme token API, client-only (roadmap P3.5): radius, density, fonts, font size, shadows, colours per mode | P2 | none | Done (XIT-239) |
 | VUE-40 | Accessibility (roadmap P4.1): axe in e2e (light and dark), keyboard tests and matrix, right to left | P1 | none | Done (XIT-240) |
+| VUE-41 | Docs for coding agents (roadmap P5.1, vue part): AGENTS.md, llms.txt, docs/agents/, check:agents | P2 | none | Done (XIT-163) |
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 

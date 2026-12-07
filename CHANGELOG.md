@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Docs for coding agents (XIT-163, vue part)
+
+- `AGENTS.md` (map, commands, rules, where decisions live) and `llms.txt` at the root; `docs/agents/`: `contract-map.md` (every spec decision from D35 to its schemas, fixtures and vue files), `howto-add-field.md`, `howto-add-filter.md`, `howto-add-widget.md` (spec, rs and vue steps), `commands.md` (each command and what its failure means), `security-checklist.md`.
+- `npm run check:agents` (in `scripts/check-all.sh` and CI): every path named in those documents exists, and with a spec checkout every decision has a map row.
+
 ### Accessibility checks, keyboard, right to left (XIT-240)
 
 - `e2e/a11y.spec.ts` runs axe (`@axe-core/playwright` 4.14.1, a dev dependency; MPL-2.0 allowed for dev only by owner decision, enforced in `scripts/check-licenses.mjs`) on twelve playground screens in light and dark mode; `serious`/`critical` fail unless listed in `e2e/a11y-baseline.json` (empty).

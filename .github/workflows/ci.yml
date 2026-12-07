@@ -72,6 +72,9 @@ jobs:
       - name: Scrub
         run: npm run check:scrub
 
+      - name: Agent docs
+        run: npm run check:agents
+
   e2e:
     name: e2e
     runs-on: ${{ fromJSON(vars.XK_RUNS_ON || '["self-hosted","linux","x64"]') }}

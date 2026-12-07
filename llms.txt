@@ -1,0 +1,29 @@
+# xitekit-vue
+
+> Vue 3 + Inertia v3 + Nuxt UI renderer of the xitekit contract (server-driven admin and cabinet pages). The contract is xitekit-spec, vendored and pinned by spec.lock.
+
+## Start here
+- [AGENTS.md](AGENTS.md): map, commands, rules for coding agents
+- [README.md](README.md): usage for app developers
+- [docs/agents/commands.md](docs/agents/commands.md): exact commands and what failures mean
+
+## Contract
+- [docs/agents/contract-map.md](docs/agents/contract-map.md): spec decision → schema → fixtures → vue files
+- [vendor/xitekit-spec/types/index.d.ts](vendor/xitekit-spec/types/index.d.ts): contract types
+- [docs/inertia-compat.md](docs/inertia-compat.md): how the renderer talks to an Inertia backend
+
+## How-to
+- [docs/agents/howto-add-field.md](docs/agents/howto-add-field.md)
+- [docs/agents/howto-add-filter.md](docs/agents/howto-add-filter.md)
+- [docs/agents/howto-add-widget.md](docs/agents/howto-add-widget.md)
+
+## Security and quality
+- [docs/agents/security-checklist.md](docs/agents/security-checklist.md)
+- [SECURITY.md](SECURITY.md)
+- [docs/a11y.md](docs/a11y.md)
+- [docs/theme.md](docs/theme.md)
+
+## Work
+- [docs/backlog.md](docs/backlog.md): tasks and their state
+- [CHANGELOG.md](CHANGELOG.md)
+- [CONTRIBUTING.md](CONTRIBUTING.md)
