@@ -99,6 +99,7 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-33 | Non-geographic phone numbers (D114) | P1 | spec 0.7.0-alpha.2 (XIT-218) | Done (XIT-230) |
 | VUE-34 | Ship only the en and uk locales | P1 | none | Done (XIT-231) |
 | VUE-35 | CI for the self-hosted runner, manual runs only; `scripts/check-all.sh`; `docs/ci.md` (roadmap P1.3) | P1 | none | Done (XIT-236) |
+| VUE-36 | Repo hygiene: `SECURITY.md`, `CONTRIBUTING.md`, stale README (roadmap P1.4) | P1 | none | Done (XIT-237) |
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Repository hygiene (XIT-237)
+
+- `SECURITY.md` (supported versions, GitHub private vulnerability reporting, scope) and `CONTRIBUTING.md` (checks, Conventional Commits, no AI or co-author trailers, synthetic data). README: status alpha pre-1.0, the spec pin read from `spec.lock`, "Not built in yet" no longer lists realtime, palette server search or stat refresh, which exist.
+
 ### CI and local checks (XIT-236)
 
 - `.github/workflows/ci.yml` runs on the self-hosted runner (`["self-hosted","linux","x64"]`, overridable with the `XK_RUNS_ON` variable) and only when started by hand (`workflow_dispatch`): no push or pull request triggers, read-only token, no persisted credentials, actions pinned by commit SHA, timeouts, no sudo. `scripts/check-all.sh` runs every check locally (with `--no-e2e`, `--tools`, `--gitleaks`, `--trailers`); `docs/ci.md` is the runbook and threat model.
