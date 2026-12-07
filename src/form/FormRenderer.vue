@@ -4,7 +4,8 @@ import UAlert from '@nuxt/ui/components/Alert.vue'
 import UButton from '@nuxt/ui/components/Button.vue'
 import UCard from '@nuxt/ui/components/Card.vue'
 import { computed, inject, nextTick, onMounted, ref, toRef, watch } from 'vue'
-import { LAYOUT_HEADING_KEY, usePageContext, usePageHeadingTag, useXitekitI18n } from '../context'
+import { LAYOUT_HEADING_KEY, usePageContext, usePageHeadingTag, useXitekit, useXitekitI18n } from '../context'
+import { resolveField } from '../registry'
 import { isDevBuild } from '../dev'
 import InlineText from '../components/InlineText.vue'
 import XitekitDialog from '../overlays/XitekitDialog.vue'
@@ -14,7 +15,7 @@ import AuthLinks from './AuthLinks.vue'
 import CodeResend from './CodeResend.vue'
 import { rememberNumberForm } from './codeTrail'
 import FormBody from './FormBody.vue'
-import { duplicateInputNames, formTitle, hasWellFormedFields, isCodePage, isNumberForm, isRendered, submitLabel } from './model'
+import { duplicateInputNames, formTitle, hasWellFormedFields, isCodePage, isNumberForm, isRendered, submitLabel, unknownFormDiscriminator } from './model'
 import { useSchemaForm } from './useSchemaForm'
 import LeaveConfirm from './LeaveConfirm.vue'
 import TwoFactorSettings from './TwoFactorSettings.vue'
@@ -37,7 +38,10 @@ const props = defineProps<{
 const { t, translator } = useXitekitI18n()
 const wellFormed = computed(() => isFormSchema(props.schema) && hasWellFormedFields(props.schema))
 const duplicates = computed(() => (wellFormed.value ? duplicateInputNames(props.schema) : []))
-const valid = computed(() => wellFormed.value && duplicates.value.length === 0)
+const { registry } = useXitekit()
+// D115 item 2: an unknown field type or an unknown enum that decides what a field shows or how the form submits fails closed.
+const unknown = computed(() => (wellFormed.value ? unknownFormDiscriminator(props.schema, (type) => resolveField(registry, type) !== undefined) : undefined))
+const valid = computed(() => wellFormed.value && duplicates.value.length === 0 && unknown.value === undefined)
 
 watch(
   duplicates,
@@ -152,7 +156,7 @@ const cancelHref = computed(() => {
     :title="t('ui.state.error')"
     role="alert"
     data-xk="form-invalid"
-    :data-xk-reason="duplicates.length > 0 ? 'duplicate-names' : undefined"
+    :data-xk-reason="duplicates.length > 0 ? 'duplicate-names' : unknown"
   />
   <div
     v-else-if="schema.mode === 'page' && authPreset"

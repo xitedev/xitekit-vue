@@ -118,7 +118,7 @@ export interface ResolvePatch {
  * patched phone field without `nonGeographic` (D114).
  */
 export function readResolveResponse(body: unknown): ResolvePatch | undefined {
-  if (!isRecord(body) || !Array.isArray(body.fields) || !isRecord(body.values) || Object.keys(body).some((key) => key !== 'fields' && key !== 'values')) {
+  if (!isRecord(body) || !Array.isArray(body.fields) || !isRecord(body.values)) {
     return undefined
   }
   const fields = body.fields

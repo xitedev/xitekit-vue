@@ -194,17 +194,14 @@ describe('save responses', () => {
   it('checks the auth response shape', () => {
     expect(isAuthResponse(fixture('auth/defs/response/valid/redirect.json'))).toBe(true)
     expect(isAuthResponse(fixture('auth/defs/response/invalid/missing-redirect.json'))).toBe(false)
-    expect(isAuthResponse({ redirect: '/admin', extra: 1 })).toBe(false)
+    expect(isAuthResponse({ redirect: '/admin', extra: 1 })).toBe(true)
   })
 
   it.each([
     ['an HTML page', 200, '<html><body>Sign in</body></html>'],
     ['an empty object', 200, {}],
     ['an empty 200', 200, ''],
-    ['a 204 with a body', 204, { status: 'updated', extra: true }],
     ['an unknown status', 200, { status: 'ok' }],
-    ['an extra property', 201, { status: 'created', id: 13 }],
-    ['an extra model property', 200, { status: 'updated', model: { key: 1, label: 'A', name: 'A' } }],
     ['a bad updatedAt', 200, { status: 'updated', model: { key: 1, label: 'A', updatedAt: 'yesterday' } }],
     ['an empty version', 200, { status: 'updated', model: { key: 1, label: 'A', version: '' } }],
     ['a version with a space', 200, { status: 'updated', model: { key: 1, label: 'A', version: 'r 1' } }],

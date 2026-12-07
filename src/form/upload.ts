@@ -58,12 +58,12 @@ export function fileItem(value: unknown): FileItem | undefined {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) {
     return undefined
   }
-  const keys = Object.keys(value)
+  // D115: unknown members are ignored (and never sent back); exactly one of `id`, `token`.
   const record = value as Record<string, unknown>
-  if (keys.length === 1 && keys[0] === 'id' && isKey(record.id)) {
+  if (isKey(record.id) && record.token === undefined) {
     return { id: record.id }
   }
-  if (keys.length === 1 && keys[0] === 'token' && isUploadToken(record.token)) {
+  if (record.id === undefined && isUploadToken(record.token)) {
     return { token: record.token }
   }
   return undefined
@@ -163,13 +163,13 @@ export function uploadTarget(endpoint: unknown, name: unknown): string | undefin
   return computedTarget(endpoint, 'upload', name)
 }
 
-/** The `UploadResponse` of a 2xx body, checked (unknown keys refused), else `undefined`. */
+/** The `UploadResponse` of a 2xx body, checked (unknown keys ignored, D115), else `undefined`. */
 export function readUploadResponse(body: unknown): ({ token: string } & UploadInfo) | undefined {
   if (body === null || typeof body !== 'object' || Array.isArray(body)) {
     return undefined
   }
   const record = body as Record<string, unknown>
-  if (!isUploadToken(record.token) || Object.keys(record).some((key) => !['token', 'name', 'mime', 'size'].includes(key))) {
+  if (!isUploadToken(record.token)) {
     return undefined
   }
   if (record.name !== undefined && (typeof record.name !== 'string' || !FILE_NAME.test(record.name))) {

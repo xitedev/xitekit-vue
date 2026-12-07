@@ -407,7 +407,9 @@ describe('commands: targets (D25) and rows', () => {
   it('reads a buttonResponse body and nothing else', () => {
     expect(readButtonResponse({})).toEqual({ redirect: undefined, notify: [] })
     expect(readButtonResponse({ redirect: '/items', notify: [{ id: 'a' }] })).toEqual({ redirect: '/items', notify: [{ id: 'a' }] })
-    for (const bad of [undefined, null, [], 'x', { ok: true }, { notify: 'x' }, { redirect: '/x', component: 'Xitekit' }]) {
+    // D115: unknown members are ignored ({ ok: true } reads as {}); an Inertia page object is never a command answer.
+    expect(readButtonResponse({ ok: true })).toEqual({ redirect: undefined, notify: [] })
+    for (const bad of [undefined, null, [], 'x', { notify: 'x' }, { redirect: '/x', component: 'Xitekit' }]) {
       expect(readButtonResponse(bad), JSON.stringify(bad)).toBeUndefined()
     }
   })
@@ -904,7 +906,7 @@ describe('table page: global buttons and row commands', () => {
       expect(toastTitles()).toEqual([])
     })
 
-    it.each([{ ok: true }, '<html>login</html>', { redirect: '/x', component: 'Xitekit' }])('treats any other 2xx body (%j) as an error', async (body) => {
+    it.each([[1, 2], '<html>login</html>', { redirect: '/x', component: 'Xitekit' }])('treats any other 2xx body (%j) as an error', async (body) => {
       await answer(body)
       expect(gets()).toEqual([])
       expect(toastTitles()).toEqual(['Something went wrong'])
@@ -1106,8 +1108,8 @@ describe('lazy table widget: row commands and global buttons', () => {
     expect(root().querySelectorAll('[data-xk="table-widget"] tbody tr[data-slot="tr"]')).toHaveLength(1)
   })
 
-  it('an HTML 200 (a login page) or a body with extra keys is an error, not a success', async () => {
-    for (const answer of ['<html>login</html>', JSON.stringify({ notify: [], extra: 1 })]) {
+  it('an HTML 200 (a login page) or an Inertia page object is an error, not a success', async () => {
+    for (const answer of ['<html>login</html>', JSON.stringify({ component: 'Xitekit', props: {}, url: '/x' })]) {
       const calls = stubWidgetFetch(widgetTable(), () => ['Alpha'], () => new Response(answer, { status: 200 }))
       await mountDashboard()
       root().querySelector<HTMLButtonElement>('[data-xk="table-widget"] [data-xk-command="archive"]')!.click()

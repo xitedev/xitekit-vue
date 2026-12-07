@@ -74,7 +74,7 @@ export interface LockedState {
 const TOKEN = /^[A-Za-z0-9._~-]+$/
 
 export function readLockedState(value: unknown): LockedState | undefined {
-  if (!isRecord(value) || !hasOnly(value, ['token', 'expiresAt'])) {
+  if (!isRecord(value)) {
     return undefined
   }
   const { token, expiresAt } = value
@@ -95,7 +95,7 @@ export interface SelectionState {
 }
 
 export function readSelection(value: unknown): SelectionState | undefined {
-  if (!isRecord(value) || !hasOnly(value, ['count', 'showSelected', 'state'])) {
+  if (!isRecord(value)) {
     return undefined
   }
   if (!count(value.count) || typeof value.showSelected !== 'boolean') {
@@ -291,7 +291,7 @@ export interface RunProgress {
 }
 
 export function readRunProgress(value: unknown): RunProgress | undefined {
-  if (!isRecord(value) || !hasOnly(value, ['done', 'total', 'failed', 'finished'])) {
+  if (!isRecord(value)) {
     return undefined
   }
   if (!count(value.done) || !count(value.total) || !count(value.failed) || typeof value.finished !== 'boolean') {
@@ -302,7 +302,7 @@ export function readRunProgress(value: unknown): RunProgress | undefined {
 
 /** `command.schema.json#/$defs/runStarted`. */
 export function readRunStarted(value: unknown): { runId: string; progress?: RunProgress } | undefined {
-  if (!isRecord(value) || !hasOnly(value, ['runId', 'progress'])) {
+  if (!isRecord(value)) {
     return undefined
   }
   if (typeof value.runId !== 'string' || !RUN_ID.test(value.runId)) {
@@ -365,7 +365,7 @@ export type RevealedValue = string | number | boolean | null | { amount: string;
  * answer never shows.
  */
 export function readRevealResponse(body: unknown): { value: RevealedValue } | undefined {
-  if (!isRecord(body) || !hasOnly(body, ['value']) || !Object.prototype.hasOwnProperty.call(body, 'value')) {
+  if (!isRecord(body) || !Object.prototype.hasOwnProperty.call(body, 'value')) {
     return undefined
   }
   const value = body.value
@@ -379,10 +379,10 @@ export function readRevealResponse(body: unknown): { value: RevealedValue } | un
   if (!isRecord(value)) {
     return undefined
   }
-  if (hasOnly(value, ['amount', 'currency']) && typeof value.amount === 'string' && value.amount.length <= 40 && AMOUNT.test(value.amount) && typeof value.currency === 'string' && /^[A-Z]{3}$/.test(value.currency)) {
+  if (typeof value.amount === 'string' && value.amount.length <= 40 && AMOUNT.test(value.amount) && typeof value.currency === 'string' && /^[A-Z]{3}$/.test(value.currency)) {
     return { value: { amount: value.amount, currency: value.currency } }
   }
-  if (hasOnly(value, ['number', 'country']) && typeof value.number === 'string') {
+  if (value.amount === undefined && typeof value.number === 'string') {
     if (typeof value.country === 'string' && /^[A-Z]{2}$/.test(value.country) && E164.test(value.number)) {
       return { value: { number: value.number, country: value.country } }
     }

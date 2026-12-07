@@ -298,6 +298,8 @@ describe('inertia mock host', () => {
       '/_xk/items/12/widgets/orders',
       '/_xk/items/12/widgets/revenue',
       '/_xk/mock/charts/live-requests',
+      '/_xk/widgets/sync',
+      '/_xk/widgets/top-sellers',
     ])
     const chart = handleWidget('GET', '/_xk/mock/charts/live-requests')!
     expect(readChartData(JSON.parse(chart.body!), { kind: 'line', xType: 'datetime' })?.group).toBe('category')

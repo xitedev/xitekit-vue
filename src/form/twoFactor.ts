@@ -121,13 +121,13 @@ export function readTwoFactorAnswer(body: unknown): TwoFactorAnswer | undefined 
   if (!isRecord(body)) {
     return undefined
   }
-  const keys = Object.keys(body)
-  if (keys.length !== 1) {
+  // D115: unknown keys are ignored, but the answer is exactly one of its known variants.
+  if (['setup', 'recoveryCodes', 'status'].filter((key) => key in body).length !== 1) {
     return undefined
   }
   if (isRecord(body.setup)) {
     const setup = body.setup
-    if (Object.keys(setup).some((key) => key !== 'secret' && key !== 'otpauthUri') || !isSafeSetup(setup.secret, setup.otpauthUri)) {
+    if (!isSafeSetup(setup.secret, setup.otpauthUri)) {
       return undefined
     }
     return { type: 'setup', secret: setup.secret as string, otpauthUri: setup.otpauthUri as string }

@@ -48,6 +48,37 @@ export function hasWellFormedFields(form: { fields?: unknown }): boolean {
   )
 }
 
+const INPUT_TYPES: ReadonlySet<unknown> = new Set(['text', 'email', 'url', 'tel', 'number', 'password', 'hidden', 'search'])
+const DATETIME_MODES: ReadonlySet<unknown> = new Set(['single', 'range'])
+const SUBMIT_METHODS: ReadonlySet<unknown> = new Set(['post', 'put'])
+
+/**
+ * Why a form must fail closed under D115 item 2, or `undefined`: a field of
+ * a type the renderer has no component for, or an unknown value of an enum
+ * that decides what a field shows or how the form submits (`inputType`, a
+ * datetime `mode`, `submit.method`). Such a form shows an invalid-payload
+ * error, no input and nothing that can submit. Expects well-formed fields.
+ */
+export function unknownFormDiscriminator(form: { fields: readonly unknown[]; submit?: unknown }, knownType: (type: string) => boolean): string | undefined {
+  for (const raw of form.fields) {
+    const field = raw as { type: string; inputType?: unknown; mode?: unknown }
+    if (!knownType(field.type)) {
+      return 'unknown-field-type'
+    }
+    if (field.type === 'text' && field.inputType !== undefined && !INPUT_TYPES.has(field.inputType)) {
+      return 'unknown-input-type'
+    }
+    if (field.type === 'datetime' && field.mode !== undefined && !DATETIME_MODES.has(field.mode)) {
+      return 'unknown-field-mode'
+    }
+  }
+  const submit = form.submit as { method?: unknown } | undefined
+  if (typeof submit === 'object' && submit !== null && submit.method !== undefined && !SUBMIT_METHODS.has(submit.method)) {
+    return 'unknown-submit-method'
+  }
+  return undefined
+}
+
 /**
  * Input names of a form that are not unique (D28), in field order, each
  * once. The input names are every field `name` (rendered or not) plus
@@ -388,6 +419,9 @@ export function sensitiveNames(form: Form): string[] {
  * Only submitted fields (and their confirmation values) are included; the
  * server ignores everything else anyway (§6a.6). Values are never trimmed here.
  */
+/** Members of the object values a field type defines (money, phone, a datetime range). */
+const VALUE_KEYS: Readonly<Record<string, readonly string[]>> = { money: ['amount', 'currency'], phone: ['number', 'country'], datetime: ['from', 'to'] }
+
 export function saveRequest(
   form: Form,
   values: Readonly<Record<string, unknown>>,
@@ -414,6 +448,10 @@ export function saveRequest(
     } else if (isFileField(field) && translatableLocales(field).length === 0) {
       // D69: well-formed items only, a list or `null` / one item.
       out[field.name] = fileValue(field, fileItems(values[field.name]))
+    } else if (field.name in values && VALUE_KEYS[field.type] !== undefined) {
+      // D115: an object value keeps only the members its type defines; unknown ones are never sent back.
+      const keys = VALUE_KEYS[field.type]!
+      out[field.name] = normalized(field, values[field.name], (value) => (isPlainObject(value) ? Object.fromEntries(Object.entries(value).filter(([key]) => keys.includes(key))) : value))
     } else if (field.name in values) {
       out[field.name] = values[field.name]
     }
@@ -496,10 +534,6 @@ function isRecord(value: unknown): value is JsonRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function onlyKeys(value: JsonRecord, allowed: readonly string[]): boolean {
-  return Object.keys(value).every((key) => allowed.includes(key))
-}
-
 // common.schema.json#/$defs: plainText, localHref, instant, key. Redirects in
 // save and auth answers are `localHref` since 0.3.0-alpha.0.
 const isPlainText = (value: unknown): boolean => typeof value === 'string' && value.length <= 4000
@@ -520,11 +554,11 @@ export interface CreatedSecret {
 const SECRET_VALUE = /^[\x21-\x7e]{1,4096}$/
 
 function isCreatedSecret(value: unknown): value is CreatedSecret {
-  return isRecord(value) && onlyKeys(value, ['label', 'value']) && isPlainText(value.label) && typeof value.value === 'string' && SECRET_VALUE.test(value.value)
+  return isRecord(value) && isPlainText(value.label) && typeof value.value === 'string' && SECRET_VALUE.test(value.value)
 }
 
 export function isSaveResponse(value: unknown): value is FormSaveResponse {
-  if (!isRecord(value) || !onlyKeys(value, ['status', 'message', 'model', 'redirect', 'secret'])) {
+  if (!isRecord(value)) {
     return false
   }
   if (value.secret !== undefined && !isCreatedSecret(value.secret)) {
@@ -542,7 +576,6 @@ export function isSaveResponse(value: unknown): value is FormSaveResponse {
   }
   return (
     isRecord(model) &&
-    onlyKeys(model, ['key', 'label', 'updatedAt', 'version']) &&
     isKey(model.key) &&
     isPlainText(model.label) &&
     (model.updatedAt === undefined || (typeof model.updatedAt === 'string' && INSTANT.test(model.updatedAt))) &&
@@ -552,7 +585,7 @@ export function isSaveResponse(value: unknown): value is FormSaveResponse {
 
 /** `auth.schema.json#/$defs/response`: `{redirect, message?}`, nothing else. */
 export function isAuthResponse(value: unknown): value is AuthResponseBody {
-  return isRecord(value) && onlyKeys(value, ['redirect', 'message']) && isLocalHref(value.redirect) && isOptionalPlainText(value.message)
+  return isRecord(value) && isLocalHref(value.redirect) && isOptionalPlainText(value.message)
 }
 
 /** `auth.schema.json#/$defs/response` (the vendored types do not export it). */

@@ -81,7 +81,7 @@ export function generateRequest(form: Form, values: Readonly<Record<string, unkn
 
 /** `generateResponse` `{value}` (closed): a string, at most the field's `maxLength` code points; `undefined` otherwise. */
 export function readGenerated(body: unknown, field: Field): string | undefined {
-  if (typeof body !== 'object' || body === null || Array.isArray(body) || Object.keys(body).length !== 1) {
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
     return undefined
   }
   const value = (body as { value?: unknown }).value

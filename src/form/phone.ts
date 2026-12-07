@@ -88,9 +88,6 @@ export function readPhone(value: unknown, options: PhoneOptions = {}): PhoneValu
     return undefined
   }
   const record = value as Record<string, unknown>
-  if (Object.keys(record).some((key) => key !== 'number' && key !== 'country')) {
-    return undefined
-  }
   if (typeof record.number !== 'string') {
     return undefined
   }

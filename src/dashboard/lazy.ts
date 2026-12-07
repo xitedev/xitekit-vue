@@ -179,7 +179,7 @@ export async function loadStatWidget(
   }
   const record = body as Record<string, unknown>
   const keys = Object.keys(record)
-  if (!keys.includes('value') || keys.some((key) => key !== 'valueType' && key !== 'value' && key !== 'delta') || record.valueType !== valueType) {
+  if (!keys.includes('value') || record.valueType !== valueType) {
     return { state: 'error', reason: 'invalid' }
   }
   const part: { valueType?: string; value: unknown; delta?: unknown } = { value: record.value }
@@ -251,5 +251,57 @@ export async function loadChartWidget(
       }
       return result
     }
+  }
+}
+
+/**
+ * Outcome of a lazy list or progress load (D119): `ready` with the answer
+ * as `read` takes it, or the states of a lazy stat.
+ */
+export type LazyPartResult<T> =
+  | { state: 'ready'; part: T }
+  | { state: 'forbidden' }
+  | { state: 'not_found' }
+  | { state: 'expired'; status: 401 | 419 }
+  | { state: 'error'; reason: 'refused' | 'status' | 'network' | 'invalid'; status?: number; message?: string; notBefore?: number }
+
+/**
+ * Loads a lazy list or progress widget (D119): transport as a lazy stat
+ * (D56, D110). `read` takes the body (unknown keys ignored, D115) or
+ * refuses it; a refused body is the error state. Throws only when `signal`
+ * aborts.
+ */
+export async function loadPartWidget<T>(
+  url: unknown,
+  read: (body: unknown) => T | undefined,
+  options: GetJsonOptions & { refresh?: boolean } = {},
+): Promise<LazyPartResult<T>> {
+  const target = safeWidgetUrl(url)
+  if (target === undefined) {
+    return { state: 'error', reason: 'refused' }
+  }
+  const { refresh, ...rest } = options
+  const answer = await widgetJson(target, rest, refresh)
+  if (answer === 'network') {
+    return { state: 'error', reason: 'network' }
+  }
+  switch (answer.status) {
+    case 200: {
+      const part = answer.json ? read(answer.body) : undefined
+      return part === undefined ? { state: 'error', reason: 'invalid' } : { state: 'ready', part }
+    }
+    case 403:
+      return { state: 'forbidden' }
+    case 404:
+      return { state: 'not_found' }
+    case 401:
+    case 419:
+      return { state: 'expired', status: answer.status }
+    case 429:
+      return { state: 'error', reason: 'status', status: 429, message: throttleMessage(answer), notBefore: retryNotBefore(answer) }
+    default:
+      return answer.retryAfter === undefined || refresh !== true
+        ? { state: 'error', reason: 'status', status: answer.status }
+        : { state: 'error', reason: 'status', status: answer.status, notBefore: Date.now() + answer.retryAfter * 1000 }
   }
 }

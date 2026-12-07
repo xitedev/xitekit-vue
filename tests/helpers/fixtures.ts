@@ -30,3 +30,28 @@ export function appShared<T = Record<string, unknown>>(): T {
   const shared = fixture<Record<string, unknown>>('shared-props/valid/full.json')
   return { ...shared, layout: { ...(shared.layout as Record<string, unknown>), showNotifications: false } } as T
 }
+
+/**
+ * Spec `invalid` fixtures that break their schema only by a member the
+ * schema does not declare. Producers must not send them; a renderer ignores
+ * the member and reads the rest (D115 item 1).
+ */
+export const IGNORED_KEY_FIXTURES: ReadonlySet<string> = new Set([
+  'auth/defs/twoFactorResponse/invalid/setup-qr-image.json',
+  'dashboard/defs/chart/invalid/extra-key.json',
+  'dashboard/defs/chart/invalid/scatter-values.json',
+  'dashboard/defs/chartWidgetResponse/invalid/y-min-in-answer.json',
+  'dashboard/defs/listWidgetResponse/invalid/extra-key.json',
+  'dashboard/defs/statWidgetResponse/invalid/with-label.json',
+  'detail/defs/activityPage/invalid/extra-key.json',
+  'notifications/invalid/menu-badge-extra-key.json',
+  'shared-props/defs/paletteResponse/invalid/total-in-module.json',
+  'shared-props/invalid/head-theme-color-pair-extra-key.json',
+  'upload/invalid/unknown-key.json',
+  'upload/invalid/url.json',
+])
+
+/** `fixtureDir` of an `invalid` directory without the D115 fixtures a renderer reads. */
+export function refusedFixtureDir<T = Record<string, unknown>>(dir: string): [string, T][] {
+  return fixtureDir<T>(dir).filter(([path]) => !IGNORED_KEY_FIXTURES.has(path))
+}

@@ -58,7 +58,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 const REF_KEYS = new Set(['form', 'endpoint', 'mode', 'fill', 'keyless'])
-const CHILD_REF_KEYS = new Set([...REF_KEYS, 'fillFrom', 'parent'])
 
 /**
  * Reads a `formRef`; `undefined` when it breaks its definition (the command
@@ -66,8 +65,8 @@ const CHILD_REF_KEYS = new Set([...REF_KEYS, 'fillFrom', 'parent'])
  * the only place `fillFrom` and `parent` are allowed (D73 item 1).
  */
 export function readFormRef(value: unknown, child = false): FormRef | undefined {
-  const allowed = child ? CHILD_REF_KEYS : REF_KEYS
-  if (!isRecord(value) || Object.keys(value).some((key) => !allowed.has(key))) {
+  // A command's ref stays closed (D43, D115 item 1); an `async_select` ref is a field member: unknown keys are ignored.
+  if (!isRecord(value) || (!child && Object.keys(value).some((key) => !REF_KEYS.has(key)))) {
     return undefined
   }
   if (typeof value.form !== 'string' || value.form.length > 191 || !IDENTIFIER.test(value.form)) {

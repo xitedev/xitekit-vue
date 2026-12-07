@@ -105,6 +105,7 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-39 | Theme token API, client-only (roadmap P3.5): radius, density, fonts, font size, shadows, colours per mode | P2 | none | Done (XIT-239) |
 | VUE-40 | Accessibility (roadmap P4.1): axe in e2e (light and dark), keyboard tests and matrix, right to left | P1 | none | Done (XIT-240) |
 | VUE-41 | Docs for coding agents (roadmap P5.1, vue part): AGENTS.md, llms.txt, docs/agents/, check:agents | P2 | none | Done (XIT-163) |
+| VUE-42 | Spec 0.7.0-alpha.7: D119 list and progress widgets, D115 unknown keys and discriminators | P1 | none | Done (XIT-257). Deviations: an unknown decoration kind is dropped (no placeholder, the cell still shows); an unknown mask kind shows the server's mask text (the renderer never computes masks). Follow-up: move StatWidget onto `useLiveWidget`. |
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 

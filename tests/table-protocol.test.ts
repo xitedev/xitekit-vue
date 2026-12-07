@@ -65,10 +65,8 @@ describe('selection answers and requests', () => {
     { count: 1.5, showSelected: false },
     { count: '1', showSelected: false },
     { count: 1, showSelected: 'yes' },
-    { count: 1, showSelected: false, keys: [1] },
     { count: 1, showSelected: false, state: { token: 'short' } },
     { count: 1, showSelected: false, state: { token: 'has spaces in it!!' } },
-    { count: 1, showSelected: false, state: { token: 'abcdefghijklmnop', extra: 1 } },
   ])('refuses %j', (value) => {
     expect(readSelection(value)).toBeUndefined()
   })
@@ -136,7 +134,7 @@ describe('run answers', () => {
     })
   })
 
-  it.each([{}, { runId: '../x' }, { runId: 'r', extra: 1 }, { runId: 'r', progress: { done: 1 } }, null])('refuses the handle %j', (value) => {
+  it.each([{}, { runId: '../x' }, { runId: 'r', progress: { done: 1 } }, null])('refuses the handle %j', (value) => {
     expect(readRunStarted(value)).toBeUndefined()
   })
 
@@ -187,7 +185,6 @@ describe('reveal answers', () => {
 
   it.each([
     {},
-    { value: 'x', extra: 1 },
     { value: [1] },
     { value: Number.NaN },
     { value: 12.5 },

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { XitekitPage, createXitekit, type Form, type SharedProps } from '../src/index.ts'
 import { initialValues, saveRequest, shownErrorKey } from '../src/form/model.ts'
 import { acceptsFile, fileItem, fileItems, fileLimit, initialFileValue, readUploadResponse, uploadFile, uploadTarget, type FileField } from '../src/form/upload.ts'
-import { fixture, fixtureDir } from './helpers/fixtures.ts'
+import { fixture, fixtureDir, refusedFixtureDir } from './helpers/fixtures.ts'
 import { keptAnywhere, recordConsole } from './helpers/leaks.ts'
 import { flush, mount, type Mounted } from './helpers/mount.ts'
 
@@ -43,7 +43,7 @@ describe('D69 values', () => {
     for (const [path, value] of fixtureDir<unknown>('upload/valid')) {
       expect(readUploadResponse(value), path).toBeDefined()
     }
-    for (const [path, value] of fixtureDir<unknown>('upload/invalid')) {
+    for (const [path, value] of refusedFixtureDir<unknown>('upload/invalid')) {
       expect(readUploadResponse(value), path).toBeUndefined()
     }
   })
@@ -117,7 +117,7 @@ describe('uploadFile', () => {
     expect(await uploadFile('/u', file('a', ''), 'f', { fetch: answer(419, {}) })).toEqual({ type: 'expired', status: 419 })
     expect(await uploadFile('/u', file('a', ''), 'f', { fetch: answer(413, undefined) })).toEqual({ type: 'too_large' })
     expect(await uploadFile('/u', file('a', ''), 'f', { fetch: answer(201, { token: 'short' }) })).toEqual({ type: 'failed' })
-    expect(await uploadFile('/u', file('a', ''), 'f', { fetch: answer(201, { token: TOKEN_A, url: '/tmp/x' }) })).toEqual({ type: 'failed' })
+    expect(await uploadFile('/u', file('a', ''), 'f', { fetch: answer(201, { token: TOKEN_A, mime: 'not a mime' }) })).toEqual({ type: 'failed' })
     expect(await uploadFile('/u', file('a', ''), 'f', { fetch: vi.fn(async () => { throw new TypeError('offline') }) })).toEqual({ type: 'failed' })
   })
 })

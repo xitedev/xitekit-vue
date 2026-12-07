@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { XitekitPage, createXitekit, navigationItems, type Layout, type Menu, type SharedProps, type Table, type TableData } from '../src/index.ts'
 import { palettePages, readRecent, rememberRecent } from '../src/layouts/palette.ts'
 import { paletteMinLength, paletteTarget, paletteTerm, readPaletteResponse } from '../src/layouts/paletteSearch.ts'
-import { fixture, fixtureDir } from './helpers/fixtures.ts'
+import { fixture, fixtureDir, refusedFixtureDir } from './helpers/fixtures.ts'
 import { flush, mount, type Mounted } from './helpers/mount.ts'
 
 const tree = fixture<Menu>('menu/valid/tree.json')
@@ -287,7 +287,7 @@ describe('palette server search (D79)', () => {
     for (const [path, body] of fixtureDir('shared-props/defs/paletteResponse/valid')) {
       expect(readPaletteResponse(body), path).toBeDefined()
     }
-    for (const [path, body] of fixtureDir('shared-props/defs/paletteResponse/invalid')) {
+    for (const [path, body] of refusedFixtureDir('shared-props/defs/paletteResponse/invalid')) {
       expect(readPaletteResponse(body), path).toBeUndefined()
     }
   })

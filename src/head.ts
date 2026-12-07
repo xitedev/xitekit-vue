@@ -45,9 +45,8 @@ function themeColor(value: unknown): HeadSettings['themeColor'] {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return undefined
   }
-  const keys = Object.keys(value)
   const { light, dark } = value as Record<string, unknown>
-  return keys.length === 2 && typeof light === 'string' && typeof dark === 'string' && HEX.test(light) && HEX.test(dark)
+  return typeof light === 'string' && typeof dark === 'string' && HEX.test(light) && HEX.test(dark)
     ? { light, dark }
     : undefined
 }
@@ -75,7 +74,8 @@ export function readHead(value: unknown): HeadSettings | undefined {
       : undefined
   const description = headText(raw.description, 300) ?? undefined
   const color = themeColor(raw.themeColor)
-  const robots = raw.robots === 'noindex' || raw.robots === 'index' ? raw.robots : undefined
+  // D115 item 2: an unknown robots value counts as `noindex`.
+  const robots = raw.robots === 'index' ? 'index' : raw.robots === undefined ? undefined : 'noindex'
   if (title !== undefined) head.title = title
   if (appName !== undefined) head.appName = appName
   if (template !== undefined) head.titleTemplate = template

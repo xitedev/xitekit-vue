@@ -75,7 +75,6 @@ export const PART_KINDS: ReadonlySet<ChartKind> = new Set(['pie', 'donut', 'funn
 const STACKABLE: ReadonlySet<ChartKind> = new Set(['line', 'area', 'bar', 'bar_horizontal'])
 const AXIS_TITLES: ReadonlySet<ChartKind> = new Set(['line', 'area', 'bar', 'bar_horizontal', 'scatter'])
 const X_UNITS: readonly ChartXUnit[] = ['hour', 'day', 'week', 'month', 'quarter', 'year']
-const WIDGET_KEYS = new Set(['type', 'id', 'title', 'description', 'span', 'chart', 'stacked', 'xType', 'xUnit', 'xLabel', 'yLabel', 'height', 'legend', 'valueFormat', 'data', 'url', 'refreshMs', 'yScale', 'yMin', 'yMax'])
 const COLOR = /^[a-z][a-z0-9-]*$/
 const CURRENCY = /^[A-Z]{3}$/
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/
@@ -151,7 +150,7 @@ function readFormat(value: unknown): ChartFormat | undefined {
   if (value === undefined) {
     return { style: 'number' }
   }
-  if (!isRecord(value) || Object.keys(value).some((key) => key !== 'style' && key !== 'currency' && key !== 'decimals')) {
+  if (!isRecord(value)) {
     return undefined
   }
   const style = value.style ?? 'number'
@@ -182,7 +181,7 @@ export function chartView(widget: unknown): ChartView {
   }
   const title = plainText(widget.title, 4000) ? widget.title : undefined
   const invalid: ChartView = { source: 'invalid', ...(title === undefined ? {} : { title }) }
-  if (widget.type !== 'chart' || Object.keys(widget).some((key) => !WIDGET_KEYS.has(key)) || !isIdentifier(widget.id) || title === undefined) {
+  if (widget.type !== 'chart' || !isIdentifier(widget.id) || title === undefined) {
     return invalid
   }
   const kind = widget.chart
@@ -309,7 +308,7 @@ function readSeriesHead(value: Record<string, unknown>, keys: Set<string>): { ke
  * against the widget's kind and `xType`, or undefined when it does not fit.
  */
 export function readChartData(value: unknown, spec: Pick<ChartSpec, 'kind' | 'xType'>): ChartData | undefined {
-  if (!isRecord(value) || Object.keys(value).some((key) => !['labels', 'series', 'value', 'min', 'max'].includes(key))) {
+  if (!isRecord(value)) {
     return undefined
   }
   const { kind, xType } = spec
@@ -332,11 +331,11 @@ export function readChartData(value: unknown, spec: Pick<ChartSpec, 'kind' | 'xT
     }
     const series: ScatterSeries[] = []
     for (const raw of value.series) {
-      if (!isRecord(raw) || Object.keys(raw).some((key) => !['key', 'label', 'color', 'points'].includes(key)) || !Array.isArray(raw.points) || raw.points.length > MAX_POINTS) {
+      if (!isRecord(raw) || !Array.isArray(raw.points) || raw.points.length > MAX_POINTS) {
         return undefined
       }
       const head = readSeriesHead(raw, keys)
-      const points = raw.points.every((point) => isRecord(point) && Object.keys(point).length === 2 && isFigure(point.x) && isFigure(point.y))
+      const points = raw.points.every((point) => isRecord(point) && isFigure(point.x) && isFigure(point.y))
       if (head === undefined || !points) {
         return undefined
       }
@@ -354,7 +353,7 @@ export function readChartData(value: unknown, spec: Pick<ChartSpec, 'kind' | 'xT
   }
   const series: CategorySeries[] = []
   for (const raw of value.series) {
-    if (!isRecord(raw) || Object.keys(raw).some((key) => !['key', 'label', 'color', 'values'].includes(key)) || !Array.isArray(raw.values)) {
+    if (!isRecord(raw) || !Array.isArray(raw.values)) {
       return undefined
     }
     const head = readSeriesHead(raw, keys)

@@ -41,7 +41,7 @@ export function gridCols(dashboard: Pick<Dashboard, 'grid'>): number {
 
 /**
  * Columns a widget covers, measured in `cols`: its `span`, clamped to
- * `1..cols`. Without `span` (D62): a stat covers `ceil(cols / 4)` (3 of 12,
+ * `1..cols`. Without `span` (D62, D119): a stat, list or progress covers `ceil(cols / 4)` (3 of 12,
  * 2 of 5 to 8, 1 of 1 to 4), any other widget the full row.
  */
 export function widgetSpan(widget: { type?: unknown; span?: unknown }, cols: number): number {
@@ -49,7 +49,7 @@ export function widgetSpan(widget: { type?: unknown; span?: unknown }, cols: num
   if (typeof span === 'number' && Number.isInteger(span) && span >= 1) {
     return Math.min(span, cols)
   }
-  return Math.max(1, widget.type === 'stat' ? Math.ceil(cols / 4) : cols)
+  return Math.max(1, widget.type === 'stat' || widget.type === 'list' || widget.type === 'progress' ? Math.ceil(cols / 4) : cols)
 }
 
 // Tailwind needs literal class names. Narrow screens get one column; from
@@ -178,7 +178,6 @@ export function isTableData(value: unknown): value is TableData {
 export function isTableWidgetResponse(value: unknown): value is { table: Table; data: TableData } {
   return (
     isRecord(value) &&
-    Object.keys(value).every((key) => key === 'table' || key === 'data') &&
     isTableSchema(value.table) &&
     isTableData(value.data)
   )
@@ -193,7 +192,10 @@ export type WidgetView =
   | { type: 'table'; source: 'invalid' }
   /** A chart (D78); `ChartWidget` checks it and shows its error state when it breaks the contract. */
   | { type: 'chart'; widget: unknown }
-  /** A widget type the renderer does not know (invalid per spec). */
+  /** A list or progress widget (D119); the component checks it and fails closed. */
+  | { type: 'list'; widget: Record<string, unknown> }
+  | { type: 'progress'; widget: Record<string, unknown> }
+  /** A widget type the renderer does not know: the D115 placeholder. */
   | { type: 'unknown'; widgetType: string }
 
 /** Ids a history widget may not have: the page query's own names (D112 item 8). */
@@ -247,6 +249,12 @@ export function widgetView(widget: unknown): WidgetView {
   }
   if (widget.type === 'chart') {
     return { type: 'chart', widget }
+  }
+  if (widget.type === 'list') {
+    return { type: 'list', widget }
+  }
+  if (widget.type === 'progress') {
+    return { type: 'progress', widget }
   }
   return { type: 'unknown', widgetType: typeof widget.type === 'string' ? widget.type : '' }
 }

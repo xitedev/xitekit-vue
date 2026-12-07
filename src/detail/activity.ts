@@ -42,7 +42,6 @@ export function activityTarget(more: ActivityMore): string | undefined {
   return withQuery(more.url, [['cursor', more.cursor]])
 }
 
-const ENTRY_KEYS = new Set(['at', 'text', 'actor', 'icon', 'color'])
 /** `common.schema.json#/$defs/instant`: second precision, UTC. */
 const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/
 const COLOR = /^[a-z][a-z0-9-]{0,31}$/
@@ -54,7 +53,7 @@ function plainText(value: unknown): value is string {
 
 /** One `activityEntry` of a page, strictly: a page with any other entry is not an `activityPage`. */
 function readEntry(value: unknown): DetailActivityView | undefined {
-  if (!isRecord(value) || Object.keys(value).some((key) => !ENTRY_KEYS.has(key))) {
+  if (!isRecord(value)) {
     return undefined
   }
   if (typeof value.at !== 'string' || !INSTANT.test(value.at) || !plainText(value.text)) {
@@ -74,7 +73,7 @@ function readEntry(value: unknown): DetailActivityView | undefined {
 
 /** `detail.schema.json#/$defs/activityPage`: `{items, cursor}` and nothing else. */
 export function readActivityPage(body: unknown): { items: DetailActivityView[]; cursor: string | null } | undefined {
-  if (!isRecord(body) || Object.keys(body).some((key) => key !== 'items' && key !== 'cursor') || !Array.isArray(body.items) || body.items.length > 100) {
+  if (!isRecord(body) || !Array.isArray(body.items) || body.items.length > 100) {
     return undefined
   }
   if (body.cursor !== null && !isActivityCursor(body.cursor)) {

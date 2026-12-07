@@ -5,6 +5,7 @@ import { gridClass, spanClass } from '../dashboard/model'
 import StatWidget from '../dashboard/StatWidget.vue'
 import TableWidget from '../dashboard/TableWidget.vue'
 import ChartWidget from '../chart/ChartWidget.vue'
+import UnsupportedWidget from '../dashboard/UnsupportedWidget.vue'
 import { resolveBlockComponent } from '../registry'
 import ActivityBlock from './ActivityBlock.vue'
 import BlockCard from './BlockCard.vue'
@@ -72,6 +73,10 @@ const entries = computed(() =>
         <ChartWidget
           v-else-if="block.widget.type === 'chart'"
           :widget="block.widget.widget"
+        />
+        <UnsupportedWidget
+          v-else-if="block.widget.type === 'unknown'"
+          :type="block.widget.widgetType"
         />
       </template>
       <MediaBlock

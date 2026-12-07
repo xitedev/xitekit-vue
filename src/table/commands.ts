@@ -564,13 +564,13 @@ export function rowCommands(endpoint: unknown, commands: readonly TableCommand[]
 
 /**
  * A plain-JSON command answer (`command.schema.json#/$defs/buttonResponse`):
- * `{redirect?, notify?}` and nothing else. The answer to a widget action
- * (D40), and the tolerated fallback when a backend answers the Inertia
- * visit of a page table with JSON instead of a 303. `undefined` when the
- * body is anything else.
+ * `{redirect?, notify?}`, other members ignored (D115). The answer to a
+ * widget action (D40), and the tolerated fallback when a backend answers the
+ * Inertia visit of a page table with JSON instead of a 303. `undefined` for
+ * anything else, an Inertia page object included.
  */
 export function readButtonResponse(value: unknown): { redirect?: unknown; notify: unknown[] } | undefined {
-  if (!isRecord(value) || Object.keys(value).some((key) => key !== 'redirect' && key !== 'notify')) {
+  if (!isRecord(value) || 'component' in value || 'props' in value) {
     return undefined
   }
   if (value.notify !== undefined && !Array.isArray(value.notify)) {

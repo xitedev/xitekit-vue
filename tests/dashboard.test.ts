@@ -20,7 +20,7 @@ import {
   type StatWidget,
   type Xitekit,
 } from '../src/index.ts'
-import { appShared, dictionary, fixture, fixtureDir } from './helpers/fixtures.ts'
+import { appShared, dictionary, fixture, fixtureDir, refusedFixtureDir } from './helpers/fixtures.ts'
 import { installInertiaServer, type StubServer } from './helpers/inertia-server.ts'
 import { flush, mount, type Mounted } from './helpers/mount.ts'
 
@@ -74,6 +74,8 @@ function statText(part: { valueType?: unknown; value?: unknown; delta?: unknown;
       return en['ui.dashboard.no_value']
     case 'invalid':
       return '—'
+    case 'unsupported':
+      return en['ui.state.unsupported']
     default:
       return display.text
   }
@@ -128,7 +130,7 @@ describe('stat values (D19)', () => {
     expect(formatStatValue(value, 'en')).toBeUndefined()
   })
 
-  it.each([1.5, 2 ** 53, '128', '128.0', '3.750', '1e3', NaN, null, true, { amount: 1, currency: 'USD' }, { amount: '1.00', currency: 'US' }, { amount: '1.00', currency: 'USD', extra: 1 }])(
+  it.each([1.5, 2 ** 53, '128', '128.0', '3.750', '1e3', NaN, null, true, { amount: 1, currency: 'USD' }, { amount: '1.00', currency: 'US' }])(
     'shows no figure for %j',
     (value) => {
       expect(formatStatValue(value, 'en')).toBeUndefined()
@@ -271,7 +273,8 @@ describe('widget model', () => {
 
   it('rejects the missing-data widget response fixture and hostile shapes', () => {
     expect(isTableWidgetResponse(fixture('dashboard/defs/tableWidgetResponse/invalid/missing-data.json'))).toBe(false)
-    expect(isTableWidgetResponse({ ...response, extra: 1 })).toBe(false)
+    // D115: unknown keys are ignored.
+    expect(isTableWidgetResponse({ ...response, extra: 1 })).toBe(true)
     expect(isTableWidgetResponse({ component: 'Xitekit', props: response })).toBe(false)
     expect(isTableWidgetResponse('<html>')).toBe(false)
     expect(isTableWidgetResponse(null)).toBe(false)
@@ -375,7 +378,6 @@ describe('lazy widget transport', () => {
   it.each([
     ['an HTML page', () => new Response('<html>login</html>', { status: 200 })],
     ['an Inertia page object', () => json(200, { component: 'Xitekit', props: response })],
-    ['extra keys', () => json(200, { ...response, extra: true })],
     ['an empty body', () => new Response('', { status: 200 })],
   ])('treats %s as an invalid answer', async (_name, answer) => {
     stubFetch(answer)
@@ -416,6 +418,12 @@ describe('DashboardRenderer with spec fixtures', () => {
       if (widget?.type === 'chart') {
         return json(200, fixture('dashboard/defs/chartWidgetResponse/valid/series.json'))
       }
+      if (widget?.type === 'list') {
+        return json(200, fixture('dashboard/defs/listWidgetResponse/valid/items.json'))
+      }
+      if (widget?.type === 'progress') {
+        return json(200, fixture('dashboard/defs/progressWidgetResponse/valid/answer.json'))
+      }
       return json(200, widget?.type === 'stat' ? statResponse(widget.valueType) : response)
     })
     const page = await render(schema)
@@ -433,6 +441,15 @@ describe('DashboardRenderer with spec fixtures', () => {
           expect(element?.querySelector('[data-xk="stat-value"]')?.textContent).toBe(statText(statResponse(widget.valueType)))
         } else {
           expect(element?.querySelector('[data-xk="stat-value"]')?.textContent?.trim()).toBe(statText(widget))
+        }
+      } else if (widget.type === 'list' || widget.type === 'progress') {
+        const view = element?.querySelector(`[data-xk="${widget.type}-widget"]`)
+        expect(view, widget.id).not.toBeNull()
+        expect(view?.getAttribute('data-xk-state'), widget.id).toBeNull()
+        if (widget.type === 'progress') {
+          expect(view?.querySelector('[role="progressbar"]'), widget.id).not.toBeNull()
+        } else {
+          expect(view?.querySelectorAll('[data-xk="list-item"]').length, widget.id).toBeGreaterThan(0)
         }
       } else if (widget.type === 'chart') {
         const chart = element?.querySelector('[data-xk="chart-widget"]')
@@ -873,14 +890,15 @@ describe('stat value types (D55)', () => {
 
   it.each(fixtureDir<StatWidget>('dashboard/defs/stat/invalid').filter(([, stat]) => !('url' in stat) && 'value' in stat && 'valueType' in stat))(
     'shows a dash and nothing of the value for %s',
-    (_path, stat) => {
-      expect(statDisplay(stat, 'en', stat.href !== undefined).kind).toBe('invalid')
+    (path, stat) => {
+      // D115 item 2: a valueType from a later spec is "unsupported", still nothing of the value.
+      expect(statDisplay(stat, 'en', stat.href !== undefined).kind).toBe(path.endsWith('unknown-value-type.json') ? 'unsupported' : 'invalid')
     },
   )
 
   it.each([
     ['a delta next to a valueType', { valueType: 'text', value: 'x', delta: { value: 1, direction: 'up' } }],
-    ['an unknown valueType', { valueType: 'percent', value: 'x' }],
+    ['an unknown valueType that is not a type name', { valueType: 'Percent!', value: 'x' }],
     ['a raw badge color', { valueType: 'badge', value: { text: 'OK', color: '#00ff00' } }],
     ['an absolute link', { valueType: 'link', value: { label: 'x', href: 'https://example.com/' } }],
     ['a javascript link', { valueType: 'link', value: { label: 'x', href: 'javascript:alert(1)' } }],
@@ -889,6 +907,10 @@ describe('stat value types (D55)', () => {
     ['a date that is not a calendar date', { valueType: 'date', value: '2026-02-30' }],
   ])('refuses %s', (_name, part) => {
     expect(statDisplay(part, 'en').kind).toBe('invalid')
+  })
+
+  it('shows an unknown valueType as unsupported (D115)', () => {
+    expect(statDisplay({ valueType: 'percent', value: 'x' }, 'en').kind).toBe('unsupported')
   })
 
   it('refuses a link stat with a card href', () => {
@@ -910,7 +932,7 @@ describe('lazy stats (D56)', () => {
   })
 
   // The money scale (S4) is a server-side check:schema rule; the client formats money with the CLDR scale and does not refuse it.
-  it.each(fixtureDir<{ valueType?: string }>('dashboard/defs/statWidgetResponse/invalid').filter(([path]) => !path.includes('money')))('shows the error state for %s', async (_path, answer) => {
+  it.each(refusedFixtureDir<{ valueType?: string }>('dashboard/defs/statWidgetResponse/invalid').filter(([path]) => !path.includes('money')))('shows the error state for %s', async (_path, answer) => {
     stubFetch(() => json(200, answer))
     const valueType = typeof answer.valueType === 'string' ? answer.valueType : undefined
     const result = await loadStatWidget(STAT_URL, valueType)

@@ -22,6 +22,8 @@ export type StatDisplay =
   | { kind: 'link'; text: string; href: string }
   | { kind: 'empty' }
   | { kind: 'invalid' }
+  /** D115 item 2: a `valueType` from a later spec: `ui.state.unsupported`, nothing of the value. */
+  | { kind: 'unsupported' }
 
 export const STAT_VALUE_TYPES = ['text', 'date', 'datetime', 'badge', 'link'] as const
 
@@ -29,10 +31,6 @@ type JsonRecord = Record<string, unknown>
 
 function isRecord(value: unknown): value is JsonRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function closed(value: JsonRecord, keys: readonly string[]): boolean {
-  return Object.keys(value).every((key) => keys.includes(key))
 }
 
 /** Plain text of at most `max` code points, not empty. */
@@ -81,6 +79,9 @@ export function statDisplay(
     const formatted = formatDelta(delta, value, locale)
     return formatted === undefined ? { kind: 'figure', text: figure } : { kind: 'figure', text: figure, delta: formatted }
   }
+  if (typeof valueType === 'string' && /^[a-z][a-z0-9_]*$/.test(valueType) && !(STAT_VALUE_TYPES as readonly string[]).includes(valueType)) {
+    return { kind: 'unsupported' }
+  }
   if (typeof valueType !== 'string' || !(STAT_VALUE_TYPES as readonly string[]).includes(valueType) || delta !== undefined) {
     return { kind: 'invalid' }
   }
@@ -102,7 +103,7 @@ export function statDisplay(
       return shown === undefined ? { kind: 'invalid' } : { kind: 'text', text: shown }
     }
     case 'badge': {
-      if (!isRecord(value) || !closed(value, ['text', 'color'])) {
+      if (!isRecord(value)) {
         return { kind: 'invalid' }
       }
       const shown = text(value.text, 32)
@@ -113,7 +114,7 @@ export function statDisplay(
       return { kind: 'badge', text: shown, color: badgeColor(color) }
     }
     default: {
-      if (!isRecord(value) || !closed(value, ['label', 'href'])) {
+      if (!isRecord(value)) {
         return { kind: 'invalid' }
       }
       const shown = text(value.label, 4000)

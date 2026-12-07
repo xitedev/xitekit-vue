@@ -57,7 +57,9 @@ describe('money codec', () => {
 
   it('reads only well-formed money values', () => {
     expect(readMoney({ amount: '12.50', currency: 'UAH' })).toEqual({ amount: '12.50', currency: 'UAH' })
-    for (const bad of [{ amount: 12.5, currency: 'UAH' }, { amount: '12.50', currency: 'uah' }, { amount: '1e3', currency: 'UAH' }, { amount: '-0', currency: 'UAH' }, { amount: '1', currency: 'UAH', extra: 1 }, ['1', 'UAH'], '12.50', null]) {
+    // D115: unknown keys are dropped, never sent back.
+    expect(readMoney({ amount: '1', currency: 'UAH', extra: 1 })).toEqual({ amount: '1', currency: 'UAH' })
+    for (const bad of [{ amount: 12.5, currency: 'UAH' }, { amount: '12.50', currency: 'uah' }, { amount: '1e3', currency: 'UAH' }, { amount: '-0', currency: 'UAH' }, ['1', 'UAH'], '12.50', null]) {
       expect(readMoney(bad), JSON.stringify(bad)).toBeUndefined()
     }
   })

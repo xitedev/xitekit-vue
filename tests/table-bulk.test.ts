@@ -744,7 +744,6 @@ describe('reveal (POST {endpoint}/reveal)', () => {
     ['422', () => json(422, { message: 'x', errors: {} })],
     ['429', () => json(429, { message: 'Slow.' })],
     ['500', () => json(500, {})],
-    ['a body with an extra key', () => json(200, { value: RAW_PHONE, raw: RAW_PHONE })],
     ['a broken phone', () => json(200, { value: { number: RAW_PHONE } })],
     ['no value', () => json(200, {})],
     ['HTML', () => new Response(`<b>${RAW_PHONE}</b>`, { status: 200 })],

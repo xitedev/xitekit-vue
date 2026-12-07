@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import UAlert from '@nuxt/ui/components/Alert.vue'
 import { computed } from 'vue'
 import type { DashboardWidget } from '../spec'
 import { gridClass, spanClass, widgetSpan, widgetView } from './model'
 import StatWidget from './StatWidget.vue'
 import TableWidget from './TableWidget.vue'
 import ChartWidget from '../chart/ChartWidget.vue'
+import ListWidget from './ListWidget.vue'
+import ProgressWidget from './ProgressWidget.vue'
+import UnsupportedWidget from './UnsupportedWidget.vue'
 
 /**
  * Widgets in display order on a grid of `cols` columns, one column on
@@ -18,9 +20,6 @@ const props = defineProps<{
   cols: number
 }>()
 
-function unknownTitle(type: string): string {
-  return `xitekit: unsupported widget type "${type}"`
-}
 const entries = computed(() =>
   props.widgets.map((widget, index) => {
     const id = typeof widget?.id === 'string' ? widget.id : ''
@@ -60,13 +59,17 @@ const entries = computed(() =>
         v-else-if="entry.view.type === 'chart'"
         :widget="entry.view.widget"
       />
-      <UAlert
+      <ListWidget
+        v-else-if="entry.view.type === 'list'"
+        :widget="entry.view.widget"
+      />
+      <ProgressWidget
+        v-else-if="entry.view.type === 'progress'"
+        :widget="entry.view.widget"
+      />
+      <UnsupportedWidget
         v-else
-        color="warning"
-        variant="subtle"
-        icon="i-lucide-triangle-alert"
-        :title="unknownTitle(entry.view.widgetType)"
-        data-xk="unknown-widget"
+        :type="entry.view.widgetType"
       />
     </div>
   </div>

@@ -19,11 +19,10 @@ function isRecord(value: unknown): value is JsonRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-const OPTION_KEYS = new Set(['value', 'label', 'description', 'disabled', 'depth', 'icon', 'color'])
 
 /** `common.schema.json#/$defs/option`, as a URL value and a label. */
 function choice(value: unknown): FilterChoice | undefined {
-  if (!isRecord(value) || !Object.keys(value).every((key) => OPTION_KEYS.has(key)) || typeof value.label !== 'string') {
+  if (!isRecord(value) || typeof value.label !== 'string') {
     return undefined
   }
   if (value.disabled !== undefined && typeof value.disabled !== 'boolean') {
@@ -51,7 +50,6 @@ function choice(value: unknown): FilterChoice | undefined {
 export function readOptionsPage<T>(body: unknown, read: (item: unknown) => T | undefined): { items: T[]; hasMore: boolean; cursor?: string } | undefined {
   if (
     !isRecord(body) ||
-    !Object.keys(body).every((key) => key === 'items' || key === 'hasMore' || key === 'cursor') ||
     !Array.isArray(body.items) ||
     typeof body.hasMore !== 'boolean' ||
     !(body.cursor === undefined || body.cursor === null || (typeof body.cursor === 'string' && body.cursor.length <= 512))

@@ -1,4 +1,4 @@
-/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.7.0-alpha.3. Do not edit. */
+/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.7.0-alpha.7. Do not edit. */
 
 /**
  * Auth and profile pages (§8.6): an ordinary `kind: "form"` page form with a `preset` (`auth.*` or `profile.*`). This schema is the form schema plus a required `preset`; the preset rules (page mode, no model, `/_xk/auth|profile/*` endpoint, `autocomplete` on password and email inputs) live in form.schema.json and apply to every form that carries a preset.
@@ -695,7 +695,7 @@ export type CaseAggregate =
       where?: CaseCondition[];
     };
 /**
- * Same-origin absolute path under `/_xk/` for a lazily loaded widget (or a detail activity page, D99), without query or fragment. Segment-wise (`common.schema.json#/$defs/endpoint`): no `.` or `..` segment, no empty segment (`//`), no `%` at all (so no `%2e`, `%2f` or `%5c`), no `\`, no whitespace or control characters; the first segment is exactly `_xk` and the next one starts with `a-z` or `0-9`. A URL parser therefore cannot resolve it outside `/_xk/`. Transport: docs/dashboard.md, lazy widget transport. `GET` answers 200 with `#/$defs/tableWidgetResponse` (table widget), `#/$defs/statWidgetResponse` (lazy stat, D56) or `#/$defs/chartWidgetResponse` (lazy chart, D78), or 403/404 with an empty body or `common.schema.json#/$defs/errorBody`.
+ * Same-origin absolute path under `/_xk/` for a lazily loaded widget (or a detail activity page, D99), without query or fragment. Segment-wise (`common.schema.json#/$defs/endpoint`): no `.` or `..` segment, no empty segment (`//`), no `%` at all (so no `%2e`, `%2f` or `%5c`), no `\`, no whitespace or control characters; the first segment is exactly `_xk` and the next one starts with `a-z` or `0-9`. A URL parser therefore cannot resolve it outside `/_xk/`. Transport: docs/dashboard.md, lazy widget transport. `GET` answers 200 with `#/$defs/tableWidgetResponse` (table widget), `#/$defs/statWidgetResponse` (lazy stat, D56), `#/$defs/chartWidgetResponse` (lazy chart, D78), `#/$defs/listWidgetResponse` or `#/$defs/progressWidgetResponse` (D119), or 403/404 with an empty body or `common.schema.json#/$defs/errorBody`.
  *
  * This interface was referenced by `Dashboard`'s JSON-Schema
  * via the `definition` "widgetUrl".
@@ -1381,12 +1381,13 @@ export type ParentHandle1 = string;
  */
 export type Identifier1 = string;
 /**
- * One widget, discriminated by `type`: `stat`, `table` or `chart` (D78). An unknown `type` is invalid.
+ * One widget, discriminated by `type`: `stat`, `table`, `chart` (D78), `list` or `progress` (D119). An unknown `type` is invalid.
  *
  * This interface was referenced by `Dashboard`'s JSON-Schema
  * via the `definition` "widget".
  */
-export type DashboardWidget = StatWidget | TableWidget | DashboardChart;
+export type DashboardWidget =
+  StatWidget | TableWidget | DashboardChart | ListWidget | ProgressWidget;
 /**
  * A single figure or value with an optional change indicator. Without `valueType` the value is a number or money (D14, D19); with `valueType` it is a text, a date, an instant, a badge or a link (D55). The client formats `value` (and `delta.value`) with the display locale; there is no `formatted` key. A stat carries either `value` (embedded) or `url` (lazy, D56), never both and never neither; a lazy stat MAY refresh itself with `refreshMs` (D110). A stat the actor may not see, or whose value derives from a value the actor would only see masked, is absent: stats are hidden, never masked.
  *
@@ -1449,7 +1450,7 @@ export type StatText = PlainText;
  */
 export type StatValueType = "text" | "date" | "datetime" | "badge" | "link";
 /**
- * Same-origin absolute path under `/_xk/` for a lazily loaded widget (or a detail activity page, D99), without query or fragment. Segment-wise (`common.schema.json#/$defs/endpoint`): no `.` or `..` segment, no empty segment (`//`), no `%` at all (so no `%2e`, `%2f` or `%5c`), no `\`, no whitespace or control characters; the first segment is exactly `_xk` and the next one starts with `a-z` or `0-9`. A URL parser therefore cannot resolve it outside `/_xk/`. Transport: docs/dashboard.md, lazy widget transport. `GET` answers 200 with `#/$defs/tableWidgetResponse` (table widget), `#/$defs/statWidgetResponse` (lazy stat, D56) or `#/$defs/chartWidgetResponse` (lazy chart, D78), or 403/404 with an empty body or `common.schema.json#/$defs/errorBody`.
+ * Same-origin absolute path under `/_xk/` for a lazily loaded widget (or a detail activity page, D99), without query or fragment. Segment-wise (`common.schema.json#/$defs/endpoint`): no `.` or `..` segment, no empty segment (`//`), no `%` at all (so no `%2e`, `%2f` or `%5c`), no `\`, no whitespace or control characters; the first segment is exactly `_xk` and the next one starts with `a-z` or `0-9`. A URL parser therefore cannot resolve it outside `/_xk/`. Transport: docs/dashboard.md, lazy widget transport. `GET` answers 200 with `#/$defs/tableWidgetResponse` (table widget), `#/$defs/statWidgetResponse` (lazy stat, D56), `#/$defs/chartWidgetResponse` (lazy chart, D78), `#/$defs/listWidgetResponse` or `#/$defs/progressWidgetResponse` (D119), or 403/404 with an empty body or `common.schema.json#/$defs/errorBody`.
  */
 export type WidgetUrl1 = Endpoint;
 /**
@@ -2025,12 +2026,121 @@ export type ChartData = {
   max?: SafeInteger | Decimal;
 };
 /**
+ * D119: a short list of labelled rows (latest orders, top sellers, tasks). Flat: no nested lists, no row commands, no selection. Lazy with `url` (answer `#/$defs/listWidgetResponse`), live with `refreshMs` like a lazy stat (D110).
+ *
+ * This interface was referenced by `Dashboard`'s JSON-Schema
+ * via the `definition` "list".
+ */
+export type ListWidget = {} & {
+  [k: string]: unknown | undefined;
+} & {
+  type: "list";
+  id: Identifier;
+  icon?: Icon;
+  span?: GridSize4;
+  url?: WidgetUrl2;
+  /**
+   * Live update as D110 for lazy stats: only with `url`, 15000 to 3600000.
+   */
+  refreshMs?: number;
+  /**
+   * Server-localized title, the list's accessible name.
+   */
+  title: PlainText;
+  items?: ListItems;
+};
+/**
+ * Width on a 12-column grid.
+ */
+export type GridSize4 = number;
+/**
+ * Same-origin absolute path under `/_xk/` for a lazily loaded widget (or a detail activity page, D99), without query or fragment. Segment-wise (`common.schema.json#/$defs/endpoint`): no `.` or `..` segment, no empty segment (`//`), no `%` at all (so no `%2e`, `%2f` or `%5c`), no `\`, no whitespace or control characters; the first segment is exactly `_xk` and the next one starts with `a-z` or `0-9`. A URL parser therefore cannot resolve it outside `/_xk/`. Transport: docs/dashboard.md, lazy widget transport. `GET` answers 200 with `#/$defs/tableWidgetResponse` (table widget), `#/$defs/statWidgetResponse` (lazy stat, D56), `#/$defs/chartWidgetResponse` (lazy chart, D78), `#/$defs/listWidgetResponse` or `#/$defs/progressWidgetResponse` (D119), or 403/404 with an empty body or `common.schema.json#/$defs/errorBody`.
+ */
+export type WidgetUrl2 = Endpoint;
+/**
+ * D119: one row of a list widget: a label, an optional second line, an optional value under the stat value rules (`valueType` as D55; without it a number or money), an optional icon and an optional same-origin link. An item the actor may not see is absent; an item whose value the actor would only see masked is absent (never masked).
+ *
+ * This interface was referenced by `Dashboard`'s JSON-Schema
+ * via the `definition` "listItem".
+ */
+export type ListItem = {
+  [k: string]: unknown | undefined;
+} & {
+  label: PlainText;
+  description?: PlainText;
+  value?: AnyStatValue1;
+  valueType?: StatValueType;
+  icon?: Icon;
+  href?: LocalHref11;
+};
+/**
  * Every encoding a stat value may have; `#/$defs/statValueRules` narrows it by `valueType`. `null` only with `valueType` (no value yet).
  *
  * This interface was referenced by `Dashboard`'s JSON-Schema
  * via the `definition` "anyStatValue".
  */
 export type AnyStatValue1 = StatValue | StatText | Date1 | Instant1 | Badge | StatLink | null;
+/**
+ * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
+ */
+export type LocalHref11 = string;
+/**
+ * D119: the rows of a list widget in display order, at most 50. `[]` shows the empty state (`ui.dashboard.list_empty`).
+ *
+ * @maxItems 50
+ *
+ * This interface was referenced by `Dashboard`'s JSON-Schema
+ * via the `definition` "listItems".
+ */
+export type ListItems = ListItem[];
+/**
+ * D119: one bar from 0 to `max`. Embedded (`value` and `max`) or lazy (`url`, answer `#/$defs/progressWidgetResponse`), live with `refreshMs` like a lazy stat (D110). The renderer exposes it as `role="progressbar"` with `aria-valuemin=0`, `aria-valuemax`, `aria-valuenow` and `aria-valuetext` (the shown reading), and never by color alone.
+ *
+ * This interface was referenced by `Dashboard`'s JSON-Schema
+ * via the `definition` "progress".
+ */
+export type ProgressWidget = {} & {
+  [k: string]: unknown | undefined;
+} & {
+  type: "progress";
+  id: Identifier;
+  icon?: Icon;
+  span?: GridSize5;
+  url?: WidgetUrl3;
+  /**
+   * Live update as D110 for lazy stats: only with `url`, 15000 to 3600000.
+   */
+  refreshMs?: number;
+  /**
+   * Server-localized label, the bar's accessible name.
+   */
+  label: PlainText;
+  href?: LocalHref;
+  /**
+   * Non-negative: a safe integer or a canonical decimal string (D68).
+   *
+   * This interface was referenced by `Dashboard`'s JSON-Schema
+   * via the `definition` "progressNumber".
+   */
+  value?: SafeInteger | Decimal;
+  /**
+   * Non-negative: a safe integer or a canonical decimal string (D68).
+   */
+  max?: SafeInteger | Decimal;
+  /**
+   * Server-localized reading such as `3 of 5 steps`; without it the renderer shows the whole percentage `floor(100 × value / max)` in the display locale.
+   */
+  valueText?: PlainText;
+  tone?: Tone;
+};
+/**
+ * Width on a 12-column grid.
+ */
+export type GridSize5 = number;
+/**
+ * Same-origin absolute path under `/_xk/` for a lazily loaded widget (or a detail activity page, D99), without query or fragment. Segment-wise (`common.schema.json#/$defs/endpoint`): no `.` or `..` segment, no empty segment (`//`), no `%` at all (so no `%2e`, `%2f` or `%5c`), no `\`, no whitespace or control characters; the first segment is exactly `_xk` and the next one starts with `a-z` or `0-9`. A URL parser therefore cannot resolve it outside `/_xk/`. Transport: docs/dashboard.md, lazy widget transport. `GET` answers 200 with `#/$defs/tableWidgetResponse` (table widget), `#/$defs/statWidgetResponse` (lazy stat, D56), `#/$defs/chartWidgetResponse` (lazy chart, D78), `#/$defs/listWidgetResponse` or `#/$defs/progressWidgetResponse` (D119), or 403/404 with an empty body or `common.schema.json#/$defs/errorBody`.
+ */
+export type WidgetUrl3 = Endpoint;
 /**
  * A zero magnitude in any allowed encoding: `0` or a money amount such as `"0"` or `"0.00"`.
  *
@@ -2394,11 +2504,11 @@ export type DetailBlock =
 /**
  * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
  */
-export type LocalHref11 = string;
+export type LocalHref12 = string;
 /**
- * Same-origin absolute path under `/_xk/` for a lazily loaded widget (or a detail activity page, D99), without query or fragment. Segment-wise (`common.schema.json#/$defs/endpoint`): no `.` or `..` segment, no empty segment (`//`), no `%` at all (so no `%2e`, `%2f` or `%5c`), no `\`, no whitespace or control characters; the first segment is exactly `_xk` and the next one starts with `a-z` or `0-9`. A URL parser therefore cannot resolve it outside `/_xk/`. Transport: docs/dashboard.md, lazy widget transport. `GET` answers 200 with `#/$defs/tableWidgetResponse` (table widget), `#/$defs/statWidgetResponse` (lazy stat, D56) or `#/$defs/chartWidgetResponse` (lazy chart, D78), or 403/404 with an empty body or `common.schema.json#/$defs/errorBody`.
+ * Same-origin absolute path under `/_xk/` for a lazily loaded widget (or a detail activity page, D99), without query or fragment. Segment-wise (`common.schema.json#/$defs/endpoint`): no `.` or `..` segment, no empty segment (`//`), no `%` at all (so no `%2e`, `%2f` or `%5c`), no `\`, no whitespace or control characters; the first segment is exactly `_xk` and the next one starts with `a-z` or `0-9`. A URL parser therefore cannot resolve it outside `/_xk/`. Transport: docs/dashboard.md, lazy widget transport. `GET` answers 200 with `#/$defs/tableWidgetResponse` (table widget), `#/$defs/statWidgetResponse` (lazy stat, D56), `#/$defs/chartWidgetResponse` (lazy chart, D78), `#/$defs/listWidgetResponse` or `#/$defs/progressWidgetResponse` (D119), or 403/404 with an empty body or `common.schema.json#/$defs/errorBody`.
  */
-export type WidgetUrl2 = Endpoint;
+export type WidgetUrl4 = Endpoint;
 /**
  * `shared.xk.layout` (§8.5). `kind` picks the page chrome: `app` (signed-in shell with sidebar and topbar), `guest` (public pages that are not auth pages) and `auth` (sign-in, registration, password reset, email verification and two-factor pages: a centered card without app navigation). `auth` allows only `brand`, `showLocaleSwitcher` and `showThemeToggle`; `topbar`, `showNotifications` and `collapsibleSidebar` are invalid with it. A form with an `auth.*` preset is always rendered with `kind: "auth"`: the server must send it for those pages, overriding any global layout (docs/decisions.md, D18); without `shared.xk.layout` the client falls back to `auth` for them, and renders every other page in `guest`, never inferring `app` from `user` (D65). A server SHOULD send `layout` on every page. Page-level chrome (breadcrumbs, back) is `$defs/page`. Named slot zones: `brand`, `sidebar`, `headerLeft`, `topbar`, `breadcrumbs`, `actions`, `footer`.
  */
@@ -2416,7 +2526,7 @@ export type Layout = {
 /**
  * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
  */
-export type LocalHref12 = string;
+export type LocalHref13 = string;
 /**
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "slot".
@@ -2460,7 +2570,7 @@ export type Key2 = SafeInteger | string;
 export type XitekitPage = InertiaPageEnvelope & {
   component: "Xitekit";
   props: XitekitPageProps | XitekitPartialProps;
-  url: LocalHref13;
+  url: LocalHref14;
 };
 /**
  * This interface was referenced by `undefined`'s JSON-Schema
@@ -2753,7 +2863,7 @@ export type PaletteCursor = string;
 /**
  * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
  */
-export type LocalHref13 = string;
+export type LocalHref14 = string;
 /**
  * Opaque handle of a temporary upload (D69): a handle as in D66 item 1 (at least 128 bits from a CSPRNG, or a reference with a MAC of at least 128 bits under a server-only key covering its bindings), bound to the actor and login session, the form id and the field name (D66 item 2 terms), single-use and short-lived. The client sends it back unchanged in the field value only and never parses it, puts it in a URL, persists it beyond the Inertia page object, or logs it.
  *
@@ -11446,6 +11556,10 @@ export interface CaseHead {
    * @minItems 1
    */
   contract: [string, ...string[]];
+  /**
+   * D116: the spec minor that first required this case (`1.0.0` for the 1.0 baseline; never a patch, never 0.x). A backend that claims "conforms to 1.N" passes every required case whose `since` is at most 1.N. Required on required access cases from 1.0.0 on (`check:cases`; before 1.0 a missing `since` is a warning and a present one must be `1.0.0`). Other cases may omit it.
+   */
+  since?: string;
   data?: CaseData;
 }
 /**
@@ -11975,6 +12089,39 @@ export interface TableData1 {
   meta: TableMeta;
 }
 /**
+ * Body of `GET {url}` for a lazy list (D119): exactly `{items}`.
+ *
+ * This interface was referenced by `Dashboard`'s JSON-Schema
+ * via the `definition` "listWidgetResponse".
+ */
+export interface ListWidgetResponse {
+  items: ListItems;
+}
+/**
+ * Body of `GET {url}` for a lazy progress widget (D119): `{value, max, valueText?, tone?}` under the widget's rules.
+ *
+ * This interface was referenced by `Dashboard`'s JSON-Schema
+ * via the `definition` "progressWidgetResponse".
+ */
+export interface ProgressWidgetResponse {
+  /**
+   * Non-negative: a safe integer or a canonical decimal string (D68).
+   *
+   * This interface was referenced by `Dashboard`'s JSON-Schema
+   * via the `definition` "progressNumber".
+   */
+  value: SafeInteger | Decimal;
+  /**
+   * Non-negative: a safe integer or a canonical decimal string (D68).
+   */
+  max: SafeInteger | Decimal;
+  /**
+   * Server-localized reading such as `3 of 5 steps`; without it the renderer shows the whole percentage `floor(100 × value / max)` in the display locale.
+   */
+  valueText?: PlainText;
+  tone?: Tone;
+}
+/**
  * Detail page (`kind: "detail"`, docs/detail.md, D54): one record, read-only. Labelled values in sections (each value in the cell shape of `table-data.schema.json`), the record's commands, and optional dashboard widgets for related lists and figures. Carried by the `Xitekit` Inertia page like every other kind (D16), with no `data` prop. Editing is a form (a `link` or `modal` command), never inline. A value the actor may not see is absent; a masked value is a masked cell (B1, Q3) and is revealed through `POST {endpoint}/reveal` with `{key: model.key, column: item name}`. A page is laid out either with `sections` (and optional `widgets`) or, since D77, with `blocks`: typed, reusable blocks in display order on the grid; never both. An optional header `status` badge and `meta` items show under the title in both layouts. Section and block ids are unique, item names are unique across the page, and widget ids, embedded table ids and spans follow the dashboard rules; `check:schema` checks these rules, which JSON Schema cannot express.
  */
 export interface Detail {
@@ -12008,7 +12155,7 @@ export interface Detail {
   })[];
   grid?: DashboardGrid;
   /**
-   * Related lists and figures below the sections, as dashboard widgets (D14, D17, D55, D56): table widgets for relations, stats. Same rules as on a dashboard: ids unique, each widget table with an id of its own, `span` within `grid.cols` (the D62 default without it), a widget the actor may not see absent.
+   * Related lists and figures below the sections, as dashboard widgets (D14, D17, D55, D56): table widgets for relations, stats, charts, lists and progress bars (D119). Same rules as on a dashboard: ids unique, each widget table with an id of its own, `span` within `grid.cols` (the D62 default without it), a widget the actor may not see absent.
    */
   widgets?: DashboardWidget[];
   status?: Badge1;
@@ -12232,8 +12379,8 @@ export interface DetailActivityBlock {
    * @maxItems 100
    */
   items: [DetailActivityEntry, ...DetailActivityEntry[]];
-  href?: LocalHref11;
-  url?: WidgetUrl2;
+  href?: LocalHref12;
+  url?: WidgetUrl4;
   /**
    * D99: opaque position after the last embedded entry, bound by the server to the actor, the login session, the record and this block; present only when older entries exist; together with `url`.
    */
@@ -12366,7 +12513,7 @@ export interface I18NDictionary {
 export interface LayoutBrand {
   title: PlainText;
   logo?: Href;
-  href?: LocalHref12;
+  href?: LocalHref13;
   /**
    * D89: the application's version (`0.2.0`, `2026.12.1`, `0.2.0+81a1f5a`), plain text shown small and muted next to the brand in the `app` layout. Servers send it only on `app` pages to a signed-in actor (never in `guest` or `auth` layouts, where it would help fingerprint the deployment); a renderer ignores it elsewhere.
    */

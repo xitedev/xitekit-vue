@@ -98,9 +98,6 @@ export function readMoney(value: unknown): { amount: string; currency: string } 
     return undefined
   }
   const record = value as Record<string, unknown>
-  if (Object.keys(record).some((key) => key !== 'amount' && key !== 'currency')) {
-    return undefined
-  }
   return typeof record.amount === 'string' && record.amount.length <= 40 && AMOUNT.test(record.amount) && isCurrency(record.currency)
     ? { amount: record.amount, currency: record.currency }
     : undefined

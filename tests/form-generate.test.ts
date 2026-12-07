@@ -101,7 +101,7 @@ describe('field generators: wire (D81)', () => {
     const slug = base().fields.find((field) => field.name === 'slug')!
     expect(readGenerated({ value: 'pump' }, slug)).toBe('pump')
     expect(readGenerated({ value: 'x'.repeat(141) }, slug)).toBeUndefined()
-    expect(readGenerated({ value: 'a', extra: 1 }, slug)).toBeUndefined()
+    expect(readGenerated({ value: 'a', extra: 1 }, slug)).toBe('a')
     expect(readGenerated({ value: 5 }, slug)).toBeUndefined()
   })
 })

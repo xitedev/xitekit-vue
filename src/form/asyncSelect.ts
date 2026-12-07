@@ -17,7 +17,6 @@ import { optionsTarget, type OptionsRequest } from '../table/query'
 type OptionValue = string | number | boolean
 type JsonRecord = Record<string, unknown>
 
-const OPTION_KEYS = new Set(['value', 'label', 'description', 'disabled', 'depth', 'icon', 'color'])
 
 function isRecord(value: unknown): value is JsonRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -29,7 +28,7 @@ export function isOptionValue(value: unknown): value is OptionValue {
 
 /** `common.schema.json#/$defs/option` with its value as sent; `undefined` for anything else. */
 export function readFieldOption(value: unknown): Option | undefined {
-  if (!isRecord(value) || !Object.keys(value).every((key) => OPTION_KEYS.has(key)) || typeof value.label !== 'string' || !isOptionValue(value.value)) {
+  if (!isRecord(value) || typeof value.label !== 'string' || !isOptionValue(value.value)) {
     return undefined
   }
   if (value.disabled !== undefined && typeof value.disabled !== 'boolean') {

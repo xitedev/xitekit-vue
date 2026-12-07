@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { chartView, compareFigures, isEmptyChart, readChartData, showsLegend } from '../src/chart/model'
-import { fixtureDir } from './helpers/fixtures'
+import { fixtureDir, refusedFixtureDir } from './helpers/fixtures'
 
 const VALID = fixtureDir('dashboard/defs/chart/valid')
-const INVALID = fixtureDir('dashboard/defs/chart/invalid')
+const INVALID = refusedFixtureDir('dashboard/defs/chart/invalid')
 
 describe('chart widget model (D78)', () => {
   it('reads the spec fixture sets in full', () => {
     expect(VALID).toHaveLength(22)
-    expect(INVALID).toHaveLength(53)
+    expect(INVALID).toHaveLength(51)
   })
 
   it.each(VALID)('accepts %s', (_, widget) => {
@@ -25,7 +25,7 @@ describe('chart widget model (D78)', () => {
     expect(readChartData(gauge, { kind: 'gauge', xType: 'category' })?.group).toBe('gauge')
     expect(readChartData(gauge, { kind: 'line', xType: 'category' })).toBeUndefined()
     expect(readChartData(series, { kind: 'gauge', xType: 'category' })).toBeUndefined()
-    for (const [path, answer] of fixtureDir('dashboard/defs/chartWidgetResponse/invalid')) {
+    for (const [path, answer] of refusedFixtureDir('dashboard/defs/chartWidgetResponse/invalid')) {
       for (const kind of ['line', 'gauge', 'scatter', 'pie'] as const) {
         expect(readChartData(answer, { kind, xType: 'category' }), `${path} as ${kind}`).toBeUndefined()
       }

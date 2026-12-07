@@ -1407,6 +1407,12 @@ export function handleWidget(method: string, url: string): MockResponse | undefi
   if (lazy?.type === 'chart') {
     return json(200, liveChartAnswer())
   }
+  if (lazy?.type === 'list') {
+    return json(200, readFixture('dashboard/defs/listWidgetResponse/valid/items.json'))
+  }
+  if (lazy?.type === 'progress') {
+    return json(200, readFixture('dashboard/defs/progressWidgetResponse/valid/answer.json'))
+  }
   if (path === HISTORY_URL) {
     return json(200, historyPage(new URLSearchParams(url.split('?')[1] ?? '').get('cursor')))
   }

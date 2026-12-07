@@ -30,7 +30,6 @@ export function isDecimalString(value: unknown): value is string {
 export function isMoneyValue(value: unknown): value is MoneyValue {
   return (
     isRecord(value) &&
-    Object.keys(value).every((key) => key === 'amount' || key === 'currency') &&
     typeof value.amount === 'string' &&
     value.amount.length <= 40 &&
     AMOUNT_PATTERN.test(value.amount) &&

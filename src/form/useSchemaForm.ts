@@ -12,7 +12,8 @@ import { FORM_UPLOADS, fileItems, fileValue, isFileField } from './upload'
 import { useFormChild } from './child'
 import { passVisit, registerLeaveGuard } from './leaveGuard'
 import { parentHeaders } from './modal'
-import { confirmationName, editableSnapshot, fieldLabel, hasConfirmation, initialValues, interpretSaveResponse, saveRequest, saveTarget, sensitiveNames, isFieldlessErrorKey, isLockVersion, type SaveLock, type SaveOutcome } from './model'
+import { confirmationName, editableSnapshot, fieldLabel, hasConfirmation, initialValues, interpretSaveResponse, saveRequest, saveTarget, sensitiveNames, isFieldlessErrorKey, isLockVersion, unknownFormDiscriminator, type SaveLock, type SaveOutcome } from './model'
+import { resolveField } from '../registry'
 import { FORM_RECORD_CALLS, hasDependents, type RecordCalls, hasUnsendableKey, patchedFields, readResolveResponse, resolveRequest, resolveTarget } from './resolve'
 import { FORM_GENERATE, canGenerate, generateRequest, generateTarget, readGenerated } from './generate'
 import { fieldRules, ruleFailure, ruleFields, type RuleFailure } from './rules'
@@ -408,7 +409,9 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
           next[field.name] = field
         }
       }
-      if (patchedFields(schema.value, next) === undefined) {
+      const patched = patchedFields(schema.value, next)
+      // D115 item 2: a patch that brings an unknown field type or discriminating enum is refused like a broken one.
+      if (patched === undefined || (plugin !== undefined && unknownFormDiscriminator({ fields: patched }, (type) => resolveField(plugin.registry, type) !== undefined) !== undefined)) {
         feedback.failGeneric()
         return
       }

@@ -3,7 +3,7 @@ import { router } from '@inertiajs/vue3'
 import { useToast } from '@nuxt/ui/composables/useToast'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { XitekitPage, createXitekit, inboxTarget, readInboxPage, readNotification, type Dashboard, type SharedProps } from '../src/index.ts'
-import { fixture, fixtureDir } from './helpers/fixtures.ts'
+import { fixture, refusedFixtureDir } from './helpers/fixtures.ts'
 import { flush, mount, type Mounted } from './helpers/mount.ts'
 
 const full = fixture<SharedProps>('shared-props/valid/full.json')
@@ -68,7 +68,7 @@ describe('inbox protocol (§8.9)', () => {
       unreadCount: 1,
       hasMore: false,
     })
-    for (const [path, page] of fixtureDir<{ items: unknown[] }>('notifications/invalid')) {
+    for (const [path, page] of refusedFixtureDir<{ items: unknown[] }>('notifications/invalid')) {
       const read = readInboxPage(page)
       if (path.includes('/url-')) {
         // A link the renderer refuses is dropped; the notification stays, without a link (D21).
@@ -78,7 +78,7 @@ describe('inbox protocol (§8.9)', () => {
       }
     }
     expect(readInboxPage({ items: [], unreadCount: -1 })).toBeUndefined()
-    expect(readInboxPage({ items: [], unreadCount: 0, extra: true })).toBeUndefined()
+    expect(readInboxPage({ items: [], unreadCount: 0, extra: true })).toBeDefined()
   })
 
   it('drops a link that is not a localHref but keeps the notification', () => {

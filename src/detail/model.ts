@@ -288,8 +288,8 @@ function blockView(block: unknown, cols: number, names: Names): DetailBlockView 
     case 'component':
       return plainText(block.component) === undefined ? null : { ...head, type: 'component', component: block.component as string, props: jsonCopy(block.props), block: jsonCopy(block) }
     default:
-      // Every other type is invalid: nothing to show.
-      return null
+      // D115 item 2: a block of a type this renderer does not know shows the "unsupported" placeholder, nothing else from it.
+      return { type: 'widget', id, span, widget: { type: 'unknown', widgetType: typeof block.type === 'string' ? block.type : '' }, title: plainText(block.title) }
   }
 }
 

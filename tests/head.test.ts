@@ -13,7 +13,7 @@ import {
   type HeadSettings,
   type TitleSources,
 } from '../src/index.ts'
-import { fixture, fixtureDir } from './helpers/fixtures.ts'
+import { fixture, fixtureDir, refusedFixtureDir } from './helpers/fixtures.ts'
 import { flush, mount } from './helpers/mount.ts'
 
 interface TitleVector {
@@ -99,12 +99,13 @@ describe('readHead', () => {
       robots: 'nofollow',
       extra: 1,
     })
-    expect(head).toEqual({ title: 'Order \u202E71', appName: 'Acme', description: 'a b '.padEnd(300, 'x') })
+    // D115 item 2: an unknown robots value counts as noindex.
+    expect(head).toEqual({ title: 'Order \u202E71', appName: 'Acme', description: 'a b '.padEnd(300, 'x'), robots: 'noindex' })
     expect(documentTitle({ head })).toBe('Order 71 · Acme')
     expect(readHead({ description: '   ' })).toEqual({})
   })
 
-  it.each(fixtureDir<{ head?: Record<string, unknown> }>('shared-props/invalid').filter(([path]) => path.includes('/head-')))(
+  it.each(refusedFixtureDir<{ head?: Record<string, unknown> }>('shared-props/invalid').filter(([path]) => path.includes('/head-')))(
     '%s: never throws, and keeps only schema-valid colours, templates and robots values',
     (_path, shared) => {
       vi.spyOn(console, 'warn').mockImplementation(() => {})
@@ -120,8 +121,8 @@ describe('readHead', () => {
     ['short hex', '#fff'],
     ['eight-digit hex', '#ffffffff'],
     ['colour name', 'purple'],
-    ['pair with an extra key', { light: '#ffffff', dark: '#000000', dim: '#111111' }],
   ])('refuses a theme colour: %s', (_name, themeColor) => {
+    // (a pair with an extra key is read without it, D115)
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     expect(readHead({ themeColor })).toEqual({})
   })

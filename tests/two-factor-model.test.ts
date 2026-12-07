@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Form } from '../src/index.ts'
 import { groupSecret, qrPath, readTwoFactorAnswer, recoveryCodesText, twoFactorView } from '../src/form/twoFactor.ts'
-import { fixture, fixtureDir } from './helpers/fixtures.ts'
+import { fixture, fixtureDir, refusedFixtureDir } from './helpers/fixtures.ts'
 
 describe('twoFactorResponse (D76)', () => {
   it.each(fixtureDir<unknown>('auth/defs/twoFactorResponse/valid'))('reads %s', (_path, body) => {
@@ -15,7 +15,7 @@ describe('twoFactorResponse (D76)', () => {
     expect(readTwoFactorAnswer(fixture(`auth/defs/twoFactorResponse/invalid/${name}`))?.type).toBe('codes')
   })
 
-  it.each(fixtureDir<unknown>('auth/defs/twoFactorResponse/invalid').filter(([path]) => !shownAnyway.some((name) => path.endsWith(name))))(
+  it.each(refusedFixtureDir<unknown>('auth/defs/twoFactorResponse/invalid').filter(([path]) => !shownAnyway.some((name) => path.endsWith(name))))(
     'refuses %s',
     (_path, body) => {
       expect(readTwoFactorAnswer(body)).toBeUndefined()

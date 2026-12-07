@@ -13,7 +13,8 @@ import { usePageContext, useXitekit, useXitekitI18n } from '../context'
 import { loadChartWidget, type LazyChartResult } from '../dashboard/lazy'
 import { useMotionEnabled } from '../motion'
 import { formatFigure, formatPlain, fullLabel } from './format'
-import { chartView, isEmptyChart, type ChartData } from './model'
+import { CHART_KINDS, chartView, isEmptyChart, type ChartData } from './model'
+import UnsupportedWidget from '../dashboard/UnsupportedWidget.vue'
 import { chartOption } from './options'
 import { MAX_TIMER_MS, onStopChartRefresh, refreshDelay } from './refresh'
 import { FALLBACK_THEME, readChartTheme, type ChartTheme } from './theme'
@@ -39,6 +40,11 @@ const animate = useMotionEnabled()
 const headingId = useId()
 
 const view = computed(() => chartView(props.widget))
+// D115 item 2: a chart kind from a later spec shows the "unsupported" placeholder, nothing else from it.
+const unknownKind = computed(() => {
+  const kind = typeof props.widget === 'object' && props.widget !== null ? (props.widget as { chart?: unknown }).chart : undefined
+  return typeof kind === 'string' && /^[a-z][a-z0-9_]*$/.test(kind) && !(CHART_KINDS as readonly string[]).includes(kind) ? kind : undefined
+})
 const spec = computed(() => (view.value.source === 'invalid' ? undefined : view.value.spec))
 const title = computed(() => (view.value.source === 'invalid' ? view.value.title : view.value.spec.title))
 
@@ -390,7 +396,12 @@ const stateKey = computed(() => (status.value === 'forbidden' || status.value ==
 </script>
 
 <template>
+  <UnsupportedWidget
+    v-if="unknownKind !== undefined"
+    :type="`chart:${unknownKind}`"
+  />
   <UCard
+    v-else
     class="h-full"
     :ui="{ header: 'px-4 py-3 sm:px-5', body: 'p-3 sm:p-4' }"
     data-xk="chart-widget"

@@ -3,7 +3,7 @@ import { navigationItems } from '../src/layouts/chrome.ts'
 import { readInboxPage } from '../src/notifications/inbox.ts'
 import { applyMenuBadges, clearMenuBadges, liveMenuBadges, menuBadgesStamp, readMenuBadges, resetMenuBadges } from '../src/notifications/menuBadges.ts'
 import type { Menu } from '../src/spec.ts'
-import { fixture, fixtureDir } from './helpers/fixtures.ts'
+import { fixture, fixtureDir, refusedFixtureDir } from './helpers/fixtures.ts'
 
 afterEach(resetMenuBadges)
 
@@ -30,7 +30,7 @@ describe('menu badges (D75)', () => {
     expect(readInboxPage(page)?.menuBadges).toBeDefined()
   })
 
-  it.each(fixtureDir('notifications/invalid').filter(([path]) => path.includes('menu-badge')))('refuses the whole answer %s', (_path, page) => {
+  it.each(refusedFixtureDir('notifications/invalid').filter(([path]) => path.includes('menu-badge')))('refuses the whole answer %s', (_path, page) => {
     expect(readInboxPage(page)).toBeUndefined()
   })
 

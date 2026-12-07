@@ -86,4 +86,9 @@ One row per spec decision from D35 on: the decision, its schemas and fixture dir
 | D112 | The breaking batch before 1.0 | — | `fixtures/auth/`, `fixtures/command/`, `fixtures/dashboard/`, `fixtures/field/` … | `src/dashboard/model.ts`, `src/form/model.ts`, `src/form/resolve.ts`, `src/form/stringList.ts` … |
 | D113 | `full` and `partial` masks | — | `fixtures/common/`, `fixtures/mask/` | `src/security/masked.ts`, `src/form/model.ts`, `src/form/fields/BooleanField.vue`, `src/form/fields/CheckboxField.vue`, `src/form/fields/RadioField.vue` |
 | D114 | Non-geographic numbers with `country: null` | `field.schema.json`, `phone.schema.json` | `fixtures/auth/`, `fixtures/field/`, `fixtures/form/`, `fixtures/phone/` | `src/dashboard/cells.ts`, `src/form/fields/PhoneField.vue`, `src/form/phone.ts`, `src/form/resolve.ts` … |
+| D115 | Renderers ignore unknown keys; unknown discriminators show a placeholder or fail closed | all schemas | `fixtures/dashboard/consumer/`, `fixtures/form/consumer/`, `fixtures/table/consumer/` … | `src/dashboard/UnsupportedWidget.vue`, `src/dashboard/cells.ts`, `src/form/model.ts`, `src/detail/model.ts` … |
+| D116 | "Behaviour to adopt" after 1.0, case `since` | `case.schema.json` | access cases (not vendored) | — |
+| D117 | Updates of CLDR, ICU, libphonenumber and ISO 4217 data | — | — | — |
+| D118 | Release path | — | — | — |
+| D119 | List and progress widgets | `dashboard.schema.json` | `fixtures/dashboard/` | `src/dashboard/ListWidget.vue`, `src/dashboard/ProgressWidget.vue`, `src/dashboard/listProgress.ts`, `src/dashboard/useLiveWidget.ts` |
 | D125 | Document head metadata | `shared-props.schema.json`, `table.schema.json` | `fixtures/head/`, `fixtures/page/`, `fixtures/shared-props/`, `fixtures/table-data/` | `src/components/XitekitErrorPage.vue`, `src/head.ts`, `src/plugin.ts` |

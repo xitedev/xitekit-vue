@@ -55,6 +55,11 @@ function applyFilter(): void {
     <template v-else>{{ view.text }}</template>
   </span>
   <span
+    v-else-if="view.unsupported"
+    class="text-muted"
+    data-xk="cell-unsupported"
+  >{{ t('ui.state.unsupported') }}</span>
+  <span
     v-else
     :class="['inline-flex items-center gap-1', view.items || view.media?.length ? 'flex-wrap' : undefined, view.className]"
     :title="view.tooltip"

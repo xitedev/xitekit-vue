@@ -71,7 +71,7 @@ export function readValidateAnswer(answer: JsonAnswer, name: string): Normalized
   }
   const body = answer.body
   let bag: NormalizedErrors
-  if (answer.status === 200 && typeof body === 'object' && body !== null && !Array.isArray(body) && Object.keys(body).length === 1 && 'errors' in body) {
+  if (answer.status === 200 && typeof body === 'object' && body !== null && !Array.isArray(body) && 'errors' in body) {
     const errors = (body as { errors: unknown }).errors
     if (Array.isArray(errors) && errors.length === 0) {
       // An empty bag serialized as a list (PHP): valid.

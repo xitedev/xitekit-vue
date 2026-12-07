@@ -14,7 +14,6 @@ export type MenuBadges = Readonly<Record<string, MenuBadge | null>>
 
 const IDENTIFIER = /^[a-z0-9][a-z0-9_.-]*$/
 const COLOR = /^[a-z][a-z0-9-]*$/
-const BADGE_KEYS = new Set(['text', 'color'])
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -24,7 +23,7 @@ function readBadge(value: unknown): MenuBadge | null | undefined {
   if (value === null) {
     return null
   }
-  if (!isRecord(value) || Object.keys(value).some((key) => !BADGE_KEYS.has(key))) {
+  if (!isRecord(value)) {
     return undefined
   }
   const { text, color } = value

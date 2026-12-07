@@ -369,8 +369,8 @@ const statKey = computed(() => (display.value ? JSON.stringify(display.value) : 
           :data-xk-value-type="valueType"
           :data-xk-empty="display.kind === 'empty' ? '' : undefined"
           :data-xk-masked="masked ? '' : undefined"
-          :class="display.kind === 'empty' ? 'text-base font-normal text-muted' : undefined"
-        >{{ display.kind === 'figure' || display.kind === 'text' ? display.text : display.kind === 'empty' ? t('ui.dashboard.no_value') : '—' }}</span>
+          :class="display.kind === 'empty' || display.kind === 'unsupported' ? 'text-base font-normal text-muted' : undefined"
+        >{{ display.kind === 'figure' || display.kind === 'text' ? display.text : display.kind === 'empty' ? t('ui.dashboard.no_value') : display.kind === 'unsupported' ? t('ui.state.unsupported') : '—' }}</span>
         <UBadge
           v-if="display.kind === 'figure' && display.delta"
           :color="TONE_COLORS[display.delta.tone]"

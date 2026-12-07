@@ -33,7 +33,6 @@ export interface InboxPage {
   menuBadges?: MenuBadges
 }
 
-const NOTIFICATION_KEYS = new Set(['id', 'title', 'message', 'url', 'read', 'createdAt'])
 const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?(Z|[+-]\d{2}:\d{2})$/
 
 /** A notification id the renderer puts into a URL: 1–64 characters, no `/`, `\`, whitespace or control character. */
@@ -44,7 +43,7 @@ export function isNotificationId(value: unknown): value is string {
 
 /** One notification, or `undefined` when it breaks the schema (it is left out). */
 export function readNotification(value: unknown): InboxItem | undefined {
-  if (!isRecord(value) || !Object.keys(value).every((key) => NOTIFICATION_KEYS.has(key))) {
+  if (!isRecord(value)) {
     return undefined
   }
   const { id, title, message, read, createdAt } = value
@@ -67,7 +66,7 @@ export function readNotification(value: unknown): InboxItem | undefined {
 
 /** A notifications page; malformed items are left out. `undefined` when the page itself is malformed. */
 export function readInboxPage(body: unknown): InboxPage | undefined {
-  if (!isRecord(body) || !Array.isArray(body.items) || Object.keys(body).some((key) => !['items', 'unreadCount', 'hasMore', 'menuBadges'].includes(key))) {
+  if (!isRecord(body) || !Array.isArray(body.items)) {
     return undefined
   }
   const menuBadges = body.menuBadges === undefined ? undefined : readMenuBadges(body.menuBadges)

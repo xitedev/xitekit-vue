@@ -13,6 +13,8 @@ import { datetimeView, instantOptions } from '../datetime'
  */
 export interface CellView {
   text: string
+  /** D115 item 2: a column type or format the renderer does not know; shows `ui.state.unsupported` only. */
+  unsupported?: boolean
   /** Render as a badge (badge columns). */
   badge: boolean
   /** Nuxt UI color of a badge; unknown color tokens are `neutral`. */
@@ -441,6 +443,11 @@ export function cssClass(value: unknown): string | undefined {
  *   text; many-relation `items` as labels, each with its own safe link;
  * - `href` (and item and media URLs) only when they pass `safeHref`.
  */
+const KNOWN_COLUMN_TYPES: ReadonlySet<unknown> = new Set(['text', 'badge', 'relation', 'media', 'link', 'stack', 'actions', 'checkbox', 'drag_handle', 'component'])
+const KNOWN_FORMATS: ReadonlySet<unknown> = new Set(['plain', 'id', 'number', 'percent', 'money', 'phone', 'email', 'uuid', 'date', 'datetime', 'time', 'boolean', 'enum'])
+
+const UNSUPPORTED: CellView = Object.freeze({ text: '', badge: false, color: 'neutral', masked: false, unsupported: true }) as CellView
+
 export function cellView(
   column: Partial<Column> & Pick<Column, 'type'>,
   cell: Cell | undefined,
@@ -448,6 +455,10 @@ export function cellView(
   labels: CellLabels = { yes: '✓', no: '✗' },
 ): CellView {
   const badge = column.type === 'badge'
+  // D115 item 2: a column type or format from a later spec shows the placeholder, nothing of the cell (a mask still wins below).
+  if (!KNOWN_COLUMN_TYPES.has(column.type) && !(isRecord(cell) && isMasked(cell.masked))) {
+    return UNSUPPORTED
+  }
   if (!isRecord(cell)) {
     return { text: '', badge: false, color: 'neutral', masked: false }
   }
@@ -467,6 +478,10 @@ export function cellView(
       masked.className = className
     }
     return masked
+  }
+  const effectiveFormat = (column as { format?: unknown }).format ?? cell.format
+  if (effectiveFormat !== undefined && !KNOWN_FORMATS.has(effectiveFormat)) {
+    return UNSUPPORTED
   }
   const relation = relationKind(column)
   const items = relation === 'single' || relation === 'count' ? [] : relationItems(cell, relationLimit(column))

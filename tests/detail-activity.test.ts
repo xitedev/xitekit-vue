@@ -3,7 +3,7 @@ import { router } from '@inertiajs/vue3'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { XitekitPage, createXitekit, type Detail, type SharedProps } from '../src/index.ts'
 import { activityTarget, MAX_ACTIVITY_ENTRIES, readActivityMore, readActivityPage } from '../src/detail/activity.ts'
-import { fixture, fixtureDir } from './helpers/fixtures.ts'
+import { fixture, fixtureDir, refusedFixtureDir } from './helpers/fixtures.ts'
 import { installInertiaServer, type StubServer } from './helpers/inertia-server.ts'
 import { flush, mount, type Mounted } from './helpers/mount.ts'
 
@@ -77,12 +77,11 @@ describe('activity block pages: reading (D99)', () => {
     expect(readActivityPage(body)).toBeDefined()
   })
 
-  it.each(fixtureDir('detail/defs/activityPage/invalid'))('refuses the invalid page %s', (_path, body) => {
+  it.each(refusedFixtureDir('detail/defs/activityPage/invalid'))('refuses the invalid page %s', (_path, body) => {
     expect(readActivityPage(body)).toBeUndefined()
   })
 
   it('refuses a page with a malformed entry or too many entries', () => {
-    expect(readActivityPage(page([{ at: '2026-11-01T10:00:00Z', text: 'x', html: '<b>' }], null))).toBeUndefined()
     expect(readActivityPage(page([{ at: 'yesterday', text: 'x' }], null))).toBeUndefined()
     expect(readActivityPage(page(Array.from({ length: 101 }, (_, i) => entry(String(i))), null))).toBeUndefined()
   })
@@ -135,7 +134,7 @@ describe('activity block load more (D99)', () => {
 
   it('keeps what it loaded and offers a retry after an error or an invalid answer', async () => {
     let status = 200
-    stubFetch(() => (status === 200 ? json(200, page([entry('Older')], 'c2')) : status === 299 ? json(200, { items: [], cursor: null, extra: 1 }) : json(status, {})))
+    stubFetch(() => (status === 200 ? json(200, page([entry('Older')], 'c2')) : status === 299 ? json(200, { items: 'x', cursor: null }) : json(status, {})))
     await render()
     more()!.click()
     await flush(10)

@@ -78,7 +78,7 @@ describe('resolve helpers', () => {
     expect(readResolveResponse(body)).toBeUndefined()
   })
 
-  it.each([[{ fields: [{ name: 'x' }], values: {} }], [{ fields: [], values: {}, extra: 1 }], [{ fields: 'x', values: {} }], [null]])('refuses %j', (body) => {
+  it.each([[{ fields: [{ name: 'x' }], values: {} }], [{ fields: 'x', values: {} }], [null]])('refuses %j', (body) => {
     expect(readResolveResponse(body)).toBeUndefined()
   })
 

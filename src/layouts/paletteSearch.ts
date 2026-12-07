@@ -41,12 +41,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-const RESULT_KEYS = new Set(['id', 'title', 'subtitle', 'icon', 'action'])
-const MODULE_KEYS = new Set(['id', 'title', 'icon', 'items', 'cursor'])
-
-function closed(value: Record<string, unknown>, keys: ReadonlySet<string>): boolean {
-  return Object.keys(value).every((key) => keys.has(key))
-}
 
 /** `plainText`: a string of at most 4000 characters. */
 function plain(value: unknown): value is string {
@@ -86,18 +80,18 @@ export function paletteTarget(endpoint: string, term: string, next?: { module: s
 }
 
 function readResult(value: unknown): PaletteSearchResult | undefined {
-  if (!isRecord(value) || !closed(value, RESULT_KEYS) || !isIdentifier(value.id) || !plain(value.title) || !isRecord(value.action)) {
+  if (!isRecord(value) || !isIdentifier(value.id) || !plain(value.title) || !isRecord(value.action)) {
     return undefined
   }
   const action = value.action
   let read: PaletteSearchResult['action']
-  if (Object.keys(action).length === 1 && typeof action.url === 'string') {
+  if (typeof action.url === 'string' && action.event === undefined) {
     const url = safeLocalHref(action.url)
     if (url === undefined) {
       return undefined
     }
     read = { url }
-  } else if (Object.keys(action).length === 1 && typeof action.event === 'string' && action.event.length <= 191 && EVENT.test(action.event)) {
+  } else if (action.url === undefined && typeof action.event === 'string' && action.event.length <= 191 && EVENT.test(action.event)) {
     read = { event: action.event }
   } else {
     return undefined
@@ -125,13 +119,13 @@ function readResult(value: unknown): PaletteSearchResult | undefined {
  * results are left out.
  */
 export function readPaletteResponse(body: unknown): PaletteSearchModule[] | undefined {
-  if (!isRecord(body) || Object.keys(body).length !== 1 || !Array.isArray(body.modules) || body.modules.length > 20) {
+  if (!isRecord(body) || !Array.isArray(body.modules) || body.modules.length > 20) {
     return undefined
   }
   const modules: PaletteSearchModule[] = []
   const ids = new Set<string>()
   for (const entry of body.modules as unknown[]) {
-    if (!isRecord(entry) || !closed(entry, MODULE_KEYS) || !isIdentifier(entry.id) || ids.has(entry.id) || !plain(entry.title) || !Array.isArray(entry.items) || entry.items.length > 50) {
+    if (!isRecord(entry) || !isIdentifier(entry.id) || ids.has(entry.id) || !plain(entry.title) || !Array.isArray(entry.items) || entry.items.length > 50) {
       return undefined
     }
     ids.add(entry.id)

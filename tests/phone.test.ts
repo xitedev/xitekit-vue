@@ -52,9 +52,9 @@ describe('phone wire values', () => {
     expect(readPhone({ number: '+380501234567', country: null }, { nonGeographic: true })).toBeUndefined()
   })
 
-  it('refuses a region that is not the region of the number, and extra keys', () => {
+  it('refuses a region that is not the region of the number, and drops unknown keys (D115)', () => {
     expect(readPhone({ number: '+380501234567', country: 'US' })).toBeUndefined()
-    expect(readPhone({ number: '+380501234567', country: 'UA', label: 'x' })).toBeUndefined()
+    expect(readPhone({ number: '+380501234567', country: 'UA', label: 'x' })).toEqual({ number: '+380501234567', country: 'UA' })
     expect(readPhone(null)).toBeUndefined()
   })
 

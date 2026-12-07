@@ -34,7 +34,7 @@ describe('async select codec', () => {
 
   it('reads options with their raw values and refuses anything else', () => {
     expect(readFieldOption({ value: 3, label: 'Acme', depth: 1 })).toEqual({ value: 3, label: 'Acme', depth: 1 })
-    for (const bad of [{ value: 1.5, label: 'x' }, { value: 'a' }, { value: 'a', label: 'A', html: '<b>' }, { value: 'a', label: 'A', disabled: 'yes' }, { value: 'a', label: 'A', depth: -1 }, null, 'a']) {
+    for (const bad of [{ value: 1.5, label: 'x' }, { value: 'a' }, { value: 'a', label: 'A', disabled: 'yes' }, { value: 'a', label: 'A', depth: -1 }, null, 'a']) {
       expect(readFieldOption(bad), JSON.stringify(bad)).toBeUndefined()
     }
     expect(readFieldOptions([{ value: 1, label: 'One' }, { value: {}, label: 'x' }])).toEqual([{ value: 1, label: 'One' }])
@@ -157,7 +157,7 @@ describe('async select field', () => {
   })
 
   it('refuses a malformed answer as a whole and shows the error state', async () => {
-    stubFetch(() => answer({ items: [{ value: 1, label: 'Ok' }, { value: 2, label: '<b>x</b>', html: true }], hasMore: false }))
+    stubFetch(() => answer({ items: [{ value: 1, label: 'Ok' }, { value: 2.5, label: '<b>x</b>' }], hasMore: false }))
     await render(form([BRAND], {}))
     const options = await open('brand_id')
     expect(options).toHaveLength(0)

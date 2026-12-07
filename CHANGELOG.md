@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Spec 0.7.0-alpha.7: list and progress widgets, unknown keys (XIT-257)
+
+- Pinned to xitekit-spec `f876593` (0.7.0-alpha.7).
+- D119: `list` widgets (up to 50 rows: label, second line, a value under the stat rules, icon, same-origin link; `[]` shows `ui.dashboard.list_empty`) and `progress` widgets (one bar, `role="progressbar"` with `aria-valuemin`/`max`/`now`/`valuetext`, the reading always shown as text, exact `floor(100 × value / max)` percent without `valueText`). Both are embedded or lazy and refresh with `refreshMs` like lazy stats (D110): stale marker on failed refreshes, 403/404 and 401/419 drop the data and stop. Without `span` they cover a quarter row. Detail blocks do not take them yet (D119 item 5): they show the placeholder.
+- D115: payloads and JSON answers are read leniently: an object member the renderer does not know is ignored at any depth, except commands (a command or a row `confirms` entry with an unknown member is still dropped) and the plain-JSON command answer. Values such as money and phone drop unknown members, so they are never sent back.
+- D115 unknown discriminators: a widget, detail block, chart kind or stat `valueType` from a later spec shows a neutral "Not supported in this version" placeholder (`ui.state.unsupported`) and nothing else from it; so does a cell of an unknown column type or format (a masked cell still shows only its mask). A form with a field type the renderer has no component for, or an unknown `inputType`, datetime `mode` or `submit.method`, shows the error state with no input and nothing that can submit (page forms, modal forms and `/resolve` patches alike). An unknown `robots` value counts as `noindex`. An unknown widget type used to show a developer warning instead.
+
 ### Docs for coding agents (XIT-163, vue part)
 
 - `AGENTS.md` (map, commands, rules, where decisions live) and `llms.txt` at the root; `docs/agents/`: `contract-map.md` (every spec decision from D35 to its schemas, fixtures and vue files), `howto-add-field.md`, `howto-add-filter.md`, `howto-add-widget.md` (spec, rs and vue steps), `commands.md` (each command and what its failure means), `security-checklist.md`.
