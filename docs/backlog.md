@@ -90,6 +90,7 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-21 | Renderer side of spec D79–D84 (palette search, fillOnCreate, generate, realtime, chart keys, rule vocabulary) | P1 | spec 0.6.0-alpha.10 (XIT-178) | In progress (XIT-180): part 1 vue#60 merged |
 | VUE-22 | Renderer side of spec D85–D89 (page tabs, server user menu, default confirmation, time zone, brand version) | P1 | spec 0.6.0-alpha.11 (XIT-181, XIT-183) | In progress (XIT-185) |
 | VUE-24 | Record key on resolve and field options (D94), keyless modal create forms (D95), row confirmation text (D96) | P1 | spec 0.6.0-alpha.18 (XIT-195, XIT-196) | In progress (XIT-201) |
+| VUE-25 | Activity block load more (D99) | P2 | spec 0.6.0-alpha.20 (XIT-198) | In progress (XIT-205) |
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 
@@ -576,6 +577,28 @@ Not in scope: column totals (a sums row) are not in the spec yet; they need a sp
 - Tests: locale-formatted total, compact phone pager wired to the same navigation, page size select, `simple` mode.
 
 ---
+
+## VUE-25 — Activity block load more (D99)
+
+> **Status:** In progress. XIT-205.
+
+- **Priority:** P2
+- **Dependencies:** spec 0.6.0-alpha.20 (spec #44 D99, XIT-198; D97/D98 need nothing from a renderer).
+
+### Scope
+
+1. Pin 0.6.0-alpha.20.
+2. An activity block with a valid `url` (`widgetUrl`, no query) and `cursor` together shows "Load more" (`ui.detail.activity_more`); otherwise none.
+3. `GET {url}?cursor=` as plain JSON, one at a time (button disabled while it runs); a strict `activityPage` answer appends `items` and replaces the cursor, `null` removes the button (`href` stays). At most 1000 entries per block, then no button.
+4. Errors: network, 5xx or an answer that is not an `activityPage` keep what is loaded and offer a retry; 429 shows the message and allows the retry after `Retry-After`; 403/404 discard every entry of the block and show `ui.state.forbidden` / `ui.state.not_found`; 401/419 discard them and go to session expiry. Answers started before a visit or a user change are dropped, and loaded entries go with the next visit.
+
+### Security
+
+- Loaded entries live in memory only; the cursor is opaque and sent only to the block's own `/_xk/` URL; any refusal discards the block's entries.
+
+### Acceptance criteria
+
+- Tests against `detail/valid/blocks-activity-more.json`, the `detail/invalid/activity-*` fixtures and `detail/defs/activityPage/*`, plus the error, throttle, visit and 1000-entry rules. Playground `/mock/detail-all` history block pages through older entries.
 
 ## VUE-24 — Record key on resolve and options (D94), keyless modal forms (D95), row confirmation text (D96)
 

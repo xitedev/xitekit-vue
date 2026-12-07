@@ -113,6 +113,7 @@
   "ui.dashboard.no_value": "მნიშვნელობა ჯერ არ არის",
   "ui.dashboard.title": "მართვის პანელი",
   "ui.detail.activity_all": "ყველას ჩვენება",
+  "ui.detail.activity_more": "მეტის ჩატვირთვა",
   "ui.filter.add": "ფილტრის დამატება",
   "ui.filter.any": "ნებისმიერი",
   "ui.filter.clear_all": "ყველა ფილტრის გასუფთავება",

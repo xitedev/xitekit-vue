@@ -113,6 +113,7 @@
   "ui.dashboard.no_value": "Пока нет значения",
   "ui.dashboard.title": "Панель управления",
   "ui.detail.activity_all": "Показать всё",
+  "ui.detail.activity_more": "Загрузить ещё",
   "ui.filter.add": "Добавить фильтр",
   "ui.filter.any": "Любое",
   "ui.filter.clear_all": "Сбросить все фильтры",
