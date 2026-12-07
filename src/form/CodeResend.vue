@@ -1,16 +1,20 @@
 <script setup lang="ts">
 import UButton from '@nuxt/ui/components/Button.vue'
+import UIcon from '@nuxt/ui/components/Icon.vue'
 import { router } from '@inertiajs/vue3'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useXitekitI18n } from '../context'
+import { lastNumberForm, resendDeadline } from './codeTrail'
 
 /**
  * "Send a new code" on a D109 code page. The spec has no resend endpoint: a
- * new code means submitting the number again, so this goes back to the
- * number form (the page's `back` link, else the previous history entry).
- * It waits `seconds` first, the per-number pause of a backend, so an early
- * press does not spend a send that the server would refuse silently. Without
- * a way back (a code page opened in a new tab) nothing is shown.
+ * new code means submitting the number again, so this visits the number form
+ * (the page's `back` link, else the number form this app showed last). It
+ * waits `seconds` first as a courtesy: a backend may refuse an early re-send
+ * silently, and a sent code can take a moment to arrive. The wait is measured
+ * in wall time (a tab in the background, while the user reads the message,
+ * keeps counting) and survives a redisplay of the same page. Without a known
+ * number form nothing is shown, so it never leaves the app.
  */
 const props = withDefaults(defineProps<{
   backHref?: string
@@ -21,53 +25,74 @@ const props = withDefaults(defineProps<{
 })
 
 const { t } = useXitekitI18n()
+const target = ref<string>()
 const left = ref(props.seconds)
-const canGoBack = ref(false)
+let deadline = 0
 let timer: ReturnType<typeof setInterval> | undefined
 
-onMounted(() => {
-  canGoBack.value = props.backHref !== undefined || window.history.length > 1
-  if (left.value > 0) {
-    timer = setInterval(() => {
-      left.value = Math.max(0, left.value - 1)
-      if (left.value === 0) {
-        clearInterval(timer)
-      }
-    }, 1000)
+function tick(): void {
+  left.value = Math.max(0, Math.ceil((deadline - Date.now()) / 1000))
+  if (left.value === 0) {
+    clearInterval(timer)
+    timer = undefined
   }
-})
-onBeforeUnmount(() => clearInterval(timer))
+}
 
-const label = computed(() => (left.value > 0 ? t('ui.otp.resend_in', { seconds: left.value }) : t('ui.otp.resend')))
+onMounted(() => {
+  target.value = props.backHref ?? lastNumberForm()
+  deadline = resendDeadline(window.location.pathname, props.seconds)
+  tick()
+  if (left.value > 0) {
+    timer = setInterval(tick, 1000)
+  }
+  document.addEventListener('visibilitychange', tick)
+})
+onBeforeUnmount(() => {
+  clearInterval(timer)
+  document.removeEventListener('visibilitychange', tick)
+})
+
+const ready = computed(() => left.value === 0)
 
 function resend(): void {
-  if (left.value > 0) {
-    return
-  }
-  if (props.backHref !== undefined) {
-    router.visit(props.backHref)
-  } else {
-    window.history.back()
+  if (ready.value && target.value !== undefined) {
+    router.visit(target.value)
   }
 }
 </script>
 
 <template>
   <div
-    v-if="canGoBack"
+    v-if="target !== undefined"
     class="text-sm"
     data-xk="code-resend"
   >
     <UButton
+      v-if="ready"
       type="button"
       variant="link"
-      :color="left > 0 ? 'neutral' : 'primary'"
-      class="px-0 tabular-nums max-sm:min-h-11"
+      color="primary"
+      class="px-0 max-sm:min-h-11"
       icon="i-lucide-rotate-ccw"
-      :label="label"
-      :aria-disabled="left > 0 || undefined"
-      :data-xk-wait="left > 0 ? left : undefined"
+      :label="t('ui.otp.resend')"
       @click="resend"
     />
+    <p
+      v-else
+      class="flex min-h-8 items-center gap-1.5 text-muted tabular-nums max-sm:min-h-11"
+      :data-xk-wait="left"
+    >
+      <UIcon
+        name="i-lucide-rotate-ccw"
+        class="size-5 shrink-0"
+      />
+      {{ t('ui.otp.resend_in', { seconds: left }) }}
+    </p>
+    <p
+      class="sr-only"
+      role="status"
+    >
+      {{ ready ? t('ui.otp.resend') : '' }}
+    </p>
   </div>
 </template>

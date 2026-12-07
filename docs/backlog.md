@@ -593,7 +593,7 @@ Not in scope: column totals (a sums row) are not in the spec yet; they need a sp
 2. `auth.login`, `auth.register` and `auth.forgot` with a `phone` field render the phone input labelled `auth.field.phone`; messages arrive under `phone` like any field error. A phone reset request gets a message icon instead of the mail icon.
 3. Preset `auth.otp`: title `auth.otp.title`, submit `auth.otp.submit`. A code page (`auth.otp`, or `auth.reset` with a `one-time-code` input) shows the code as one wide input (`autocomplete="one-time-code"`, `inputmode="numeric"`, the server's `maxLength`, focused on `auth.otp`); the six-box input stays on the two-factor challenge, because phone codes are 6 to 8 digits.
 4. One-time code inputs (`one-time-code` on `auth.*` and `profile.*`, `code` on `auth.otp`) are sensitive values: never pre-filled from `values`, cleared after every submit, kept out of live validation and resolve.
-5. No resend endpoint exists (D109 item 2): "Send a new code" (renderer keys `ui.otp.resend`, `ui.otp.resend_in`) waits 60 s, then goes to the page's `back` link or the previous history entry (the number form). Without either it is not shown.
+5. No resend endpoint exists (D109 item 2): "Send a new code" (renderer keys `ui.otp.resend`, `ui.otp.resend_in`) waits 60 s of wall time as a courtesy (the backend's per-number limits are silent, so it promises nothing), then visits the page's `back` link or the number form this app showed last (memory only). Without either it is not shown, so it never leaves the app.
 
 ### Security
 

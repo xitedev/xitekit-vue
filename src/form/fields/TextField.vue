@@ -214,7 +214,7 @@ function onInput(name: string, value: unknown): void {
         :model-value="stringValue(values[field.name])"
         :name="field.name"
         :type="isPassword && revealed ? 'text' : domType"
-        :inputmode="inputMode ?? (codeInput ? 'numeric' : extraAttrs.inputmode)"
+        :inputmode="inputMode ?? extraAttrs.inputmode ?? (codeInput ? 'numeric' : undefined)"
         :autocomplete="autocomplete"
         :placeholder="field.placeholder ?? undefined"
         :required="field.required"

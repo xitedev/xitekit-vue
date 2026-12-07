@@ -3,7 +3,7 @@ import { submitIcon } from '../icons/defaults'
 import UAlert from '@nuxt/ui/components/Alert.vue'
 import UButton from '@nuxt/ui/components/Button.vue'
 import UCard from '@nuxt/ui/components/Card.vue'
-import { computed, inject, nextTick, ref, toRef, watch } from 'vue'
+import { computed, inject, nextTick, onMounted, ref, toRef, watch } from 'vue'
 import { LAYOUT_HEADING_KEY, usePageContext, usePageHeadingTag, useXitekitI18n } from '../context'
 import { isDevBuild } from '../dev'
 import InlineText from '../components/InlineText.vue'
@@ -12,8 +12,9 @@ import { pageChrome } from '../layouts/chrome'
 import { isAuthPreset, isFormSchema, type Form } from '../spec'
 import AuthLinks from './AuthLinks.vue'
 import CodeResend from './CodeResend.vue'
+import { rememberNumberForm } from './codeTrail'
 import FormBody from './FormBody.vue'
-import { duplicateInputNames, formTitle, hasWellFormedFields, isCodePage, isRendered, submitLabel } from './model'
+import { duplicateInputNames, formTitle, hasWellFormedFields, isCodePage, isNumberForm, isRendered, submitLabel } from './model'
 import { useSchemaForm } from './useSchemaForm'
 import LeaveConfirm from './LeaveConfirm.vue'
 import TwoFactorSettings from './TwoFactorSettings.vue'
@@ -131,6 +132,11 @@ const { shared } = usePageContext()
 // D109 code pages: "Send a new code" goes back to the number form.
 const codePage = computed(() => valid.value && isCodePage(props.schema))
 const codeBackHref = computed(() => pageChrome(props.schema, shared.value).back?.href)
+onMounted(() => {
+  if (valid.value && isNumberForm(props.schema)) {
+    rememberNumberForm(window.location.pathname + window.location.search)
+  }
+})
 const cancelHref = computed(() => {
   const chrome = pageChrome(props.schema, shared.value)
   return chrome.back?.href ?? [...chrome.breadcrumbs].reverse().find((crumb) => crumb.href !== undefined)?.href

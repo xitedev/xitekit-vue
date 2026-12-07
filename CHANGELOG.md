@@ -6,8 +6,8 @@
 
 - Pinned spec 0.6.0-alpha.30 (D109).
 - **D109:** auth forms with a `phone` field label it `auth.field.phone` (errors and throttle messages under `phone`); a phone reset request gets a message icon. New preset `auth.otp` (title `auth.otp.title`, submit `auth.otp.submit`). Code pages (`auth.otp`, an `auth.reset` with a `one-time-code` input) show one wide code input with `autocomplete="one-time-code"` and a numeric keyboard; the six-box input stays on the two-factor challenge.
-- One-time code inputs on `auth.*` and `profile.*` forms are treated like passwords: never pre-filled, cleared after every submit, never sent to live validation or resolve.
-- "Send a new code" on code pages: after 60 s it goes back to the number form (the page's `back` link, else the previous history entry); the spec has no resend endpoint. Renderer keys `ui.otp.resend`, `ui.otp.resend_in` (en, uk, ru).
+- One-time code inputs on `auth.*` and `profile.*` forms, and the recovery code of the two-factor challenge, are treated like passwords: never pre-filled, cleared after every submit, never sent to live validation or resolve.
+- "Send a new code" on code pages: after a 60 s courtesy wait (wall time, so it keeps counting while the user reads the message) it visits the number form (the page's `back` link, else the number form this app showed last, kept in memory); without either it is not shown. The spec has no resend endpoint, and a backend may still refuse a re-send silently. Renderer keys `ui.otp.resend`, `ui.otp.resend_in` (en, uk, ru).
 
 ### Chart value axis (XIT-212)
 

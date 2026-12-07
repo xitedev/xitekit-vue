@@ -344,14 +344,28 @@ export function isCodePage(form: Form): boolean {
 }
 
 /**
+ * A form that asks for the account's number (D109): `auth.login`,
+ * `auth.register` or `auth.forgot` with a `phone` field of type `phone`.
+ */
+export function isNumberForm(form: Form): boolean {
+  const preset = form.preset
+  return (
+    (preset === 'auth.login' || preset === 'auth.register' || preset === 'auth.forgot') &&
+    (form.fields ?? []).some((field) => field.name === 'phone' && field.type === 'phone')
+  )
+}
+
+/**
  * Names of values that must not outlive a save attempt: password inputs
- * (`isPasswordField`: current, new) and their confirmation values, and the
- * one-time code inputs of auth and profile forms (D76, D109).
+ * (`isPasswordField`: current, new) and their confirmation values, the
+ * one-time code inputs of auth and profile forms (D76, D109) and the
+ * recovery code of the two-factor challenge.
  */
 export function sensitiveNames(form: Form): string[] {
   const names: string[] = []
   for (const field of form.fields) {
-    if (isOneTimeCodeInput(form, field)) {
+    // A recovery code is single-use too (D76), whatever its autocomplete.
+    if (isOneTimeCodeInput(form, field) || (form.preset === 'auth.twofactor' && field.name === 'recovery_code' && field.type === 'text')) {
       names.push(field.name)
       continue
     }

@@ -6,10 +6,13 @@ import { XitekitPage, createXitekit, type Form, type Layout, type SharedProps } 
 import { submitIcon } from '../src/icons/defaults.ts'
 import { formTitle, isCodePage, isOneTimeCodeInput, sensitiveNames, submitLabel } from '../src/form/model.ts'
 import { createPageTranslator } from '../src/index.ts'
+import { forgetCodeTrail, lastNumberForm } from '../src/form/codeTrail.ts'
+import { rendererDictionaries } from '../src/i18n/renderer.ts'
 import { dictionary, fixture } from './helpers/fixtures.ts'
 import { flush, mount, type Mounted } from './helpers/mount.ts'
 
 const en = dictionary('en')
+const full = fixture<SharedProps>('shared-props/valid/full.json')
 const authXk: SharedProps = {
   ...fixture<SharedProps>('shared-props/valid/auth-page.json'),
   layout: fixture<Layout>('layout/valid/auth.json'),
@@ -27,6 +30,7 @@ afterEach(() => {
   mounted = undefined
   vi.restoreAllMocks()
   vi.useRealTimers()
+  forgetCodeTrail()
   useToast().clear()
 })
 
@@ -144,42 +148,91 @@ describe('code page auth.otp (D109)', () => {
     expect(page.root.querySelector('[data-xk-field="code"]')?.textContent).toContain(en['auth.otp.invalid'])
   })
 
-  it('offers "Send a new code" after 60 s, going back to the number form', async () => {
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
-    vi.spyOn(window.history, 'length', 'get').mockReturnValue(3)
-    const back = vi.spyOn(window.history, 'back').mockImplementation(() => undefined)
-    const page = await render({ schema: fixture<Form>('auth/valid/otp.json'), xk: authXk, errors: {} })
-    const button = () => page.root.querySelector<HTMLButtonElement>('[data-xk="code-resend"] button')!
-    expect(button().textContent).toContain('Send a new code in 60 s')
-    expect(button().getAttribute('aria-disabled')).toBe('true')
-    button().click()
-    expect(back).not.toHaveBeenCalled()
-    vi.advanceTimersByTime(59_000)
+  it('offers "Send a new code" after 60 s of wall time, visiting the number form shown last', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
+    let page = await render({ schema: fixture<Form>('auth/valid/login-phone-code.json'), xk: authXk, errors: {} }, '/login/code')
+    expect(lastNumberForm()).toBe('/login/code')
+    page.unmount()
+    window.history.replaceState(null, '', '/login/code/enter')
+    page = await render({ schema: fixture<Form>('auth/valid/otp.json'), xk: authXk, errors: {} }, '/login/code/enter')
+    const resend = () => page.root.querySelector('[data-xk="code-resend"]')!
+    expect(resend().textContent).toContain('Send a new code in 60 s')
+    expect(resend().querySelector('button')).toBeNull()
+    expect(resend().querySelector('[role="status"]')!.textContent!.trim()).toBe('')
+    // The tab sleeps (no ticks) while the user reads the message: wall time still counts.
+    vi.setSystemTime(Date.now() + 45_000)
+    document.dispatchEvent(new Event('visibilitychange'))
     await flush()
-    expect(button().textContent).toContain('in 1 s')
-    vi.advanceTimersByTime(1_000)
+    expect(resend().textContent).toContain('in 15 s')
+    // Shown again (an error answer), the wait goes on instead of restarting.
+    page.unmount()
+    page = await render({ schema: fixture<Form>('auth/valid/otp.json'), xk: authXk, errors: {} }, '/login/code/enter')
+    expect(resend().textContent).toContain('in 15 s')
+    vi.advanceTimersByTime(15_000)
     await flush()
-    expect(button().textContent?.trim()).toBe('Send a new code')
-    expect(button().hasAttribute('aria-disabled')).toBe(false)
-    button().click()
-    expect(back).toHaveBeenCalledTimes(1)
+    const button = resend().querySelector<HTMLButtonElement>('button')!
+    expect(button.textContent?.trim()).toBe('Send a new code')
+    expect(resend().querySelector('[role="status"]')!.textContent).toContain('Send a new code')
+    button.click()
+    expect(visit).toHaveBeenCalledWith('/login/code')
   })
 
-  it('prefers the page back link, and shows nothing without a way back', async () => {
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
-    vi.spyOn(window.history, 'length', 'get').mockReturnValue(1)
+  it('prefers a local page back link, and shows nothing without a known number form', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
     const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
     let page = await render({ schema: fixture<Form>('auth/valid/reset-phone-code.json'), xk: authXk, errors: {} }, '/reset-password/code')
     expect(page.root.querySelector('[data-xk="code-resend"]')).toBeNull()
+    for (const href of ['https://evil.example/forgot', '//evil.example', 'javascript:alert(1)']) {
+      page.unmount()
+      page = await render({ schema: { ...fixture<Form>('auth/valid/reset-phone-code.json'), page: { back: { href } } }, xk: authXk, errors: {} }, '/reset-password/code')
+      expect(page.root.querySelector('[data-xk="code-resend"]')).toBeNull()
+    }
     page.unmount()
-    mounted = undefined
-
     const schema = { ...fixture<Form>('auth/valid/reset-phone-code.json'), page: { back: { href: '/forgot-password/phone' } } }
     page = await render({ schema, xk: authXk, errors: {} }, '/reset-password/code')
+    // The reset page is not focused on load (only auth.otp is).
+    expect(page.root.querySelector<HTMLInputElement>('input[name="code"]')!.hasAttribute('autofocus')).toBe(false)
     vi.advanceTimersByTime(60_000)
     await flush()
     page.root.querySelector<HTMLButtonElement>('[data-xk="code-resend"] button')!.click()
     expect(visit).toHaveBeenCalledWith('/forgot-password/phone')
+  })
+
+  it('empties the six code boxes of a failed two-factor challenge and keeps the recovery toggle', async () => {
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
+    const page = await render({ schema: fixture<Form>('auth/valid/twofactor-recovery-remember.json'), xk: authXk, errors: {} })
+    const cells = () => [...page.root.querySelectorAll<HTMLInputElement>('[data-xk="otp-input"] input[data-slot="base"]')]
+    for (const [index, digit] of [...'123456'].entries()) {
+      cells()[index]!.value = digit
+      cells()[index]!.dispatchEvent(new Event('input', { bubbles: true }))
+      await flush(1)
+    }
+    await flush()
+    const call = visit.mock.calls[0]!
+    expect((call[1]?.data as { values: { code: string } }).values.code).toBe('123456')
+    call[1]?.onError?.({ code: 'Invalid code.' })
+    call[1]?.onFinish?.({} as never)
+    await flush()
+    expect(cells().map((cell) => cell.value).join('')).toBe('')
+    page.root.querySelector<HTMLButtonElement>('[data-xk="twofactor-toggle"]')!.click()
+    await flush()
+    expect(page.root.querySelector('input[name="recovery_code"]')).not.toBeNull()
+  })
+
+  it('never pre-fills a one-time code on a profile form', async () => {
+    const schema = fixture<Form>('auth/invalid/profile-edit-phone-code-value.json')
+    const page = await render({ schema, xk: full, errors: {} }, '/profile')
+    const code = page.root.querySelector<HTMLInputElement>('input[autocomplete="one-time-code"]')
+    expect(code).not.toBeNull()
+    expect(code!.value).toBe('')
+  })
+
+  it('has the resend keys in en, uk and ru', () => {
+    for (const locale of ['en', 'uk', 'ru']) {
+      expect(rendererDictionaries[locale]?.['ui.otp.resend']).toBeTruthy()
+      expect(rendererDictionaries[locale]?.['ui.otp.resend_in']).toContain('{seconds}')
+    }
   })
 
   it('uses the six-box input only for the two-factor challenge', async () => {
