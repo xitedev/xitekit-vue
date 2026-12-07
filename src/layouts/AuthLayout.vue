@@ -79,7 +79,6 @@ const motion = useMotion()
     <aside
       v-if="panel"
       class="relative hidden overflow-hidden bg-primary text-(--xk-primary-foreground,#fff) lg:flex lg:flex-col"
-      :style="{ backgroundImage: 'var(--xk-primary-gradient, none)' }"
       data-xk="auth-panel"
     >
       <div

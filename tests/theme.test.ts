@@ -4,6 +4,7 @@ import UBadge from '@nuxt/ui/components/Badge.vue'
 import UButton from '@nuxt/ui/components/Button.vue'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createApp, h } from 'vue'
+import { brightness, contrast, hexColors, mix, parseHex, samples, toHex, type Rgb } from '../src/contrast.ts'
 import { createXitekit, themeCss } from '../src/index.ts'
 
 const GRADIENT = 'linear-gradient(135deg, #7c3aed, #c026d3)'
@@ -42,7 +43,9 @@ describe('gradient primary theme', () => {
   it('sets the gradient and the solid fallback, and paints only solid primary surfaces', () => {
     const css = stock({ primaryGradient: GRADIENT, primary: '#7c3aed' })
     expect(css).toContain(`:root, :host, .light, .dark { --xk-primary-gradient: ${GRADIENT}; --ui-primary: #7c3aed; --xk-primary-foreground: #fff; }`)
-    expect(css).toContain('background-image: var(--xk-primary-gradient); background-origin: border-box; background-repeat: no-repeat;')
+    expect(css).toContain(
+      'background-image: linear-gradient(var(--xk-primary-shade, transparent), var(--xk-primary-shade, transparent)), var(--xk-primary-gradient); background-origin: border-box; background-repeat: no-repeat;',
+    )
     expect(css).toContain('@layer components')
     // Solid buttons keep the foreground in dark mode too, over Nuxt UI's `text-inverted` utility.
     expect(css).toContain('@layer utilities { [class~="bg-primary"][class~="text-inverted"] { color: var(--xk-primary-foreground); } }')
@@ -230,5 +233,120 @@ describe('theme tokens', () => {
     })
     expect(css).toBe('')
     expect(warnings.some((warning) => warning.includes(`theme.${name}`))).toBe(true)
+  })
+})
+
+describe('gradient stops and contrast (XIT-259)', () => {
+  const STOPS = ['#7c3aed', '#a855f7', '#ec4899']
+  const declared = (css: string, scope: string, name: string): string | undefined => {
+    const rule = css.split('\n').find((line) => line.startsWith(`${scope} {`))
+    return rule?.match(new RegExp(`${name}: ([^;]+);`))?.[1]
+  }
+  const shadeOf = (value: string | undefined): number => Number(value?.match(/\/ ([\d.]+)\)/)?.[1] ?? 0)
+  const accentStops = (value: string | undefined): Rgb[] => hexColors(value ?? '')
+
+  it('builds the gradient from the stops and a readable solid primary from the middle stop', () => {
+    const css = stock({ primaryStops: STOPS })
+    expect(declared(css, ':root, :host, .light, .dark', '--xk-primary-gradient')).toBe('linear-gradient(135deg, #7c3aed, #a855f7, #ec4899)')
+    const light = parseHex(declared(css, ':root, :host, .light, .dark', '--ui-primary')!)!
+    const dark = parseHex(declared(css, '.dark', '--ui-primary')!)!
+    for (const surface of ['#ffffff', '#f1f5f9']) {
+      expect(contrast(light, parseHex(surface)!)).toBeGreaterThanOrEqual(4.5)
+    }
+    for (const surface of ['#1c1917', '#292524']) {
+      expect(contrast(dark, parseHex(surface)!)).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
+  it('shades fills so the foreground keeps 4.5:1 on every stop, in light and dark mode', () => {
+    for (const theme of [{ primaryStops: STOPS }, { primaryStops: STOPS, primaryStopsDark: ['#a78bfa', '#f0abfc'] }]) {
+      const css = stock(theme)
+      for (const [scope, stops] of [
+        [':root:not(.dark), :host, .light', theme.primaryStops],
+        ['.dark', (theme as { primaryStopsDark?: string[] }).primaryStopsDark ?? theme.primaryStops],
+      ] as const) {
+        const amount = shadeOf(declared(css, scope, '--xk-primary-shade'))
+        for (const color of samples(stops.map((stop) => parseHex(stop)!))) {
+          const shaded = mix(color, [0, 0, 0], amount)
+          expect(contrast(shaded, [255, 255, 255]), `${scope} ${toHex(color)}`).toBeGreaterThanOrEqual(4.5)
+          // The hover brightening of solid buttons keeps it too.
+          expect(contrast(brightness(shaded, 1.1), [255, 255, 255]), `${scope} ${toHex(color)} hover`).toBeGreaterThanOrEqual(4.5)
+        }
+      }
+    }
+  })
+
+  it('lightens fills under a dark foreground', () => {
+    const css = stock({ primaryStops: ['#7c3aed', '#1e1b4b'], primaryForeground: '#111111' })
+    const shade = declared(css, ':root:not(.dark), :host, .light', '--xk-primary-shade')!
+    expect(shade).toMatch(/^rgb\(255 255 255 \/ /)
+    for (const color of samples([parseHex('#7c3aed')!, parseHex('#1e1b4b')!])) {
+      expect(contrast(mix(color, [255, 255, 255], shadeOf(shade)), parseHex('#111111')!)).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
+  it('keeps the solid primary readable on its own 10 % tints, and on a dark page set alone', () => {
+    const css = stock({ primaryStops: STOPS, colors: { background: '#111111' } })
+    const light = parseHex(declared(css, ':root, :host, .light, .dark', '--ui-primary')!)!
+    const page = parseHex('#111111')!
+    expect(contrast(light, page)).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(light, mix(page, light, 0.1))).toBeGreaterThanOrEqual(4.5)
+    const stockCss = stock({ primaryStops: STOPS })
+    const primary = parseHex(declared(stockCss, ':root, :host, .light, .dark', '--ui-primary')!)!
+    for (const surface of ['#ffffff', '#f1f5f9']) {
+      expect(contrast(primary, mix(parseHex(surface)!, primary, 0.1))).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
+  it('leaves a theme with only primaryGradient as it was: no derived primary, shade or accent', () => {
+    const css = stock({ primaryGradient: 'linear-gradient(135deg, #7c3aed, #c026d3)' })
+    expect(css).not.toContain('--ui-primary')
+    expect(css).not.toContain('--xk-primary-shade:')
+    expect(css).not.toContain('--xk-accent-gradient:')
+    // Stops with an explicit gradient: the gradient paints the fills, so no shade is computed from the stops.
+    const both = stock({ primaryStops: ['#1e1b4b', '#312e81'], primaryGradient: 'linear-gradient(#fde68a, #fef3c7)' })
+    expect(both).not.toContain('--xk-primary-shade:')
+    expect(both).toContain('--xk-accent-gradient:')
+  })
+
+  it('holds accent headings to 4.5:1 when a small root font size makes them normal text', () => {
+    const css = stock({ primaryStops: ['#c4b5fd', '#ec4899'], fontSizeBase: '75%' })
+    for (const stop of accentStops(declared(css, ':root:not(.dark), :host, .light', '--xk-accent-gradient'))) {
+      expect(contrast(stop, [255, 255, 255])).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
+  it('moves accent heading and border stops to 3:1 on the page, also over the theme background', () => {
+    const css = stock({ primaryStops: ['#c4b5fd', '#ec4899'], colors: { background: '#fafaf9' }, colorsDark: { background: '#000000' } })
+    for (const [scope, surfaces] of [
+      // The theme sets only the page colour: it stands for the raised surface too.
+      [':root:not(.dark), :host, .light', ['#fafaf9']],
+      ['.dark', ['#000000']],
+    ] as const) {
+      const stops = accentStops(declared(css, scope, '--xk-accent-gradient'))
+      expect(stops).toHaveLength(9)
+      for (const stop of stops) {
+        for (const surface of surfaces) {
+          expect(contrast(stop, parseHex(surface)!)).toBeGreaterThanOrEqual(3)
+        }
+      }
+    }
+    expect(css).toContain('.xk-accent-text { background-image: var(--xk-accent-gradient, var(--xk-primary-gradient)); -webkit-background-clip: text; background-clip: text;')
+    expect(css).toContain('.xk-accent-border::before { content: ""; position: absolute;')
+    expect(css).toContain('border-radius: inherit;')
+    expect(css).toContain('@media (forced-colors: active)')
+  })
+
+  it('keeps an explicit primary for both modes and the stock look without a gradient', () => {
+    const css = stock({ primaryStops: STOPS, primary: '#6d28d9' })
+    expect(declared(css, ':root, :host, .light, .dark', '--ui-primary')).toBe('#6d28d9')
+    expect(declared(css, '.dark', '--ui-primary')).toBeUndefined()
+    expect(stock({ primary: '#6d28d9' })).not.toContain('xk-accent')
+  })
+
+  it('refuses stops that are not 2 to 5 hex colours', () => {
+    for (const bad of [['#7c3aed'], ['#7c3aed', 'red'], ['#7c3aed', '#7c3aed; } body {'], Array(6).fill('#7c3aed'), '#7c3aed', [1, 2]]) {
+      expect(stock({ primaryStops: bad }), JSON.stringify(bad)).toBe('')
+    }
   })
 })

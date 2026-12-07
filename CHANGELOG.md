@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Gradient primary from stops (XIT-259)
+
+- `theme.primaryStops` (2 to 5 hex colours, e.g. `['#7c3aed', '#a855f7', '#ec4899']`) and `primaryStopsDark`: the gradient (135deg) paints every solid primary surface as before (primary buttons, badges, active nav and tab bars, selected states, progress bars, switches, checked boxes, the auth brand panel), and the solid `--ui-primary` for small text, form borders, focus rings, chart lines and icons becomes the middle stop, darkened in light mode and lightened in dark mode to 4.5:1 on the page and raised surfaces.. A theme with only `primaryGradient` keeps its old meaning (nothing derived).
+- Contrast is computed, not hoped for: fills get a see-through shade layer (`--xk-primary-shade`) just strong enough for the foreground to reach 4.5:1 across the whole gradient, also on hover; the solid primary also passes on its own 10 % tints; and accent headings and borders use the stops moved to 3:1 on the page (`--xk-accent-gradient`), in light and dark mode, over the theme's own background when it sets one.
+- New classes for apps and the renderer: `xk-accent-text` (gradient heading text via `background-clip: text`; large text only; the auth page title uses it) and `xk-accent-border` (a masked pseudo-element, so rounded corners stay rounded; pair it with `border border-primary` for the solid fallback). Both fall back to system colours under forced colours, and do nothing without a gradient theme.
+- The auth brand panel no longer sets the gradient inline: the theme's surface rule paints it, with the shade.
+
 ### Spec 0.7.0-alpha.9: groups, repeaters, wizard forms (XIT-261)
 
 - Pinned to xitekit-spec `4493bff` (0.7.0-alpha.9). D120 (`include=`) needs nothing here: `included` is ignored like any unknown key.

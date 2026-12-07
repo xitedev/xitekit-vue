@@ -1,3 +1,4 @@
+import { BLACK, WHITE, brightness, luminance, mix, overlayFor, parseHex, readable, samples, toHex, type Rgb } from './contrast'
 import { isDevBuild } from './dev'
 
 /**
@@ -16,13 +17,23 @@ import { isDevBuild } from './dev'
  * global: the host's own Nuxt UI components get the gradient too.
  */
 export interface XitekitTheme {
-  /** A CSS gradient, e.g. `linear-gradient(135deg, #7c3aed, #c026d3)`. */
+  /**
+   * The primary gradient as 2 to 5 hex stops, e.g. `['#7c3aed', '#a855f7',
+   * '#ec4899']`: the gradient (135deg), the solid primary (the middle stop,
+   * made readable as text) and every contrast adjustment follow from them.
+   */
+  primaryStops?: string[]
+  /** `primaryStops` in dark mode. Default: `primaryStops`. */
+  primaryStopsDark?: string[]
+  /** A CSS gradient, e.g. `linear-gradient(135deg, #7c3aed, #c026d3)`; wins over `primaryStops` for the fills. */
   primaryGradient?: string
   /** The gradient in dark mode. Default: `primaryGradient`. */
   primaryGradientDark?: string
   /**
    * Solid fallback for text, borders, rings and tints (`--ui-primary`).
-   * Default: Nuxt UI's own primary.
+   * Default: the middle stop of the gradient, darkened (light mode) or
+   * lightened (dark mode) to 4.5:1 on the page and raised surfaces; without
+   * hex stops, Nuxt UI's own primary.
    */
   primary?: string
   /** `primary` in dark mode. Default: `primary`. */
@@ -149,6 +160,77 @@ function cssValue(value: unknown, pattern: RegExp, name: string): string | undef
   return undefined
 }
 
+// Surfaces text in `--ui-primary` and accent headings sit on, when the theme does not set them: the lightest
+// and darkest common Nuxt UI neutrals (`--ui-bg` and `--ui-bg-elevated` per mode), so any neutral palette passes.
+const LIGHT_SURFACES = ['#ffffff', '#f1f5f9']
+const DARK_SURFACES = ['#1c1917', '#292524']
+
+function hexStops(value: unknown, name: string): string[] | undefined {
+  if (value === undefined) {
+    return undefined
+  }
+  if (Array.isArray(value) && value.length >= 2 && value.length <= 5 && value.every((stop) => typeof stop === 'string' && parseHex(stop.trim()) !== undefined)) {
+    return (value as string[]).map((stop) => stop.trim().toLowerCase())
+  }
+  if (isDevBuild()) {
+    console.warn(`[xitekit] theme.${name} is not used: 2 to 5 hex colours expected`)
+  }
+  return undefined
+}
+
+function middle(stops: readonly Rgb[]): Rgb {
+  const at = (stops.length - 1) / 2
+  return Number.isInteger(at) ? stops[at]! : mix(stops[Math.floor(at)]!, stops[Math.ceil(at)]!, 0.5)
+}
+
+/**
+ * The page and raised-surface colours of a mode: the theme's own hex ones,
+ * else the defaults. One set alone stands for both, so a dark page is never
+ * checked against a light default.
+ */
+function surfaces(colors: Record<string, unknown>, fallback: readonly string[]): Rgb[] {
+  const own = ['background', 'backgroundElevated'].map((key) => (typeof colors[key] === 'string' ? parseHex((colors[key] as string).trim()) : undefined))
+  if (own[0] === undefined && own[1] === undefined) {
+    return fallback.map((hex) => parseHex(hex)!)
+  }
+  return [own[0] ?? own[1]!, own[1] ?? own[0]!]
+}
+
+/**
+ * `--ui-primary` from the middle stop: 4.5:1 on the page and raised
+ * surfaces, and on Nuxt UI's 10 % primary tints over them (soft badges,
+ * buttons, alerts, the active nav pill).
+ */
+function solidPrimary(stops: readonly Rgb[], backgrounds: readonly Rgb[]): string {
+  return toHex(readable(middle(stops), (candidate) => [...backgrounds, ...backgrounds.map((surface) => mix(surface, candidate, 0.1))], 4.5))
+}
+
+/**
+ * What a mode's stops give: the overlay that keeps the foreground at 4.5:1
+ * on every colour of a fill, also under the hover brightening (only when
+ * the stops paint the fills), and the gradient for accent headings and
+ * borders, every colour of it moved to `accentRatio` on the page.
+ */
+function adjustments(stops: readonly Rgb[], foreground: Rgb | undefined, backgrounds: readonly Rgb[], fills: boolean, accentRatio: number): { shade?: string; accent?: string } {
+  if (stops.length === 0) {
+    return {}
+  }
+  const colors = samples(stops)
+  let shade: string | undefined
+  if (fills && foreground !== undefined) {
+    const toward = luminance(foreground) > 0.18 ? BLACK : WHITE
+    const amount = overlayFor(colors, toward, [foreground], 4.5, [(color) => color, (color) => brightness(color, 1.1)]) ?? 1
+    shade = amount === 0 ? 'transparent' : `rgb(${toward.join(' ')} / ${amount})`
+  }
+  const accent = `linear-gradient(90deg, ${colors.map((color) => toHex(readable(color, () => backgrounds, accentRatio))).join(', ')})`
+  return { shade, accent }
+}
+
+/** A root font size below 16px turns the 24px accent headings into normal text (4.5:1, not 3:1). */
+function smallRoot(size: string | undefined): boolean {
+  return size !== undefined && (size.endsWith('px') ? Number.parseFloat(size) < 16 : Number.parseFloat(size) < 100)
+}
+
 const SURFACES = [
   '[class~="bg-primary"]',
   '[class~="data-[state=checked]:bg-primary"][data-state="checked"]',
@@ -216,11 +298,33 @@ function block(selector: string, declarations: (string | false)[]): string | und
  * server rendering; `createXitekit({ theme })` adds it to the page itself.
  */
 export function themeCss(theme: XitekitTheme | undefined): string {
-  const gradient = cssValue(theme?.primaryGradient, GRADIENT, 'primaryGradient')
-  const gradientDark = cssValue(theme?.primaryGradientDark, GRADIENT, 'primaryGradientDark')
-  const primary = cssValue(theme?.primary, COLOR, 'primary')
-  const primaryDark = cssValue(theme?.primaryDark, COLOR, 'primaryDark')
+  const light = colorRecord(theme?.colors, 'colors')
+  const dark = colorRecord(theme?.colorsDark, 'colorsDark')
+  const stops = hexStops(theme?.primaryStops, 'primaryStops')
+  const stopsDark = hexStops(theme?.primaryStopsDark, 'primaryStopsDark')
+  const stopGradient = (list: string[] | undefined) => (list === undefined ? undefined : `linear-gradient(135deg, ${list.join(', ')})`)
+  const gradient = cssValue(theme?.primaryGradient, GRADIENT, 'primaryGradient') ?? stopGradient(stops)
+  const gradientDark = cssValue(theme?.primaryGradientDark, GRADIENT, 'primaryGradientDark') ?? stopGradient(stopsDark)
+  const explicitPrimary = cssValue(theme?.primary, COLOR, 'primary')
+  const explicitPrimaryDark = cssValue(theme?.primaryDark, COLOR, 'primaryDark')
   const foreground = cssValue(theme?.primaryForeground, COLOR, 'primaryForeground')
+  // Everything derived comes from `primaryStops` only: a theme with just
+  // `primaryGradient` keeps its old meaning (its contrast is the app's).
+  const lightRgb = stops?.map((stop) => parseHex(stop)!) ?? []
+  const darkRgb = stopsDark?.map((stop) => parseHex(stop)!) ?? lightRgb
+  const lightSurfaces = surfaces(light, LIGHT_SURFACES)
+  const darkSurfaces = surfaces(dark, DARK_SURFACES)
+  const primary = explicitPrimary ?? (lightRgb.length > 0 ? solidPrimary(lightRgb, lightSurfaces) : undefined)
+  // An explicit `primary` keeps covering dark mode, as it always did.
+  const primaryDark = explicitPrimaryDark ?? (explicitPrimary === undefined && darkRgb.length > 0 ? solidPrimary(darkRgb, darkSurfaces) : undefined)
+  const foregroundRgb = parseHex(foreground ?? '#ffffff')
+  if (foreground !== undefined && foregroundRgb === undefined && stops !== undefined && isDevBuild()) {
+    console.warn('[xitekit] theme.primaryForeground is not a #rgb or #rrggbb colour: fills get no contrast shade')
+  }
+  const accentRatio = smallRoot(cssValue(theme?.fontSizeBase, FONT_SIZE, 'fontSizeBase')) ? 4.5 : 3
+  // The shade only where the stops are what the fills show (an explicit gradient wins over them).
+  const lightAdjust = adjustments(lightRgb, foregroundRgb, lightSurfaces, theme?.primaryGradient === undefined, accentRatio)
+  const darkAdjust = adjustments(darkRgb, foregroundRgb, darkSurfaces, theme?.primaryGradientDark === undefined && (stopsDark !== undefined || theme?.primaryGradient === undefined), accentRatio)
   const painted = gradient !== undefined || gradientDark !== undefined
   const radius = oneOf(theme?.radius, Object.keys(RADIUS) as ThemeRadius[], 'radius')
   const density = oneOf(theme?.density, Object.keys(DENSITY) as ThemeDensity[], 'density')
@@ -229,8 +333,6 @@ export function themeCss(theme: XitekitTheme | undefined): string {
   const fontMono = fontStack(cssValue(theme?.fontMono, FONT_STACK, 'fontMono'))
   const fontSize = cssValue(theme?.fontSizeBase, FONT_SIZE, 'fontSizeBase')
   const flat = oneOf(theme?.shadows, ['default', 'none'] as const, 'shadows') === 'none'
-  const light = colorRecord(theme?.colors, 'colors')
-  const dark = colorRecord(theme?.colorsDark, 'colorsDark')
   // Nuxt UI declares its colours on `:root, :host, .light` and `.dark`: the
   // same scopes here, so a nested `.dark` or `.light` element keeps the theme.
   // These rules are unlayered and beat Nuxt UI's layered ones, so a per-mode
@@ -252,22 +354,36 @@ export function themeCss(theme: XitekitTheme | undefined): string {
       primary !== undefined && `--ui-primary: ${primary};`,
       painted && `--xk-primary-foreground: ${foreground ?? '#fff'};`,
     ]),
-    block(':root:not(.dark), :host, .light', colorDeclarations(light, 'colors')),
+    block(':root:not(.dark), :host, .light', [
+      painted && lightAdjust.shade !== undefined && `--xk-primary-shade: ${lightAdjust.shade};`,
+      painted && lightAdjust.accent !== undefined && `--xk-accent-gradient: ${lightAdjust.accent};`,
+      ...colorDeclarations(light, 'colors'),
+    ]),
     block('.dark', [
       gradientDark !== undefined && `--xk-primary-gradient: ${gradientDark};`,
       primaryDark !== undefined && `--ui-primary: ${primaryDark};`,
+      painted && darkAdjust.shade !== undefined && `--xk-primary-shade: ${darkAdjust.shade};`,
+      painted && darkAdjust.accent !== undefined && `--xk-accent-gradient: ${darkAdjust.accent};`,
       ...colorDeclarations(dark, 'colorsDark'),
     ]),
   ]
   if (painted) {
     // In the components layer, so a utility on the element (`bg-none`) still wins.
-    const paint = 'background-image: var(--xk-primary-gradient); background-origin: border-box; background-repeat: no-repeat;'
+    // The shade (a see-through black or white layer) keeps the foreground at 4.5:1 on every stop.
+    const paint = 'background-image: linear-gradient(var(--xk-primary-shade, transparent), var(--xk-primary-shade, transparent)), var(--xk-primary-gradient); background-origin: border-box; background-repeat: no-repeat;'
+    const accent = 'var(--xk-accent-gradient, var(--xk-primary-gradient))'
     rules.push(
       `@layer components { ${SURFACES.join(', ')} { ${paint} color: var(--xk-primary-foreground); } ${PSEUDO_SURFACES.join(', ')} { ${paint} } ` +
         '@media (hover: hover) { [class~="bg-primary"][class~="hover:bg-primary/75"]:not(:disabled):not([aria-disabled="true"]):hover { filter: brightness(1.1); } } ' +
         '[class~="bg-primary"][class~="active:bg-primary/75"]:not(:disabled):not([aria-disabled="true"]):active { filter: brightness(0.95); } }\n' +
         // Solid buttons carry `text-inverted`, a utility that beats the components layer and turns dark in dark mode.
-        '@layer utilities { [class~="bg-primary"][class~="text-inverted"] { color: var(--xk-primary-foreground); } }',
+        '@layer utilities { [class~="bg-primary"][class~="text-inverted"] { color: var(--xk-primary-foreground); } }\n' +
+        // Accent headings (large text only) and accent borders; a border image would ignore the rounded corners.
+        `@layer components { @supports (background-clip: text) or (-webkit-background-clip: text) { .xk-accent-text { background-image: ${accent}; -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; } } ` +
+        '.xk-accent-border { position: relative; border-color: transparent; } ' +
+        `.xk-accent-border::before { content: ""; position: absolute; inset: calc(-1 * var(--xk-accent-border-width, 1px)); padding: var(--xk-accent-border-width, 1px); border-radius: inherit; background: ${accent}; -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); pointer-events: none; } }\n` +
+        '@media print { .xk-accent-text { background: none; -webkit-text-fill-color: currentcolor; } }\n' +
+        '@media (forced-colors: active) { .xk-accent-text { background: none; color: CanvasText; -webkit-text-fill-color: CanvasText; } .xk-accent-border { border-color: CanvasText; } .xk-accent-border::before { display: none; } }',
     )
   }
   return rules.filter((rule): rule is string => rule !== undefined).join('\n')

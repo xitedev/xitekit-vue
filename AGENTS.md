@@ -20,7 +20,7 @@ Read this file, then `docs/agents/` for the task at hand. Humans read `README.md
 | `src/layouts/` | App, auth, guest and error layouts, menu, palette, user menu, colour mode. |
 | `src/security/` | Safe links (`href.ts`), attrs allowlist, masks, inline text. |
 | `src/i18n/` | Translator and the renderer dictionary (`en`, `uk`). |
-| `src/head.ts`, `src/theme.ts`, `src/motion.ts` | Document head (D125), theme tokens, animations. |
+| `src/head.ts`, `src/theme.ts`, `src/contrast.ts`, `src/motion.ts` | Document head (D125), theme tokens and their contrast arithmetic, animations. |
 | `tests/` | vitest (happy-dom); `tests/helpers/` mounts pages and loads spec fixtures. |
 | `e2e/` | Playwright against `playground/vue-mock` (mock Inertia host, synthetic data). |
 | `scripts/` | Spec sync, licence, scrub, agent-doc and CI scripts. |

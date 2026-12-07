@@ -171,7 +171,7 @@ const cancelHref = computed(() => {
       <component
         :is="headingTag"
         v-if="title"
-        class="text-2xl font-semibold tracking-tight text-highlighted"
+        class="xk-accent-text w-fit max-w-full text-2xl font-semibold tracking-tight text-highlighted"
       >
         {{ title }}
       </component>

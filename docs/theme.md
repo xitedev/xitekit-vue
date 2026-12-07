@@ -5,9 +5,7 @@ The theme is client-side: the app passes it to `createXitekit({ theme })`. The s
 ```ts
 createXitekit({
   theme: {
-    primaryGradient: 'linear-gradient(135deg, #7c3aed, #db2777)',
-    primary: '#7c3aed',
-    primaryDark: '#a78bfa',
+    primaryStops: ['#7c3aed', '#a855f7', '#ec4899'],
     radius: 'lg',
     density: 'compact',
     fontSans: 'Inter, system-ui, sans-serif',
@@ -28,9 +26,11 @@ The playground shows the token API with `?theme=tokens` on any page (for example
 
 | Token | Values | Stock | CSS |
 |---|---|---|---|
-| `primary` | a colour | Nuxt UI's primary | `--ui-primary` (light and dark) |
+| `primary` | a colour | the readable middle stop, else Nuxt UI's primary | `--ui-primary` (light and dark) |
 | `primaryDark` | a colour | `primary` | `--ui-primary` in `.dark` |
-| `primaryGradient` | a CSS gradient | none | `--xk-primary-gradient` on solid primary surfaces |
+| `primaryStops` | 2 to 5 hex colours | none | the gradient (135deg), `--ui-primary` from the middle stop, the shade and accent gradient (see "Gradient primary") |
+| `primaryStopsDark` | 2 to 5 hex colours | `primaryStops` | the same in `.dark` |
+| `primaryGradient` | a CSS gradient | from `primaryStops` | `--xk-primary-gradient` on solid primary surfaces |
 | `primaryGradientDark` | a CSS gradient | `primaryGradient` | the gradient in `.dark` |
 | `primaryForeground` | a colour | `#fff` with a gradient | text and icons on the gradient |
 | `radius` | `none`, `sm`, `md`, `lg`, `xl`, `full` | `md` (0.25rem) | `--ui-radius`: 0, 0.125rem, 0.25rem, 0.375rem, 0.5rem, 1rem |
@@ -79,6 +79,33 @@ The playground shows the token API with `?theme=tokens` on any page (for example
 
 Pasted inside a shadow root, `themeCss()` gives `:host` the light set, as Nuxt UI's own variables do.
 
+## Gradient primary
+
+```ts
+createXitekit({ theme: { primaryStops: ['#7c3aed', '#a855f7', '#ec4899'] } })
+```
+
+| Where | Paint |
+|---|---|
+| Fills: primary buttons, badges, active nav and tab bars, selected states, progress bars, switches, checked boxes, calendar days, the auth brand panel, anything with `bg-primary` | the gradient, under a shade layer |
+| Accent headings (`xk-accent-text`, large text only: 24px, or 18.66px bold) | the accent gradient as text (`background-clip: text`) |
+| Accent borders (`xk-accent-border`) | the accent gradient in a masked `::before`, so rounded corners stay rounded (`border-image` would square them); width `--xk-accent-border-width`, default 1px |
+| Small text, links, form borders, focus rings, chart lines, icons, tints | the solid `--ui-primary` |
+
+What keeps it readable, per mode (all of it derived from `primaryStops` / `primaryStopsDark` only):
+
+- `--ui-primary` is the middle stop (the mean of the two middle ones for an even count), moved toward black or white, whichever needs less, until it reaches 4.5:1 on `background` and `backgroundElevated` and on Nuxt UI's 10 % primary tints over them (soft badges and buttons, the active nav pill). The surfaces are the theme's hex values (one set alone stands for both), else the lightest and darkest common Nuxt UI neutrals. An explicit `primary` wins and covers dark mode too, as before.
+- `--xk-primary-shade`: a see-through black layer (white for a dark `primaryForeground`) laid over the gradient on fills, just strong enough for `primaryForeground` to reach 4.5:1 on every colour of the gradient (the stops and points between them) and under the hover brightening. `transparent` when the stops already pass. It needs a `#rgb` / `#rrggbb` `primaryForeground` (default `#fff`); another syntax gets no shade, with a development warning.
+- `--xk-accent-gradient`: the gradient's colours moved to 3:1 on the page (WCAG 1.4.3 large text, 1.4.11 non-text), drawn left to right with evenly spaced stops, for accent headings and borders. With `fontSizeBase` below 16px / 100 % the headings are no longer large text, so it is held to 4.5:1.
+
+A theme with only `primaryGradient` keeps its old meaning: nothing is derived, and its contrast is the app's. With both, the explicit gradient paints the fills (so no shade is computed for it), and the stops still give `--ui-primary` and the accent gradient.
+
+Accent text: `xk-accent-text` makes the text transparent over the gradient, so keep it on large headings (the auth page title uses it, with `w-fit` so the gradient spans the text, not the row). Under forced colours it falls back to `CanvasText`, and in print to the text colour.
+
+Accent border: `xk-accent-border` draws the ring in the element's `::before`, just outside its padding box, masked to the border width. Give the element `border border-primary` (the solid fallback) of the same width as `--xk-accent-border-width` (default 1px), no `overflow-hidden`, and keep its `::before` free.
+
+Not adjusted on purpose: dark-mode fills without text (a switch track, a progress bar) stay as dark as the shade makes them; their state also shows by the knob position or the value text. Pass lighter `primaryStopsDark` for brighter dark-mode fills.
+
 ## Values the theme refuses
 
 A theme value lands in a style sheet, so the same filter guards every token:
@@ -87,10 +114,11 @@ A theme value lands in a style sheet, so the same filter guards every token:
 - no `url(`, `image(`, `image-set(` or `element(`;
 - parentheses balanced, at most 512 characters;
 - colours: hex, `rgb()`/`hsl()`/`hwb()`/`lab()`/`lch()`/`oklab()`/`oklch()`/`color()` without nested parentheses, `var(--name)` without a fallback, or a single word. The word is not checked against the CSS colour names: a misspelt one leaves the property unset in the browser. `color-mix()`, `light-dark()` and relative colours are refused;
-- enumerated tokens (`radius`, `density`, `shadows`): only the values above.
+- enumerated tokens (`radius`, `density`, `shadows`): only the values above;
+- `primaryStops`, `primaryStopsDark`: 2 to 5 `#rgb` or `#rrggbb` strings, else the whole list is left out.
 
 A refused value is left out: the rest of the theme still applies, and development builds warn in the console (`[xitekit] theme.<token> is not used`) each time the theme is turned into CSS. Unknown colour keys are ignored with a warning too.
 
 ## Contrast
 
-The stock colours are Nuxt UI's, and the accessibility checks (axe in e2e) cover them in light and dark mode. An app that changes colours owns their contrast: text on `background` and on `backgroundElevated` needs at least 4.5:1 (WCAG AA), and `primaryForeground` on the gradient needs the same.
+The stock colours are Nuxt UI's, and the accessibility checks (axe in e2e) cover them in light and dark mode. With `primaryStops`, the primary colours are computed to pass (see "Gradient primary"). Everything else an app changes is its own to check: text on `background` and on `backgroundElevated` needs at least 4.5:1 (WCAG AA), and an explicit `primary`, `primaryGradient` or `primaryForeground` needs the same.
