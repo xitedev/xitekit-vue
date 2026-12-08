@@ -18,7 +18,7 @@ createXitekit({
 })
 ```
 
-`createXitekit` writes the style sheet into `<style data-xk-theme>` in the document head, and reuses one a server-rendered page already has. Under a CSP whose `style-src` uses a nonce, pass the document's nonce as `createXitekit({ cspNonce })` and the element carries it. For server rendering, or a CSP without `'unsafe-inline'` and without nonces, put `themeCss(theme)` into the host's own CSS file instead and leave `theme` out of `createXitekit`.
+`createXitekit` writes the style sheet into `<style data-xk-theme>` in the document head, and reuses one a server-rendered page already has. `createXitekit({ cspNonce })` puts the document's CSP nonce on that element only (read the nonce from an element's `nonce` property, for example `document.querySelector('meta[property="csp-nonce"]')?.nonce`, never from a `content` attribute). It does not make a nonce-only `style-src` work on its own: Nuxt UI injects its own colour `<style>` and components set `style` attributes, so such a policy still needs `'unsafe-inline'` for styles (or `style-src-attr` plus a nonce for Nuxt UI's sheet). For server rendering, or a CSP without `'unsafe-inline'` and without nonces, put `themeCss(theme)` into the host's own CSS file instead and leave `theme` out of `createXitekit`.
 
 The playground shows the token API with `?theme=tokens` on any page (for example `/mock/form-all?theme=tokens`).
 

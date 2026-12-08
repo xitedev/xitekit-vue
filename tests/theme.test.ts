@@ -42,6 +42,23 @@ describe('accessible status shades', () => {
     createApp({ render: () => null }).use(createXitekit({ cspNonce: 'r4nd0mN0nce' }))
     expect(document.head.querySelector<HTMLStyleElement>('style[data-xk-theme]')?.nonce).toBe('r4nd0mN0nce')
   })
+
+  it('sets the nonce before the element is connected, and rewrites a reused one (D163)', () => {
+    const connected: (string | undefined)[] = []
+    const observer = new MutationObserver((records) => records.forEach((record) => record.addedNodes.forEach((node) => connected.push((node as HTMLStyleElement).nonce))))
+    observer.observe(document.head, { childList: true })
+    createApp({ render: () => null }).use(createXitekit({ cspNonce: 'first' }))
+    observer.takeRecords().forEach((record) => record.addedNodes.forEach((node) => connected.push((node as HTMLStyleElement).nonce)))
+    observer.disconnect()
+    expect(connected).toEqual(['first'])
+    const css = themeCss(undefined)
+    const element = document.head.querySelector<HTMLStyleElement>('style[data-xk-theme]')!
+    element.removeAttribute('nonce')
+    element.nonce = ''
+    createApp({ render: () => null }).use(createXitekit({ cspNonce: 'second' }))
+    expect(element.nonce).toBe('second')
+    expect(element.textContent).toBe(css)
+  })
 })
 
 describe('gradient primary theme', () => {

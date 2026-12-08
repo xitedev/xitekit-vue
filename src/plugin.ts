@@ -60,9 +60,12 @@ export interface XitekitOptions {
   theme?: XitekitTheme
   /**
    * The CSP nonce of this document for the theme's `<style data-xk-theme>`
-   * (a `style-src 'nonce-…'` policy without `'unsafe-inline'`). The server
-   * draws a fresh one per document (D163) and hands it to the page, for
-   * example in `<meta name="csp-nonce">`.
+   * only. The server draws a fresh one per document (D163); hand it over in
+   * an element's `nonce` attribute and read it through the `.nonce`
+   * property (for example `<meta property="csp-nonce" nonce="…">`), never
+   * in a `content` attribute, which CSS selectors can read. Nuxt UI adds its
+   * own `<style>` and components set `style` attributes, so a `style-src`
+   * without `'unsafe-inline'` needs more than this option (docs/theme.md).
    */
   cspNonce?: string
   /** The brand panel of the auth pages: logo, tagline, description, image or a component. */

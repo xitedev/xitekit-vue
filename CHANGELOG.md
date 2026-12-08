@@ -7,8 +7,8 @@ The first stable release of `@xitedev/xitekit` (the date is set with the `v1.0.0
 ### Spec 0.8.0-alpha.24: the frozen 1.0 security set, D144–D167 (XIT-314)
 
 - Pinned to xitekit-spec `5789bc6` (0.8.0-alpha.24). D144 to D167 are access cases, runner rules and server duties; the notifications `page` rule (D156) and the `401` body (D161) change no renderer code.
-- `createXitekit({ cspNonce })`: the theme's `<style data-xk-theme>` carries the document's CSP nonce, for a `style-src` nonce policy without `'unsafe-inline'` (D163 draws a fresh nonce per document).
-- Checked against D161 and D162: every plain-JSON `401`/`419` already goes to `onSessionExpired`; an expired activity or palette cursor, answered like a forged one, ends the list without an error (new test); sign-out follows the host's `303` and the sign-in page's `clearHistory`.
+- `createXitekit({ cspNonce })`: the theme's `<style data-xk-theme>` carries the document's CSP nonce (D163 draws a fresh nonce per document), set before the element is connected. It covers that element only: Nuxt UI's own `<style>` and `style` attributes still need the host's `style-src` (docs/theme.md).
+- Checked against D161 and D162: every plain-JSON `401`/`419` goes to `onSessionExpired` (live validation now too; it only stopped before); an expired activity or palette cursor, answered like a forged one, ends the list without an error (new tests); sign-out follows the host's `303` and the sign-in page's `clearHistory`.
 
 ### Spec 0.8.0-alpha.5: D142, D143 (XIT-311)
 

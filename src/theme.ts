@@ -404,13 +404,16 @@ export function applyTheme(theme: XitekitTheme | undefined, nonce?: string): voi
     element?.remove()
     return
   }
-  if (element === null) {
-    element = document.createElement('style')
+  const created = element === null
+  element ??= document.createElement('style')
+  // Before the element is connected and before its text, so the browser checks it with the nonce.
+  if (typeof nonce === 'string' && nonce !== '' && element.nonce !== nonce) {
+    element.nonce = nonce
+    element.textContent = ''
+  }
+  if (created) {
     element.setAttribute('data-xk-theme', '')
     document.head.append(element)
-  }
-  if (typeof nonce === 'string' && nonce !== '') {
-    element.nonce = nonce
   }
   if (element.textContent !== css) {
     element.textContent = css

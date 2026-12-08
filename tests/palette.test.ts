@@ -336,6 +336,19 @@ describe('palette server search (D79)', () => {
     expect(onClientEvent).toHaveBeenCalledWith('export.open')
   })
 
+  it('ends a module on an expired cursor, answered like a forged one, and keeps its results (D161)', async () => {
+    const urls = stubPalette((url) => (url.includes('cursor=') ? json(200, { modules: [] }) : json(200, modulesAnswer)))
+    await render(searchable)
+    await press({ key: 'k', ctrlKey: true })
+    await search('alpha')
+    await settle()
+    item('Load more').click()
+    await flush(10)
+    expect(urls).toHaveLength(2)
+    expect(palette()!.textContent).toContain('Order A-1041')
+    expect(palette()!.textContent).not.toContain('Load more')
+  })
+
   it('keeps Load more after a full page of 50 results', async () => {
     const full = { modules: [{ id: 'orders', title: 'Orders', cursor: 'next', items: Array.from({ length: 50 }, (_, index) => ({ id: `o${index}`, title: `Order ${index}`, action: { url: `/admin/orders/${index}` } })) }] }
     stubPalette(() => json(200, full))

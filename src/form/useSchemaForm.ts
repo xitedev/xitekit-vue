@@ -309,9 +309,13 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
         livePausedUntil = Date.now() + Math.min(answer.retryAfter ?? 1, 3600) * 1000
         return
       }
-      // D70: a gone or forbidden record stops live validation for this form, with no field error.
+      // D70: a gone or forbidden record stops live validation for this form, with no field error;
+      // an ended session goes to the session-expiry handling, like every plain-JSON call (D161).
       if (answer.status === 401 || answer.status === 419 || answer.status === 403 || answer.status === 404) {
         liveOff = true
+        if (answer.status === 401 || answer.status === 419) {
+          plugin?.options.onSessionExpired(answer.status)
+        }
         return
       }
       if (processing.value || patches.value !== sentPatches || !liveField(name) || JSON.stringify(values[name] ?? null) !== sent) {

@@ -46,8 +46,8 @@ function stubFetch(answers: Answer[]): { url: string; body: unknown }[] {
   return calls
 }
 
-async function render(live: boolean, schema: Form = form()): Promise<void> {
-  mounted = await mount(XitekitPage, { schema, xk: guest, errors: {} }, createXitekit({ liveValidation: live }))
+async function render(live: boolean, schema: Form = form(), onSessionExpired?: (status: 401 | 419) => void): Promise<void> {
+  mounted = await mount(XitekitPage, { schema, xk: guest, errors: {} }, createXitekit({ liveValidation: live, onSessionExpired }))
   await flush()
 }
 
@@ -187,7 +187,8 @@ describe('live validation (POST {endpoint}/validate)', () => {
       async () => new Response('{}', { status: 401 }),
     ]
     vi.stubGlobal('fetch', vi.fn(async (input: string) => (calls.push(String(input)), answers.shift()!())))
-    await render(true)
+    const onSessionExpired = vi.fn()
+    await render(true, form(), onSessionExpired)
     await type('name', 'a')
     await settle()
     await type('name', 'ab')
@@ -197,5 +198,8 @@ describe('live validation (POST {endpoint}/validate)', () => {
     await type('name', 'abc')
     await settle()
     expect(calls).toHaveLength(2)
+    // D161: the ended session goes to the session-expiry handling, once.
+    expect(onSessionExpired).toHaveBeenCalledTimes(1)
+    expect(onSessionExpired).toHaveBeenCalledWith(401)
   })
 })
