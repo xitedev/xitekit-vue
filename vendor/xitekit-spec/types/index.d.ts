@@ -1,4 +1,4 @@
-/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.7.0-alpha.31. Do not edit. */
+/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.7.0-alpha.35. Do not edit. */
 
 /**
  * Auth and profile pages (§8.6): an ordinary `kind: "form"` page form with a `preset` (`auth.*` or `profile.*`). This schema is the form schema plus a required `preset`; the preset rules (page mode, no model, `/_xk/auth|profile/*` endpoint, `autocomplete` on password and email inputs) live in form.schema.json and apply to every form that carries a preset.
@@ -920,6 +920,13 @@ export type CaseAuth = {
   register?: CaseAuthRegister;
   reset?: CaseAuthReset;
   settings?: CaseAuthPage3;
+  /**
+   * D138: the app offers remember-device on the challenge (D76 item 5). A valid TOTP code with `remember_device: true` sets the cookie `cookie` (expected `rememberDevice: "issued"`), a recovery code or a code without it sets none; a correct password with a token issued under the current credentials and not revoked (password reset, `disable`, `recovery-codes`) skips only the challenge. `maxDays` is the lifetime the test configuration sets, 30 at most. Not in phone cases.
+   */
+  rememberDevice?: {
+    cookie: string;
+    maxDays: number;
+  };
   home: LocalHref8;
   /**
    * Lifetime of a challenge and of a pending setup; at most 15 minutes (D76 items 2, 3). A step exactly at the boundary is ambiguous and fails `check:cases`.
@@ -999,9 +1006,13 @@ export type CaseProtocolStep = {
    */
   csp?: "strict";
   /**
-   * D135: checked by `setCookiesStrictProblems` (vectors `fixtures/cookies/strict`) over the answer's `Set-Cookie` lines as the application sent them, one cookie per line, never joined: every cookie, cleared ones included, has `Secure`, `SameSite=Lax` or `SameSite=Strict`, `Path=/` and no `Domain` (every occurrence of an attribute counts, names in any case), and `HttpOnly` unless its name is exactly `XSRF-TOKEN`; at least one is a live session cookie (`HttpOnly`, not `XSRF-TOKEN`, a value with one pair of surrounding quotes stripped, not cleared: every `Max-Age` a positive integer and every `Expires` an HTTP-date in GMT after the step's case time, `clock` plus `at`; anything unparseable clears). Required on every sign-in step of an `auth` case (a correct password, a valid code).
+   * D135: checked by `setCookiesStrictProblems` (vectors `fixtures/cookies/strict`) over the answer's `Set-Cookie` lines as the application sent them, one cookie per line, never joined: every cookie, cleared ones included, has `Secure`, `SameSite=Lax` or `SameSite=Strict`, `Path=/` and no `Domain` (every occurrence of an attribute counts, names in any case), and `HttpOnly` unless its name is exactly `XSRF-TOKEN`; at least one is a live session cookie (`HttpOnly`, not `XSRF-TOKEN`, a value with one pair of surrounding quotes stripped, not cleared: every `Max-Age` a positive integer and every `Expires` an HTTP-date in GMT after the step's case time, `clock` plus `at`; anything unparseable clears). Required on every sign-in step of an `auth` case (a correct password, a valid code). In a case with `auth.rememberDevice` that cookie never counts as the live session cookie (D138).
    */
   setCookies?: "strict";
+  /**
+   * D138: checked by `rememberDeviceProblems` (vectors `fixtures/cookies/remember-device`) over the answer's `Set-Cookie` lines with the case's `auth.rememberDevice` and the step's case time. `issued`: exactly one live line named `auth.rememberDevice.cookie` (others of that name only clear it), persistent for at most `maxDays` (every `Max-Age`, and every `Expires` with 60 s of slack), a value of 22 or more cookie octets, `Secure`, `HttpOnly`, `SameSite=Lax` or `Strict`, `Path=/`, no `Domain`; `none`: every line of that name is an unambiguous clear (an empty value, `Max-Age` 0 or less, or a valid `Expires` in the past). Required on every challenge submit of a case with `auth.rememberDevice` and only there. In such a case the runner keeps the last issued remember-device cookie in its jar until the case ends, ignoring its expiry and every line that clears it (a stolen copy), so revocation and expiry are the server's.
+   */
+  rememberDevice?: "issued" | "none";
   /**
    * D133: the body is an HTML document (a full page load) that the runner does not compare. Only on a `200` `GET` step without `body`, `bodyFile` or `schema`.
    */
@@ -1120,7 +1131,7 @@ export type CaseFactor =
       type: "wrong";
     };
 /**
- * Manifest `case.json` of a conformance case (§7, docs/fixtures.md). `scenario` cases run requests per actor against `seed.sql` and `input.json`; `search` cases assert the set of matching ids; `money`, `phone` and `mask` cases are codec vectors; `widgetQuery` cases are the D72 mapping between the page URL and the query of a lazy table widget; `documentTitle` cases are the D125 title chain. `cspStrict` cases are D133 vectors of the strict Content-Security-Policy rule. `cookieStrict` cases are D135 vectors of the strict `Set-Cookie` rule.
+ * Manifest `case.json` of a conformance case (§7, docs/fixtures.md). `scenario` cases run requests per actor against `seed.sql` and `input.json`; `search` cases assert the set of matching ids; `money`, `phone` and `mask` cases are codec vectors; `widgetQuery` cases are the D72 mapping between the page URL and the query of a lazy table widget; `documentTitle` cases are the D125 title chain. `cspStrict` cases are D133 vectors of the strict Content-Security-Policy rule. `cookieStrict` cases are D135 vectors of the strict `Set-Cookie` rule. `cookieRememberDevice` cases are D138 vectors of the remember-device cookie rule.
  */
 export type ConformanceCase =
   | ScenarioCase
@@ -1131,7 +1142,8 @@ export type ConformanceCase =
   | MaskCase
   | DocumentTitleCase
   | CspStrictCase
-  | CookieStrictCase;
+  | CookieStrictCase
+  | CookieRememberDeviceCase;
 /**
  * Files next to the manifest: `input.json`, `seed.sql`, `actor.json`, `request.json`, and per actor `expected.<actor>.protocol.json` plus optional `expected.<actor>.schema.json` and `expected.<actor>.rows.json`. A `dashboard` subject declares `dashboard` in `input.json`; its expected schema files are `kind: "dashboard"`. An `auth` subject declares `auth` in `input.json` and runs one actor with credentials (D76).
  */
@@ -1433,6 +1445,10 @@ export type CookieStrictCase = CaseHead & {
          */
         setCookie: string[];
         now: string;
+        /**
+         * D138: the remember-device cookie name, which never counts as the live session cookie.
+         */
+        deviceCookie?: string;
       };
       expected: boolean;
     },
@@ -1444,6 +1460,53 @@ export type CookieStrictCase = CaseHead & {
          */
         setCookie: string[];
         now: string;
+        /**
+         * D138: the remember-device cookie name, which never counts as the live session cookie.
+         */
+        deviceCookie?: string;
+      };
+      expected: boolean;
+    }[],
+  ];
+};
+/**
+ * D138: vectors of the remember-device cookie rule (`docs/fixtures.md`); `check:vectors` runs `rememberDeviceProblems(input.setCookie, input.now, input.device)` and compares whether it passes.
+ */
+export type CookieRememberDeviceCase = CaseHead & {
+  kind?: "cookieRememberDevice";
+  /**
+   * @minItems 1
+   */
+  vectors: [
+    {
+      note?: string;
+      input: {
+        /**
+         * The `Set-Cookie` header lines of one answer, one cookie each, as the application sent them.
+         */
+        setCookie: string[];
+        now: string;
+        device: {
+          cookie: string;
+          maxDays: number;
+          issued: boolean;
+        };
+      };
+      expected: boolean;
+    },
+    ...{
+      note?: string;
+      input: {
+        /**
+         * The `Set-Cookie` header lines of one answer, one cookie each, as the application sent them.
+         */
+        setCookie: string[];
+        now: string;
+        device: {
+          cookie: string;
+          maxDays: number;
+          issued: boolean;
+        };
       };
       expected: boolean;
     }[],
@@ -3923,10 +3986,14 @@ export interface CaseInput {
   dashboard?: CaseDashboard;
   media?: CaseMedia;
   /**
-   * D132: the backend's broadcast auth endpoint (D82 item 1; Laravel `/broadcasting/auth`), outside `/_xk/`. A step `POST <auth>` with `{socket_id, channel_name}` subscribes to a private channel: `private-xk.run.{runId}` answers `200 {auth}` (`/auth` ignored) only to the actor and login session that started the run, else `403`.
+   * D132: the backend's broadcast auth endpoint (D82 item 1; Laravel `/broadcasting/auth`), outside `/_xk/`. A step `POST <auth>` with `{socket_id, channel_name}` subscribes to a private channel: `private-xk.run.{runId}` answers `200 {auth}` (`/auth` ignored) only to the actor and login session that started the run, else `403`. `notifications` names the notifications channel (D137).
    */
   realtime?: {
     auth: string;
+    /**
+     * D137: the name of an actor's notifications channel (`settings.channel`, D82 item 3) with `{id}` standing for the actor's `id`, as the backend names it (for example `private-xk.notifications.{id}`). Only in a case with `notifications`: a step `POST <auth>` with that name for the signed-in actor answers `200 {auth}` (`/auth` ignored, `no-store`); the name of another actor of the case, or any other name (another id or id form, a suffix, a `presence-` or public form), a bare `403`. Not in the `private-xk.run.` namespace (D132).
+     */
+    notifications?: string;
   };
   detail?: CaseDetail;
   auth?: CaseAuth;
@@ -12600,7 +12667,8 @@ export interface CaseHead {
     | "mask"
     | "documentTitle"
     | "cspStrict"
-    | "cookieStrict";
+    | "cookieStrict"
+    | "cookieRememberDevice";
   title: string;
   description?: string;
   /**

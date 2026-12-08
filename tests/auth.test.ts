@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 import { router } from '@inertiajs/vue3'
+import { defineComponent, h, ref } from 'vue'
 import { useToast } from '@nuxt/ui/composables/useToast'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { XitekitPage, XitekitThemeToggle, createXitekit, defineRegistry, type Form, type Layout, type SharedProps } from '../src/index.ts'
+import { FormRenderer, XitekitPage, XitekitThemeToggle, createXitekit, defineRegistry, type Form, type Layout, type SharedProps } from '../src/index.ts'
 import { authLinks } from '../src/form/authLinks.ts'
 import { dictionary, fixture, fixtureDir } from './helpers/fixtures.ts'
 import { keptAnywhere } from './helpers/leaks.ts'
@@ -423,6 +424,107 @@ describe('two-factor challenge (D76)', () => {
     input.value = value
     input.dispatchEvent(new Event('input'))
   }
+
+  it('sends remember_device true only with a code, never with a recovery code, even when it was ticked (D76 item 5, D138)', async () => {
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
+    const page = await render({ schema: fixture<Form>('auth/valid/twofactor-recovery-remember.json'), xk: authXk, errors: {} })
+    const box = () => page.root.querySelector<HTMLElement>('[data-xk-field="remember_device"] button, [data-xk-field="remember_device"] input')!
+    box().click()
+    await flush()
+    expect(box().getAttribute('aria-checked') ?? String((box() as HTMLInputElement).checked)).toBe('true')
+    await typeCode(page.root, '123456')
+    await flush()
+    expect(visit.mock.calls[0]?.[1]?.data).toEqual({ values: { code: '123456', recovery_code: '', remember_device: true } })
+    visit.mockClear()
+    page.root.querySelector<HTMLButtonElement>('[data-xk="twofactor-toggle"]')!.click()
+    await flush()
+    type(page, 'recovery_code', 'abcd-efgh')
+    page.root.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    await flush()
+    expect(visit.mock.calls[0]?.[1]?.data).toEqual({ values: { code: '', recovery_code: 'abcd-efgh', remember_device: false } })
+    // Back to the code: the tick did not survive the recovery round-trip.
+    visit.mockClear()
+    page.root.querySelector<HTMLButtonElement>('[data-xk="twofactor-toggle"]')!.click()
+    await flush()
+    expect(box().getAttribute('aria-checked') ?? String((box() as HTMLInputElement).checked)).not.toBe('true')
+    await typeCode(page.root, '654321')
+    await flush()
+    expect(visit.mock.calls[0]?.[1]?.data).toEqual({ values: { code: '654321', recovery_code: '', remember_device: false } })
+  })
+
+  it('never sends remember_device true while blocked, even when a reused form gets new values (D138)', async () => {
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
+    const base = fixture<Form>('auth/valid/twofactor-recovery-remember.json')
+    const noCode = (id: string): Form => ({ ...base, id, fields: base.fields.filter((field) => field.name !== 'code'), values: { ...base.values, remember_device: true } }) as Form
+    const schema = ref(noCode('auth.twofactor.a'))
+    const Host = defineComponent({ setup: () => () => h(FormRenderer, { schema: schema.value, errors: {} }) })
+    mounted = await mount(Host, {}, createXitekit())
+    schema.value = noCode('auth.twofactor.b')
+    await flush()
+    type(mounted, 'recovery_code', 'abcd-efgh')
+    mounted.root.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    await flush()
+    expect((visit.mock.calls[0]?.[1]?.data as { values: Record<string, unknown> }).values.remember_device).toBe(false)
+  })
+
+  it('drops a tick when the same form loses its code field, and starts a new challenge with the code (D138)', async () => {
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
+    const base = fixture<Form>('auth/valid/twofactor-recovery-remember.json')
+    const schema = ref<Form>(base)
+    const Host = defineComponent({ setup: () => () => h(FormRenderer, { schema: schema.value, errors: {} }) })
+    mounted = await mount(Host, {}, createXitekit())
+    const box = () => mounted!.root.querySelector<HTMLElement>('[data-xk-field="remember_device"] button, [data-xk-field="remember_device"] input')
+    box()!.click()
+    await flush()
+    expect(box()!.getAttribute('aria-checked') ?? String((box() as HTMLInputElement).checked)).toBe('true')
+    schema.value = { ...base, fields: base.fields.filter((field) => field.name !== 'code') } as Form
+    await flush()
+    expect(box()).toBeNull()
+    type(mounted, 'recovery_code', 'abcd-efgh')
+    mounted.root.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    await flush()
+    expect((visit.mock.calls[0]?.[1]?.data as { values: Record<string, unknown> }).values.remember_device).toBe(false)
+    // Recovery mode, then a new challenge without the toggle: the code shows with its box.
+    schema.value = base
+    await flush()
+    mounted.root.querySelector<HTMLButtonElement>('[data-xk="twofactor-toggle"]')!.click()
+    await flush()
+    expect(box()).toBeNull()
+    schema.value = { ...base, id: 'auth.twofactor.next', fields: base.fields.filter((field) => field.name !== 'recovery_code') } as Form
+    await flush()
+    expect(mounted.root.querySelector('input[name="code"]')).not.toBeNull()
+    expect(box()).not.toBeNull()
+  })
+
+  it.each([
+    ['not rendered', { visible: false }],
+    ['a hidden input', { inputType: 'hidden' }],
+  ])('never offers or sends remember_device when the code field is %s (D138)', async (_, patch) => {
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
+    const schema = fixture<Form>('auth/valid/twofactor-recovery-remember.json')
+    const hiddenCode = {
+      ...schema,
+      fields: schema.fields.filter((field) => field.name !== 'recovery_code').map((field) => (field.name === 'code' ? { ...field, ...patch } : field)),
+      values: { ...schema.values, remember_device: true },
+    } as Form
+    const page = await render({ schema: hiddenCode, xk: authXk, errors: {} })
+    expect(page.root.querySelector('[data-xk-field="remember_device"]')).toBeNull()
+    page.root.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    await flush()
+    expect((visit.mock.calls[0]?.[1]?.data as { values: Record<string, unknown> }).values.remember_device).toBe(false)
+  })
+
+  it('never offers or sends remember_device on a challenge without a code field (D138)', async () => {
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
+    const schema = fixture<Form>('auth/valid/twofactor-recovery-remember.json')
+    const noCode = { ...schema, fields: schema.fields.filter((field) => field.name !== 'code'), values: { ...schema.values, remember_device: true } } as Form
+    const page = await render({ schema: noCode, xk: authXk, errors: {} })
+    expect(page.root.querySelector('[data-xk-field="remember_device"]')).toBeNull()
+    type(page, 'recovery_code', 'abcd-efgh')
+    page.root.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    await flush()
+    expect((visit.mock.calls[0]?.[1]?.data as { values: Record<string, unknown> }).values.remember_device).toBe(false)
+  })
 
   it('shows one input at a time, sends the hidden one as "" and remember_device false in recovery mode', async () => {
     const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)

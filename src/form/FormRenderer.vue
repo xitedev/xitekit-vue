@@ -86,18 +86,39 @@ const narrowPage = computed(() => {
 const description = computed(() => props.schema.description)
 
 // D76 sign-in challenge: with both `code` and `recovery_code` one input shows
-// at a time, starting with `code`; the hidden one is sent as "", and while the
-// recovery input shows, `remember_device` is hidden and sent as false.
+// at a time, starting with `code`; the hidden one is sent as "".
 const fieldNames = computed(() => new Set(props.schema.fields?.map((field) => field.name) ?? []))
 const twoFactorToggle = computed(() => props.schema.preset === 'auth.twofactor' && fieldNames.value.has('code') && fieldNames.value.has('recovery_code'))
 const useRecovery = ref(false)
-const hiddenFields = computed(() => (!twoFactorToggle.value ? [] : useRecovery.value ? ['code', 'remember_device'] : ['recovery_code']))
+// A reused component starts the next challenge with `code` again.
+watch([() => props.schema.id, twoFactorToggle], () => {
+  useRecovery.value = false
+})
+// D76 item 5, D138: a device is remembered only after a TOTP code, so the box
+// shows and may be true only while the code input is the one shown (a
+// challenge without a `code` field never offers it).
+const codeShown = computed(() => {
+  const code = props.schema.fields?.find((field) => field.name === 'code')
+  return code !== undefined && isRendered(code) && (code as { inputType?: string }).inputType !== 'hidden' && !(twoFactorToggle.value && useRecovery.value)
+})
+const rememberBlocked = computed(() => props.schema.preset === 'auth.twofactor' && fieldNames.value.has('remember_device') && !codeShown.value)
+const hiddenFields = computed(() => {
+  const hidden = !twoFactorToggle.value ? [] : useRecovery.value ? ['code'] : ['recovery_code']
+  return rememberBlocked.value ? [...hidden, 'remember_device'] : hidden
+})
+// Also when new values arrive while blocked (a host that reuses the component).
+watch(
+  () => rememberBlocked.value && form.values.remember_device !== false,
+  (bad) => {
+    if (bad) {
+      form.update('remember_device', false)
+    }
+  },
+  { immediate: true },
+)
 function toggleRecovery(): void {
   useRecovery.value = !useRecovery.value
   form.update(useRecovery.value ? 'code' : 'recovery_code', '')
-  if (useRecovery.value && fieldNames.value.has('remember_device')) {
-    form.update('remember_device', false)
-  }
   const shown = useRecovery.value ? 'recovery_code' : 'code'
   void nextTick(() => document.querySelector<HTMLInputElement>(`[data-xk-form="${CSS.escape(String(props.schema.id))}"] input[name="${shown}"]`)?.focus())
 }

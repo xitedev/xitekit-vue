@@ -26,6 +26,10 @@ describe('realtime client (D82)', () => {
     expect(notificationsChannel('xk.notifications.42')).toBeUndefined()
     expect(notificationsChannel('private-a b')).toBeUndefined()
     expect(notificationsChannel(5)).toBeUndefined()
+    // D137: never a run channel (D82 item 2), whatever its id.
+    expect(notificationsChannel('private-xk.run.0f8a2c')).toBeUndefined()
+    expect(notificationsChannel('private-xk.run.')).toBeUndefined()
+    expect(notificationsChannel('private-xk.runs.42')).toBe('xk.runs.42')
   })
 
   it('refuses a realtime option without subscribe at start-up', () => {

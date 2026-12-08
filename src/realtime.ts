@@ -59,7 +59,14 @@ export function stopRealtime(): void {
 
 const NOTIFICATIONS_CHANNEL = /^private-([a-z0-9_.-]{1,200})$/
 
-/** `notifications.settings.channel` without its `private-` prefix; `undefined` for a name without it. */
+/**
+ * `notifications.settings.channel` without its `private-` prefix; `undefined`
+ * for a name without it, or longer than 200 characters, or one in the run
+ * namespace (`private-xk.run.`). The schema allows any private name; the
+ * run namespace is refused as a renderer hardening, because D82 item 2
+ * reserves it for run progress, whose events are not the inbox's.
+ */
 export function notificationsChannel(value: unknown): string | undefined {
-  return typeof value === 'string' ? NOTIFICATIONS_CHANNEL.exec(value)?.[1] : undefined
+  const name = typeof value === 'string' ? NOTIFICATIONS_CHANNEL.exec(value)?.[1] : undefined
+  return name === undefined || name.startsWith('xk.run.') ? undefined : name
 }

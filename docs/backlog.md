@@ -8,14 +8,14 @@ Related repositories: [xitekit-spec](https://github.com/xitedev/xitekit-spec), [
 
 | Pin | Value |
 | --- | --- |
-| Pinned spec | `0.7.0-alpha.31` at `24f21a108ddd66ee068ecb72037d0e0a0d3b5535` (`spec.lock`, D35–D135) |
+| Pinned spec | `0.7.0-alpha.35` at `a6752ffeafbbf05707b0d05cd4b7ee84d41cc619` (`spec.lock`, D35–D138) |
 | Last pull request | #77 (`[XIT-228]`); since XIT-230 tasks are committed straight to `main` |
 
-Done: VUE-1 to VUE-54 (see the task index). The renderer side of every merged decision up to
-D135 is in; decisions that are access cases or server duties only (D97, D98, D101 to D107, D120, D124,
-D126, D128 to D134) needed no renderer change (`CHANGELOG.md`, `docs/agents/contract-map.md`).
+Done: VUE-1 to VUE-55 (see the task index). The renderer side of every merged decision up to
+D138 is in; decisions that are access cases or server duties only (D97, D98, D101 to D107, D120, D124,
+D126, D128 to D134, D136 to D138) placed no duty on the renderer (D137 and D138 brought two hardenings) (`CHANGELOG.md`, `docs/agents/contract-map.md`).
 Earlier repins: XIT-087 (D35–D53) to XIT-119 (D68, breaking), then one task per spec minor up to
-XIT-293 (0.7.0-alpha.31).
+XIT-295 (0.7.0-alpha.35).
 
 Roadmap 1.0, vue items done, among others: CI for the self-hosted runner, manual runs only (VUE-35), repo
 hygiene (VUE-36), peer ranges (VUE-37), document head (VUE-38), theme tokens (VUE-39),
@@ -124,6 +124,7 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-52 | Backlog "Current state" refreshed (roadmap P5.2) | P2 | None | Done (XIT-279). |
 | VUE-53 | Lazy stats on `useLiveWidget` (VUE-42 follow-up) | P2 | None | Done (XIT-280). |
 | VUE-54 | Spec 0.7.0-alpha.31: SEC-3 renderer duties (D133–D135: actor change, secret dialog), reviewed uk catalog | P1 | spec D135, XIT-277 | Done (XIT-293). |
+| VUE-55 | Spec 0.7.0-alpha.35: D136–D138 (widget reorder, notifications channel, remember-device) | P1 | spec D136–D138 | Done (XIT-295). Hardening: notifications channel never in the run namespace (spec question: exclude it in the schema); remember-device box only while the code input shows. |
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 

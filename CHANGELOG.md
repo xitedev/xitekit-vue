@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Spec 0.7.0-alpha.35: D136–D138 (XIT-295)
+
+- Pinned to xitekit-spec `a6752ff` (0.7.0-alpha.35). D136 (widget reorder), D137 (notifications channel) and D138 (remember-device cookie) are access cases and server duties.
+- Renderer hardening (not a D137 duty; the schema allows any private name): `notificationsChannel` refuses a `settings.channel` in the run namespace (`private-xk.run.`, reserved for runs by D82 item 2), so the inbox never listens on a run channel; the bell then only polls. Spec question raised: exclude the namespace in the schema pattern.
+- The remember-device box (D76 item 5, D138) shows and can be `true` only while the code input is the one shown: in recovery mode and on a challenge without a `code` field it is hidden and sent `false`, and a tick does not survive a round-trip through recovery mode.
+- Tests: the bell leaves its channel on another user, an actor change (`forgetActor`) and a sign-out, and never subscribes to a run channel.
+
 ### Spec 0.7.0-alpha.31: SEC-3 renderer duties, reviewed uk catalog (XIT-293)
 
 - Pinned to xitekit-spec `24f21a1` (0.7.0-alpha.31). D135 pins session cookies, history clearing and `no-store` on secret answers for servers; the vendored `uk` catalog carries the reviewed texts (XIT-277), among them `ui.action.leave` «Залишити сторінку» and `ui.state.unsaved_changes`.

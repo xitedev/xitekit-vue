@@ -3,6 +3,7 @@ import { router } from '@inertiajs/vue3'
 import { useToast } from '@nuxt/ui/composables/useToast'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { XitekitPage, createXitekit, inboxTarget, readInboxPage, readNotification, type Dashboard, type SharedProps } from '../src/index.ts'
+import { forgetActor } from '../src/layouts/actor.ts'
 import { fixture, refusedFixtureDir } from './helpers/fixtures.ts'
 import { flush, mount, type Mounted } from './helpers/mount.ts'
 
@@ -252,6 +253,38 @@ describe('notifications realtime (D82)', () => {
     mounted!.unmount()
     mounted = undefined
     expect(left).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves the old channel on another user, a sign-out or an actor change, and never subscribes to a run channel (D82, D137)', async () => {
+    stubFetch(() => json(200, inbox))
+    const subscribed: string[] = []
+    const left: string[] = []
+    const realtime = {
+      subscribe: (channel: string) => {
+        subscribed.push(channel)
+        return () => left.push(channel)
+      },
+    }
+    await render(withChannel('private-xk.notifications.1'), { realtime })
+    expect(subscribed).toEqual(['xk.notifications.1'])
+    const other = { ...withChannel('private-xk.notifications.99'), user: { ...(full.user as object), id: 99 } }
+    router.replace({ props: (props: Record<string, unknown>) => ({ ...props, xk: other }) } as never)
+    await flush(10)
+    expect(left).toEqual(['xk.notifications.1'])
+    expect(subscribed).toEqual(['xk.notifications.1', 'xk.notifications.99'])
+    forgetActor()
+    expect(left).toEqual(['xk.notifications.1', 'xk.notifications.99'])
+    router.replace({ props: (props: Record<string, unknown>) => ({ ...props, xk: { ...withChannel('private-xk.run.0f8a2c'), user: { ...(full.user as object), id: 7 } } }) } as never)
+    await flush(10)
+    expect(subscribed).toEqual(['xk.notifications.1', 'xk.notifications.99'])
+    router.replace({ props: (props: Record<string, unknown>) => ({ ...props, xk: { ...withChannel('private-xk.notifications.8'), user: { ...(full.user as object), id: 8 } } }) } as never)
+    await flush(10)
+    expect(subscribed).toEqual(['xk.notifications.1', 'xk.notifications.99', 'xk.notifications.8'])
+    // Signed out: the live channel is left and nothing new is joined.
+    router.replace({ props: (props: Record<string, unknown>) => ({ ...props, xk: { ...withChannel('private-xk.notifications.8'), user: null } }) } as never)
+    await flush(10)
+    expect(left).toEqual(['xk.notifications.1', 'xk.notifications.99', 'xk.notifications.8'])
+    expect(subscribed).toEqual(['xk.notifications.1', 'xk.notifications.99', 'xk.notifications.8'])
   })
 
   it('subscribes to nothing without a client or with a channel name lacking private-', async () => {
