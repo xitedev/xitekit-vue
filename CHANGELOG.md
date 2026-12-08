@@ -4,7 +4,7 @@
 
 ### Ukrainian texts reviewed (XIT-272)
 
-- Self-review of the renderer's `uk` texts against the spec dictionary: one term per idea (rows are "вибрані", a page is "оновлена"), the session-expired text no longer says "we" signed out, the pagination label no longer equals the palette's "Pages", upload progress no longer equals "Loading…", retry buttons read alike, one apostrophe (`'`, as in the spec). Open questions for a native speaker are listed outside the repository.
+- Self-review of the renderer's `uk` texts against the spec dictionary: one term per idea (rows are "вибрані", a page is "оновлена"), the session-expired text no longer says "we" signed out, the pagination label no longer equals the palette's "Pages", upload progress no longer equals "Loading…", retry buttons read alike, one apostrophe (`'`, as in the spec). Owner's answers applied: «Номер запиту: {reference}», «Кратно {step}», «Текст» for the markdown source tab, «Підкреслення»/«Закреслення», upload = «завантажити».
 
 ### Error pages hide generic server messages (XIT-274)
 

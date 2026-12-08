@@ -113,7 +113,7 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-47 | Spec 0.7.0-alpha.19: D127 error page props | P1 | None | Done (XIT-270). `readErrorRetryAfter` (429 and 503 only); D127 fixtures in `tests/error-pages.test.ts`. D124 and D126 need nothing in the renderer. |
 | VUE-48 | Publishing preparation (roadmap P6.4, vue part) | P2 | Owner: npm name, numbering, trusted publishing on a hosted runner | Done (XIT-271), nothing published. `docs/release.md`, `scripts/check-pack.mjs`, `publishConfig`, `prepublishOnly`; `private: true` stays as the latch. |
 | VUE-49 | Error pages: hide generic server messages | P2 | None | Done (XIT-274). `isGenericMessage` in `src/components/errorStatus.ts`; reason phrases count on any status. |
-| VUE-50 | Ukrainian texts: self-review (roadmap P6.1 prep) | P2 | Owner: native-speaker answers; spec `uk.json` changes are a spec task | Done (XIT-272) for the obvious fixes in `src/i18n/renderer.ts`; doubtful strings wait on the owner. |
+| VUE-50 | Ukrainian texts: self-review (roadmap P6.1 prep) | P2 | Owner: native-speaker answers; spec `uk.json` changes are a spec task | Done (XIT-272): obvious fixes plus the owner's answers in `src/i18n/renderer.ts`; spec `uk.json` items go to a spec patch. |
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 
