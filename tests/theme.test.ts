@@ -37,6 +37,11 @@ describe('accessible status shades', () => {
     createApp({ render: () => null }).use(createXitekit())
     expect(document.head.querySelector('style[data-xk-theme]')?.textContent).toContain('--ui-color-success-800')
   })
+
+  it('carries the document CSP nonce when one is given (D163)', () => {
+    createApp({ render: () => null }).use(createXitekit({ cspNonce: 'r4nd0mN0nce' }))
+    expect(document.head.querySelector<HTMLStyleElement>('style[data-xk-theme]')?.nonce).toBe('r4nd0mN0nce')
+  })
 })
 
 describe('gradient primary theme', () => {

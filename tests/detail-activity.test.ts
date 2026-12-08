@@ -116,6 +116,18 @@ describe('activity block load more (D99)', () => {
     expect(mounted!.root.querySelector('[data-xk="detail-activity-all"]')).not.toBeNull()
   })
 
+  it('ends the list on an expired cursor, answered like a forged one, and keeps what it loaded (D161)', async () => {
+    const calls = stubFetch(() => json(200, page([], null)))
+    await render()
+    more()!.click()
+    await flush(10)
+    expect(calls).toHaveLength(1)
+    expect(texts()).toEqual(['Changed status to Active', 'Created'])
+    expect(more()).toBeNull()
+    expect(mounted!.root.querySelector('[data-xk="detail-activity-refused"]')).toBeNull()
+    expect(mounted!.root.querySelector('[data-xk="detail-activity-error"]')).toBeNull()
+  })
+
   it('sends one request at a time, as plain JSON', async () => {
     let answer!: (response: Response) => void
     const calls = stubFetch(() => new Promise<Response>((resolve) => (answer = resolve)))

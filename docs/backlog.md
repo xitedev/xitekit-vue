@@ -8,14 +8,14 @@ Related repositories: [xitekit-spec](https://github.com/xitedev/xitekit-spec), [
 
 | Pin | Value |
 | --- | --- |
-| Pinned spec | `0.8.0-alpha.5` at `88b6fa403ea7cefec616dad4b0dac3c8ae37bb07` (`spec.lock`, D35–D143) |
+| Pinned spec | `0.8.0-alpha.24` at `5789bc66cb8a1c52805c41da221cbedba10f7715` (`spec.lock`, D35–D167) |
 | Last pull request | #77 (`[XIT-228]`); since XIT-230 tasks are committed straight to `main` |
 
-Done: VUE-1 to VUE-59 (see the task index). The renderer side of every merged decision up to
-D143 is in; decisions that are access cases or server duties only (D97, D98, D101 to D107, D120, D124,
-D126, D128 to D134, D136 to D143) placed no duty on the renderer (D138 brought a hardening; the D137 amendment made the channel refusal a schema rule, VUE-56) (`CHANGELOG.md`, `docs/agents/contract-map.md`).
+Done: VUE-1 to VUE-60 (see the task index). The renderer side of every merged decision up to
+D167 is in; decisions that are access cases or server duties only (D97, D98, D101 to D107, D120, D124,
+D126, D128 to D134, D136 to D167) placed no duty on the renderer (D138 brought a hardening; the D137 amendment made the channel refusal a schema rule, VUE-56) (`CHANGELOG.md`, `docs/agents/contract-map.md`).
 Earlier repins: XIT-087 (D35–D53) to XIT-119 (D68, breaking), then one task per spec minor up to
-XIT-311 (0.8.0-alpha.5).
+XIT-314 (0.8.0-alpha.24).
 
 Roadmap 1.0, vue items done, among others: CI for the self-hosted runner, manual runs only (VUE-35), repo
 hygiene (VUE-36), peer ranges (VUE-37), document head (VUE-38), theme tokens (VUE-39),
@@ -32,7 +32,7 @@ Motion for base interactions is done (XIT-140: CSS only, `createXitekit({ motion
 ## How to run a task
 
 1. Take **one** task from the index. If `Can start` is not "now", wait for the dependency.
-2. Get a task id before you start. The coordinator issues the next free `XIT-NNN` and records it in the register in [xitedev/tasks](https://github.com/xitedev/tasks) (`REGISTER.md`). **Do not invent an `XIT-NNN`.**
+2. Get a task id before you start. The coordinator issues the next free `XIT-NNN` and records it in the register in [xitedev/tasks](https://github.com/xitedev/tasks) (`REGISTER.md`). **Do not invent an `XIT-314`.**
 3. Branch from a fresh `origin/main`: `xit-NNN-short-slug`.
 4. Open a pull request titled `[XIT-NNN] …` (English body: What / Why / How verified / Deferred / Open questions). No private names, no AI trailers.
 5. Review loop: fix, then re-review, until the review is **clean (0 blocker, 0 should)** before asking to merge.
@@ -129,6 +129,7 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-57 | Spec 0.8.0-alpha.2 (D139, D140: case schemas only) and `reka-ui` peer as a `^` range | P1 | spec D139, D140; roadmap gate item 6 (peer ranges) | Done (XIT-305). |
 | VUE-58 | npm release workflow (trusted publishing, hosted runner) and spec 0.8.0-alpha.3 (D141, case schemas only) | P1 | roadmap P6.4 (owner decision 2026-12-08) | Done (XIT-310). Owner steps (environment, tag ruleset, first-release token, trusted publisher) in `docs/ci.md`. |
 | VUE-59 | Spec 0.8.0-alpha.5: D142 (nested fields scope), D143 (signed media by stream or short redirect) | P1 | spec D142, D143 | Done (XIT-311). No renderer change; a static test forbids `crossorigin` so media keep following a redirect to storage. |
+| VUE-60 | Spec 0.8.0-alpha.24: the frozen 1.0 security set (D144–D167) | P0 | spec D144–D167 | Done (XIT-314). No renderer duty beyond what was in place; `cspNonce` for the theme style; expired-cursor test. |
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 

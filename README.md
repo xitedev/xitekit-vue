@@ -35,7 +35,7 @@ The registry package carries the built `dist/` (no install script runs), its typ
 
 | `@xitedev/xitekit` | xitekit-spec | Vue | Inertia | Nuxt UI |
 | --- | --- | --- | --- | --- |
-| git `main` (unreleased) | 0.8.0-alpha.5 (`spec.lock`) | `^3.5.47` | `^3.11.0` | `^4.13.1` (reka-ui `^2.11.0`) |
+| git `main` (unreleased) | 0.8.0-alpha.24 (`spec.lock`) | `^3.5.47` | `^3.11.0` | `^4.13.1` (reka-ui `^2.11.0`) |
 
 A release adds its row here; the spec version is the one in `spec.lock` at the release commit. A backend (xitekit-rs, xitekit-php) must speak the same spec version.
 

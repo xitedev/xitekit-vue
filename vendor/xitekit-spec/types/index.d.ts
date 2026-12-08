@@ -1,4 +1,4 @@
-/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.8.0-alpha.5. Do not edit. */
+/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.8.0-alpha.24. Do not edit. */
 
 /**
  * Auth and profile pages (§8.6): an ordinary `kind: "form"` page form with a `preset` (`auth.*` or `profile.*`). This schema is the form schema plus a required `preset`; the preset rules (page mode, no model, `/_xk/auth|profile/*` endpoint, `autocomplete` on password and email inputs) live in form.schema.json and apply to every form that carries a preset.
@@ -703,107 +703,65 @@ export type CountryCode = string;
  */
 export type SchemaVersion1 = 1;
 /**
- * Column, field, filter or attribute name.
- */
-export type Name1 = string;
-/**
- * Column, field, filter or attribute name.
- */
-export type Name2 = string;
-/**
- * Column, field, filter or attribute name.
- */
-export type Name3 = string;
-/**
- * Same-origin, app-relative endpoint path for protocol calls (submit, load, resolve, validate, generate, options, upload, selection, actions, reveal, reorder), e.g. `/_xk/table/admin.items`. One or more `/`-separated segments of unreserved characters (`A-Z a-z 0-9 . _ ~ -`); a segment is never empty (`//`), `.` or `..`. Schemes, absolute and protocol-relative URLs, percent-escapes, `\`, whitespace, control characters, query and fragment are rejected, so no encoding or URL-parser normalization can move the path elsewhere. An endpoint never ends with `/` and is never `/`. Computed targets (D25): `{endpoint}/{suffix}` is exactly `endpoint + "/" + suffix`. A fixed suffix (`resolve`, `validate`, `selection`, `reveal`, `reorder`) is appended as is; a path parameter (`{key}`, `{runId}`, `{name}`) is one segment `encodeURIComponent(String(param))` after its fixed prefix (`buttons/`, `actions/`, `actions/runs/`, `options/`, `upload/`, `generate/`). The client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `#/$defs/localHref`.
- */
-export type Endpoint2 = string;
-/**
- * Dotted attribute path: a name, or a relation path such as `brand.name`.
- */
-export type Path1 = string;
-/**
- * Column, field, filter or attribute name.
- */
-export type Name4 = string;
-/**
- * Registry of `text` formats. Server-formatted values arrive in `cell.text`/`cell.formatted`; client-side formats (`date`, `datetime`, `time`, `number`, `money`, `phone`) may be re-rendered with Intl or libphonenumber from `cell.v`. `money` cells always carry `formatted`.
- */
-export type TextFormat =
-  | "plain"
-  | "id"
-  | "number"
-  | "percent"
-  | "money"
-  | "phone"
-  | "email"
-  | "uuid"
-  | "date"
-  | "datetime"
-  | "time"
-  | "boolean"
-  | "enum";
-/**
- * Ability required to see the column; without it the column is absent everywhere.
- */
-export type Ability1 = string;
-/**
- * Column, field, filter or attribute name.
- */
-export type Name5 = string;
-/**
- * The filter's `default` (D36), sent in the table schema and applied by the server when a step's URL has no `filter[name]` parameter of any shape; a blank parameter clears it (D37).
- */
-export type FilterValue =
-  | ((string | boolean) | SafeInteger)
-  | [(string | boolean) | SafeInteger, ...((string | boolean) | SafeInteger)[]]
-  | FilterRange;
-/**
- * Comma-separated `sort=` keys, e.g. `-createdAt,name`.
+ * Sign-in flow with the TOTP two-factor challenge (D76) as a backend declares it, for `subject: "auth"` cases. `check:cases` replays the steps against this declaration, the actor's credentials (`actor.json` `password`, `twoFactor`) and the step times (`clock` plus `at`) and checks that every expected answer is the one D76 requires: the challenge opens only after a correct password and signs in only after a valid code; a code is valid for the steps `t-1`, `t` and `t+1` and only after the last accepted step, a recovery code once; a challenge dies after `lifetimeSeconds`, after `maxAttempts` failed codes, and when the credentials change (a password reset); the per-actor throttle refuses every second-factor check after `throttle.maxFailures` failures within `throttle.windowSeconds`, across challenges; a password reset and a remember-me cookie never sign the actor in; the `settings` actions are plain-JSON only, re-authenticated, refused with `403` when not offered now, and a session that must enroll is confined to them (D76 item 7). Storage and policy stay the backend's: a runner provisions the declared credentials through the backend's test adapter.
  *
- * This interface was referenced by `Table`'s JSON-Schema
- * via the `definition` "sortExpression".
- */
-export type SortExpression = string;
-/**
- * Page sizes the table offers (`pagination.perPageOptions`). A `perPage` outside them (and other than `perPage`) falls back to `perPage` and is reported in `meta.ignored` as `not_allowed`; without them any `perPage` is ignored as `disabled` (D42).
- *
- * @minItems 1
- */
-export type PerPageOptions = [number, ...number[]];
-/**
  * This interface was referenced by `CaseInput`'s JSON-Schema
- * via the `definition` "form".
+ * via the `definition` "auth".
  */
-export type CaseForm = {
-  id: Identifier;
-  title?: string;
-  endpoint: Endpoint;
-  url?: LocalHref2;
-  mode: "modal" | "page";
-  save?: Ability2;
+export type CaseAuth = {
+  [k: string]: unknown | undefined;
+} & {
+  login: CaseAuthPage;
+  challenge: CaseAuthPage1;
+  forgot?: CaseAuthPage2;
+  register?: CaseAuthRegister;
+  reset?: CaseAuthReset;
+  settings?: CaseAuthPage3;
   /**
-   * @minItems 1
+   * D138: the app offers remember-device on the challenge (D76 item 5). A valid TOTP code with `remember_device: true` sets the cookie `cookie` (expected `rememberDevice: "issued"`), a recovery code or a code without it sets none; a correct password with a token issued under the current credentials and not revoked (password reset, `disable`, `recovery-codes`) skips only the challenge. `maxDays` is the lifetime the test configuration sets, 30 at most. Not in phone cases.
    */
-  fields: [CaseFormField, ...CaseFormField[]];
-  throttle?: CaseThrottle;
+  rememberDevice?: {
+    cookie: string;
+    maxDays: number;
+  };
+  home: LocalHref4;
+  /**
+   * Lifetime of a challenge and of a pending setup; at most 15 minutes (D76 items 2, 3). A step exactly at the boundary is ambiguous and fails `check:cases`.
+   */
+  lifetimeSeconds: number;
+  /**
+   * Failed codes a challenge allows; the last one discards it (at most 5). The same cap applies to the confirms of a pending setup.
+   */
+  maxAttempts: number;
+  throttle: CaseTwoFactorThrottle;
+  /**
+   * Endpoints and pages the enrollment guard lets through besides the settings (sign-out, the locale switch; D76 item 7). A step on one of them is not checked against the guard.
+   */
+  exempt?: LocalHref[];
+  /**
+   * D111: how the case's accounts are named. `email` (the default) or `phone` (D109): a phone case sends `values.phone` (`phone.schema.json`) in place of `values.email` on login, forgot and register, declares `codeLogin`, `code` and `codes`, and the actor carries a `phone`.
+   */
+  identifier?: "email" | "phone";
+  codeLogin?: CaseAuthPage4;
+  code?: CaseAuthPage5;
+  codes?: CaseAuthCodes;
 };
 /**
  * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
  */
 export type LocalHref2 = string;
 /**
- * Ability required to save.
+ * Same-origin, app-relative endpoint path for protocol calls (submit, load, resolve, validate, generate, options, upload, selection, actions, reveal, reorder), e.g. `/_xk/table/admin.items`. One or more `/`-separated segments of unreserved characters (`A-Z a-z 0-9 . _ ~ -`); a segment is never empty (`//`), `.` or `..`. Schemes, absolute and protocol-relative URLs, percent-escapes, `\`, whitespace, control characters, query and fragment are rejected, so no encoding or URL-parser normalization can move the path elsewhere. An endpoint never ends with `/` and is never `/`. Computed targets (D25): `{endpoint}/{suffix}` is exactly `endpoint + "/" + suffix`. A fixed suffix (`resolve`, `validate`, `selection`, `reveal`, `reorder`) is appended as is; a path parameter (`{key}`, `{runId}`, `{name}`) is one segment `encodeURIComponent(String(param))` after its fixed prefix (`buttons/`, `actions/`, `actions/runs/`, `options/`, `upload/`, `generate/`). The client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `#/$defs/localHref`.
  */
-export type Ability2 = string;
+export type Endpoint2 = string;
 /**
- * Ability required to see the field; without it the field is absent.
+ * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
  */
-export type Ability3 = string;
+export type LocalHref3 = string;
 /**
- * Ability required to edit; without it the field is `readonly: true`.
+ * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
  */
-export type Ability4 = string;
+export type LocalHref4 = string;
 /**
  * Same-origin, app-relative endpoint path for protocol calls (submit, load, resolve, validate, generate, options, upload, selection, actions, reveal, reorder), e.g. `/_xk/table/admin.items`. One or more `/`-separated segments of unreserved characters (`A-Z a-z 0-9 . _ ~ -`); a segment is never empty (`//`), `.` or `..`. Schemes, absolute and protocol-relative URLs, percent-escapes, `\`, whitespace, control characters, query and fragment are rejected, so no encoding or URL-parser normalization can move the path elsewhere. An endpoint never ends with `/` and is never `/`. Computed targets (D25): `{endpoint}/{suffix}` is exactly `endpoint + "/" + suffix`. A fixed suffix (`resolve`, `validate`, `selection`, `reveal`, `reorder`) is appended as is; a path parameter (`{key}`, `{runId}`, `{name}`) is one segment `encodeURIComponent(String(param))` after its fixed prefix (`buttons/`, `actions/`, `actions/runs/`, `options/`, `upload/`, `generate/`). The client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `#/$defs/localHref`.
  */
@@ -816,7 +774,7 @@ export type CaseDashboardWidget = CaseStatWidget | CaseTableWidget | CaseChartWi
 /**
  * Ability required to receive the widget at all; without it the widget is absent.
  */
-export type Ability5 = string;
+export type Ability1 = string;
 /**
  * `count`: number of rows, a JSON integer. `sum`: exact decimal sum of `column` as money `{amount, currency}` at the canonical scale of `currency`. Both run inside the actor scope (`#/$defs/scope`) and over the rows matching every `where` condition.
  *
@@ -853,7 +811,7 @@ export type Command = {
   description?: InlineText;
   color?: Color;
   class?: CssClass;
-  href?: LocalHref3;
+  href?: LocalHref5;
   target?: "_self" | "_blank";
   modal?: FormRef;
   confirm?: Confirm;
@@ -875,7 +833,7 @@ export type Command = {
 /**
  * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
  */
-export type LocalHref3 = string;
+export type LocalHref5 = string;
 /**
  * Confirmation shown before a command runs or a confirmed `link` navigates. A string is the message. `""` still shows the dialog (title only; D43). D87: an `action` command that runs without a form (every row and global `action`, and a bulk `action` without `fields`) is confirmed by default: without `confirm` the renderer shows the default dialog (`ui.confirm.title`, `ui.confirm.run` with the command title); only `confirm: false` runs it in one click. `false` on a `link` or `modal` command means the same as no `confirm`. A renderer drops a command whose `confirm` is malformed rather than run it unconfirmed (D43). D96: a `table-data` row may reword it for that row (`rows[].confirms`), never remove or weaken it.
  *
@@ -895,11 +853,11 @@ export type Confirm =
 /**
  * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
  */
-export type LocalHref4 = string;
+export type LocalHref6 = string;
 /**
  * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
  */
-export type LocalHref5 = string;
+export type LocalHref7 = string;
 /**
  * The form payload the modal endpoint serves on load; a create form (no `model`) whose `id` and `endpoint` match the button.
  */
@@ -914,75 +872,168 @@ export type Form1 = FormBody & {
 /**
  * Column, field, filter or attribute name.
  */
+export type Name1 = string;
+/**
+ * D157: page ability. An actor without it gets a bare `403` for the page and every activity call, after the `400` guard and before the record (D99 item 4). Without this key the case checks no page ability. Only with `activity`.
+ */
+export type Ability2 = string;
+/**
+ * D157: ability that shows the block; without it the page leaves the block out and a call to its `url` answers a bare `404` after the record check, like an unknown block.
+ */
+export type Ability3 = string;
+/**
+ * Ability that shows the widget and allows calls to its endpoint.
+ */
+export type Ability4 = string;
+/**
+ * Column, field, filter or attribute name.
+ */
+export type Name2 = string;
+/**
+ * This interface was referenced by `CaseInput`'s JSON-Schema
+ * via the `definition` "form".
+ */
+export type CaseForm = {
+  id: Identifier;
+  title?: string;
+  endpoint: Endpoint;
+  url?: LocalHref8;
+  mode: "modal" | "page";
+  save?: Ability5;
+  /**
+   * @minItems 1
+   */
+  fields: [CaseFormField, ...CaseFormField[]];
+  throttle?: CaseThrottle;
+  twin?: Endpoint5;
+  /**
+   * D160: every create save of this plain-JSON form (`POST {endpoint}` without a key) creates a secret shown once: a valid create by an actor with `save` answers `200` `saveResponse` with `status: "created"`, the next key and `secret` `{label, value}` with this `label`; the value is the only ignored pointer and is captured, so the runner scans every later header and body for it (D126). No query on the create; only blank required fields are modelled as `422`. `400` without `X-Xitekit`, a bare `403` without `save`, a `422` for a blank required field, updates and loads carry no `secret`. Not on a page form.
+   */
+  secret?: {
+    label: string;
+  };
+};
+/**
+ * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
+ */
+export type LocalHref8 = string;
+/**
+ * Ability required to save.
+ */
+export type Ability5 = string;
+/**
+ * Ability required to see the field; without it the field is absent.
+ */
+export type Ability6 = string;
+/**
+ * Ability required to edit; without it the field is `readonly: true`.
+ */
+export type Ability7 = string;
+/**
+ * Column, field, filter or attribute name.
+ */
+export type Name3 = string;
+/**
+ * Column, field, filter or attribute name.
+ */
+export type Name4 = string;
+/**
+ * Column, field, filter or attribute name.
+ */
+export type Name5 = string;
+/**
+ * Same-origin, app-relative endpoint path for protocol calls (submit, load, resolve, validate, generate, options, upload, selection, actions, reveal, reorder), e.g. `/_xk/table/admin.items`. One or more `/`-separated segments of unreserved characters (`A-Z a-z 0-9 . _ ~ -`); a segment is never empty (`//`), `.` or `..`. Schemes, absolute and protocol-relative URLs, percent-escapes, `\`, whitespace, control characters, query and fragment are rejected, so no encoding or URL-parser normalization can move the path elsewhere. An endpoint never ends with `/` and is never `/`. Computed targets (D25): `{endpoint}/{suffix}` is exactly `endpoint + "/" + suffix`. A fixed suffix (`resolve`, `validate`, `selection`, `reveal`, `reorder`) is appended as is; a path parameter (`{key}`, `{runId}`, `{name}`) is one segment `encodeURIComponent(String(param))` after its fixed prefix (`buttons/`, `actions/`, `actions/runs/`, `options/`, `upload/`, `generate/`). The client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `#/$defs/localHref`.
+ */
+export type Endpoint4 = string;
+/**
+ * Same-origin, app-relative endpoint path for protocol calls (submit, load, resolve, validate, generate, options, upload, selection, actions, reveal, reorder), e.g. `/_xk/table/admin.items`. One or more `/`-separated segments of unreserved characters (`A-Z a-z 0-9 . _ ~ -`); a segment is never empty (`//`), `.` or `..`. Schemes, absolute and protocol-relative URLs, percent-escapes, `\`, whitespace, control characters, query and fragment are rejected, so no encoding or URL-parser normalization can move the path elsewhere. An endpoint never ends with `/` and is never `/`. Computed targets (D25): `{endpoint}/{suffix}` is exactly `endpoint + "/" + suffix`. A fixed suffix (`resolve`, `validate`, `selection`, `reveal`, `reorder`) is appended as is; a path parameter (`{key}`, `{runId}`, `{name}`) is one segment `encodeURIComponent(String(param))` after its fixed prefix (`buttons/`, `actions/`, `actions/runs/`, `options/`, `upload/`, `generate/`). The client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `#/$defs/localHref`.
+ */
+export type Endpoint5 = string;
+/**
+ * Column, field, filter or attribute name.
+ */
 export type Name6 = string;
 /**
  * Column, field, filter or attribute name.
  */
 export type Name7 = string;
 /**
- * Sign-in flow with the TOTP two-factor challenge (D76) as a backend declares it, for `subject: "auth"` cases. `check:cases` replays the steps against this declaration, the actor's credentials (`actor.json` `password`, `twoFactor`) and the step times (`clock` plus `at`) and checks that every expected answer is the one D76 requires: the challenge opens only after a correct password and signs in only after a valid code; a code is valid for the steps `t-1`, `t` and `t+1` and only after the last accepted step, a recovery code once; a challenge dies after `lifetimeSeconds`, after `maxAttempts` failed codes, and when the credentials change (a password reset); the per-actor throttle refuses every second-factor check after `throttle.maxFailures` failures within `throttle.windowSeconds`, across challenges; a password reset and a remember-me cookie never sign the actor in; the `settings` actions are plain-JSON only, re-authenticated, refused with `403` when not offered now, and a session that must enroll is confined to them (D76 item 7). Storage and policy stay the backend's: a runner provisions the declared credentials through the backend's test adapter.
- *
- * This interface was referenced by `CaseInput`'s JSON-Schema
- * via the `definition` "auth".
- */
-export type CaseAuth = {
-  [k: string]: unknown | undefined;
-} & {
-  login: CaseAuthPage;
-  challenge: CaseAuthPage1;
-  forgot?: CaseAuthPage2;
-  register?: CaseAuthRegister;
-  reset?: CaseAuthReset;
-  settings?: CaseAuthPage3;
-  /**
-   * D138: the app offers remember-device on the challenge (D76 item 5). A valid TOTP code with `remember_device: true` sets the cookie `cookie` (expected `rememberDevice: "issued"`), a recovery code or a code without it sets none; a correct password with a token issued under the current credentials and not revoked (password reset, `disable`, `recovery-codes`) skips only the challenge. `maxDays` is the lifetime the test configuration sets, 30 at most. Not in phone cases.
-   */
-  rememberDevice?: {
-    cookie: string;
-    maxDays: number;
-  };
-  home: LocalHref8;
-  /**
-   * Lifetime of a challenge and of a pending setup; at most 15 minutes (D76 items 2, 3). A step exactly at the boundary is ambiguous and fails `check:cases`.
-   */
-  lifetimeSeconds: number;
-  /**
-   * Failed codes a challenge allows; the last one discards it (at most 5). The same cap applies to the confirms of a pending setup.
-   */
-  maxAttempts: number;
-  throttle: CaseTwoFactorThrottle;
-  /**
-   * Endpoints and pages the enrollment guard lets through besides the settings (sign-out, the locale switch; D76 item 7). A step on one of them is not checked against the guard.
-   */
-  exempt?: LocalHref[];
-  /**
-   * D111: how the case's accounts are named. `email` (the default) or `phone` (D109): a phone case sends `values.phone` (`phone.schema.json`) in place of `values.email` on login, forgot and register, declares `codeLogin`, `code` and `codes`, and the actor carries a `phone`.
-   */
-  identifier?: "email" | "phone";
-  codeLogin?: CaseAuthPage4;
-  code?: CaseAuthPage5;
-  codes?: CaseAuthCodes;
-};
-/**
- * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
- */
-export type LocalHref6 = string;
-/**
- * Same-origin, app-relative endpoint path for protocol calls (submit, load, resolve, validate, generate, options, upload, selection, actions, reveal, reorder), e.g. `/_xk/table/admin.items`. One or more `/`-separated segments of unreserved characters (`A-Z a-z 0-9 . _ ~ -`); a segment is never empty (`//`), `.` or `..`. Schemes, absolute and protocol-relative URLs, percent-escapes, `\`, whitespace, control characters, query and fragment are rejected, so no encoding or URL-parser normalization can move the path elsewhere. An endpoint never ends with `/` and is never `/`. Computed targets (D25): `{endpoint}/{suffix}` is exactly `endpoint + "/" + suffix`. A fixed suffix (`resolve`, `validate`, `selection`, `reveal`, `reorder`) is appended as is; a path parameter (`{key}`, `{runId}`, `{name}`) is one segment `encodeURIComponent(String(param))` after its fixed prefix (`buttons/`, `actions/`, `actions/runs/`, `options/`, `upload/`, `generate/`). The client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `#/$defs/localHref`.
- */
-export type Endpoint4 = string;
-/**
- * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
- */
-export type LocalHref7 = string;
-/**
- * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
- */
-export type LocalHref8 = string;
-/**
  * Column, field, filter or attribute name.
  */
 export type Name8 = string;
+/**
+ * Column, field, filter or attribute name.
+ */
+export type Name9 = string;
+/**
+ * Column, field, filter or attribute name.
+ */
+export type Name10 = string;
+/**
+ * Column, field, filter or attribute name.
+ */
+export type Name11 = string;
+/**
+ * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
+ */
+export type LocalHref9 = string;
+/**
+ * Same-origin, app-relative endpoint path for protocol calls (submit, load, resolve, validate, generate, options, upload, selection, actions, reveal, reorder), e.g. `/_xk/table/admin.items`. One or more `/`-separated segments of unreserved characters (`A-Z a-z 0-9 . _ ~ -`); a segment is never empty (`//`), `.` or `..`. Schemes, absolute and protocol-relative URLs, percent-escapes, `\`, whitespace, control characters, query and fragment are rejected, so no encoding or URL-parser normalization can move the path elsewhere. An endpoint never ends with `/` and is never `/`. Computed targets (D25): `{endpoint}/{suffix}` is exactly `endpoint + "/" + suffix`. A fixed suffix (`resolve`, `validate`, `selection`, `reveal`, `reorder`) is appended as is; a path parameter (`{key}`, `{runId}`, `{name}`) is one segment `encodeURIComponent(String(param))` after its fixed prefix (`buttons/`, `actions/`, `actions/runs/`, `options/`, `upload/`, `generate/`). The client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `#/$defs/localHref`.
+ */
+export type Endpoint6 = string;
+/**
+ * Dotted attribute path: a name, or a relation path such as `brand.name`.
+ */
+export type Path1 = string;
+/**
+ * Column, field, filter or attribute name.
+ */
+export type Name12 = string;
+/**
+ * Registry of `text` formats. Server-formatted values arrive in `cell.text`/`cell.formatted`; client-side formats (`date`, `datetime`, `time`, `number`, `money`, `phone`) may be re-rendered with Intl or libphonenumber from `cell.v`. `money` cells always carry `formatted`.
+ */
+export type TextFormat =
+  | "plain"
+  | "id"
+  | "number"
+  | "percent"
+  | "money"
+  | "phone"
+  | "email"
+  | "uuid"
+  | "date"
+  | "datetime"
+  | "time"
+  | "boolean"
+  | "enum";
+/**
+ * Ability required to see the column; without it the column is absent everywhere.
+ */
+export type Ability8 = string;
+/**
+ * Column, field, filter or attribute name.
+ */
+export type Name13 = string;
+/**
+ * The filter's `default` (D36), sent in the table schema and applied by the server when a step's URL has no `filter[name]` parameter of any shape; a blank parameter clears it (D37).
+ */
+export type FilterValue =
+  | ((string | boolean) | SafeInteger)
+  | [(string | boolean) | SafeInteger, ...((string | boolean) | SafeInteger)[]]
+  | FilterRange;
+/**
+ * Comma-separated `sort=` keys, e.g. `-createdAt,name`.
+ *
+ * This interface was referenced by `Table`'s JSON-Schema
+ * via the `definition` "sortExpression".
+ */
+export type SortExpression = string;
+/**
+ * Page sizes the table offers (`pagination.perPageOptions`). A `perPage` outside them (and other than `perPage`) falls back to `perPage` and is reported in `meta.ignored` as `not_allowed`; without them any `perPage` is ignored as `disabled` (D42).
+ *
+ * @minItems 1
+ */
+export type PerPageOptions = [number, ...number[]];
 /**
  * This interface was referenced by `CaseProtocol`'s JSON-Schema
  * via the `definition` "step".
@@ -995,11 +1046,11 @@ export type CaseProtocolStep = {
    */
   id: string;
   /**
-   * Expected HTTP status. A step with none of `body`, `bodyFile`, `schema`, `file` and `document` expects no body: 204, 302 and 303 empty, 400, 403 and 404 empty or exactly `{message}`, 429 exactly `{message}` (`docs/fixtures.md`).
+   * Expected HTTP status. A step with none of `body`, `bodyFile`, `schema`, `file` and `document` expects no body: 204, 302 and 303 empty, 400, 401, 403 and 404 empty or exactly `{message}`, 429 exactly `{message}` (`docs/fixtures.md`).
    */
   status?: 200 | 201 | 204 | 302 | 303 | 400 | 401 | 403 | 404 | 405 | 409 | 413 | 415 | 422 | 429;
   /**
-   * D133: instead of `status`, the answer's status is any of these. Only on an `OPTIONS` step, which then pins no body.
+   * D133: instead of `status`, the answer's status is any of these. Only on an `OPTIONS` step, which then pins no body. D163: also `[200, 403]` on a credentialed `POST` from a foreign `Origin` in `access/security-headers`, again without a body: the server may answer as usual or refuse the origin (a refusal by `Origin` is a bare `403`).
    *
    * @minItems 2
    */
@@ -1008,7 +1059,7 @@ export type CaseProtocolStep = {
     200 | 204 | 400 | 403 | 404 | 405,
     ...(200 | 204 | 400 | 403 | 404 | 405)[],
   ];
-  location?: LocalHref9;
+  location?: LocalHref10;
   /**
    * D143: the `Location` of a `302` is a temporary storage URL. The runner parses it as an absolute URL without userinfo or fragment: its origin is `origin`, its path is exactly `path`, it carries `expiresParam` exactly once as Unix seconds after the step's case time and at most `maxSeconds` after it, and `dispositionParam` exactly once equal to `disposition` when that is given and not at all otherwise. No value of the request's own query occurs in it (the grant is never forwarded). The runner does not follow it. Not with `location`.
    */
@@ -1021,7 +1072,7 @@ export type CaseProtocolStep = {
      * D143: the exact path of the target: `/<media table>/<id>/<name>` of the media the signed URL names.
      */
     path: string;
-    expiresParam: Name9;
+    expiresParam: Name14;
     /**
      * D143: the longest lifetime accepted: the smaller of `media.signed.redirect.maxSeconds` and the seconds left of the D134 URL at the step's case time.
      */
@@ -1068,7 +1119,7 @@ export type CaseProtocolStep = {
    */
   schema?: string;
   /**
-   * Expected body, compared as canonical JSON. Absent (and no `bodyFile`): no body, or the `{message}` error shape for 400, 403 and 404; exactly that shape for 429.
+   * Expected body, compared as canonical JSON. Absent (and no `bodyFile`): no body, or the `{message}` error shape for 400, 401, 403 and 404; exactly that shape for 429.
    */
   body?: {
     [k: string]: unknown | undefined;
@@ -1101,7 +1152,7 @@ export type CaseProtocolStep = {
     kind: "text" | "png" | "svg-script" | "html";
   };
   /**
-   * D126: values this actor's answer issues, kept for later steps of the same actor (`{{name}}` in `case-request`): a JSON pointer into the body (`/token`), or `header:<Name>` (exactly one such header; a missing or repeated one fails the step). The value must exist and be a string or a safe integer; one used in a header must be visible ASCII. A missing value fails the step. A body pointer needs a pinned `body` or `bodyFile` (where it resolves to a string or safe integer listed in `ignore`) or a `schema`. The runner treats every captured value as a leak value in the actor's later answers.
+   * D126: values this actor's answer issues, kept for later steps of the same actor (`{{name}}` in `case-request`); the answer to an `as` step issues them to the other actor and keeps them for the running actor's later steps (D151): a JSON pointer into the body (`/token`), or `header:<Name>` (exactly one such header; a missing or repeated one fails the step). The value must exist and be a string or a safe integer; one used in a header must be visible ASCII. A missing value fails the step. A body pointer needs a pinned `body` or `bodyFile` (where it resolves to a string or safe integer listed in `ignore`) or a `schema`. The runner treats every captured value as a leak value in the running actor's later answers.
    */
   capture?: {
     [k: string]: string | undefined;
@@ -1110,11 +1161,11 @@ export type CaseProtocolStep = {
 /**
  * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
  */
-export type LocalHref9 = string;
+export type LocalHref10 = string;
 /**
  * Column, field, filter or attribute name.
  */
-export type Name9 = string;
+export type Name14 = string;
 /**
  * This interface was referenced by `CaseRequest`'s JSON-Schema
  * via the `definition` "step".
@@ -1127,11 +1178,11 @@ export type CaseRequestStep = {
    */
   id: string;
   /**
-   * HTTP method. `OPTIONS` is a preflight: no body, only its `headers`, no cookie and no CSRF token (D126).
+   * HTTP method. `OPTIONS` is a preflight: no body, only its `headers`, no cookie and no CSRF token (D126). D164: `HEAD` only on media steps (the media endpoint and signed media URLs), whose answer pins the `GET` headers and no body.
    */
-  method: "GET" | "POST" | "PUT" | "DELETE" | "OPTIONS";
+  method: "GET" | "POST" | "PUT" | "DELETE" | "OPTIONS" | "HEAD";
   /**
-   * Path and query. Brackets in Spatie-style keys are written literally for readability; clients may percent-encode them. D126: may hold placeholders `{{name}}` (`vars`), inserted as `encodeURIComponent(value)`; or be exactly one placeholder, inserted raw, whose value must be a `localHref` outside `/_xk/` (a captured page or media link), else the step fails. Default headers are chosen from the substituted URL.
+   * Path and query. Brackets in Spatie-style keys are written literally for readability; clients may percent-encode them. D126: may hold placeholders `{{name}}` (`vars`), inserted as `encodeURIComponent(value)`; or be exactly one placeholder, inserted raw, whose value must be a `localHref` outside `/_xk/` (a captured page, media or mail link), else the step fails. Default headers are chosen from the substituted URL.
    */
   url: string;
   /**
@@ -1147,15 +1198,17 @@ export type CaseRequestStep = {
     [k: string]: unknown | undefined;
   };
   /**
-   * Seconds after the case `clock` at which the step runs; the server clock stands still in between. Never smaller than the previous step's `at`; absent means the previous step's time (0 on the first step). Outside `subject: "auth"` only in cases with `media.signed` (D134).
+   * Seconds after the case `clock` at which the step runs; the server clock stands still in between. Never smaller than the previous step's `at`; absent means the previous step's time (0 on the first step). Outside `subject: "auth"` only in cases with `media.signed` (D134), `detail.cursorMinutes`, `palette.cursorMinutes` or `idleSession` (D161).
    */
   at?: number;
+  as?: Name15;
+  becomes?: Name16;
   /**
    * Before this step the runner ends the browser session: it drops every cookie without `Expires` or `Max-Age` and keeps the persistent ones (a remember-me or remember-device cookie). Tests that no persistent cookie signs an actor in who never passed the second factor (D76 item 2). D126: outside `subject: "auth"` the runner drops every cookie (persistent ones too), leaves the old server session alive (not logged out), and signs the same actor in again through its test adapter, so the next steps run in a new login session of the same actor (tests binding to the login session: upload tokens, handles, cursors). Captured values survive a restart.
    */
   restart?: true;
   /**
-   * D135, `subject: "auth"` cases only: the runner sends this step with the cookies as they stood just before the sign-in step named here (the step that signed the actor in, who is still signed in on that session), discards the answer's `Set-Cookie` (neither jar changes) and goes on with the current cookies; it fails the step if that snapshot holds no cookie. A visit of the home page with them must be signed out (the redirect to the login page), which shows the session id changed at sign-in (no session fixation).
+   * D162: in a case with `signOut`, the step names the sign-out step of the current login session and is sent with the cookies as they stood just before it (the signed-out session's), discarding the answer's `Set-Cookie`; it must be refused (never `2xx`). D135, `subject: "auth"` cases only: the runner sends this step with the cookies as they stood just before the sign-in step named here (the step that signed the actor in, who is still signed in on that session), discards the answer's `Set-Cookie` (neither jar changes) and goes on with the current cookies; it fails the step if that snapshot holds no cookie. A visit of the home page with them must be signed out (the redirect to the login page), which shows the session id changed at sign-in (no session fixation).
    */
   jarFrom?: string;
   /**
@@ -1167,29 +1220,38 @@ export type CaseRequestStep = {
    */
   queryFrom?: string;
   /**
-   * D134: the runner sends this step without any cookie (a URL that leaked from a log, history or proxy), and the login session stays as it was for the next steps. Only on a step whose `url` is exactly one placeholder, in a case with `media.signed`.
+   * D134: the runner sends this step without any cookie (a URL that leaked from a log, history or proxy), and the login session stays as it was for the next steps. Only on a step whose `url` is exactly one placeholder, in a case with `media.signed`. D164: also on a media step of a `subject: "media"` case, which then answers the same bare `404` as an unknown id.
    */
   anonymous?: true;
   factor?: CaseFactor;
   /**
-   * D106, `subject: "auth"` cases only: this step is the unknown-account twin of the earlier step named here, a `POST` submit of `auth.login`, `auth.forgot`, `auth.register` (D107) or `auth.reset` or the Inertia visit that follows one. A twin submit has the same method, URL and headers and a body that differs only in `values.email`; a twin visit opens the same redirect. Both run in the same guest session, which the runner keeps (cookies, CSRF token); the test adapter lifts the D26 submit limits for the case (not a per-account resend limit, which must answer like a success), and a run whose limits cannot be lifted fails. Besides comparing each answer with its expected step, the runner compares the two actual answers with each other after replacing, in the unknown twin's answer, every string exactly equal to its email (for a visit, the email of the submit before it) by the known email, case-sensitively: for submits the status, `Location` and whole body; for visits the status, `component`, `url`, `props.errors`, `props.schema` and `props.xk.notify` without toast `id`s. On pair visits it also checks that `props.errors` is exactly `{email: <catalog text>}` after a login or reset pair and `props.xk.notify` exactly one `success` toast with the `auth.forgot.sent` text after a forgot pair (`auth.register.sent` after an accepted sign-up pair; `{password: <catalog text>}` errors after a refused one). `Set-Cookie` and other headers are not compared. Any difference is an account-enumeration failure.
+   * D106, `subject: "auth"` cases, and (D156) `subject: "notifications"` cases, where a read of an unknown notification id names an earlier read of another actor's id one twin per read, and the runner compares the two actual answers' status, headers as D159 defines (except `Date` and `Set-Cookie`; `X-Request-Id` and `X-Trace-Id` fresh values of one shape; CSP and CSP Report-Only nonces of the same length read as `'nonce'`), and body bytes; no limits are lifted. In `auth` cases: this step is the unknown-account twin of the earlier step named here, a `POST` submit of `auth.login`, `auth.forgot`, `auth.register` (D107) or `auth.reset` or the Inertia visit that follows one. A twin submit has the same method, URL and headers and a body that differs only in `values.email`; a twin visit opens the same redirect. Both run in the same guest session, which the runner keeps (cookies, CSRF token); the test adapter lifts the D26 submit limits for the case (not a per-account resend limit, which must answer like a success), and a run whose limits cannot be lifted fails. Besides comparing each answer with its expected step, the runner compares the two actual answers with each other after replacing, in the unknown twin's answer, every string exactly equal to its email (for a visit, the email of the submit before it) by the known email, case-sensitively: for submits the status, `Location` and whole body; for visits the status, `component`, `url`, `props.errors`, `props.schema` and `props.xk.notify` without toast `id`s. On pair visits it also checks that `props.errors` is exactly `{email: <catalog text>}` after a login or reset pair and `props.xk.notify` exactly one `success` toast with the `auth.forgot.sent` text after a forgot pair (`auth.register.sent` after an accepted sign-up pair; `{password: <catalog text>}` errors after a refused one). `Set-Cookie` and other headers are not compared. Any difference is an account-enumeration failure.
    */
   sameAs?: string;
   multipart?: CaseMultipart;
 };
 /**
- * What the second-factor value of the step body is (`values.code`, or `values.recovery_code`), so `check:cases` can verify it against the actor's `twoFactor` and the step time: `totp` with `offset` is the RFC 6238 code (HMAC-SHA1, 6 digits, 30-second steps) of the step `floor(time / 30) + offset`; `recovery` is the actor's recovery code at `index`; `wrong` is a code that is none of these. Runners send the body as written and ignore this key.
+ * Column, field, filter or attribute name.
+ */
+export type Name15 = string;
+/**
+ * Column, field, filter or attribute name.
+ */
+export type Name16 = string;
+/**
+ * What the second-factor value of the step body is (`values.code`, or `values.recovery_code`), so `check:cases` can verify it against the actor's `twoFactor` and the step time: `totp` with `offset` is the RFC 6238 code (HMAC-SHA1, 6 digits, 30-second steps) of the step `floor(time / 30) + offset`; `recovery` is the actor's recovery code at `index`; `wrong` is a code that is none of these. Runners send the body as written and ignore this key, except a `totp` with `uri` (D155), whose `TOTP` marker they replace with the code of the captured secret.
  */
 export type CaseFactor =
   | {
       /**
-       * `totp`: the body carries the RFC 6238 code of the actor at step `floor(time / 30) + offset`.
+       * `totp`: the body carries the RFC 6238 code of the actor at step `floor(time / 30) + offset`, or, with `uri`, the marker `TOTP` that the runner replaces with the code of a server-generated secret (D155).
        */
       type: "totp";
       /**
        * Offset in 30-second steps from the step time, -10 to 10.
        */
       offset: number;
+      uri?: Name17;
     }
   | {
       /**
@@ -1207,6 +1269,10 @@ export type CaseFactor =
        */
       type: "wrong";
     };
+/**
+ * Column, field, filter or attribute name.
+ */
+export type Name17 = string;
 /**
  * Manifest `case.json` of a conformance case (§7, docs/fixtures.md). `scenario` cases run requests per actor against `seed.sql` and `input.json`; `search` cases assert the set of matching ids; `money`, `phone` and `mask` cases are codec vectors; `widgetQuery` cases are the D72 mapping between the page URL and the query of a lazy table widget; `documentTitle` cases are the D125 title chain. `cspStrict` cases are D133 vectors of the strict Content-Security-Policy rule. `cookieStrict` cases are D135 vectors of the strict `Set-Cookie` rule. `cookieRememberDevice` cases are D138 vectors of the remember-device cookie rule.
  */
@@ -1290,7 +1356,7 @@ export type SearchCase = CaseHead & {
   seed: RelativeFile;
   input: RelativeFile;
   actors?: RelativeFile;
-  actor?: Name10;
+  actor?: Name18;
   spec: SearchSpec1;
   /**
    * The table request URL with its search query.
@@ -1312,7 +1378,7 @@ export type RelativeFile = string;
 /**
  * Column, field, filter or attribute name.
  */
-export type Name10 = string;
+export type Name18 = string;
 /**
  * Search declaration of a table or async select (§8.14). The built-in driver is plain SQL in the same SELECT as scope and filters, and the matching rules below (tokens, LIKE, escaping, case) are its rules; with `driver: "engine"` (D124) matching and rank are the engine's while term cleaning stays the server's; the driver never bypasses scope or masks. Masked columns must not appear in any list here; hidden columns drop out of every list for the actor that cannot see them. There is no `contains` mode. Matching is case-insensitive for every letter: Unicode default case mapping, locale-independent (LOWER on both sides, not ASCII-only; see docs/decisions.md for the SQLite, PostgreSQL and MySQL requirements). A term is never a 422: each control character (U+0000–U+001F, U+007F–U+009F) is first replaced with a space; servers SHOULD bound a term's length (255 characters recommended, longer is cut; D41). Terms are trimmed of Unicode White_Space, split into tokens on runs of White_Space (U+0009–U+000D, U+0020, U+0085, U+00A0, U+1680, U+2000–U+200A, U+2028, U+2029, U+202F, U+205F, U+3000; not U+FEFF), and measured in Unicode code points. `search=` uses `fields`, `exact` and `relations`; each `search[key]=` runs the same pipeline on that one key (LIKE for a field or relation field, `=` for an `exact` key) and is joined with AND. Every LIKE, in every mode, is `LIKE ? ESCAPE '\'`. Outside strict mode `%`, `_` and `\` in a term are escaped and literal. With `enabled: false` every `search=`, `search[key]=` and `strict=` is ignored with reason `disabled`.
  */
@@ -1954,7 +2020,7 @@ export type StatWidget = {} & {
     url?: WidgetUrl1;
     delta?: StatDelta;
     icon?: Icon;
-    href?: LocalHref10;
+    href?: LocalHref11;
     span?: GridSize1;
     /**
      * D110: live update of a lazy stat, as a lazy chart (D78 item 7): re-`GET {url}` every `refreshMs` milliseconds (15000 to 3600000) while the page is visible, keeping the shown value meanwhile; failures keep it marked stale with `ui.dashboard.stale`. Only with `url`. Table widgets have no timer. See docs/dashboard.md, "Lazy stats".
@@ -2048,7 +2114,7 @@ export type Tone = "success" | "danger" | "warning" | "neutral" | "info";
 /**
  * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
  */
-export type LocalHref10 = string;
+export type LocalHref11 = string;
 /**
  * Width on a 12-column grid.
  */
@@ -2617,7 +2683,7 @@ export type ListItem = {
   value?: AnyStatValue1;
   valueType?: StatValueType;
   icon?: Icon;
-  href?: LocalHref11;
+  href?: LocalHref12;
 };
 /**
  * Every encoding a stat value may have; `#/$defs/statValueRules` narrows it by `valueType`. `null` only with `valueType` (no value yet).
@@ -2629,7 +2695,7 @@ export type AnyStatValue1 = StatValue | StatText | Date1 | Instant1 | Badge | St
 /**
  * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
  */
-export type LocalHref11 = string;
+export type LocalHref12 = string;
 /**
  * D119: the rows of a list widget in display order, at most 50. `[]` shows the empty state (`ui.dashboard.list_empty`).
  *
@@ -2967,7 +3033,7 @@ export type Identifier3 = string;
 /**
  * Same-origin, app-relative endpoint path for protocol calls (submit, load, resolve, validate, generate, options, upload, selection, actions, reveal, reorder), e.g. `/_xk/table/admin.items`. One or more `/`-separated segments of unreserved characters (`A-Z a-z 0-9 . _ ~ -`); a segment is never empty (`//`), `.` or `..`. Schemes, absolute and protocol-relative URLs, percent-escapes, `\`, whitespace, control characters, query and fragment are rejected, so no encoding or URL-parser normalization can move the path elsewhere. An endpoint never ends with `/` and is never `/`. Computed targets (D25): `{endpoint}/{suffix}` is exactly `endpoint + "/" + suffix`. A fixed suffix (`resolve`, `validate`, `selection`, `reveal`, `reorder`) is appended as is; a path parameter (`{key}`, `{runId}`, `{name}`) is one segment `encodeURIComponent(String(param))` after its fixed prefix (`buttons/`, `actions/`, `actions/runs/`, `options/`, `upload/`, `generate/`). The client inserts exactly one `/` and never strips, adds or normalizes slashes, and the computed URL MUST match `#/$defs/localHref`.
  */
-export type Endpoint5 = string;
+export type Endpoint7 = string;
 /**
  * One cell. `v` is the raw value (scalar, money, phone, or null), already masked when the column is masked. `text` is server-formatted display text; `formatted` is the server display string for client formats (always present for money). A masked cell (`masked: true`) is `{v: mask}` plus at most `class`, `color` and `icon`; every key that could carry or rebuild the raw value (`formatted`, `text`, `href`, `tooltip`, `popover`, `copy`, `filter`, `highlight`, `items`, `media`, `props`, `id`, ...) is rejected (§6a.3).
  */
@@ -3050,7 +3116,7 @@ export type DetailBlock =
 /**
  * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
  */
-export type LocalHref12 = string;
+export type LocalHref13 = string;
 /**
  * Same-origin absolute path under `/_xk/` for a lazily loaded widget (or a detail activity page, D99), without query or fragment. Segment-wise (`common.schema.json#/$defs/endpoint`): no `.` or `..` segment, no empty segment (`//`), no `%` at all (so no `%2e`, `%2f` or `%5c`), no `\`, no whitespace or control characters; the first segment is exactly `_xk` and the next one starts with `a-z` or `0-9`. A URL parser therefore cannot resolve it outside `/_xk/`. Transport: docs/dashboard.md, lazy widget transport. `GET` answers 200 with `#/$defs/tableWidgetResponse` (table widget), `#/$defs/statWidgetResponse` (lazy stat, D56), `#/$defs/chartWidgetResponse` (lazy chart, D78), `#/$defs/listWidgetResponse` or `#/$defs/progressWidgetResponse` (D119), or 403/404 with an empty body or `common.schema.json#/$defs/errorBody`.
  */
@@ -3072,7 +3138,7 @@ export type Layout = {
 /**
  * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
  */
-export type LocalHref13 = string;
+export type LocalHref14 = string;
 /**
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "slot".
@@ -3116,7 +3182,7 @@ export type Key2 = SafeInteger | string;
 export type XitekitPage = InertiaPageEnvelope & {
   component: "Xitekit";
   props: XitekitPageProps | XitekitPartialProps;
-  url: LocalHref14;
+  url: LocalHref15;
 };
 /**
  * This interface was referenced by `undefined`'s JSON-Schema
@@ -3409,7 +3475,7 @@ export type PaletteCursor = string;
 /**
  * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
  */
-export type LocalHref14 = string;
+export type LocalHref15 = string;
 /**
  * D127 (XIT-266): props of an HTTP error page, the Inertia component `XitekitError` (not `Xitekit`; see `#/$defs/errorPage`). `status` is the HTTP status of the answer (400 to 599). `message` is server-localized plain text for the visitor; on a `5xx` it is a generic text, never exception, query or trace text; `419` means the session or CSRF token expired (the renderer hands it to the app's session-expiry handling). `retryAfter` (whole seconds, 1 to 86400) only on `429` and `503`, present whenever the answer carries `Retry-After` (an HTTP-date converted to seconds, rounded up, at least 1, as D26). `reference` is an opaque support id the visitor can quote (a request or incident id), never exception or trace text. `xk` carries the shared props when the middleware shares them; `errors` is the Inertia error bag the adapter adds.
  *
@@ -4162,12 +4228,14 @@ export interface NonGeographicPhone {
  */
 export interface CaseInput {
   $v: SchemaVersion1;
-  resource: CaseResource;
-  scope?: CaseScope1;
-  table?: CaseTable;
-  form?: CaseForm;
+  auth?: CaseAuth;
   dashboard?: CaseDashboard;
+  detail?: CaseDetail;
+  engine?: CaseEngineIndex;
+  form?: CaseForm;
   media?: CaseMedia;
+  notifications?: CaseNotifications;
+  palette?: CasePalette;
   /**
    * D132: the backend's broadcast auth endpoint (D82 item 1; Laravel `/broadcasting/auth`), outside `/_xk/`. A step `POST <auth>` with `{socket_id, channel_name}` subscribes to a private channel: `private-xk.run.{runId}` answers `200 {auth}` (`/auth` ignored) only to the actor and login session that started the run, else `403`. `notifications` names the notifications channel (D137).
    */
@@ -4178,803 +4246,109 @@ export interface CaseInput {
      */
     notifications?: string;
   };
-  detail?: CaseDetail;
-  auth?: CaseAuth;
-  notifications?: CaseNotifications;
-  palette?: CasePalette;
-  engine?: CaseEngineIndex;
-}
-/**
- * This interface was referenced by `CaseInput`'s JSON-Schema
- * via the `definition` "resource".
- */
-export interface CaseResource {
-  name: Identifier;
-  table: Name;
-  key: Name;
-  label?: Name1;
-  updatedAt?: Name2;
-  relations?: {
-    [k: string]: CaseRelation | undefined;
-  };
-}
-/**
- * `belongs_to`: `<base>.<foreignKey> = <table>.<ownerKey>`. `has_many`: `<table>.<foreignKey> = <base>.<key>`.
- *
- * This interface was referenced by `CaseInput`'s JSON-Schema
- * via the `definition` "relation".
- */
-export interface CaseRelation {
-  kind: "belongs_to" | "has_many";
-  table: Name;
-  foreignKey: Name;
-  scope?: CaseScope;
-  ownerKey?: Name;
-}
-/**
- * D90: the related resource's own row scope; counters and links over the relation count only related rows inside it.
- */
-export interface CaseScope {
-  bypass?: Ability;
+  resource: CaseResource;
+  scope?: CaseScope1;
   /**
-   * @minItems 1
+   * D162: the host's sign-out route, for cases outside subject `auth` (whose sign-in the test adapter does). A step `POST {endpoint}` sent as an Inertia visit signs the actor out; it answers `303` to `redirect` with `Clear-Site-Data` naming `"cache"`. Until the next `restart` only steps with the signed-out session's cookies (`jarFrom` naming the sign-out step), which are refused, and Inertia visits of `redirect` as a guest, which carry `clearHistory: true`, follow.
    */
-  where: [
-    {
-      column: Name;
-      actor: Name3;
-    },
-    ...{
-      column: Name;
-      actor: Name3;
-    }[],
-  ];
-}
-/**
- * Row scope applied to every read and write. Actors holding `bypass` see every row; everyone else sees rows where each `where` column equals the actor attribute.
- *
- * This interface was referenced by `CaseInput`'s JSON-Schema
- * via the `definition` "scope".
- */
-export interface CaseScope1 {
-  bypass?: Ability;
-  /**
-   * @minItems 1
-   */
-  where: [
-    {
-      column: Name;
-      actor: Name3;
-    },
-    ...{
-      column: Name;
-      actor: Name3;
-    }[],
-  ];
-}
-/**
- * This interface was referenced by `CaseInput`'s JSON-Schema
- * via the `definition` "table".
- */
-export interface CaseTable {
-  id: Identifier;
-  title?: string;
-  endpoint: Endpoint;
-  url?: Endpoint2;
-  /**
-   * @minItems 1
-   */
-  columns: [CaseColumn, ...CaseColumn[]];
-  filters?: CaseFilter[];
-  search?: SearchSpec;
-  sort?: TableSort;
-  perPage?: number;
-  perPageOptions?: PerPageOptions;
-  selectable?: boolean;
-  commands?: CaseCommand[];
-  /**
-   * Row reordering (`drag_handle`, moveUp, moveDown): the integer `column` that holds the order and the `ability` checked on every reorder call. Calls are authorized per model and scope (§8.3.2).
-   */
-  reorder?: {
-    column: Name;
-    ability: Ability;
-  };
-  /**
-   * D120, D141: the relations a plain-JSON client may ask for with `include=`, in the order the table declares them (at most 10). `name` is a key of `resource.relations` (`has_many` only: the oracle covers lists); `see` is the ability an actor needs for the relation to be in its `includes`; `columns` are the related resource's columns, with the same `see` and `sensitive` rules as table columns. Related rows pass the relation's own `scope`.
-   *
-   * @minItems 1
-   * @maxItems 10
-   */
-  includes?:
-    | [
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-      ]
-    | [
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-      ]
-    | [
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-      ]
-    | [
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-      ]
-    | [
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-      ]
-    | [
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-      ]
-    | [
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-      ]
-    | [
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-      ]
-    | [
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-      ]
-    | [
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-        {
-          name: Name;
-          see?: Ability;
-          /**
-           * @minItems 1
-           */
-          columns: [CaseColumn, ...CaseColumn[]];
-        },
-      ];
-}
-/**
- * This interface was referenced by `CaseInput`'s JSON-Schema
- * via the `definition` "column".
- */
-export interface CaseColumn {
-  name: Name;
-  type:
-    | "text"
-    | "badge"
-    | "relation"
-    | "media"
-    | "link"
-    | "stack"
-    | "actions"
-    | "checkbox"
-    | "drag_handle"
-    | "component";
-  title?: string;
-  source?: Path1;
-  currency?: Name4;
-  format?: TextFormat;
-  sortable?: boolean;
-  filterable?: boolean;
-  searchable?: boolean;
-  see?: Ability1;
-  sensitive?: CaseSensitive;
-  /**
-   * `badge`: color token per raw value.
-   */
-  colors?: {
-    [k: string]: Color | undefined;
-  };
-  /**
-   * `relation` counter (D90): `cell.v` is the number of related rows inside the relation's scope.
-   */
-  count?: boolean;
-  relation?: Name5;
-  /**
-   * D90 item 4 related-table link of a counter: `cell.href` is `<page>?filter%5B<filter>%5D=<key>` on every row, zero counts included, for actors holding `see` (the ability that opens the page; every actor when absent), and absent otherwise. The target is a page table of the related resource with one scalar filter `filter` on the relation's `foreignKey` and no filter with a `default`; list filters and the blank defaulted filters of D90 item 4 stay review-only.
-   */
-  link?: {
-    page: Endpoint;
-    filter: Name;
-    see?: Ability;
-  };
-  /**
-   * `badge`: display text per raw value.
-   */
-  labels?: {
-    [k: string]: string | undefined;
-  };
-}
-/**
- * Sensitive value: masked with `mask` unless the actor holds `unmask`; `reveal` allows `POST reveal` for masked actors.
- *
- * This interface was referenced by `CaseInput`'s JSON-Schema
- * via the `definition` "sensitive".
- */
-export interface CaseSensitive {
-  mask: Mask;
-  unmask?: Ability;
-  reveal?: Ability;
-}
-/**
- * This interface was referenced by `CaseInput`'s JSON-Schema
- * via the `definition` "filter".
- */
-export interface CaseFilter {
-  name: Name;
-  type:
-    | "text"
-    | "number"
-    | "boolean"
-    | "select"
-    | "async_select"
-    | "date"
-    | "date_range"
-    | "number_range";
-  column?: Name;
-  strategy: "exact" | "prefix" | "in" | "range" | "custom";
-  see?: Ability;
-  /**
-   * Filter title; defaults to the title of the column with the same name.
-   */
-  title?: string;
-  default?: FilterValue;
-}
-/**
- * This interface was referenced by `undefined`'s JSON-Schema
- * via the `definition` "range".
- */
-export interface FilterRange {
-  from?: string | SafeInteger;
-  to?: string | SafeInteger;
-}
-/**
- * This interface was referenced by `Table`'s JSON-Schema
- * via the `definition` "sort".
- */
-export interface TableSort {
-  default?: SortExpression;
-  /**
-   * Sort keys accepted in `sort=`; anything else is ignored and reported in `meta.ignored`.
-   */
-  allowed: Path[];
-}
-/**
- * Command with its server policy. `ability` is checked on every call; `rows` must hold for each affected row (per-row policy, §8.3.2); `effect` is the update applied to each allowed row.
- *
- * This interface was referenced by `CaseInput`'s JSON-Schema
- * via the `definition` "command".
- */
-export interface CaseCommand {
-  key: string;
-  scope: "global" | "row" | "bulk";
-  kind: "link" | "modal" | "action";
-  title: string;
-  ability: Ability;
-  rows?: CaseCondition[];
-  effect?: {
-    set: {
-      [k: string]: string | number | boolean | null | undefined;
-    };
-  };
-  /**
-   * D96 row-specific confirmation (row commands only): each row offering the command carries `confirms[key]` equal to `message` with every `{column}` replaced by that row's cell value. Placeholders name only non-sensitive declared columns (D96 item 4); the server builds the text, the renderer never fills it.
-   */
-  rowConfirm?: {
-    message: string;
-  };
-  throttle?: CaseThrottle;
-}
-/**
- * Row condition: column equals one of the values.
- *
- * This interface was referenced by `CaseInput`'s JSON-Schema
- * via the `definition` "condition".
- */
-export interface CaseCondition {
-  column: Name;
-  /**
-   * @minItems 1
-   */
-  in: [string | number | boolean | null, ...(string | number | boolean | null)[]];
-}
-/**
- * Rate limit of a form submit or a command call, so a runner can reach it against the frozen `clock` (D26, D47). The endpoint accepts at most `maxAttempts` calls per actor within `decaySeconds`; every call counts, whatever its answer, and Inertia and JSON calls share the count. The next call is refused: an Inertia visit with 303 (no `Retry-After`) and the message in `props.errors` of the next visit under `key`, a JSON client with 429, `Retry-After` and `{message}`. With the clock frozen, `Retry-After` is exactly `decaySeconds`.
- *
- * This interface was referenced by `CaseInput`'s JSON-Schema
- * via the `definition` "throttle".
- */
-export interface CaseThrottle {
-  maxAttempts: number;
-  decaySeconds: number;
-  /**
-   * Error key of the message on the Inertia path (D27). On a form: default `email`, the key of the `auth.*` presets; a form without a preset names the key its backend chooses. On a command the key is always the command key (D40): `key` defaults to it, and `check:cases` rejects any other value.
-   */
-  key?: string;
-}
-/**
- * This interface was referenced by `CaseInput`'s JSON-Schema
- * via the `definition` "formField".
- */
-export interface CaseFormField {
-  name: Name;
-  type: string;
-  label?: string;
-  inputType?: string;
-  /**
-   * A password field with a `<name>_confirmation` twin, as on the wire (`field.schema.json` text `confirmation`). Both inputs count as password inputs for the echo check (D20).
-   */
-  confirmation?: boolean;
-  required?: boolean;
-  options?: Option[];
-  see?: Ability3;
-  update?: Ability4;
-  sensitive?: CaseSensitive;
-  /**
-   * displayIf: the field is visible only when another field's value is in the list.
-   */
-  visibleWhen?: {
-    field: Name;
+  signOut?: {
     /**
-     * @minItems 1
+     * Sign-out route, a same-origin path without query.
      */
-    in: [string | number | boolean, ...(string | number | boolean)[]];
+    endpoint: string;
+    /**
+     * Where sign-out sends the visitor (the sign-in page), a same-origin path.
+     */
+    redirect: string;
   };
-  dependsOn?: Name[];
+  idleSession?: CaseIdleSession;
+  table?: CaseTable;
+}
+/**
+ * The `auth.login` page and its endpoint. A successful login answers the redirect to `challenge.url` while the actor has two-factor (D76 item 2).
+ */
+export interface CaseAuthPage {
+  url: LocalHref2;
+  endpoint: Endpoint2;
+}
+/**
+ * The `auth.twofactor` page and its endpoint.
+ */
+export interface CaseAuthPage1 {
+  url: LocalHref2;
+  endpoint: Endpoint2;
+}
+/**
+ * D106: the `auth.forgot` page and its endpoint. Every accepted request, for a known or an unknown email, answers the same: `200` `auth.schema.json#/$defs/response` `{redirect: forgot.url, message: auth.forgot.sent}` to a JSON client; `303` to `forgot.url` to an Inertia visit, whose next visit carries the message as one `success` toast in `xk.notify`.
+ */
+export interface CaseAuthPage2 {
+  url: LocalHref2;
+  endpoint: Endpoint2;
+}
+/**
+ * D107: the `auth.register` page and its endpoint. A sign-up never signs in, and an email that already has an account answers exactly like a new one: `200` `auth.schema.json#/$defs/response` `{redirect: done, message: auth.register.sent}` to a JSON client; `303` to `done` to an Inertia visit, whose next visit carries the message as one `success` toast in `xk.notify`. A refused sign-up answers the same errors for both and never says the email is taken. `done` is a guest page (default `login.url`), never `home`.
+ */
+export interface CaseAuthRegister {
+  url: LocalHref;
+  endpoint: Endpoint;
+  done?: LocalHref3;
   /**
-   * D131: the `create` child form of an `async_select` field (D73). The parent form's load sends `create {form, mode, parent}` on this field exactly to actors who may write the field (`update`) and hold `ability`, with a fresh `parent` handle. The child form `form` lives at `endpoint`; its save creates a row in `table` with the `label` column from the sent value and answers `{model: {key, label}, status: "created"}`. Calls that carry `X-Xitekit-Parent` answer `400` without `X-Xitekit`, `403` without `ability`, then `404` (load) for every handle that cannot be resolved for that call, and `no-store` on every answer.
+   * D158: the lifetime in minutes of the sign-up link the adapter configures, 1 to 10080 (the largest step `at` gap is 7 days). A case that declares it (the required case `access/sign-up-link`) records mail (`effects.mail`): each accepted sign-up of a new email sends one link that opens the `auth.reset` page, whose submit finishes the sign-up with the password entered there.
    */
-  child?: {
-    form: string;
-    endpoint: Endpoint;
-    ability: string;
-    table: Name;
-    label: Name;
-  };
+  linkMinutes?: number;
+}
+/**
+ * The `auth.reset` page and its endpoint; the actor's `resetToken` is valid there once. `endsAt` is where a successful reset of an actor with two-factor sends the actor: `login` (default) or a fresh `challenge` (D76 item 2 allows both); never signed in.
+ */
+export interface CaseAuthReset {
+  url: LocalHref;
+  endpoint: Endpoint;
+  endsAt?: "login" | "challenge";
+}
+/**
+ * The `profile.twofactor` page and its form endpoint; its actions are `{endpoint}/enable`, `/confirm`, `/recovery-codes` and `/disable`.
+ */
+export interface CaseAuthPage3 {
+  url: LocalHref2;
+  endpoint: Endpoint2;
+}
+/**
+ * Per-actor throttle of failed second-factor codes (at most 10 per 15 minutes): the challenge, `confirm` and code re-authentication share it.
+ */
+export interface CaseTwoFactorThrottle {
+  maxFailures: number;
+  windowSeconds: number;
+}
+/**
+ * D111: the sign-in-by-code number form (D109 item 2) and its own endpoint. Every accepted submit answers `200` `auth.schema.json#/$defs/response` `{redirect: code.url, message: auth.otp.sent}` to a JSON client, or `303` to `code.url` with one `success` toast.
+ */
+export interface CaseAuthPage4 {
+  url: LocalHref2;
+  endpoint: Endpoint2;
+}
+/**
+ * D111: the `auth.otp` code page and its endpoint (D109).
+ */
+export interface CaseAuthPage5 {
+  url: LocalHref2;
+  endpoint: Endpoint2;
+}
+/**
+ * D111: the backend's per-number sending limits (D109 item 4) and failure budget (item 3), so `check:cases` can predict which codes the sender fake records (`effects.sms`). The case keeps every number under `failureBudget` failed code submits over the whole case (stricter than any window the backend uses) and sends at most one wrong code per pending request.
+ */
+export interface CaseAuthCodes {
   /**
-   * D128: the types a `file` field accepts, as `type/subtype` or `type/*` (the field's `accept`, D69 item 3). The upload oracle detects the type of a synthetic part from its `kind` (`png` image/png, `text` text/plain, `svg-script` image/svg+xml, `html` text/html), never from the declared `mime` or file name.
-   *
-   * @minItems 1
+   * At most one code per number in this many seconds, across purposes.
    */
-  accept?: [string, ...string[]];
+  resendSeconds: number;
   /**
-   * D101: the options of an `async_select` field are the case resource's own rows inside the actor's scope (`scope`), ordered by `resource.key` ascending, each `{value: <key>, label: <this column>}`; `GET {form.endpoint}/options/{name}` answers them all with `hasMore: false` (a case keeps them at 20 or fewer). Without the field's `see` ability, or for a name that is not such a field, the request answers `404`.
+   * At most this many codes per number in 24 hours, across purposes.
    */
-  source?: {
-    label: Name;
-  };
+  dailyCap: number;
   /**
-   * D81 server value generator (XIT-251 g): `POST {form.endpoint}/generate/{field}` with `{values, key}` answers `200 {value}` with `Cache-Control: no-store` = `kind` applied to the value of the `from` field the save would use: the sent value when the actor may write `from`, else the stored one (then `from` must be visible and unmasked for that actor; a hidden or masked `from` is not modelled). `400` without `X-Xitekit`, `404` for a key outside the scope or unknown, `403` without `form.save`, `404` for a field the save would not write (hidden, masked, readonly), unknown or without a generator. `slug`: lower case, runs of other than `a-z0-9` become `-`, no leading or trailing `-`. Case forms are edit forms: every generate step sends `key`.
+   * Failed code submits per number before its codes are locked (D109 item 3).
    */
-  generator?: {
-    kind: "slug";
-    from: Name;
-  };
-  /**
-   * D121, D122, D142: the children of a `group` or `repeater` field (case-input form fields, with their own `see` and `update`). The test adapter stores a group child in the resource column `<group>_<child>` and a repeater's rows as JSON text in the column named like the repeater; `effects.db` compares a repeater column as a JSON value.
-   *
-   * @minItems 1
-   * @maxItems 50
-   */
-  fields?: [CaseFormField, ...CaseFormField[]];
-  /**
-   * D122: a repeater's row limit (default 100).
-   */
-  max?: number;
+  failureBudget: number;
 }
 /**
  * Dashboard page (docs/dashboard.md) as a backend would declare it. `url` is the page URL; a runner compares the page payload (`props.schema` of the Xitekit page, D16) with `expected.<actor>.schema.json`. Widgets keep their order; a widget whose `see` ability the actor lacks is absent from the payload.
@@ -5181,6 +4555,13 @@ export interface CaseDashboard {
             number,
             number,
           ];
+      /**
+       * D147: the save of the owner-scoped form inserts one row into `table` with the owner id from the path in `column` and every non-file form field in the column of the same name (absent values `null`), and answers exactly `{status: "created"}`; `effects.db.<table>` lists exactly those rows. Values and query parameters never choose the owner.
+       */
+      store?: {
+        table: Name;
+        column: Name;
+      };
     };
   }[];
 }
@@ -5206,11 +4587,24 @@ export interface CaseStatWidget {
   type: "stat";
   id: Identifier;
   label: string;
-  see?: Ability5;
+  see?: Ability1;
   span?: GridSize;
   value: CaseAggregate;
   url?: WidgetUrl;
   refreshMs?: number;
+}
+/**
+ * Row condition: column equals one of the values.
+ *
+ * This interface was referenced by `CaseInput`'s JSON-Schema
+ * via the `definition` "condition".
+ */
+export interface CaseCondition {
+  column: Name;
+  /**
+   * @minItems 1
+   */
+  in: [string | number | boolean | null, ...(string | number | boolean | null)[]];
 }
 /**
  * Lazy table widget serving the case `table`, under its own `tableId` and `endpoint`: a widget table never reuses the id of a full-page table (D17), so selection state is never shared. `GET {url}` answers 200 with `dashboard.schema.json#/$defs/tableWidgetResponse`, 403 for an actor without `see`, 404 for an unknown widget, 400 without the `X-Xitekit: 1` header.
@@ -5459,7 +4853,7 @@ export interface CaseChartWidget {
  */
 export interface RowCommandRequest {
   rowKey: Key;
-  return?: LocalHref4;
+  return?: LocalHref6;
 }
 /**
  * `POST {endpoint}/buttons/{key}` (the target rule of `#/$defs/buttonRequest`, D25) with no `rowKey`, for the case that resolves to a `scope: "global"`, `kind: "action"` command (D39). An optional `return` is the table page URL the 303 lands on (D40). A server MUST ignore any key in the body other than `return`. How a body with `rowKey` is routed is defined on `#/$defs/buttonRequest` and in D39. A key that resolves to no command is 404. Answers: D40 (`#/$defs/buttonResponse` for a JSON client).
@@ -5468,7 +4862,7 @@ export interface RowCommandRequest {
  * via the `definition` "globalButtonRequest".
  */
 export interface GlobalCommandRequest {
-  return?: LocalHref5;
+  return?: LocalHref7;
 }
 /**
  * Answer to a JSON client (`X-Xitekit: 1`, D24) of a row or global `action` command, including every row or global action of a dashboard widget table: `200` with `{redirect?, notify?}`, or `204` without a body, which a renderer reads as `{}` (D40). Bulk `actions/{key}` calls answer `runStarted` instead. The renderer applies `notify`, follows `redirect` when present, and otherwise reloads the table's rows (an embedded widget table by a full Inertia visit of the dashboard page). An Inertia visit gets `303 See Other` instead, with the toasts flashed into `xk.notify` of the next visit. Failures: 422 `validation-error.schema.json` (key `rowKey` or the command key), 403/404/409 `common.schema.json#/$defs/errorBody`, 429 with `Retry-After` and `errorBody` (D26).
@@ -5527,7 +4921,7421 @@ export interface BulkRunProgress {
   finished: boolean;
 }
 /**
- * D130 (`subject: "media"`): stored files of the case resource, served by `GET <url>` with `{id}` the media id, outside `/_xk/` (an `<img>` or a download link cannot send `X-Xitekit`). The seed `table` has the columns `id`, `<foreignKey>` (the record key), `name` (an ASCII file name without `"` or `\`), `mime` and `kind` (the synthetic file the test adapter stores, D126). A media is served only when its record is inside the actor's scope and the actor holds `see`; every other id, unknown ones included, is the same bare `404`. D134: with `signed` the case is a form case (`subject: "form"`): the form load lists the record's media in the `existing` of `field` (a `file` or `media_gallery` field) as `{id, name, mime, url}` in id order, with no value for that field (D69 item 7) and `Cache-Control: no-store`, and `url` is a signed URL of at most `ttlMinutes` minutes, bound to the media and the login session, that serves the file like the endpoint above plus `Referrer-Policy: no-referrer`; the test adapter issues it with the server's own signer as a local path outside `/_xk/` whose path names the media and whose query carries the grant.
+ * D77, D99 detail page of `resource` with an activity block (XIT-251 a), table widgets (D144), other blocks (D165), or several of them. The page `url` and `endpoint` hold `{key}`. Activity entries come from `activity.table` (columns `id`, `<foreignKey>`, `at`, `text`, `field`), newest first (`at`, then `id`, descending); an entry whose `field` names a `table` column the actor does not get or gets masked is absent (D77 item 6). The page answers the newest `pageSize` visible entries, with `url` and `cursor` only when older ones exist; a JSON `GET {activity.url}?cursor=` with the page's cursor answers the next `pageSize`; a cursor from another record or not issued answers `{items: [], cursor: null}`; a record outside the scope `404`; `400` without `X-Xitekit` first (D99); then a bare `403` to an actor without the page `ability`, before the record, and a bare `404` for a block the actor may not `see` or an unknown block, after the record check (D157).
+ *
+ * This interface was referenced by `CaseInput`'s JSON-Schema
+ * via the `definition` "detail".
+ */
+export interface CaseDetail {
+  id: Identifier;
+  title: Name1;
+  url: string;
+  endpoint: string;
+  ability?: Ability2;
+  activity?: DetailActivity;
+  /**
+   * D157: further activity blocks of the page (only with `activity`), each with its own `id`, `url` and entries table. A cursor issued by one block and sent to another answers `{items: [], cursor: null}`.
+   *
+   * @minItems 1
+   * @maxItems 3
+   */
+  activities?:
+    | [DetailActivity]
+    | [DetailActivity, DetailActivity]
+    | [DetailActivity, DetailActivity, DetailActivity];
+  /**
+   * D92, D144: lazy table widgets of the page that list rows of `resource` whose `foreignKey` column holds the page's record key, ordered by `table.reorder.column` (the rows of `table`, inside the actor's scope). `POST {endpoint}/reorder` with the record key in place of `{key}` is checked like a dashboard widget's (D136): `400` without `X-Xitekit` first, then `400` for a malformed body; a bare `404` when the record is outside the actor's scope or unknown, or when a named row belongs to another record, is outside the scope or unknown; a bare `403` without `see` or the reorder ability; else `204`, `up` and `down` moving among the record's rows inside the scope.
+   *
+   * @minItems 1
+   * @maxItems 4
+   */
+  widgets?:
+    | [
+        {
+          id: Identifier;
+          title: string;
+          see?: Ability4;
+          /**
+           * Widget table endpoint with `{key}` for the page's record.
+           */
+          endpoint: string;
+          foreignKey: Name2;
+          features: {
+            reorder: true;
+          };
+        },
+      ]
+    | [
+        {
+          id: Identifier;
+          title: string;
+          see?: Ability4;
+          /**
+           * Widget table endpoint with `{key}` for the page's record.
+           */
+          endpoint: string;
+          foreignKey: Name2;
+          features: {
+            reorder: true;
+          };
+        },
+        {
+          id: Identifier;
+          title: string;
+          see?: Ability4;
+          /**
+           * Widget table endpoint with `{key}` for the page's record.
+           */
+          endpoint: string;
+          foreignKey: Name2;
+          features: {
+            reorder: true;
+          };
+        },
+      ]
+    | [
+        {
+          id: Identifier;
+          title: string;
+          see?: Ability4;
+          /**
+           * Widget table endpoint with `{key}` for the page's record.
+           */
+          endpoint: string;
+          foreignKey: Name2;
+          features: {
+            reorder: true;
+          };
+        },
+        {
+          id: Identifier;
+          title: string;
+          see?: Ability4;
+          /**
+           * Widget table endpoint with `{key}` for the page's record.
+           */
+          endpoint: string;
+          foreignKey: Name2;
+          features: {
+            reorder: true;
+          };
+        },
+        {
+          id: Identifier;
+          title: string;
+          see?: Ability4;
+          /**
+           * Widget table endpoint with `{key}` for the page's record.
+           */
+          endpoint: string;
+          foreignKey: Name2;
+          features: {
+            reorder: true;
+          };
+        },
+      ]
+    | [
+        {
+          id: Identifier;
+          title: string;
+          see?: Ability4;
+          /**
+           * Widget table endpoint with `{key}` for the page's record.
+           */
+          endpoint: string;
+          foreignKey: Name2;
+          features: {
+            reorder: true;
+          };
+        },
+        {
+          id: Identifier;
+          title: string;
+          see?: Ability4;
+          /**
+           * Widget table endpoint with `{key}` for the page's record.
+           */
+          endpoint: string;
+          foreignKey: Name2;
+          features: {
+            reorder: true;
+          };
+        },
+        {
+          id: Identifier;
+          title: string;
+          see?: Ability4;
+          /**
+           * Widget table endpoint with `{key}` for the page's record.
+           */
+          endpoint: string;
+          foreignKey: Name2;
+          features: {
+            reorder: true;
+          };
+        },
+        {
+          id: Identifier;
+          title: string;
+          see?: Ability4;
+          /**
+           * Widget table endpoint with `{key}` for the page's record.
+           */
+          endpoint: string;
+          foreignKey: Name2;
+          features: {
+            reorder: true;
+          };
+        },
+      ];
+  /**
+   * D161: the lifetime of activity cursors in minutes, as the test adapter configures it on the server. A cursor answers its next page only before `cursorMinutes` have passed since the answer that issued it (step times, `clock` plus `at`); at or after that it is expired and answers `{items: [], cursor: null}`, like a forged one. `check:cases` refuses a step within 60 seconds of an expiry (the server's clock reading is not pinned that closely). Only with `activity`. Required in `access/detail-activity`, which presents a cursor right after issue, again at least half its lifetime after issue (both still answer, so a single-use cursor cannot pass) and then after its expiry, and does so with a cursor issued after a lifetime has passed since the sign-in (the age runs from the issue, not the sign-in).
+   */
+  cursorMinutes?: number;
+  /**
+   * D165: further blocks of the page, in page order among themselves (activity blocks and widgets aside). `fields` lists `table` columns (`fields`, text columns without `format`): an item `{name, label: title, value}` per column the actor may see, `value` `{v: raw}` or, for a column masked for the actor, `{masked: true, v: <mask>}` (D113); the block is absent when no item is left. `media` lists the record's rows of `input.media` as `{id, mime, name, url}` (`url` the endpoint with the id) in id order, only to an actor holding `see` and `media.see`, and is absent when the record has none. `component` carries `{component, props}`, `props` mapping each prop to the raw value of its `table` column, a prop absent when the actor may not see the column or gets it masked. A block whose `see` the actor lacks is absent, and the page holds no block the case does not declare.
+   *
+   * @minItems 1
+   * @maxItems 8
+   */
+  blocks?:
+    | [
+        {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        },
+      ]
+    | [
+        {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        },
+        {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        },
+      ]
+    | [
+        {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        },
+        {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        },
+        {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        },
+      ]
+    | [
+        {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        },
+        {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        },
+        {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        },
+        {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        },
+      ]
+    | [
+        {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        },
+        {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        },
+        {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        },
+        {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        },
+        {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        },
+      ]
+    | [
+        {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        },
+        {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        },
+        {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        },
+        {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        },
+        {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        },
+        {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        },
+      ]
+    | [
+        {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        },
+        {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        },
+        {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        },
+        {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        },
+        {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        },
+        {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        },
+        {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        },
+      ]
+    | [
+        {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        },
+        {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        },
+        {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        },
+        {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        },
+        {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        },
+        {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        },
+        {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        },
+        {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        } & {
+          id: Identifier;
+          type: "fields" | "media" | "component";
+          title?: string;
+          see?: Ability;
+          /**
+           * @minItems 1
+           * @maxItems 8
+           */
+          fields?:
+            | [Name]
+            | [Name, Name]
+            | [Name, Name, Name]
+            | [Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name]
+            | [Name, Name, Name, Name, Name, Name, Name, Name];
+          component?: string;
+          props?: {
+            [k: string]: Name | undefined;
+          };
+        },
+      ];
+}
+/**
+ * This interface was referenced by `CaseInput`'s JSON-Schema
+ * via the `definition` "detailActivity".
+ */
+export interface DetailActivity {
+  id: Identifier;
+  title: string;
+  table: Name;
+  foreignKey: Name;
+  pageSize: number;
+  url: string;
+  see?: Ability3;
+}
+/**
+ * D140: the search engine index of a table whose `search.driver` is `engine` (D124). The test adapter builds the index from `seed.sql` through the backend's own indexer, then writes for each `stale` row the document that indexer would produce for it, without touching the database, replacing the document with the same key or adding one. A stale row models an index that has not caught up: a key missing from the seed is a deleted row, other values a row that has changed since (other scope values: a row that moved between scopes). The backend must answer from SQL after a scoped engine query (D124 items 2 and 3).
+ *
+ * This interface was referenced by `CaseInput`'s JSON-Schema
+ * via the `definition` "engine".
+ */
+export interface CaseEngineIndex {
+  /**
+   * Rows as the index last saw them: exactly the columns of the resource table, by name, with a key of the seed's key type.
+   *
+   * @minItems 1
+   * @maxItems 20
+   */
+  stale:
+    | [
+        {
+          [k: string]: string | number | null | undefined;
+        },
+      ]
+    | [
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+      ]
+    | [
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+      ]
+    | [
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+      ]
+    | [
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+      ]
+    | [
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+      ]
+    | [
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+      ]
+    | [
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+      ]
+    | [
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+      ]
+    | [
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+      ]
+    | [
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+      ]
+    | [
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+      ]
+    | [
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+      ]
+    | [
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+      ]
+    | [
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+      ]
+    | [
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+      ]
+    | [
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+      ]
+    | [
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+      ]
+    | [
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+      ]
+    | [
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+      ];
+}
+/**
+ * This interface was referenced by `CaseInput`'s JSON-Schema
+ * via the `definition` "formField".
+ */
+export interface CaseFormField {
+  name: Name;
+  type: string;
+  label?: string;
+  inputType?: string;
+  /**
+   * A password field with a `<name>_confirmation` twin, as on the wire (`field.schema.json` text `confirmation`). Both inputs count as password inputs for the echo check (D20).
+   */
+  confirmation?: boolean;
+  required?: boolean;
+  options?: Option[];
+  see?: Ability6;
+  update?: Ability7;
+  sensitive?: CaseSensitive;
+  /**
+   * displayIf: the field is visible only when another field's value is in the list.
+   */
+  visibleWhen?: {
+    field: Name;
+    /**
+     * @minItems 1
+     */
+    in: [string | number | boolean, ...(string | number | boolean)[]];
+  };
+  dependsOn?: Name[];
+  /**
+   * D131: the `create` child form of an `async_select` field (D73). The parent form's load sends `create {form, mode, parent}` on this field exactly to actors who may write the field (`update`) and hold `ability`, with a fresh `parent` handle. The child form `form` lives at `endpoint`; its save creates a row in `table` with the `label` column from the sent value and answers `{model: {key, label}, status: "created"}`. Calls that carry `X-Xitekit-Parent` answer `400` without `X-Xitekit`, `403` without `ability`, then `404` (load) for every handle that cannot be resolved for that call, and `no-store` on every answer. D166: the child's options, resolve, validate, generate and upload calls carry the handle too: with a live handle they answer as for a standalone form (`no-store`), with a refused one the bare `404` with `no-store`.
+   */
+  child?: {
+    form: string;
+    endpoint: Endpoint;
+    ability: string;
+    table: Name;
+    label: Name;
+    options?: Name3;
+    generate?: Name4;
+    upload?: Name5;
+    /**
+     * D166: the field also has an `edit` ref to the same child form. A keyed parent load sends `edit {form, mode, parent}` beside `create` to the same actors, with its own handle; that handle loads the child with `key` (`200`), and is refused (the `404` of item 7, the `422` on a save) on a load without `key` and on the create save.
+     */
+    edit?: true;
+    sibling?: Endpoint4;
+    /**
+     * D166: the child form is the parent form itself (`form` and `endpoint` equal the parent's): a child load with a live handle of depth 1 or 2 carries the field's `create` ref with a fresh handle one level deeper, and at depth 3 none (D73 item 2).
+     */
+    nested?: true;
+  };
+  /**
+   * D128: the types a `file` field accepts, as `type/subtype` or `type/*` (the field's `accept`, D69 item 3). The upload oracle detects the type of a synthetic part from its `kind` (`png` image/png, `text` text/plain, `svg-script` image/svg+xml, `html` text/html), never from the declared `mime` or file name.
+   *
+   * @minItems 1
+   */
+  accept?: [string, ...string[]];
+  /**
+   * D101: the options of an `async_select` field are the case resource's own rows inside the actor's scope (`scope`), ordered by `resource.key` ascending, each `{value: <key>, label: <this column>}`; `GET {form.endpoint}/options/{name}` answers them all with `hasMore: false` (a case keeps them at 20 or fewer). Without the field's `see` ability, or for a name that is not such a field, the request answers `404`. D149: an options step may send `search` (D41 cleaning: control characters to spaces, trimmed, cut at 255; a blank term lists everything) matched as an ASCII case-insensitive substring of the label, with case terms chosen so that a word-prefix match gives the same rows, and `key` (D94): the record is loaded through the actor's scope first (a bare `404` for an unknown, out-of-scope, malformed, repeated or bracketed key, before the `403` of an actor without the form's `save` ability), and with `excludeSelf` the record itself is left out of the options. D150: with `filter` the options are only the rows whose column equals the value of each dependency (`values[<field>]=`, D58); an empty or missing value, a value outside a `select` dependency's options, or a dependency the actor may not see (whatever was sent) gives no options; a dependency the actor may see but not write reads the record's stored value when a `key` is sent (D94 item 4); names the field does not depend on are ignored. D152: with `engine` a `search` runs through the case's search engine (D124 item 6): candidates are the engine documents (the seed with `engine.stale` laid over it) whose label has a word starting with the term and whose own scope values fit the actor; only keys whose current row is inside the scope are listed, with the current label, by key. Terms keep more than 2 edits away from every other indexed label word.
+   */
+  source?: {
+    label: Name;
+    /**
+     * D149: with a `key`, the record itself is not an option (a parent picker; D94 item 4 narrowing by identity). Default `false`.
+     */
+    excludeSelf?: boolean;
+    /**
+     * D150: dependency field name → the column of the case resource its value must equal. Names exactly the field's `dependsOn`; each dependency is a `text` or `select` field of the form, stored in the column of its own name.
+     */
+    filter?: {
+      [k: string]: Name | undefined;
+    };
+    /**
+     * D152: the picker's `search` runs through the case's search engine (`engine`), not SQL. Not with `filter` or `excludeSelf`.
+     */
+    engine?: boolean;
+  };
+  /**
+   * D81 server value generator (XIT-251 g): `POST {form.endpoint}/generate/{field}` with `{values, key}` answers `200 {value}` with `Cache-Control: no-store` = `kind` applied to the value of the `from` field the save would use: the sent value when the actor may write `from`, else the stored one (then `from` must be visible and unmasked for that actor; a hidden or masked `from` is not modelled). `400` without `X-Xitekit`, `404` for a key outside the scope or unknown, `403` without `form.save`, `404` for a field the save would not write (hidden, masked, readonly), unknown or without a generator. A sent `from` that is missing or blank answers `422` with the catalogued required message under `from` (D146). `slug`: lower case, runs of other than `a-z0-9` become `-`, no leading or trailing `-`. Case forms are edit forms: every generate step sends `key`.
+   */
+  generator?: {
+    kind: "slug";
+    from: Name;
+    /**
+     * D146: a uniqueness suffix over the field's column: the slug, else `<slug>-2`, `-3` and so on, skipping values held by rows inside the actor's scope other than the record (never by rows the actor cannot see).
+     */
+    unique?: boolean;
+  };
+  /**
+   * D121, D122, D142: the children of a `group` or `repeater` field (case-input form fields, with their own `see` and `update`). The test adapter stores a group child in the resource column `<group>_<child>` and a repeater's rows as JSON text in the column named like the repeater; `effects.db` compares a repeater column as a JSON value.
+   *
+   * @minItems 1
+   * @maxItems 50
+   */
+  fields?: [CaseFormField, ...CaseFormField[]];
+  /**
+   * D122: a repeater's row limit (default 100).
+   */
+  max?: number;
+  /**
+   * D154: the `file` field's `maxSize` in bytes (D69 item 3). The upload oracle refuses a synthetic part of an accepted type larger than it with a `422` under the field, whatever its `mime` or file name, and accepts one of exactly `maxSize` bytes; a refused upload has one cause.
+   */
+  maxSize?: number;
+  /**
+   * D154: a `file` field with `multiple: true` (D69 item 6): its value is a list of `{id}` and `{token}` items, refused per item under `<name>.<index>` and per list under `<name>`.
+   */
+  multiple?: boolean;
+  /**
+   * D154: with `multiple`, the most items of a value, kept and new together (D69 item 6).
+   */
+  maxFiles?: number;
+  /**
+   * D154: the cap on uploads not yet attached by a save, per actor, login session, form and field (D69 item 3). The test adapter configures it; beyond it an upload is refused with `429` or a `422` under the field, and a save that attaches tokens frees their places.
+   */
+  maxPending?: number;
+  /**
+   * D154: where the field's stored media live in the seed: rows of `table` with an `id`, the owning record key in `foreignKey` and a `field` column naming the field. A kept `{id}` item is valid only for such a row of the saved record and field; the adapter seeds the rows as media records without file bytes.
+   */
+  stored?: {
+    table: string;
+    foreignKey: string;
+  };
+}
+/**
+ * Sensitive value: masked with `mask` unless the actor holds `unmask`; `reveal` allows `POST reveal` for masked actors.
+ *
+ * This interface was referenced by `CaseInput`'s JSON-Schema
+ * via the `definition` "sensitive".
+ */
+export interface CaseSensitive {
+  mask: Mask;
+  unmask?: Ability;
+  reveal?: Ability;
+}
+/**
+ * Rate limit of a form submit or a command call, so a runner can reach it against the frozen `clock` (D26, D47). The endpoint accepts at most `maxAttempts` calls per actor within `decaySeconds`; every call counts, whatever its answer, and Inertia and JSON calls share the count. The next call is refused: an Inertia visit with 303 (no `Retry-After`) and the message in `props.errors` of the next visit under `key`, a JSON client with 429, `Retry-After` and `{message}`. With the clock frozen, `Retry-After` is exactly `decaySeconds`.
+ *
+ * This interface was referenced by `CaseInput`'s JSON-Schema
+ * via the `definition` "throttle".
+ */
+export interface CaseThrottle {
+  maxAttempts: number;
+  decaySeconds: number;
+  /**
+   * Error key of the message on the Inertia path (D27). On a form: default `email`, the key of the `auth.*` presets; a form without a preset names the key its backend chooses. On a command the key is always the command key (D40): `key` defaults to it, and `check:cases` rejects any other value.
+   */
+  key?: string;
+}
+/**
+ * D130 (`subject: "media"`): stored files of the case resource, served by `GET <url>` with `{id}` the media id, outside `/_xk/` (an `<img>` or a download link cannot send `X-Xitekit`). The seed `table` has the columns `id`, `<foreignKey>` (the record key), `name` (an ASCII file name without `"` or `\`), `mime` and `kind` (the synthetic file the test adapter stores, D126). A media is served only when its record is inside the actor's scope and the actor holds `see`; every other id, unknown ones included, is the same bare `404`. D134: with `signed` the case is a form case (`subject: "form"`): the form load lists the record's media in the `existing` of `field` (a `file` or `media_gallery` field) as `{id, name, mime, url}` in id order, with no value for that field (D69 item 7) and `Cache-Control: no-store`, and `url` is a signed URL of at most `ttlMinutes` minutes, bound to the media and the login session, that serves the file like the endpoint above plus `Referrer-Policy: no-referrer`; the test adapter issues it with the server's own signer as a local path outside `/_xk/` whose path names the media and whose query carries the grant. D165: without `signed`, a `subject: "table"` case with a `media` column and a `subject: "detail"` case with a `media` block read the same rows: each media cell and block item is `{id, mime, name, url}` with `url` the endpoint above, only for actors holding `see` and the column's or block's own `see`.
  *
  * This interface was referenced by `CaseInput`'s JSON-Schema
  * via the `definition` "media".
@@ -5561,108 +12369,6 @@ export interface CaseMedia {
   };
 }
 /**
- * D77, D99 detail page of `resource` with one activity block (XIT-251 a). The page `url` and `endpoint` hold `{key}`. Activity entries come from `activity.table` (columns `id`, `<foreignKey>`, `at`, `text`, `field`), newest first (`at`, then `id`, descending); an entry whose `field` names a `table` column the actor does not get or gets masked is absent (D77 item 6). The page answers the newest `pageSize` visible entries, with `url` and `cursor` only when older ones exist; a JSON `GET {activity.url}?cursor=` with the page's cursor answers the next `pageSize`; a cursor from another record or not issued answers `{items: [], cursor: null}`; a record outside the scope `404`; `400` without `X-Xitekit` first (D99).
- *
- * This interface was referenced by `CaseInput`'s JSON-Schema
- * via the `definition` "detail".
- */
-export interface CaseDetail {
-  id: Identifier;
-  title: Name7;
-  url: string;
-  endpoint: string;
-  activity: {
-    id: Identifier;
-    title: string;
-    table: Name;
-    foreignKey: Name;
-    pageSize: number;
-    url: string;
-  };
-}
-/**
- * The `auth.login` page and its endpoint. A successful login answers the redirect to `challenge.url` while the actor has two-factor (D76 item 2).
- */
-export interface CaseAuthPage {
-  url: LocalHref6;
-  endpoint: Endpoint4;
-}
-/**
- * The `auth.twofactor` page and its endpoint.
- */
-export interface CaseAuthPage1 {
-  url: LocalHref6;
-  endpoint: Endpoint4;
-}
-/**
- * D106: the `auth.forgot` page and its endpoint. Every accepted request, for a known or an unknown email, answers the same: `200` `auth.schema.json#/$defs/response` `{redirect: forgot.url, message: auth.forgot.sent}` to a JSON client; `303` to `forgot.url` to an Inertia visit, whose next visit carries the message as one `success` toast in `xk.notify`.
- */
-export interface CaseAuthPage2 {
-  url: LocalHref6;
-  endpoint: Endpoint4;
-}
-/**
- * D107: the `auth.register` page and its endpoint. A sign-up never signs in, and an email that already has an account answers exactly like a new one: `200` `auth.schema.json#/$defs/response` `{redirect: done, message: auth.register.sent}` to a JSON client; `303` to `done` to an Inertia visit, whose next visit carries the message as one `success` toast in `xk.notify`. A refused sign-up answers the same errors for both and never says the email is taken. `done` is a guest page (default `login.url`), never `home`.
- */
-export interface CaseAuthRegister {
-  url: LocalHref;
-  endpoint: Endpoint;
-  done?: LocalHref7;
-}
-/**
- * The `auth.reset` page and its endpoint; the actor's `resetToken` is valid there once. `endsAt` is where a successful reset of an actor with two-factor sends the actor: `login` (default) or a fresh `challenge` (D76 item 2 allows both); never signed in.
- */
-export interface CaseAuthReset {
-  url: LocalHref;
-  endpoint: Endpoint;
-  endsAt?: "login" | "challenge";
-}
-/**
- * The `profile.twofactor` page and its form endpoint; its actions are `{endpoint}/enable`, `/confirm`, `/recovery-codes` and `/disable`.
- */
-export interface CaseAuthPage3 {
-  url: LocalHref6;
-  endpoint: Endpoint4;
-}
-/**
- * Per-actor throttle of failed second-factor codes (at most 10 per 15 minutes): the challenge, `confirm` and code re-authentication share it.
- */
-export interface CaseTwoFactorThrottle {
-  maxFailures: number;
-  windowSeconds: number;
-}
-/**
- * D111: the sign-in-by-code number form (D109 item 2) and its own endpoint. Every accepted submit answers `200` `auth.schema.json#/$defs/response` `{redirect: code.url, message: auth.otp.sent}` to a JSON client, or `303` to `code.url` with one `success` toast.
- */
-export interface CaseAuthPage4 {
-  url: LocalHref6;
-  endpoint: Endpoint4;
-}
-/**
- * D111: the `auth.otp` code page and its endpoint (D109).
- */
-export interface CaseAuthPage5 {
-  url: LocalHref6;
-  endpoint: Endpoint4;
-}
-/**
- * D111: the backend's per-number sending limits (D109 item 4) and failure budget (item 3), so `check:cases` can predict which codes the sender fake records (`effects.sms`). The case keeps every number under `failureBudget` failed code submits over the whole case (stricter than any window the backend uses) and sends at most one wrong code per pending request.
- */
-export interface CaseAuthCodes {
-  /**
-   * At most one code per number in this many seconds, across purposes.
-   */
-  resendSeconds: number;
-  /**
-   * At most this many codes per number in 24 hours, across purposes.
-   */
-  dailyCap: number;
-  /**
-   * Failed code submits per number before its codes are locked (D109 item 3).
-   */
-  failureBudget: number;
-}
-/**
  * D104: the notifications inbox of `GET /_xk/notifications` (§8.9) as a backend would declare it. Rows of `table` whose `owner` column equals the actor's `id` are the actor's notifications, newest first (`createdAt` descending, then `key` descending), all on page 1 (a case keeps 20 or fewer per actor). Each item is `{id: String(key), title, message (omitted when NULL), url, read: readAt IS NOT NULL, createdAt}`; `unreadCount` counts the actor's unread rows; `hasMore` is `false`. `POST /_xk/notifications/{id}/read` marks the actor's own row read (`204`) and answers `404` for any other id; `POST /_xk/notifications/read-all` marks only the actor's own rows (`204`). `badges`, when present, make every answer carry `menuBadges` (D75).
  *
  * This interface was referenced by `CaseInput`'s JSON-Schema
@@ -5671,7 +12377,7 @@ export interface CaseAuthCodes {
 export interface CaseNotifications {
   table: Name;
   key: Name;
-  owner: Name8;
+  owner: Name7;
   title: Name;
   message?: Name;
   url: Name;
@@ -8034,9 +14740,13 @@ export interface CaseNotifications {
           }[];
         },
       ];
+  /**
+   * D156: the page size of `GET /_xk/notifications` the test adapter configures. Page `N` (`?page=N`, a decimal from 1 without leading zeros) holds the actor's rows `(N-1)*perPage` to `N*perPage - 1` newest first, `hasMore` tells whether more follow, and a page past the end is empty; `unreadCount` and `menuBadges` are the same on every page, and any other `page` is a bare `400`. Without it page 1 holds every row (20 or fewer per actor).
+   */
+  perPage?: number;
 }
 /**
- * D105: the server search of the command palette (`GET /_xk/palette`, D79) as a backend would declare it, over the case resource. An actor without `ability` gets `403`. A term is `q` trimmed of Unicode White_Space first (the N3 and D37 set, not U+FEFF; D41 order); a missing `q`, or a trimmed term shorter than `minLength` code points (default 2), longer than 200 or with a control character, answers `{modules: []}`. Each module the actor holds `see` for lists the rows of the case resource inside the actor's scope where any `search` column the actor may match contains the term anywhere (case-insensitive for ASCII letters; `%` and `_` are plain characters, never wildcards), ordered by key ascending, each `{id: String(key), title: <title column>, subtitle: <subtitle column, omitted when NULL>, action: {url: <url with {key} replaced by the URL-encoded key>}}`; a module without results is omitted. A `search` column with `unmask` is matched only for actors holding that ability (a masked value is never an oracle). A case keeps 50 or fewer results per module and issues no cursor, so every `module` or `cursor` request answers `{modules: []}`.
+ * D105: the server search of the command palette (`GET /_xk/palette`, D79) as a backend would declare it, over the case resource. An actor without `ability` gets `403`. A term is `q` trimmed of Unicode White_Space first (the N3 and D37 set, not U+FEFF; D41 order); a missing `q`, or a trimmed term shorter than `minLength` code points (default 2), longer than 200 or with a control character, answers `{modules: []}`. Each module the actor holds `see` for lists the rows of the case resource inside the actor's scope where any `search` column the actor may match contains the term anywhere (case-insensitive for ASCII letters; `%` and `_` are plain characters, never wildcards), ordered by key ascending, each `{id: String(key), title: <title column>, subtitle: <subtitle column, omitted when NULL>, action: {url: <url with {key} replaced by the URL-encoded key>}}`; a module without results is omitted. A `search` column with `unmask` is matched only for actors holding that ability (a masked value is never an oracle). D148: a module page holds the first `pageSize` results (default 50, the most D79 allows); a module with more carries an opaque `cursor` (ignored, and captured for a later step). `module=<id>&cursor={{name}}` with a cursor this actor captured, for the same module and the same `q`, answers that module's next page, re-scoped (the scope and masks apply again, so the page is the next slice of the actor's own results) with its own cursor while more remain; any other `module` or `cursor` request (another usable `q`, another or hidden module, a captured cursor with a character appended, a cursor never issued, one half of the pair) answers `{modules: []}`. A `q` differing from the cursor's only in case or white space is not used. A palette case does not `restart`: a cursor is bound to the actor, not the login session.
  *
  * This interface was referenced by `CaseInput`'s JSON-Schema
  * via the `definition` "palette".
@@ -8044,6 +14754,10 @@ export interface CaseNotifications {
 export interface CasePalette {
   ability: Ability;
   minLength?: number;
+  /**
+   * D148: results per module page the test adapter configures (1 to 50; default 50).
+   */
+  pageSize?: number;
   /**
    * @minItems 1
    * @maxItems 20
@@ -13129,702 +19843,755 @@ export interface CasePalette {
           url: string;
         },
       ];
+  /**
+   * D161: the lifetime of palette cursors in minutes, as the test adapter configures it on the server. A cursor answers its next page only before `cursorMinutes` have passed since the answer that issued it (step times, `clock` plus `at`); at or after that it is expired and answers `{modules: []}`, like a forged one. `check:cases` refuses a step within 60 seconds of an expiry (the server's clock reading is not pinned that closely). Required in `access/palette-scope`, which presents a cursor right after issue, again at least half its lifetime after issue (both still answer, so a single-use cursor cannot pass) and then after its expiry, and does so with a cursor issued after a lifetime has passed since the sign-in (the age runs from the issue, not the sign-in).
+   */
+  cursorMinutes?: number;
 }
 /**
- * D140: the search engine index of a table whose `search.driver` is `engine` (D124). The test adapter builds the index from `seed.sql` through the backend's own indexer, then writes for each `stale` row the document that indexer would produce for it, without touching the database, replacing the document with the same key or adding one. A stale row models an index that has not caught up: a key missing from the seed is a deleted row, other values a row that has changed since (other scope values: a row that moved between scopes). The backend must answer from SQL after a scoped engine query (D124 items 2 and 3).
+ * This interface was referenced by `CaseInput`'s JSON-Schema
+ * via the `definition` "resource".
+ */
+export interface CaseResource {
+  name: Identifier;
+  table: Name;
+  key: Name;
+  label?: Name8;
+  updatedAt?: Name9;
+  relations?: {
+    [k: string]: CaseRelation | undefined;
+  };
+}
+/**
+ * `belongs_to`: `<base>.<foreignKey> = <table>.<ownerKey>`. `has_many`: `<table>.<foreignKey> = <base>.<key>`.
  *
  * This interface was referenced by `CaseInput`'s JSON-Schema
- * via the `definition` "engine".
+ * via the `definition` "relation".
  */
-export interface CaseEngineIndex {
+export interface CaseRelation {
+  kind: "belongs_to" | "has_many";
+  table: Name;
+  foreignKey: Name;
+  scope?: CaseScope;
+  ownerKey?: Name;
+  label?: Name11;
+}
+/**
+ * D90: the related resource's own row scope; counters and links over the relation count only related rows inside it.
+ */
+export interface CaseScope {
+  bypass?: Ability;
   /**
-   * Rows as the index last saw them: exactly the columns of the resource table, by name, with a key of the seed's key type.
+   * @minItems 1
+   */
+  where: [
+    {
+      column: Name;
+      actor: Name10;
+    },
+    ...{
+      column: Name;
+      actor: Name10;
+    }[],
+  ];
+}
+/**
+ * Row scope applied to every read and write. Actors holding `bypass` see every row; everyone else sees rows where each `where` column equals the actor attribute.
+ *
+ * This interface was referenced by `CaseInput`'s JSON-Schema
+ * via the `definition` "scope".
+ */
+export interface CaseScope1 {
+  bypass?: Ability;
+  /**
+   * @minItems 1
+   */
+  where: [
+    {
+      column: Name;
+      actor: Name10;
+    },
+    ...{
+      column: Name;
+      actor: Name10;
+    }[],
+  ];
+}
+/**
+ * D161: the idle lifetime of a login session as the test adapter configures it on the server. A session ends once `minutes` have passed since its last request that extends it: its sign-in (the adapter's at the case `clock`, or a `restart`) and every request but a `GET` of the `url` of a lazy widget declared with `refreshMs` (stat, chart, list or progress; D78, D110, D119), which never extends it; the case pins stats and charts. The server enforces the end itself, not only through the cookie's expiry: the runner keeps and sends the session cookie whatever its `Expires` or `Max-Age` says and ignores a line that clears it. Once ended, a page visit redirects (`302` or `303`) to `login`, and a plain-JSON call under `/_xk/` answers `401` (no body or exactly `{message}`); the session stays ended until a `restart`. `check:cases` refuses a step within 60 seconds of an end. Only in `access/idle-session` (`subject: "dashboard"`), whose steps are page visits of the dashboard and loads of its lazy widgets. In a case without it the adapter keeps every login session alive across the case's gaps.
+ *
+ * This interface was referenced by `CaseInput`'s JSON-Schema
+ * via the `definition` "idleSession".
+ */
+export interface CaseIdleSession {
+  /**
+   * Idle lifetime in minutes.
+   */
+  minutes: number;
+  login: LocalHref9;
+}
+/**
+ * This interface was referenced by `CaseInput`'s JSON-Schema
+ * via the `definition` "table".
+ */
+export interface CaseTable {
+  id: Identifier;
+  title?: string;
+  endpoint: Endpoint;
+  url?: Endpoint6;
+  /**
+   * @minItems 1
+   */
+  columns: [CaseColumn, ...CaseColumn[]];
+  filters?: CaseFilter[];
+  search?: SearchSpec;
+  sort?: TableSort;
+  perPage?: number;
+  perPageOptions?: PerPageOptions;
+  selectable?: boolean;
+  commands?: CaseCommand[];
+  /**
+   * Row reordering (`drag_handle`, moveUp, moveDown): the integer `column` that holds the order and the `ability` checked on every reorder call. Calls are authorized per model and scope (§8.3.2).
+   */
+  reorder?: {
+    column: Name;
+    ability: Ability;
+  };
+  /**
+   * D120, D141: the relations a plain-JSON client may ask for with `include=`, in the order the table declares them (at most 10). `name` is a key of `resource.relations` (`has_many` only: the oracle covers lists); `see` is the ability an actor needs for the relation to be in its `includes`; `columns` are the related resource's columns, with the same `see` and `sensitive` rules as table columns. Related rows pass the relation's own `scope`.
    *
    * @minItems 1
-   * @maxItems 20
+   * @maxItems 10
    */
-  stale:
+  includes?:
     | [
         {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
       ]
     | [
         {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
         {
-          [k: string]: string | number | null | undefined;
-        },
-      ]
-    | [
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-      ]
-    | [
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
       ]
     | [
         {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
         {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
         {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-      ]
-    | [
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
       ]
     | [
         {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
         {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
         {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
         {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-      ]
-    | [
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
       ]
     | [
         {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
         {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
         {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
         {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
         {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-      ]
-    | [
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
       ]
     | [
         {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
         {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
         {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
         {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
         {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
         {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-      ]
-    | [
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
       ]
     | [
         {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
         {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
         {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
         {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
         {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
         {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
         {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-      ]
-    | [
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
       ]
     | [
         {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
         {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
         {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
         {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
         {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
         {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
         {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
         {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-      ]
-    | [
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
       ]
     | [
         {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
         {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
         {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
         {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
         {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
         {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
         {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
         {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
         {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-      ]
-    | [
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
       ]
     | [
         {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
         {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
         {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
         {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
         {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
         {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
         {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
         {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
         {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
         {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-      ]
-    | [
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
-        },
-        {
-          [k: string]: string | number | null | undefined;
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
         },
       ];
+}
+/**
+ * This interface was referenced by `CaseInput`'s JSON-Schema
+ * via the `definition` "column".
+ */
+export interface CaseColumn {
+  name: Name;
+  type:
+    | "text"
+    | "badge"
+    | "relation"
+    | "media"
+    | "link"
+    | "stack"
+    | "actions"
+    | "checkbox"
+    | "drag_handle"
+    | "component";
+  title?: string;
+  source?: Path1;
+  currency?: Name12;
+  format?: TextFormat;
+  sortable?: boolean;
+  filterable?: boolean;
+  searchable?: boolean;
+  see?: Ability8;
+  sensitive?: CaseSensitive;
+  /**
+   * `badge`: color token per raw value.
+   */
+  colors?: {
+    [k: string]: Color | undefined;
+  };
+  /**
+   * `relation` counter (D90): `cell.v` is the number of related rows inside the relation's scope.
+   */
+  count?: boolean;
+  /**
+   * `relation` many relation (D90 item 3, D145): `cell.items` are the first `limit` related rows inside the relation's scope by key (`{id, label}` plus `href` from `item`), `cell.more` counts the rest inside the scope (absent when none), and `cell.href` is the `link` as for a counter.
+   */
+  many?: boolean;
+  /**
+   * Items listed by a many relation (default 5).
+   */
+  limit?: number;
+  /**
+   * D90 item 3: the related record's page, `href` of a single relation and of many-relation items for actors holding `see`, absent otherwise. A single relation (a `belongs_to` relation, D145) is `{id, v: <label>, href?}` when the related record is inside the actor's scope; when it is outside the scope or there is none the cell is absent.
+   */
+  item?: {
+    page: string;
+    see?: Ability;
+  };
+  relation?: Name13;
+  /**
+   * D90 item 4 related-table link of a counter or many relation: `cell.href` is `<page>?filter%5B<filter>%5D=<key>` (with `list`, `filter%5B<filter>%5D%5B%5D=<key>`), followed by `&filter%5B<name>%5D=` for every name in `blank` (the target page's filters with a `default`, D36, D37), on every row, zero counts included, for actors holding `see` (the ability that opens the page; every actor when absent), and absent otherwise.
+   */
+  link?: {
+    page: Endpoint;
+    filter: Name;
+    see?: Ability;
+    /**
+     * The target filter takes a list (D90 item 4).
+     */
+    list?: boolean;
+    /**
+     * Filters of the target page with a `default`, sent blank so the page lists what the cell counted (D90 item 4), in this order.
+     *
+     * @maxItems 10
+     */
+    blank?:
+      | []
+      | [Name]
+      | [Name, Name]
+      | [Name, Name, Name]
+      | [Name, Name, Name, Name]
+      | [Name, Name, Name, Name, Name]
+      | [Name, Name, Name, Name, Name, Name]
+      | [Name, Name, Name, Name, Name, Name, Name]
+      | [Name, Name, Name, Name, Name, Name, Name, Name]
+      | [Name, Name, Name, Name, Name, Name, Name, Name, Name]
+      | [Name, Name, Name, Name, Name, Name, Name, Name, Name, Name];
+  };
+  /**
+   * `badge`: display text per raw value.
+   */
+  labels?: {
+    [k: string]: string | undefined;
+  };
+}
+/**
+ * This interface was referenced by `CaseInput`'s JSON-Schema
+ * via the `definition` "filter".
+ */
+export interface CaseFilter {
+  name: Name;
+  type:
+    | "text"
+    | "number"
+    | "boolean"
+    | "select"
+    | "async_select"
+    | "date"
+    | "date_range"
+    | "number_range";
+  column?: Name;
+  strategy: "exact" | "prefix" | "in" | "range" | "custom";
+  see?: Ability;
+  /**
+   * Filter title; defaults to the title of the column with the same name.
+   */
+  title?: string;
+  default?: FilterValue;
+}
+/**
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "range".
+ */
+export interface FilterRange {
+  from?: string | SafeInteger;
+  to?: string | SafeInteger;
+}
+/**
+ * This interface was referenced by `Table`'s JSON-Schema
+ * via the `definition` "sort".
+ */
+export interface TableSort {
+  default?: SortExpression;
+  /**
+   * Sort keys accepted in `sort=`; anything else is ignored and reported in `meta.ignored`.
+   */
+  allowed: Path[];
+}
+/**
+ * Command with its server policy. `ability` is checked on every call; `rows` must hold for each affected row (per-row policy, §8.3.2); `effect` is the update applied to each allowed row.
+ *
+ * This interface was referenced by `CaseInput`'s JSON-Schema
+ * via the `definition` "command".
+ */
+export interface CaseCommand {
+  key: string;
+  scope: "global" | "row" | "bulk";
+  kind: "link" | "modal" | "action";
+  title: string;
+  ability: Ability;
+  rows?: CaseCondition[];
+  effect?: {
+    set: {
+      [k: string]: string | number | boolean | null | undefined;
+    };
+  };
+  /**
+   * D96 row-specific confirmation (row commands only): each row offering the command carries `confirms[key]` equal to `message` with every `{column}` replaced by that row's cell value. Placeholders name only non-sensitive declared columns (D96 item 4); the server builds the text, the renderer never fills it.
+   */
+  rowConfirm?: {
+    message: string;
+  };
+  throttle?: CaseThrottle;
 }
 /**
  * This interface was referenced by `CaseInput`'s JSON-Schema
  * via the `definition` "authPage".
  */
 export interface CaseAuthPage6 {
-  url: LocalHref6;
-  endpoint: Endpoint4;
+  url: LocalHref2;
+  endpoint: Endpoint2;
 }
 /**
- * `expected.<actor>.protocol.json`: expected response of every request step for one actor, and the side effects after the last step. Bodies compare as canonical JSON, except values at the `ignore` JSON pointers (server-generated tokens, run ids, and the text of an error `{message}` that a step pins as a shape, D52), which only need to exist. A step without `body` and `bodyFile` expects no body: for 204, 302 and 303 the body is empty; for 400, 403 and 404 the body is empty or exactly `{message}` (common.schema.json#/$defs/errorBody), whose text is not compared; a 429 (a rate-limited plain-JSON call, docs/decisions.md D26, D50) always has that body, so a 429 step without a body expects exactly `{message}`. A 200 step with `schema: "page.schema.json"` and neither `body` nor `bodyFile` checks the body against that schema only, plus the pointers in `has` (a page whose content the backend chooses, such as the pages of a sign-in case). In a `subject: "auth"` case a step whose `schema` is `auth.schema.json#/$defs/response` compares only `/redirect` (the optional `message` is the server's) except on a step of an enumeration pair (a step with `sameAs` and the step it names, D106), which compares the whole body, and a runner accepts 302 or 303 for a `GET` step that expects 302 (D91); a `POST` redirect is always 303. Besides the case `leaks`, a runner of an `auth` case treats the actor's `password`, `resetToken`, TOTP `secret`, `recoveryCodes` and every submitted `code` or `recovery_code` of a `totp` or `recovery` factor as leak values (D91). A step compares the response headers it lists in `headers` (names case-insensitively, values exactly; `null` means the header must be absent) and `Location` through `location`; other headers are not compared (D47). Runners apply the case `leaks` to the actual responses of every step, error bodies included.
+ * `expected.<actor>.protocol.json`: expected response of every request step for one actor, and the side effects after the last step. Bodies compare as canonical JSON, except values at the `ignore` JSON pointers (server-generated tokens, run ids, and the text of an error `{message}` that a step pins as a shape, D52), which only need to exist. A step without `body` and `bodyFile` expects no body: for 204, 302 and 303 the body is empty; for 400, 403 and 404 the body is empty or exactly `{message}` (common.schema.json#/$defs/errorBody), whose text is not compared; a 429 (a rate-limited plain-JSON call, docs/decisions.md D26, D50) always has that body, so a 429 step without a body expects exactly `{message}`. A 200 step with `schema: "page.schema.json"` and neither `body` nor `bodyFile` checks the body against that schema only, plus the pointers in `has` (a page whose content the backend chooses, such as the pages of a sign-in case). In a `subject: "auth"` case a step whose `schema` is `auth.schema.json#/$defs/response` compares only `/redirect` (the optional `message` is the server's) except on a step of an enumeration pair (a step with `sameAs` and the step it names, D106), or a sign-up or reset-request step of a case with `effects.mail` (D158), which compare the whole body, and a runner accepts 302 or 303 for a `GET` step that expects 302 (D91); a `POST` redirect is always 303. Besides the case `leaks`, a runner of an `auth` case treats the actor's `password`, `resetToken`, TOTP `secret`, `recoveryCodes` and every submitted `code` or `recovery_code` of a `totp` or `recovery` factor as leak values (D91). A step compares the response headers it lists in `headers` (names case-insensitively, values exactly; `null` means the header must be absent) and `Location` through `location`; other headers are not compared (D47). Runners apply the case `leaks` to the actual responses of every step, error bodies included.
  */
 export interface CaseProtocol {
   /**
@@ -13836,7 +20603,7 @@ export interface CaseProtocol {
   effects?: CaseEffects;
 }
 /**
- * State after the last step. `audit` and `sms` are compared as complete lists, `db` only on the listed rows and columns; an absent key asserts nothing.
+ * State after the last step. `audit`, `sms` and `mail` are compared as complete lists, `db` only on the listed rows and columns; an absent key asserts nothing.
  */
 export interface CaseEffects {
   /**
@@ -13865,6 +20632,27 @@ export interface CaseEffects {
      * Why the code was sent: `sign-in`, `sign-up` or `reset` (D111).
      */
     purpose: "sign-in" | "sign-up" | "reset";
+  }[];
+  /**
+   * D158: complete ordered list of the mails the backend's mail fake recorded during the case: the step that sent each one, the address, the purpose and the name of its link. After every step the runner compares the mails recorded during it with the entries naming that step, in order, and stores each mail's link under `capture` (made a `localHref`: path and query) for later steps. The runner fails a mail whose link is not on the application's own origin (also under a forged `X-Forwarded-Host`); and, at the end, any answer body or `Location` that carries a captured link, except the answer to the step whose `url` is that link, and any answer that carries a token captured from a link page, except that link page's own answer. `check:cases` predicts the list in cases that declare `auth.register.linkMinutes`.
+   */
+  mail?: {
+    /**
+     * Id of the request step during which the mail was recorded.
+     */
+    step: string;
+    /**
+     * The address the mail was sent to.
+     */
+    to: string;
+    /**
+     * `sign-up`: the link that finishes a sign-up of a new email (D107); `reset`: a password reset link (D106).
+     */
+    purpose: "sign-up" | "reset";
+    /**
+     * Name under which the runner stores the mail's link, a `localHref` that a later step uses as its whole `url` (`{{name}}`). Every captured name is declared in `vars`; its fallback is a link never issued.
+     */
+    capture: string;
   }[];
 }
 /**
@@ -13913,6 +20701,27 @@ export interface CaseEffects1 {
      */
     purpose: "sign-in" | "sign-up" | "reset";
   }[];
+  /**
+   * D158: complete ordered list of the mails the backend's mail fake recorded during the case: the step that sent each one, the address, the purpose and the name of its link. After every step the runner compares the mails recorded during it with the entries naming that step, in order, and stores each mail's link under `capture` (made a `localHref`: path and query) for later steps. The runner fails a mail whose link is not on the application's own origin (also under a forged `X-Forwarded-Host`); and, at the end, any answer body or `Location` that carries a captured link, except the answer to the step whose `url` is that link, and any answer that carries a token captured from a link page, except that link page's own answer. `check:cases` predicts the list in cases that declare `auth.register.linkMinutes`.
+   */
+  mail?: {
+    /**
+     * Id of the request step during which the mail was recorded.
+     */
+    step: string;
+    /**
+     * The address the mail was sent to.
+     */
+    to: string;
+    /**
+     * `sign-up`: the link that finishes a sign-up of a new email (D107); `reset`: a password reset link (D106).
+     */
+    purpose: "sign-up" | "reset";
+    /**
+     * Name under which the runner stores the mail's link, a `localHref` that a later step uses as its whole `url` (`{{name}}`). Every captured name is declared in `vars`; its fallback is a link never issued.
+     */
+    capture: string;
+  }[];
 }
 /**
  * `request.json` of a scenario case: HTTP steps run in order, in one session, for each actor. Bodies are client input and may be deliberately malformed or forged; they are not validated against the protocol schemas.
@@ -13925,7 +20734,7 @@ export interface CaseRequest {
    */
   steps: [CaseRequestStep, ...CaseRequestStep[]];
   /**
-   * D126: fallback values of the placeholders `{{name}}` that steps use. A placeholder takes the value the same actor captured earlier (`case-protocol` step `capture`), else this fallback (a value that was never issued, so a refused step stays testable). Every placeholder a step uses and every captured name is declared here (`check:cases`). Substitution is one pass: inserted text is not scanned again.
+   * D126: fallback values of the placeholders `{{name}}` that steps use. A placeholder takes the value the same actor captured earlier (`case-protocol` step `capture`, including the captures of its `as` steps, D151), else this fallback (never for a name an `as` step captured) (a value that was never issued, so a refused step stays testable). Every placeholder a step uses and every captured name is declared here (`check:cases`). Substitution is one pass: inserted text is not scanned again.
    */
   vars?: {
     [k: string]: string | undefined;
@@ -14481,7 +21290,7 @@ export interface Badge {
   color?: Color;
 }
 /**
- * Body of a 400, 403, 404 or 409 response when the server sends one (a 400 for a reorder body that is not a reorder request, D52; a 409 of an action call to a plain-JSON client, D40), and of every 429 (any rate-limited plain-JSON call under `/_xk/`, submits included, with `Retry-After` in whole seconds, at least 1; docs/decisions.md D26, D50): a single human-readable `message` and nothing else. The message text is not part of the contract (conformance steps do not compare it), but it must never carry data the actor may not see.
+ * Body of a 400, 401 (D161), 403, 404 or 409 response when the server sends one (a 400 for a reorder body that is not a reorder request, D52; a 409 of an action call to a plain-JSON client, D40), and of every 429 (any rate-limited plain-JSON call under `/_xk/`, submits included, with `Retry-After` in whole seconds, at least 1; docs/decisions.md D26, D50): a single human-readable `message` and nothing else. The message text is not part of the contract (conformance steps do not compare it), but it must never carry data the actor may not see.
  *
  * This interface was referenced by `Common`'s JSON-Schema
  * via the `definition` "errorBody".
@@ -14887,7 +21696,7 @@ export interface Detail {
    */
   title: PlainText;
   description?: PlainText;
-  endpoint: Endpoint5;
+  endpoint: Endpoint7;
   model: DetailModel;
   /**
    * Back link of the page, a same-origin `localHref` (D68), as on a form page.
@@ -15133,7 +21942,7 @@ export interface DetailActivityBlock {
    * @maxItems 100
    */
   items: [DetailActivityEntry, ...DetailActivityEntry[]];
-  href?: LocalHref12;
+  href?: LocalHref13;
   url?: WidgetUrl4;
   /**
    * D99: opaque position after the last embedded entry, bound by the server to the actor, the login session, the record and this block; present only when older entries exist; together with `url`.
@@ -15267,7 +22076,7 @@ export interface I18NDictionary {
 export interface LayoutBrand {
   title: PlainText;
   logo?: Href;
-  href?: LocalHref13;
+  href?: LocalHref14;
   /**
    * D89: the application's version (`0.2.0`, `2026.12.1`, `0.2.0+81a1f5a`), plain text shown small and muted next to the brand in the `app` layout. Servers send it only on `app` pages to a signed-in actor (never in `guest` or `auth` layouts, where it would help fingerprint the deployment); a renderer ignores it elsewhere.
    */
@@ -15380,7 +22189,7 @@ export interface MenuDivider {
   id: Identifier;
 }
 /**
- * `GET /_xk/notifications?page=` (§8.9). `POST /_xk/notifications/{id}/read` and `POST /_xk/notifications/read-all` answer 204. Updates arrive by polling every `pollMs`, or by refetching page 1 when event `xk.notifications.changed` arrives on `settings.channel` (D82). The answer MAY carry `menuBadges` (D75), live badge counts for the menu.
+ * `GET /_xk/notifications?page=` (§8.9): `page` a decimal from 1 without leading zeros, each page of the server's size newest first with `hasMore`, a page past the end empty, any other `page` a bare `400` (D156). `POST /_xk/notifications/{id}/read` and `POST /_xk/notifications/read-all` answer 204. Updates arrive by polling every `pollMs`, or by refetching page 1 when event `xk.notifications.changed` arrives on `settings.channel` (D82). The answer MAY carry `menuBadges` (D75), live badge counts for the menu.
  */
 export interface NotificationsPage {
   items: Notification[];

@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Spec 0.8.0-alpha.24: the frozen 1.0 security set, D144–D167 (XIT-314)
+
+- Pinned to xitekit-spec `5789bc6` (0.8.0-alpha.24). D144 to D167 are access cases, runner rules and server duties; the notifications `page` rule (D156) and the `401` body (D161) change no renderer code.
+- `createXitekit({ cspNonce })`: the theme's `<style data-xk-theme>` carries the document's CSP nonce, for a `style-src` nonce policy without `'unsafe-inline'` (D163 draws a fresh nonce per document).
+- Checked against D161 and D162: every plain-JSON `401`/`419` already goes to `onSessionExpired`; an expired activity or palette cursor, answered like a forged one, ends the list without an error (new test); sign-out follows the host's `303` and the sign-in page's `clearHistory`.
+
 ### Spec 0.8.0-alpha.5: D142, D143 (XIT-311)
 
 - Pinned to xitekit-spec `88b6fa4` (0.8.0-alpha.5). D142 (nested form fields scope) and D143 (signed media served by stream or a short `302` to a storage temporary URL) are access cases and server duties; the renderer changes nothing.

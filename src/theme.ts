@@ -391,10 +391,10 @@ export function themeCss(theme: XitekitTheme | undefined): string {
 
 /**
  * Adds (or replaces) the `<style data-xk-theme>` element in the document
- * head (one a server-rendered page already has is reused); nothing on the
- * server.
+ * head (one a server-rendered page already has is reused), with the
+ * document's CSP `nonce` when one is given; nothing on the server.
  */
-export function applyTheme(theme: XitekitTheme | undefined): void {
+export function applyTheme(theme: XitekitTheme | undefined, nonce?: string): void {
   if (typeof document === 'undefined') {
     return
   }
@@ -408,6 +408,9 @@ export function applyTheme(theme: XitekitTheme | undefined): void {
     element = document.createElement('style')
     element.setAttribute('data-xk-theme', '')
     document.head.append(element)
+  }
+  if (typeof nonce === 'string' && nonce !== '') {
+    element.nonce = nonce
   }
   if (element.textContent !== css) {
     element.textContent = css

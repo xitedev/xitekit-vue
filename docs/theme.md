@@ -18,7 +18,7 @@ createXitekit({
 })
 ```
 
-`createXitekit` writes the style sheet into `<style data-xk-theme>` in the document head, and reuses one a server-rendered page already has. For server rendering, or a CSP without `style-src 'unsafe-inline'`, put `themeCss(theme)` into the host's own CSS file instead and leave `theme` out of `createXitekit`.
+`createXitekit` writes the style sheet into `<style data-xk-theme>` in the document head, and reuses one a server-rendered page already has. Under a CSP whose `style-src` uses a nonce, pass the document's nonce as `createXitekit({ cspNonce })` and the element carries it. For server rendering, or a CSP without `'unsafe-inline'` and without nonces, put `themeCss(theme)` into the host's own CSS file instead and leave `theme` out of `createXitekit`.
 
 The playground shows the token API with `?theme=tokens` on any page (for example `/mock/form-all?theme=tokens`).
 

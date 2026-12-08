@@ -58,6 +58,13 @@ export interface XitekitOptions {
    * head on install; server-rendered pages put `themeCss(theme)` in their CSS.
    */
   theme?: XitekitTheme
+  /**
+   * The CSP nonce of this document for the theme's `<style data-xk-theme>`
+   * (a `style-src 'nonce-…'` policy without `'unsafe-inline'`). The server
+   * draws a fresh one per document (D163) and hands it to the page, for
+   * example in `<meta name="csp-nonce">`.
+   */
+  cspNonce?: string
   /** The brand panel of the auth pages: logo, tagline, description, image or a component. */
   auth?: XitekitAuthOptions
   /**
@@ -186,7 +193,7 @@ export function createXitekit(options: XitekitOptions = {}): Xitekit {
     install(app) {
       app.provide(XITEKIT_KEY, context)
       app.provide(COMMAND_LOCK_KEY, createCommandLock())
-      applyTheme(options.theme)
+      applyTheme(options.theme, options.cspNonce)
       // The icons the renderer and Nuxt UI use, so they draw without the
       // Iconify API: offline, under SSR, behind a strict CSP.
       addCollection(lucideIcons)
