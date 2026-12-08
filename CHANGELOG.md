@@ -5,7 +5,7 @@
 ### Spec 0.8.0-alpha.5: D142, D143 (XIT-311)
 
 - Pinned to xitekit-spec `88b6fa4` (0.8.0-alpha.5). D142 (nested form fields scope) and D143 (signed media served by stream or a short `302` to a storage temporary URL) are access cases and server duties; the renderer changes nothing.
-- A static test keeps media loads redirect-safe: no `crossorigin` and no canvas, `Image` or `Audio` reads in `src` (a storage temporary URL allows no CORS reads).
+- A static test keeps media loads redirect-safe: no `crossorigin` and no canvas `drawImage`, `Image` or `Audio` reads in `src` (a storage temporary URL allows no CORS reads).
 
 ### Release workflow and spec 0.8.0-alpha.3 (XIT-310)
 
