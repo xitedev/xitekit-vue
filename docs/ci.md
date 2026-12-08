@@ -49,7 +49,7 @@ A self-hosted runner executes the code of whatever triggers a job, so these hold
 
 | Job | Permissions | What it runs |
 |---|---|---|
-| `check` | `contents: read` | package `version` equals the tag without `v`; `npm ci`, lint, typecheck, vitest, `check:spec`, `check:licenses`, `check:scrub` (installs ripgrep when missing), `check:agents`, build, `check:pack`, `npm pack`; uploads the tarball as the artifact `package` |
+| `check` | `contents: read` | package `version` equals the tag without `v`; `scripts/check-release.mjs` (`src/version.ts` matches, `spec.lock` pins a released spec, a dated CHANGELOG heading); `npm ci`, lint, typecheck, vitest, `check:spec`, `check:licenses`, `check:scrub` (installs ripgrep when missing), `check:agents`, build, `check:pack`, `npm pack`; uploads the tarball as the artifact `package` |
 | `publish` | `contents: read`, `id-token: write`; environment `npm` | downloads `package`, Node 24 with its bundled npm 11 (trusted publishing needs 11.5.1+, asserted), checks the tarball's name and its `package.json` carry the tag's version, `npm publish <tarball> --provenance --access public --ignore-scripts` |
 
 Only the `publish` job can mint the OIDC token. It has no checkout, no `npm ci` and no build, so no dependency code runs there (only Node's bundled npm), and it publishes the tarball whose file list `check` asserted after packing. npm tries OIDC first and falls back to `NODE_AUTH_TOKEN`, which comes from the `NPM_TOKEN` secret of the `npm` environment when one exists. Since 1.0.0 `package.json` has no `private`, so the tag is the only latch (`docs/release.md`).

@@ -13,7 +13,7 @@ Related repositories: [xitekit-spec](https://github.com/xitedev/xitekit-spec), [
 
 Done: VUE-1 to VUE-61 (see the task index). The renderer side of every merged decision up to
 D167 is in; decisions that are access cases or server duties only (D97, D98, D101 to D107, D120, D124,
-D126, D128 to D134, D136 to D167) placed no duty on the renderer (D138 brought a hardening; the D137 amendment made the channel refusal a schema rule, VUE-56) (`CHANGELOG.md`, `docs/agents/contract-map.md`).
+D126, D128 to D134, D136 to D167) placed no duty on the renderer (D138 brought a hardening, D163 the `cspNonce` option; the D137 amendment made the channel refusal a schema rule, VUE-56) (`CHANGELOG.md`, `docs/agents/contract-map.md`).
 Earlier repins: XIT-087 (D35–D53) to XIT-119 (D68, breaking), then one task per spec minor up to
 XIT-314 (0.8.0-alpha.24).
 
@@ -32,7 +32,7 @@ Motion for base interactions is done (XIT-140: CSS only, `createXitekit({ motion
 ## How to run a task
 
 1. Take **one** task from the index. If `Can start` is not "now", wait for the dependency.
-2. Get a task id before you start. The coordinator issues the next free `XIT-NNN` and records it in the register in [xitedev/tasks](https://github.com/xitedev/tasks) (`REGISTER.md`). **Do not invent an `XIT-314`.**
+2. Get a task id before you start. The coordinator issues the next free `XIT-NNN` and records it in the register in [xitedev/tasks](https://github.com/xitedev/tasks) (`REGISTER.md`). **Do not invent an `XIT-NNN`.**
 3. Branch from a fresh `origin/main`: `xit-NNN-short-slug`.
 4. Open a pull request titled `[XIT-NNN] …` (English body: What / Why / How verified / Deferred / Open questions). No private names, no AI trailers.
 5. Review loop: fix, then re-review, until the review is **clean (0 blocker, 0 should)** before asking to merge.

@@ -10,8 +10,8 @@ name: release
 #
 # Runs on a pushed v* tag, or by hand on a tag (Run workflow, "Use workflow
 # from": the tag). package.json `version` must equal the tag without `v`,
-# (`private` was removed for 1.0.0; npm refuses to publish a private
-# package).
+# spec.lock must pin a released spec (no prerelease), the CHANGELOG heading
+# of that version must carry a date, and src/version.ts must match.
 #
 # Safety:
 # - the check job installs, checks, builds and packs without id-token; the
@@ -56,6 +56,11 @@ jobs:
         env:
           TAG: ${{ github.ref_name }}
         run: test "v$(node -p 'require("./package.json").version')" = "$TAG"
+
+      - name: Release-ready tree
+        env:
+          TAG: ${{ github.ref_name }}
+        run: node scripts/check-release.mjs "${TAG#v}"
 
       - name: Tools
         run: command -v rg || { sudo apt-get update && sudo apt-get install -y --no-install-recommends ripgrep; }

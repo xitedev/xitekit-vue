@@ -10,3 +10,14 @@ b331a010ea7b18506df2ddbf1ae4a12a0c482c28:scripts/lib/spec-source.mjs:generic-api
 # fingerprint.
 cb5144f6409f5fa5a621e727f148c21089df275f:tests/modal-commands.test.ts:generic-api-key:256
 cb5144f6409f5fa5a621e727f148c21089df275f:tests/modal-commands.test.ts:generic-api-key:264
+
+# False positives in vendored spec fixtures, added in f70addd (XIT-170, copied
+# byte for byte from xitekit-spec, so no inline gitleaks:allow): TOTP setup
+# vectors built from the well-known base32 example "JBSWY3DPEHPK3PXP" and its
+# synthetic extensions, and the made-up password "Synthetic-Pass-7781" in a
+# profile.twofactor negative. Ignored by fingerprint; later commits of these
+# files are not covered.
+f70adddcfea7198cfced4c7734b6876c52ac9572:vendor/xitekit-spec/fixtures/auth/defs/twoFactorResponse/invalid/setup-duplicate-secret.json:generic-api-key:3
+f70adddcfea7198cfced4c7734b6876c52ac9572:vendor/xitekit-spec/fixtures/auth/invalid/profile-twofactor-password-value.json:generic-api-key:24
+f70adddcfea7198cfced4c7734b6876c52ac9572:vendor/xitekit-spec/fixtures/auth/defs/twoFactorResponse/valid/setup-sha512.json:generic-api-key:4
+f70adddcfea7198cfced4c7734b6876c52ac9572:vendor/xitekit-spec/fixtures/auth/defs/twoFactorResponse/valid/setup-sha256.json:generic-api-key:4
