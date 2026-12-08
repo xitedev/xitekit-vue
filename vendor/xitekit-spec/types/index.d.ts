@@ -1,4 +1,4 @@
-/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.7.0-alpha.35. Do not edit. */
+/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.8.0-alpha.0. Do not edit. */
 
 /**
  * Auth and profile pages (§8.6): an ordinary `kind: "form"` page form with a `preset` (`auth.*` or `profile.*`). This schema is the form schema plus a required `preset`; the preset rules (page mode, no model, `/_xk/auth|profile/*` endpoint, `autocomplete` on password and email inputs) live in form.schema.json and apply to every form that carries a preset.
@@ -13762,7 +13762,7 @@ export interface Notification {
 export interface NotificationSettings {
   pollMs?: number;
   /**
-   * D82: private channel of this actor's notifications (Pusher protocol: Reverb, Soketi, Pusher). Its only event is `xk.notifications.changed` with payload `changedEvent` (`{}`); the renderer then refetches page 1. Authorized only for this actor and login session.
+   * D82: private channel of this actor's notifications (Pusher protocol: Reverb, Soketi, Pusher). Never an encrypted channel (`private-encrypted-`) and never in the `private-xk.run.` namespace of run channels (D132; open question 33, resolved 0.8.0-alpha.0). Its only event is `xk.notifications.changed` with payload `changedEvent` (`{}`); the renderer then refetches page 1. Authorized only for this actor and login session.
    */
   channel?: string;
 }

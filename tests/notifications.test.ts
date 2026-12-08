@@ -287,6 +287,25 @@ describe('notifications realtime (D82)', () => {
     expect(subscribed).toEqual(['xk.notifications.1', 'xk.notifications.99', 'xk.notifications.8'])
   })
 
+  it.each(['private-xk.run.42', 'private-encrypted-xk.notifications.1', 'private-encrypted-xk.run.7'])(
+    'never subscribes to %s and keeps polling (D137 amendment)',
+    async (channel) => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+      try {
+        const calls = stubFetch(() => json(200, inbox))
+        const subscribe = vi.fn(() => () => undefined)
+        await render({ ...full, notifications: { pollMs: 1000, channel } } as SharedProps, { realtime: { subscribe } })
+        expect(calls).toHaveLength(1)
+        vi.advanceTimersByTime(1000)
+        await flush(10)
+        expect(calls).toHaveLength(2)
+        expect(subscribe).not.toHaveBeenCalled()
+      } finally {
+        vi.useRealTimers()
+      }
+    },
+  )
+
   it('subscribes to nothing without a client or with a channel name lacking private-', async () => {
     stubFetch(() => json(200, inbox))
     const subscribe = vi.fn<(channel: string, event: string, listener: (payload: unknown) => void) => () => void>(() => () => undefined)

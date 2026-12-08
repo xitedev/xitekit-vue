@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Spec 0.8.0-alpha.0: D137 amendment (XIT-298)
+
+- **Breaking (spec):** pinned to xitekit-spec `b441e5b` (0.8.0-alpha.0). `notifications.settings.channel` may no longer name a run channel (`private-xk.run.`) or an encrypted channel (`private-encrypted-`).
+- `notificationsChannel` refuses both with exact, case-sensitive prefix tests; the bell does not subscribe and only polls, so a server still sending such a name gets no realtime updates. Every invalid `settings` fixture with a channel is refused in `tests/realtime.test.ts`.
+
 ### Spec 0.7.0-alpha.35: D136–D138 (XIT-295)
 
 - Pinned to xitekit-spec `a6752ff` (0.7.0-alpha.35). D136 (widget reorder), D137 (notifications channel) and D138 (remember-device cookie) are access cases and server duties.

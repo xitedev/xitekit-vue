@@ -8,14 +8,14 @@ Related repositories: [xitekit-spec](https://github.com/xitedev/xitekit-spec), [
 
 | Pin | Value |
 | --- | --- |
-| Pinned spec | `0.7.0-alpha.35` at `a6752ffeafbbf05707b0d05cd4b7ee84d41cc619` (`spec.lock`, D35–D138) |
+| Pinned spec | `0.8.0-alpha.0` at `b441e5b3c1e3ff36c4a0114f98fc5a4f9eca45e6` (`spec.lock`, D35–D138) |
 | Last pull request | #77 (`[XIT-228]`); since XIT-230 tasks are committed straight to `main` |
 
-Done: VUE-1 to VUE-55 (see the task index). The renderer side of every merged decision up to
+Done: VUE-1 to VUE-56 (see the task index). The renderer side of every merged decision up to
 D138 is in; decisions that are access cases or server duties only (D97, D98, D101 to D107, D120, D124,
-D126, D128 to D134, D136 to D138) placed no duty on the renderer (D137 and D138 brought two hardenings) (`CHANGELOG.md`, `docs/agents/contract-map.md`).
+D126, D128 to D134, D136 to D138) placed no duty on the renderer (D138 brought a hardening; the D137 amendment made the channel refusal a schema rule, VUE-56) (`CHANGELOG.md`, `docs/agents/contract-map.md`).
 Earlier repins: XIT-087 (D35–D53) to XIT-119 (D68, breaking), then one task per spec minor up to
-XIT-295 (0.7.0-alpha.35).
+XIT-298 (0.8.0-alpha.0).
 
 Roadmap 1.0, vue items done, among others: CI for the self-hosted runner, manual runs only (VUE-35), repo
 hygiene (VUE-36), peer ranges (VUE-37), document head (VUE-38), theme tokens (VUE-39),
@@ -124,7 +124,8 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-52 | Backlog "Current state" refreshed (roadmap P5.2) | P2 | None | Done (XIT-279). |
 | VUE-53 | Lazy stats on `useLiveWidget` (VUE-42 follow-up) | P2 | None | Done (XIT-280). |
 | VUE-54 | Spec 0.7.0-alpha.31: SEC-3 renderer duties (D133–D135: actor change, secret dialog), reviewed uk catalog | P1 | spec D135, XIT-277 | Done (XIT-293). |
-| VUE-55 | Spec 0.7.0-alpha.35: D136–D138 (widget reorder, notifications channel, remember-device) | P1 | spec D136–D138 | Done (XIT-295). Hardening: notifications channel never in the run namespace (spec question: exclude it in the schema); remember-device box only while the code input shows. |
+| VUE-55 | Spec 0.7.0-alpha.35: D136–D138 (widget reorder, notifications channel, remember-device) | P1 | spec D136–D138 | Done (XIT-295). Hardening: notifications channel never in the run namespace (made a schema rule by VUE-56); remember-device box only while the code input shows. |
+| VUE-56 | Spec 0.8.0-alpha.0: D137 amendment (no run or encrypted notifications channel) | P1 | spec D137 amendment | Done (XIT-298). |
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 
