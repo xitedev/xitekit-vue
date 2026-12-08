@@ -4,23 +4,32 @@ Self-sufficient briefs for xitekit work. Finished briefs stay for history and ca
 
 Related repositories: [xitekit-spec](https://github.com/xitedev/xitekit-spec), [xitekit-rs](https://github.com/xitedev/xitekit-rs). How this renderer talks to an Inertia backend: [`inertia-compat.md`](inertia-compat.md).
 
-## Current state (as of 2026-12-07)
+## Current state (as of 2026-12-08)
 
 | Pin | Value |
 | --- | --- |
-| Last code merge | `a7c4824` — `[XIT-222]` (#75) |
-| Pinned spec | `0.7.0-alpha.2` at `509603b4534cb91affeb4e9da8cd5adcfac6d4f5` (`spec.lock`, D35–D114) |
-| xitekit-rs `main` | `bf36179` — XIT-215 (#65), spec 0.6.0-alpha.30 |
+| Pinned spec | `0.7.0-alpha.29` at `2c432e77bec893d52c669036537bef89e75d3b5f` (`spec.lock`, D35–D134) |
+| Last pull request | #77 (`[XIT-228]`); since XIT-230 tasks are committed straight to `main` |
 
-Done: VUE-1 to VUE-31 (see the task index). The renderer side of every merged decision up to
-D112 is in; D97, D98 and D101 to D107 needed no renderer change (`CHANGELOG.md`). Earlier repins: XIT-087 (D35–D53), XIT-094 (D54–D57), XIT-093 (D58–D59), XIT-110 (D60),
-XIT-113 (D61–D62), XIT-114 (D63–D64), XIT-118 (D65–D67), XIT-119 (D68, breaking). Since
-0.6.0-alpha.2: forms, tables, menus, auth pages and detail blocks (the vue tasks from XIT-142 to XIT-161), two-factor
-(XIT-172), charts (XIT-167, D108 axis XIT-212), D79–D84 (XIT-180), D85–D89 (XIT-185), D90
-(XIT-187), D92–D93 reorder (XIT-177), D94–D96 (XIT-201), D99 (XIT-205), D100 (XIT-207), select
-actions as input-group addons (XIT-213), phone accounts D109 (XIT-223), live lazy stats D110 (XIT-222), the 0.7.0-alpha.0 breaking batch D112 (XIT-225). See `CHANGELOG.md`.
+Done: VUE-1 to VUE-52 (see the task index). The renderer side of every merged decision up to
+D134 is in; decisions that are access cases or server duties only (D97, D98, D101 to D107, D120, D124,
+D126, D128 to D134) needed no renderer change (`CHANGELOG.md`, `docs/agents/contract-map.md`).
+Earlier repins: XIT-087 (D35–D53) to XIT-119 (D68, breaking), then one task per spec minor up to
+XIT-278 (0.7.0-alpha.29).
 
-Motion for base interactions is done (XIT-140: CSS only, `createXitekit({ motion })`). The command palette is done (XIT-144: menu pages, page commands, recent pages; the server search `GET /_xk/palette` waits for the spec to define its response). Open: animated number counters. Design references for later full blocks: UI Stacks (uistacks.dev) and more the owner will send. Copy the style, never the code; check a source's licence before borrowing any asset. The README "Not built in yet" list stays open. Re-read `origin/main` and the pinned
+Roadmap 1.0, vue items done, among others: CI for the self-hosted runner, manual runs only (VUE-35), repo
+hygiene (VUE-36), peer ranges (VUE-37), document head (VUE-38), theme tokens (VUE-39),
+accessibility (VUE-40), agent docs (VUE-41), list and progress widgets (VUE-42), groups,
+repeaters and wizards (VUE-43), error pages (VUE-45, VUE-47), publishing preparation with
+nothing published (VUE-48), Ukrainian self-review (VUE-50).
+
+Waiting on others: the review items the spec still lists for the renderer (D133 "Not yet
+checked": `clearHistory` after an actor change, the one-time secret dialog; sign-out already
+clears history, see the security model in the README); the spec `uk.json` fixes found in VUE-50
+and their repin; the native-speaker review of `uk` (spec Q21, D129); CI turned on with a runner
+(owner, `docs/ci.md`); the 1.0 release gate (`docs/v1-readiness.md` in xitekit-spec).
+
+Motion for base interactions is done (XIT-140: CSS only, `createXitekit({ motion })`). The command palette is done (XIT-144: menu pages, page commands, recent pages; server search D79, XIT-180). Open: animated number counters. Design references for later full blocks: UI Stacks (uistacks.dev) and more the owner will send. Copy the style, never the code; check a source's licence before borrowing any asset. The README "Not built in yet" list stays open. Re-read `origin/main` and the pinned
 `vendor/xitekit-spec` before starting.
 
 ## How to run a task
@@ -115,6 +124,7 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-49 | Error pages: hide generic server messages | P2 | None | Done (XIT-274). `isGenericMessage` in `src/components/errorStatus.ts`; reason phrases count on any status. |
 | VUE-50 | Ukrainian texts: self-review (roadmap P6.1 prep) | P2 | Owner: native-speaker answers; spec `uk.json` changes are a spec task | Done (XIT-272): obvious fixes plus the owner's answers in `src/i18n/renderer.ts`; spec `uk.json` items go to a spec patch. |
 | VUE-51 | Spec 0.7.0-alpha.29: D128–D134 (SEC-2 and SEC-3 cases) | P1 | None | Done (XIT-278). No renderer change; catalog key `form.validation.upload_invalid`; leak tests for the parent handle and refused upload tokens. |
+| VUE-52 | Backlog "Current state" refreshed (roadmap P5.2) | P2 | None | Done (XIT-279). |
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 
