@@ -6,15 +6,14 @@ import UIcon from '@nuxt/ui/components/Icon.vue'
 import ULink from '@nuxt/ui/components/Link.vue'
 import UPageCard from '@nuxt/ui/components/PageCard.vue'
 import USkeleton from '@nuxt/ui/components/Skeleton.vue'
-import { router } from '@inertiajs/vue3'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
-import { usePageContext, useXitekit, useXitekitI18n } from '../context'
-import { onStopChartRefresh, refreshDelay, validRefreshMs } from '../chart/refresh'
+import { computed } from 'vue'
+import { useXitekitI18n } from '../context'
 import { safeLocalHref } from '../security/href'
 import type { StatWidget } from '../spec'
 import { TONE_COLORS } from './format'
-import { loadStatWidget, type LazyStatResult } from './lazy'
+import { readStatResponse } from './lazy'
 import { statDisplay, type StatDisplay } from './stat'
+import { useLiveWidget } from './useLiveWidget'
 
 /**
  * A `stat` widget: label, icon, an optional card link (a `localHref`, D68), and its
@@ -44,7 +43,6 @@ const props = defineProps<{
 }>()
 
 const { t, locale } = useXitekitI18n()
-const { options } = useXitekit()
 
 const label = computed(() => (typeof props.widget.label === 'string' ? props.widget.label : ''))
 const masked = computed(() => 'masked' in props.widget)
@@ -53,190 +51,19 @@ const valueType = computed(() => (typeof props.widget.valueType === 'string' ? p
 const lazy = computed(() => props.widget.url !== undefined && !('value' in props.widget))
 const hasCardHref = computed(() => props.widget.href !== undefined)
 
-const loaded = shallowRef<LazyStatResult | { state: 'loading' }>({ state: 'loading' })
-/** D110: a refresh failed; the shown value stays, marked stale. */
-const stale = ref(false)
-/** A refreshed value switches in place; only the first one rises in. */
-const refreshed = ref(false)
-let controller: AbortController | undefined
-
-// --- D110 live refresh, as a live chart (D78 item 7) ----------------------
-const { shared } = usePageContext()
-const refreshMs = computed(() => (lazy.value ? validRefreshMs(props.widget.refreshMs) : undefined))
-/** `refreshMs` without `url`, or out of its bounds: the stat is invalid, like a chart (fail closed). */
-const badRefresh = computed(() => 'refreshMs' in props.widget && refreshMs.value === undefined)
-const mayRefresh = computed(() => refreshMs.value !== undefined && shared.value?.layout?.kind === 'app')
-let timer: ReturnType<typeof setTimeout> | undefined
-let failures = 0
-let notBefore = 0
-let dueWhileHidden = false
-let live = false
-let mounted = false
-
-function stop(): void {
-  live = false
-  clearTimeout(timer)
-  timer = undefined
-  dueWhileHidden = false
-  controller?.abort()
-  controller = undefined
-}
-
-function schedule(): void {
-  clearTimeout(timer)
-  timer = undefined
-  const every = refreshMs.value
-  // The timer runs only after a successful answer is on screen.
-  if (!live || every === undefined || loaded.value.state !== 'ready' || lazyState.value !== undefined) {
-    return
-  }
-  timer = setTimeout(tick, refreshDelay(every, failures, Math.max(0, notBefore - Date.now())))
-}
-
-function tick(): void {
-  timer = undefined
-  if (document.visibilityState === 'hidden') {
-    dueWhileHidden = true
-    return
-  }
-  void load(true)
-}
-
-function onVisibility(): void {
-  if (live && dueWhileHidden && document.visibilityState === 'visible') {
-    dueWhileHidden = false
-    void load(true)
-  }
-}
-
-/** A refresh answer: a fitting value replaces the shown one; anything else marks it stale. */
-function applyRefresh(result: LazyStatResult): void {
-  if (result.state === 'ready' && statDisplay(result.part, locale.value, hasCardHref.value).kind !== 'invalid') {
-    refreshed.value = true
-    loaded.value = result
-    stale.value = false
-    failures = 0
-    notBefore = 0
-    return
-  }
-  if (result.state === 'forbidden' || result.state === 'not_found' || result.state === 'expired' || (result.state === 'error' && result.reason === 'refused')) {
-    stale.value = false
-    loaded.value = result
-    stop()
-    if (result.state === 'expired') {
-      options.onSessionExpired(result.status)
-    }
-    return
-  }
-  failures += 1
-  notBefore = result.state === 'error' && result.notBefore !== undefined ? result.notBefore : 0
-  stale.value = true
-}
-
-async function load(refresh = false): Promise<void> {
-  controller?.abort()
-  const current = new AbortController()
-  controller = current
-  if (!refresh) {
-    loaded.value = { state: 'loading' }
-    stale.value = false
-    refreshed.value = false
-  }
-  try {
-    const result = await loadStatWidget(props.widget.url, valueType.value, { signal: current.signal, refresh })
-    if (current.signal.aborted) {
-      return
-    }
-    if (refresh) {
-      applyRefresh(result)
-    } else {
-      loaded.value = result
-      if (result.state === 'ready') {
-        failures = 0
-        notBefore = 0
-      } else if (result.state === 'error') {
-        notBefore = result.notBefore ?? 0
-      }
-      if (result.state === 'expired') {
-        stop()
-        options.onSessionExpired(result.status)
-      }
-    }
-  } catch {
-    // Aborted: unmounted, stopped or a newer request.
-    return
-  }
-  if (controller === current) {
-    controller = undefined
-    schedule()
-  }
-}
-
-function start(): void {
-  stop()
-  failures = 0
-  notBefore = 0
-  stale.value = false
-  if (lazy.value && !masked.value && !badRefresh.value) {
-    live = mayRefresh.value
-    void load()
-  }
-}
-
-// Timers stop on Inertia navigation; a stat still there after a visit to
-// another page starts afresh. A visit that stays on the page leaves it alone.
-let pageUrl = ''
-let offNavigate: (() => void) | undefined
-let offStop: (() => void) | undefined
-function onNavigate(): void {
-  const url = window.location.href
-  if (url === pageUrl) {
-    return
-  }
-  pageUrl = url
-  if (!lazy.value) {
-    return
-  }
-  stop()
-  void nextTick(() => {
-    if (mounted) {
-      start()
-    }
-  })
-}
-
-onMounted(() => {
-  mounted = true
-  pageUrl = window.location.href
-  offStop = onStopChartRefresh(stop)
-  offNavigate = router.on('navigate', onNavigate)
-  document.addEventListener('visibilitychange', onVisibility)
-  start()
-})
-watch(
-  () => [props.widget.url, props.widget.refreshMs, valueType.value, mayRefresh.value],
-  (now, before) => {
-    if (mounted && JSON.stringify(now) !== JSON.stringify(before)) {
-      start()
-    }
+// D56 / D110: the shared live-widget transport. An answer whose value does
+// not fit the stat counts as invalid, so a first load shows the error state
+// and a refresh keeps the shown value, marked stale.
+const live = useLiveWidget(
+  () => props.widget,
+  () => lazy.value && !masked.value,
+  (body) => {
+    const part = readStatResponse(body, valueType.value)
+    return part !== undefined && statDisplay(part, locale.value, hasCardHref.value).kind !== 'invalid' ? part : undefined
   },
+  () => valueType.value,
 )
-// Another user (or none): nothing of the previous one's value stays.
-watch(
-  () => JSON.stringify(shared.value?.user ?? null),
-  () => {
-    if (mounted && lazy.value) {
-      start()
-    }
-  },
-)
-onBeforeUnmount(() => {
-  mounted = false
-  stop()
-  offStop?.()
-  offNavigate?.()
-  document.removeEventListener('visibilitychange', onVisibility)
-})
+const { stale, refreshed, canRetry, retry, badRefresh } = live
 
 const display = computed<StatDisplay | undefined>(() => {
   if (masked.value || badRefresh.value || ('value' in props.widget && props.widget.url !== undefined)) {
@@ -245,7 +72,7 @@ const display = computed<StatDisplay | undefined>(() => {
   if (!lazy.value) {
     return 'value' in props.widget ? statDisplay(props.widget, locale.value, hasCardHref.value) : { kind: 'invalid' }
   }
-  const result = loaded.value
+  const result = live.loaded.value
   if (result.state !== 'ready') {
     return undefined
   }
@@ -253,35 +80,14 @@ const display = computed<StatDisplay | undefined>(() => {
 })
 
 /** The lazy load's state shown in place of the value; `undefined` once a value shows. */
-const lazyState = computed<'loading' | 'forbidden' | 'not_found' | 'error' | undefined>(() => {
+const lazyState = computed(() => {
   if (!lazy.value || masked.value || badRefresh.value) {
     return undefined
   }
-  const result = loaded.value
-  switch (result.state) {
-    case 'loading':
-    case 'forbidden':
-    case 'not_found':
-      return result.state
-    case 'ready':
-      return display.value?.kind === 'invalid' ? 'error' : undefined
-    default:
-      return 'error'
-  }
+  // A value that stops fitting (a locale change) shows the error state.
+  return live.state.value ?? (display.value?.kind === 'invalid' ? 'error' : undefined)
 })
-const lazyMessage = computed(() => (loaded.value.state === 'error' ? loaded.value.message : undefined))
-/** A refused url never loads; every other failure (an invalid answer included) may retry. */
-const canRetry = computed(() => loaded.value.state !== 'expired' && !(loaded.value.state === 'error' && loaded.value.reason === 'refused'))
-
-function retry(): void {
-  const result = loaded.value
-  // D50: never before the `Retry-After` of a 429.
-  if (result.state === 'error' && result.notBefore !== undefined && Date.now() < result.notBefore) {
-    return
-  }
-  live = mayRefresh.value
-  void load()
-}
+const lazyMessage = live.message
 
 const href = computed(() => (display.value?.kind === 'link' ? undefined : safeLocalHref(props.widget.href)))
 const icon = computed(() =>

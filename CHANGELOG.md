@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Lazy stats on the shared live-widget transport (XIT-280)
+
+- `StatWidget` now uses `useLiveWidget` (as list and progress widgets do) instead of its own copy of the D56/D110 load and refresh loop. One difference: a stat whose shown value stops fitting after a locale change keeps refreshing (it used to stop), and the next answer is read in the new locale. `useLiveWidget` gains `refreshed` and an optional `deps` getter. Internal helper `readStatResponse` in `src/dashboard/lazy.ts` (not exported from the package); `loadStatWidget` keeps its signature and results.
+
 ### Spec 0.7.0-alpha.29: SEC-2 and SEC-3 cases (XIT-278)
 
 - Pinned to xitekit-spec `2c432e7` (0.7.0-alpha.29). D128 to D134 are access cases and server duties; the renderer changes nothing. The vendored `en` and `uk` catalogs gain `form.validation.upload_invalid` (D128), shown under the file field like any `422`.

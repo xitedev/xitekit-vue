@@ -11,6 +11,8 @@ export interface LiveWidget<T> {
   /** The load's state shown in place of the content; `undefined` once content shows. */
   state: ComputedRef<LiveState>
   stale: Ref<boolean>
+  /** A refresh replaced the content (a first load or retry resets it). */
+  refreshed: Ref<boolean>
   message: ComputedRef<string | undefined>
   canRetry: ComputedRef<boolean>
   /** `refreshMs` without `url` or out of bounds: the widget is invalid (fail closed). */
@@ -19,24 +21,27 @@ export interface LiveWidget<T> {
 }
 
 /**
- * A lazy widget with live refresh, as a lazy stat (D56, D110) for list and
- * progress widgets (D119): one `GET {url}` per mount and per retry (never
+ * A lazy widget with live refresh (D56, D110): stats, list and progress
+ * widgets (D119): one `GET {url}` per mount and per retry (never
  * before a 429's `Retry-After`); with `refreshMs`, in the `app` layout and
  * after a first success, a refresh every `refreshMs` while the page is
  * visible. A failed refresh keeps the shown content, marked stale, and backs
  * off; 403/404 and 401/419 drop it and stop. Timers stop on navigation to
- * another page, sign-out, a user change and unmount.
+ * another page, sign-out, a user change and unmount. `deps` names more
+ * inputs of `read` whose change restarts the load.
  */
 export function useLiveWidget<T>(
   widget: () => { url?: unknown; refreshMs?: unknown },
   lazy: () => boolean,
   read: (body: unknown) => T | undefined,
+  deps?: () => unknown,
 ): LiveWidget<T> {
   const { options } = useXitekit()
   const { shared } = usePageContext()
 
   const loaded = shallowRef<LazyPartResult<T> | { state: 'loading' }>({ state: 'loading' })
   const stale = ref(false)
+  const refreshed = ref(false)
   const refreshMs = computed(() => (lazy() ? validRefreshMs(widget().refreshMs) : undefined))
   const badRefresh = computed(() => widget().refreshMs !== undefined && refreshMs.value === undefined)
   const mayRefresh = computed(() => refreshMs.value !== undefined && shared.value?.layout?.kind === 'app')
@@ -86,6 +91,7 @@ export function useLiveWidget<T>(
 
   function applyRefresh(result: LazyPartResult<T>): void {
     if (result.state === 'ready') {
+      refreshed.value = true
       loaded.value = result
       stale.value = false
       failures = 0
@@ -113,6 +119,7 @@ export function useLiveWidget<T>(
     if (!refresh) {
       loaded.value = { state: 'loading' }
       stale.value = false
+      refreshed.value = false
     }
     try {
       const result = await loadPartWidget(widget().url, read, { signal: current.signal, refresh })
@@ -188,7 +195,7 @@ export function useLiveWidget<T>(
     start()
   })
   watch(
-    () => [widget().url, widget().refreshMs, mayRefresh.value],
+    () => [widget().url, widget().refreshMs, mayRefresh.value, deps?.()],
     (now, before) => {
       if (mounted && JSON.stringify(now) !== JSON.stringify(before)) {
         start()
@@ -239,5 +246,5 @@ export function useLiveWidget<T>(
     void load()
   }
 
-  return { loaded, state, stale, message, canRetry, badRefresh, retry }
+  return { loaded, state, stale, refreshed, message, canRetry, badRefresh, retry }
 }

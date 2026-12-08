@@ -11,7 +11,7 @@ Related repositories: [xitekit-spec](https://github.com/xitedev/xitekit-spec), [
 | Pinned spec | `0.7.0-alpha.29` at `2c432e77bec893d52c669036537bef89e75d3b5f` (`spec.lock`, D35–D134) |
 | Last pull request | #77 (`[XIT-228]`); since XIT-230 tasks are committed straight to `main` |
 
-Done: VUE-1 to VUE-52 (see the task index). The renderer side of every merged decision up to
+Done: VUE-1 to VUE-53 (see the task index). The renderer side of every merged decision up to
 D134 is in; decisions that are access cases or server duties only (D97, D98, D101 to D107, D120, D124,
 D126, D128 to D134) needed no renderer change (`CHANGELOG.md`, `docs/agents/contract-map.md`).
 Earlier repins: XIT-087 (D35–D53) to XIT-119 (D68, breaking), then one task per spec minor up to
@@ -114,7 +114,7 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-39 | Theme token API, client-only (roadmap P3.5): radius, density, fonts, font size, shadows, colours per mode | P2 | none | Done (XIT-239) |
 | VUE-40 | Accessibility (roadmap P4.1): axe in e2e (light and dark), keyboard tests and matrix, right to left | P1 | none | Done (XIT-240) |
 | VUE-41 | Docs for coding agents (roadmap P5.1, vue part): AGENTS.md, llms.txt, docs/agents/, check:agents | P2 | none | Done (XIT-163) |
-| VUE-42 | Spec 0.7.0-alpha.7: D119 list and progress widgets, D115 unknown keys and discriminators | P1 | none | Done (XIT-257). Deviations: an unknown decoration kind is dropped (no placeholder, the cell still shows); an unknown mask kind shows the server's mask text (the renderer never computes masks). Follow-up: move StatWidget onto `useLiveWidget`. |
+| VUE-42 | Spec 0.7.0-alpha.7: D119 list and progress widgets, D115 unknown keys and discriminators | P1 | none | Done (XIT-257). Deviations: an unknown decoration kind is dropped (no placeholder, the cell still shows); an unknown mask kind shows the server's mask text (the renderer never computes masks). Follow-up done in XIT-280: StatWidget on `useLiveWidget`. |
 | VUE-43 | Spec 0.7.0-alpha.9: D121 groups, D122 repeaters, D123 wizard forms | P1 | none | Done (XIT-261). Notes: Next also runs the browser's constraint checks (`required`), as the final submit does. Rows go through the top-level save rules (D45, D60, D115); a text child never touched is left out (the server reads it as missing). Nested error keys no child shows are listed under the container. Translatable children and child names on `Object.prototype` fail closed. |
 | VUE-44 | Gradient primary from stops, readable everywhere (owner) | P1 | none | Done (XIT-259). `primaryStops` / `primaryStopsDark`: gradient, solid primary from the middle stop at 4.5:1, a shade layer under fill text at 4.5:1, accent heading/border gradient at 3:1; `xk-accent-text` (large text only, used on auth titles) and `xk-accent-border` (mask, keeps rounded corners). Small text, form borders, focus rings, chart lines and icons stay solid. Declined: dark-mode text-free fills (switch track, progress) at 3:1 against the page; the state also shows by knob or value text, apps can pass lighter `primaryStopsDark`. |
 | VUE-45 | Designed error pages (401, 403, 404, 405, 409, 419, 429, 500, 502/503/504, offline) | P1 | Spec question: error page props `retryAfter` and `reference` are renderer conventions until the spec names them | Done (XIT-265). `src/components/ErrorPageBody.vue`, `errorStatus.ts`, `src/offline.ts`, `src/layouts/ErrorLayout.vue`; playground `/mock/error/{status}`. |
@@ -125,6 +125,7 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-50 | Ukrainian texts: self-review (roadmap P6.1 prep) | P2 | Owner: native-speaker answers; spec `uk.json` changes are a spec task | Done (XIT-272): obvious fixes plus the owner's answers in `src/i18n/renderer.ts`; spec `uk.json` items go to a spec patch. |
 | VUE-51 | Spec 0.7.0-alpha.29: D128–D134 (SEC-2 and SEC-3 cases) | P1 | None | Done (XIT-278). No renderer change; catalog key `form.validation.upload_invalid`; leak tests for the parent handle and refused upload tokens. |
 | VUE-52 | Backlog "Current state" refreshed (roadmap P5.2) | P2 | None | Done (XIT-279). |
+| VUE-53 | Lazy stats on `useLiveWidget` (VUE-42 follow-up) | P2 | None | Done (XIT-280). |
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 

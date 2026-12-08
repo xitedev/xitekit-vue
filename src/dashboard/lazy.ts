@@ -125,12 +125,13 @@ export async function loadTableWidget(url: unknown, options: LoadOptions = {}): 
  * a 503 with `Retry-After` on a refresh carries `notBefore` too. `refresh` loads queue
  * behind first loads in the page's widget slots (D110).
  */
-export type LazyStatResult =
-  | { state: 'ready'; part: { valueType?: string; value: unknown; delta?: unknown } }
-  | { state: 'forbidden' }
-  | { state: 'not_found' }
-  | { state: 'expired'; status: 401 | 419 }
-  | { state: 'error'; reason: 'refused' | 'status' | 'network' | 'invalid'; status?: number; message?: string; notBefore?: number }
+export interface StatPart {
+  valueType?: string
+  value: unknown
+  delta?: unknown
+}
+
+export type LazyStatResult = LazyPartResult<StatPart>
 
 /**
  * Loads a lazy stat (D56): `GET {url}` as plain JSON with `X-Xitekit: 1`
@@ -145,57 +146,35 @@ export async function loadStatWidget(
   valueType: string | undefined,
   options: GetJsonOptions & { refresh?: boolean } = {},
 ): Promise<LazyStatResult> {
-  const target = safeWidgetUrl(url)
-  if (target === undefined) {
-    return { state: 'error', reason: 'refused' }
-  }
-  const { refresh, ...rest } = options
-  const answer = await widgetJson(target, rest, refresh)
-  if (answer === 'network') {
-    return { state: 'error', reason: 'network' }
-  }
-  switch (answer.status) {
-    case 200:
-      break
-    case 403:
-      return { state: 'forbidden' }
-    case 404:
-      return { state: 'not_found' }
-    case 401:
-    case 419:
-      return { state: 'expired', status: answer.status }
-    case 429:
-      return { state: 'error', reason: 'status', status: 429, message: throttleMessage(answer), notBefore: retryNotBefore(answer) }
-    default:
-      // A 503 may carry `Retry-After` too; a live refresh waits for it (D110).
-      // A first load keeps D56's retry, which only a 429 holds back.
-      return answer.retryAfter === undefined || refresh !== true
-        ? { state: 'error', reason: 'status', status: answer.status }
-        : { state: 'error', reason: 'status', status: answer.status, notBefore: Date.now() + answer.retryAfter * 1000 }
-  }
-  const body = answer.json ? answer.body : undefined
+  return loadPartWidget(url, (body) => readStatResponse(body, valueType), options)
+}
+
+/**
+ * A lazy stat answer (D56): exactly `{valueType?, value, delta?}` with the
+ * widget's own `valueType` (present exactly when the widget has one), else
+ * `undefined`. A malformed comparison period (D64) refuses the answer; other
+ * invalid deltas are kept here and only hidden, as on embedded stats.
+ */
+export function readStatResponse(body: unknown, valueType: string | undefined): StatPart | undefined {
   if (typeof body !== 'object' || body === null || Array.isArray(body)) {
-    return { state: 'error', reason: 'invalid' }
+    return undefined
   }
   const record = body as Record<string, unknown>
-  const keys = Object.keys(record)
-  if (!keys.includes('value') || record.valueType !== valueType) {
-    return { state: 'error', reason: 'invalid' }
+  if (!Object.hasOwn(record, 'value') || record.valueType !== valueType) {
+    return undefined
   }
-  const part: { valueType?: string; value: unknown; delta?: unknown } = { value: record.value }
+  const part: StatPart = { value: record.value }
   if (valueType !== undefined) {
     part.valueType = valueType
   }
   if (record.delta !== undefined) {
-    // A malformed comparison period (D64) refuses the answer; other invalid
-    // deltas are only hidden, as on embedded stats.
     const label = typeof record.delta === 'object' && record.delta !== null ? (record.delta as Record<string, unknown>).label : undefined
     if (label !== undefined && !isDeltaLabel(label)) {
-      return { state: 'error', reason: 'invalid' }
+      return undefined
     }
     part.delta = record.delta
   }
-  return { state: 'ready', part }
+  return part
 }
 
 /**
