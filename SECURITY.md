@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-xitekit-vue is pre-1.0 and not published. Only the `main` branch is supported: fixes land there and are not backported. After 1.0, the latest 1.x release is supported.
+The latest 1.x release (from 1.0.0) and the `main` branch are supported: fixes land on `main` and ship in the next 1.x release; older releases get no backports.
 
 ## Reporting a vulnerability
 

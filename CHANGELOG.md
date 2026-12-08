@@ -1,6 +1,8 @@
 # Changelog
 
-## [Unreleased]
+## [1.0.0] - Unreleased
+
+The first stable release of `@xitedev/xitekit` (the date is set with the `v1.0.0` tag). The package has its own semver, separate from the spec's; the README compatibility table maps them.
 
 ### Spec 0.8.0-alpha.24: the frozen 1.0 security set, D144–D167 (XIT-314)
 

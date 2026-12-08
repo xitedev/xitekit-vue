@@ -52,9 +52,9 @@ A self-hosted runner executes the code of whatever triggers a job, so these hold
 | `check` | `contents: read` | package `version` equals the tag without `v`; `npm ci`, lint, typecheck, vitest, `check:spec`, `check:licenses`, `check:scrub` (installs ripgrep when missing), `check:agents`, build, `check:pack`, `npm pack`; uploads the tarball as the artifact `package` |
 | `publish` | `contents: read`, `id-token: write`; environment `npm` | downloads `package`, Node 24 with its bundled npm 11 (trusted publishing needs 11.5.1+, asserted), checks the tarball's name and its `package.json` carry the tag's version, `npm publish <tarball> --provenance --access public --ignore-scripts` |
 
-Only the `publish` job can mint the OIDC token. It has no checkout, no `npm ci` and no build, so no dependency code runs there (only Node's bundled npm), and it publishes the tarball whose file list `check` asserted after packing. npm tries OIDC first and falls back to `NODE_AUTH_TOKEN`, which comes from the `NPM_TOKEN` secret of the `npm` environment when one exists. `private: true` in `package.json` still blocks every publish until the release commit removes it (`docs/release.md`).
+Only the `publish` job can mint the OIDC token. It has no checkout, no `npm ci` and no build, so no dependency code runs there (only Node's bundled npm), and it publishes the tarball whose file list `check` asserted after packing. npm tries OIDC first and falls back to `NODE_AUTH_TOKEN`, which comes from the `NPM_TOKEN` secret of the `npm` environment when one exists. Since 1.0.0 `package.json` has no `private`, so the tag is the only latch (`docs/release.md`).
 
-Owner steps, none automated (agents never tag, run this workflow or add secrets). Step 1 must be done before the release commit and its tag: a tag pushed earlier makes GitHub create the `npm` environment without a reviewer (today `private: true` and the missing token still make such a run fail).
+Owner steps, none automated (agents never tag, run this workflow or add secrets). Step 1 must be done before the release commit and its tag: a tag pushed earlier makes GitHub create the `npm` environment without a reviewer (without a token or a trusted publisher such a run still fails at publish).
 
 1. Create the environment `npm` (Settings → Environments), with a required reviewer and deployment limited to `v*` tags; enable "prevent self-review"; protect `v*` tags with a ruleset so only maintainers create them and nobody updates or deletes them.
 2. First 1.0 publish: a granular npm token with read and write on the `@xitedev` scope (a token cannot select a package that does not exist yet), allowed to publish without an interactive 2FA prompt, one-day expiry, stored only as the `npm` environment secret `NPM_TOKEN`; push the tag.
@@ -62,7 +62,7 @@ Owner steps, none automated (agents never tag, run this workflow or add secrets)
 
 A prerelease tag (`v1.0.0-rc.1`) fails closed: npm 11 refuses a prerelease without an explicit `--tag`, which this workflow does not pass.
 
-Locally, the same publish without the registry: `npm run build && npm pack --ignore-scripts && npm publish ./xitedev-xitekit-<version>.tgz --dry-run --provenance --access public --ignore-scripts`. A dry run neither checks `private` nor reaches the registry, so the latch and provenance are first exercised by a real publish.
+Locally, the same publish without the registry: `npm run build && npm pack --ignore-scripts && npm publish ./xitedev-xitekit-<version>.tgz --dry-run --provenance --access public --ignore-scripts`. A dry run never reaches the registry, so provenance is first exercised by a real publish.
 
 ## Owner steps (not automated)
 

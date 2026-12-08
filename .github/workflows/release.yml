@@ -10,8 +10,8 @@ name: release
 #
 # Runs on a pushed v* tag, or by hand on a tag (Run workflow, "Use workflow
 # from": the tag). package.json `version` must equal the tag without `v`,
-# and `private: true` must be gone (the release commit removes it); npm
-# refuses to publish a private package.
+# (`private` was removed for 1.0.0; npm refuses to publish a private
+# package).
 #
 # Safety:
 # - the check job installs, checks, builds and packs without id-token; the

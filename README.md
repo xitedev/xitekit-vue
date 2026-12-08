@@ -2,7 +2,7 @@
 
 Vue 3 + Inertia v3 + Nuxt UI v4 renderer for xitekit.
 
-Status: alpha, pre-1.0 (the spec's 1.0 checklist is `docs/v1-readiness.md` in xitekit-spec). The package is `@xitedev/xitekit` at `0.0.0` and is not published to npm; install it from git (see [Install from git](#install-from-git)).
+Status: 1.0.0, prepared and not yet published. The package is `@xitedev/xitekit`; until the `v1.0.0` tag publishes it to npm, install it from git (see [Install from git](#install-from-git)).
 
 ## Stack
 
@@ -23,7 +23,7 @@ Related repositories:
 
 ## Install
 
-From npm, once the first release is out (nothing is published yet; [`docs/release.md`](docs/release.md) is the checklist):
+From npm, once `v1.0.0` is tagged and published ([`docs/release.md`](docs/release.md) is the checklist):
 
 ```bash
 npm install @xitedev/xitekit @iconify/vue @inertiajs/core @inertiajs/vue3 @nuxt/ui tailwindcss vue
@@ -35,7 +35,7 @@ The registry package carries the built `dist/` (no install script runs), its typ
 
 | `@xitedev/xitekit` | xitekit-spec | Vue | Inertia | Nuxt UI |
 | --- | --- | --- | --- | --- |
-| git `main` (unreleased) | 0.8.0-alpha.24 (`spec.lock`) | `^3.5.47` | `^3.11.0` | `^4.13.1` (reka-ui `^2.11.0`) |
+| 1.0.0 (not yet published) | 0.8.0-alpha.24 (`spec.lock`; repinned to the spec's 1.0 commit before the tag) | `^3.5.47` | `^3.11.0` | `^4.13.1` (reka-ui `^2.11.0`) |
 
 A release adds its row here; the spec version is the one in `spec.lock` at the release commit. A backend (xitekit-rs, xitekit-php) must speak the same spec version.
 

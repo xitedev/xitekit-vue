@@ -11,7 +11,7 @@ Nothing is published yet. Publishing, tags, GitHub Releases and reserving the np
 - `publishConfig`: `access: public`, `provenance: true`. The registry accepts provenance only from a cloud-hosted CI runner (a GitHub-hosted one here), so a plain publish from a laptop or a self-hosted runner fails. That is only a default: a CLI flag (`--provenance=false`) beats `publishConfig`.
 - `prepublishOnly`: lint, typecheck, the full unit suite, `check:spec`, `check:licenses`, `check:scrub`, `check:pack`. `prepare` builds `dist/` before `npm pack` and `npm publish`.
 - `npm run check:pack` (also in `scripts/check-all.sh` and CI): the tarball holds exactly `LICENSE`, `README.md`, `THIRD-PARTY-NOTICES.md`, `dist/index.d.ts`, `dist/index.js` and `package.json`; `dist/index.js` imports only declared peers and dependencies; `dist/index.d.ts` names no repository path; the metadata above is present.
-- `private: true` and version `0.0.0` stay until the owner decides. `private: true` is the only hard latch: npm refuses to publish a private package whatever the flags.
+- Version `1.0.0`, `private` removed (XIT-315, owner word 2026-12-08). The tag is now the only latch: `release.yml` runs only on a pushed `v[0-9]*` tag, which only the owner creates.
 
 ## Owner decisions
 
@@ -25,7 +25,7 @@ Nothing is published yet. Publishing, tags, GitHub Releases and reserving the np
 
 1. Spec: `1.0.0` released and tagged (spec first).
 2. Repin: `node scripts/check-spec-lock.mjs --write --commit <spec release sha> --from ../xitekit-spec`, then `node scripts/sync-spec.mjs --from ../xitekit-spec`; add contract-map rows for any new decision.
-3. `package.json`: remove `private`, set `version` (owner's number). Add the README compatibility row; move `CHANGELOG.md` `[Unreleased]` to `## [1.0.0] - <date>`; drop "alpha" from the README status line.
+3. Done in XIT-315: `private` removed, `version` `1.0.0`, README status and compatibility row, `CHANGELOG.md` `## [1.0.0] - Unreleased`. At the tag: set the date in that heading and the README row's spec version after the repin of step 2.
 4. Locally: `bash scripts/check-all.sh` (with e2e), `bash scripts/check-peer-range.sh`, `npm pack --dry-run` (read the file list), `npm publish --dry-run` (without `--ignore-scripts` it runs `prepublishOnly`, the same checks the workflow's `check` job runs, and packs; it must pass. A dry run never reaches the registry and does not check `private`, so provenance and the latch are first exercised by the real publish).
 5. Commit `chore: release 1.0.0 [XIT-NNN]`, push, tag `v1.0.0` (owner).
 6. Pushing the tag starts `release.yml` (first release: with the one-day token in the `npm` environment, see owner decision 3); the `npm` environment's reviewer approves the publish job.
