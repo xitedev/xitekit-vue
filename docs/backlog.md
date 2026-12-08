@@ -8,14 +8,14 @@ Related repositories: [xitekit-spec](https://github.com/xitedev/xitekit-spec), [
 
 | Pin | Value |
 | --- | --- |
-| Pinned spec | `0.8.0-alpha.0` at `b441e5b3c1e3ff36c4a0114f98fc5a4f9eca45e6` (`spec.lock`, D35–D138) |
+| Pinned spec | `0.8.0-alpha.2` at `40e59625315845eded9f78c67c73cac035a4559e` (`spec.lock`, D35–D140) |
 | Last pull request | #77 (`[XIT-228]`); since XIT-230 tasks are committed straight to `main` |
 
-Done: VUE-1 to VUE-56 (see the task index). The renderer side of every merged decision up to
-D138 is in; decisions that are access cases or server duties only (D97, D98, D101 to D107, D120, D124,
-D126, D128 to D134, D136 to D138) placed no duty on the renderer (D138 brought a hardening; the D137 amendment made the channel refusal a schema rule, VUE-56) (`CHANGELOG.md`, `docs/agents/contract-map.md`).
+Done: VUE-1 to VUE-57 (see the task index). The renderer side of every merged decision up to
+D140 is in; decisions that are access cases or server duties only (D97, D98, D101 to D107, D120, D124,
+D126, D128 to D134, D136 to D140) placed no duty on the renderer (D138 brought a hardening; the D137 amendment made the channel refusal a schema rule, VUE-56) (`CHANGELOG.md`, `docs/agents/contract-map.md`).
 Earlier repins: XIT-087 (D35–D53) to XIT-119 (D68, breaking), then one task per spec minor up to
-XIT-298 (0.8.0-alpha.0).
+XIT-305 (0.8.0-alpha.2).
 
 Roadmap 1.0, vue items done, among others: CI for the self-hosted runner, manual runs only (VUE-35), repo
 hygiene (VUE-36), peer ranges (VUE-37), document head (VUE-38), theme tokens (VUE-39),
@@ -106,7 +106,7 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-34 | Ship only the en and uk locales | P1 | none | Done (XIT-231) |
 | VUE-35 | CI for the self-hosted runner, manual runs only; `scripts/check-all.sh`; `docs/ci.md` (roadmap P1.3) | P1 | none | Done (XIT-236) |
 | VUE-36 | Repo hygiene: `SECURITY.md`, `CONTRIBUTING.md`, stale README (roadmap P1.4) | P1 | none | Done (XIT-237) |
-| VUE-37 | Peer dependencies as `^major` ranges, both ends tested (roadmap P4.3) | P1 | none | Done (XIT-238) |
+| VUE-37 | Peer dependencies as `^major` ranges, both ends tested (roadmap P4.3) | P1 | none | Done (XIT-238); `reka-ui` moved from an exact pin to `^2.11.0` in XIT-305 |
 | VUE-38 | Document head (D125): title chain, managed meta tags, theme-colour swap, noindex on app and auth pages | P1 | spec 0.7.0-alpha.3 | Done (XIT-249) |
 | VUE-39 | Theme token API, client-only (roadmap P3.5): radius, density, fonts, font size, shadows, colours per mode | P2 | none | Done (XIT-239) |
 | VUE-40 | Accessibility (roadmap P4.1): axe in e2e (light and dark), keyboard tests and matrix, right to left | P1 | none | Done (XIT-240) |
@@ -126,6 +126,7 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-54 | Spec 0.7.0-alpha.31: SEC-3 renderer duties (D133–D135: actor change, secret dialog), reviewed uk catalog | P1 | spec D135, XIT-277 | Done (XIT-293). |
 | VUE-55 | Spec 0.7.0-alpha.35: D136–D138 (widget reorder, notifications channel, remember-device) | P1 | spec D136–D138 | Done (XIT-295). Hardening: notifications channel never in the run namespace (made a schema rule by VUE-56); remember-device box only while the code input shows. |
 | VUE-56 | Spec 0.8.0-alpha.0: D137 amendment (no run or encrypted notifications channel) | P1 | spec D137 amendment | Done (XIT-298). |
+| VUE-57 | Spec 0.8.0-alpha.2 (D139, D140: case schemas only) and `reka-ui` peer as a `^` range | P1 | spec D139, D140; roadmap gate item 6 (peer ranges) | Done (XIT-305). |
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 

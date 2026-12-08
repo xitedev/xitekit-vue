@@ -7,7 +7,7 @@ Nothing is published yet. Publishing, tags, GitHub Releases and reserving the np
 - `package.json`: `name`, `description`, `keywords`, `license` (MIT), `repository`, `homepage`, `bugs`, `engines` (Node 22+), `type: module`, `sideEffects: false`.
 - `exports`: `.` (`types` first, then `import` of `dist/index.js`) and `./package.json`. ESM only.
 - `files`: `dist` and `THIRD-PARTY-NOTICES.md`; npm adds `package.json`, `README.md` and `LICENSE`.
-- Peers are `^major` ranges from the tested minimum, `reka-ui` pinned (README, "Install from git"); runtime dependencies (`echarts`, `libphonenumber-js`, `uqr`) pinned exactly.
+- Peers are `^major` ranges from the tested minimum, `reka-ui` included but tested only at the version `@nuxt/ui` depends on, which hosts leave to `@nuxt/ui` (README, "Install from git"); runtime dependencies (`echarts`, `libphonenumber-js`, `uqr`) pinned exactly.
 - `publishConfig`: `access: public`, `provenance: true`. The registry accepts provenance only from a cloud-hosted CI runner (a GitHub-hosted one here), so a plain publish from a laptop or a self-hosted runner fails. That is only a default: a CLI flag (`--provenance=false`) beats `publishConfig`.
 - `prepublishOnly`: lint, typecheck, the full unit suite, `check:spec`, `check:licenses`, `check:scrub`, `check:pack`. `prepare` builds `dist/` before `npm pack` and `npm publish`.
 - `npm run check:pack` (also in `scripts/check-all.sh` and CI): the tarball holds exactly `LICENSE`, `README.md`, `THIRD-PARTY-NOTICES.md`, `dist/index.d.ts`, `dist/index.js` and `package.json`; `dist/index.js` imports only declared peers and dependencies; `dist/index.d.ts` names no repository path; the metadata above is present.

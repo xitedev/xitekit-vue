@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Spec 0.8.0-alpha.2 and the reka-ui peer range (XIT-305)
+
+- Pinned to xitekit-spec `40e5962` (0.8.0-alpha.2). D139 (case DSL frozen at version 1) and D140 (search engine scope case) change only case schemas; nothing in the renderer.
+- The `reka-ui` peer is now `^2.11.0` instead of exactly `2.11.0`, so a newer `@nuxt/ui` that depends on a newer reka-ui 2.x raises no peer conflict. The range alone does not prevent a second copy: hosts leave `reka-ui` out of their own dependencies (or pin it to exactly the version their `@nuxt/ui` depends on), as the README now says. `scripts/check-peer-range.sh` tests the newest in-range `@nuxt/ui` with the reka-ui it depends on, and still fails on a second copy.
+- `repository.url` uses the `git+https` form that `npm publish` would otherwise normalize.
+
 ### Spec 0.8.0-alpha.0: D137 amendment (XIT-298)
 
 - **Breaking (spec):** pinned to xitekit-spec `b441e5b` (0.8.0-alpha.0). `notifications.settings.channel` may no longer name a run channel (`private-xk.run.`) or an encrypted channel (`private-encrypted-`).

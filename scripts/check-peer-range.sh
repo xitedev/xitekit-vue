@@ -27,13 +27,29 @@ peers="$(node -e '
   for (const [name, range] of Object.entries(peers)) console.log(`${name}@${range}`)
 ')"
 [ -n "$peers" ] || { echo "no peers read from package.json" >&2; exit 1; }
+# reka-ui moves with @nuxt/ui: its newest tested version is the one the
+# newest in-range @nuxt/ui depends on, never a newer one beside it.
+nuxt_range="$(node -p 'require("./package.json").peerDependencies["@nuxt/ui"]')"
+nuxt_ui="$(npm view "@nuxt/ui@${nuxt_range}" version --json | node -e '
+  const semver = (v) => v.split(/[.-]/).slice(0, 3).map(Number)
+  const versions = [].concat(JSON.parse(require("fs").readFileSync(0, "utf8") || "[]"))
+  versions.sort((a, b) => { const [x, y] = [semver(a), semver(b)]; return x[0] - y[0] || x[1] - y[1] || x[2] - y[2] })
+  console.log(versions.at(-1) ?? "")
+')"
+[ -n "$nuxt_ui" ] || { echo "no @nuxt/ui version in ${nuxt_range}" >&2; exit 1; }
+reka="$(npm view "@nuxt/ui@${nuxt_ui}" dependencies.reka-ui)"
+[ -n "$reka" ] || { echo "@nuxt/ui@${nuxt_ui} declares no reka-ui dependency" >&2; exit 1; }
+specs=()
 # shellcheck disable=SC2086 # one spec per line, no spaces inside
-set -- ${peers}
+for spec in ${peers}; do
+  case "$spec" in reka-ui@*|@nuxt/ui@*) ;; *) specs+=("$spec") ;; esac
+done
+set -- "${specs[@]}" "@nuxt/ui@${nuxt_ui}" "reka-ui@${reka}"
 echo "installing the newest in-range peers: $*"
 npm install --no-audit --no-fund --no-save "$@"
 
-# reka-ui is a peer pinned to the version @nuxt/ui depends on: a second copy
-# would split its injection contexts (the table's TooltipProvider). Inertia's
+# reka-ui must stay the one copy @nuxt/ui depends on: a second copy would
+# split its injection contexts (the table's TooltipProvider). Inertia's
 # core must be the one @inertiajs/vue3 uses (the renderer's visit interceptor).
 for name in reka-ui @inertiajs/core vue; do
   versions="$(npm ls --all --json "$name" 2>/dev/null | node -e '

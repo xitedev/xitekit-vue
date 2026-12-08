@@ -1,4 +1,4 @@
-/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.8.0-alpha.0. Do not edit. */
+/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.8.0-alpha.2. Do not edit. */
 
 /**
  * Auth and profile pages (§8.6): an ordinary `kind: "form"` page form with a `preset` (`auth.*` or `profile.*`). This schema is the form schema plus a required `preset`; the preset rules (page mode, no model, `/_xk/auth|profile/*` endpoint, `autocomplete` on password and email inputs) live in form.schema.json and apply to every form that carries a preset.
@@ -446,12 +446,18 @@ export type MoneyField = FieldBase & {
  *
  * This interface was referenced by `Money`'s JSON-Schema
  * via the `definition` "currency".
+ *
+ * This interface was referenced by `Money1`'s JSON-Schema
+ * via the `definition` "currency".
  */
 export type CurrencyCode = string;
 /**
  * Plain decimal string: optional minus, no plus, no exponent, no grouping, `.` as separator, no leading zeros, no negative zero.
  *
  * This interface was referenced by `Money`'s JSON-Schema
+ * via the `definition` "amount".
+ *
+ * This interface was referenced by `Money1`'s JSON-Schema
  * via the `definition` "amount".
  */
 export type DecimalAmount = string;
@@ -692,6 +698,10 @@ export type E164 = string;
  * Region of the number, derived from `number`.
  */
 export type CountryCode = string;
+/**
+ * Contract generation marker `$v` (D98). It is `1` in every 0.x version and in every 1.x release, including those with breaking changes before 1.0.0 (which `SPEC_VERSION` and the CHANGELOG's breaking mark track). It changes only together with a major `SPEC_VERSION` from 2.0.0 on, and only if that major changes the shape of the payloads that carry `$v`; then the new value gets its own fixture branch. A payload with another value does not validate against this version.
+ */
+export type SchemaVersion1 = 1;
 /**
  * Column, field, filter or attribute name.
  */
@@ -976,7 +986,13 @@ export type Name7 = string;
 export type CaseProtocolStep = {
   [k: string]: unknown | undefined;
 } & {
+  /**
+   * Id of the request step this entry answers.
+   */
   id: string;
+  /**
+   * Expected HTTP status. A step with none of `body`, `bodyFile`, `schema`, `file` and `document` expects no body: 204, 302 and 303 empty, 400, 403 and 404 empty or exactly `{message}`, 429 exactly `{message}` (`docs/fixtures.md`).
+   */
   status?: 200 | 201 | 204 | 302 | 303 | 400 | 401 | 403 | 404 | 405 | 409 | 413 | 415 | 422 | 429;
   /**
    * D133: instead of `status`, the answer's status is any of these. Only on an `OPTIONS` step, which then pins no body.
@@ -1031,6 +1047,9 @@ export type CaseProtocolStep = {
    * Body stored in a sibling file such as `expected.admin.rows.json` or, when an actor has several, `expected.admin.<step>.rows.json`.
    */
   bodyFile?: string;
+  /**
+   * JSON pointers removed from the actual and the expected body before the byte-for-byte comparison of canonical JSON. Every pointer must exist in the actual body.
+   */
   ignore?: string[];
   /**
    * JSON pointers that must exist in the body of a 200 step that names only `schema` (no `body`): the content is the backend's own, and only these keys are pinned, e.g. `/props/errors/email` (D91).
@@ -1046,6 +1065,9 @@ export type CaseProtocolStep = {
    * D130: the body is the synthetic file of `kind` (`docs/fixtures.md`, D126), byte for byte, as the test adapter stored it from the seed. Only on a `200` step without `body`, `bodyFile` or `schema`.
    */
   file?: {
+    /**
+     * The synthetic file the answer body must equal byte for byte (D130).
+     */
     kind: "text" | "png" | "svg-script" | "html";
   };
   /**
@@ -1066,7 +1088,13 @@ export type LocalHref9 = string;
 export type CaseRequestStep = {
   [k: string]: unknown | undefined;
 } & {
+  /**
+   * Step id, unique in the file. The expected protocol file of every actor has a step with the same id at the same position.
+   */
   id: string;
+  /**
+   * HTTP method. `OPTIONS` is a preflight: no body, only its `headers`, no cookie and no CSRF token (D126).
+   */
   method: "GET" | "POST" | "PUT" | "DELETE" | "OPTIONS";
   /**
    * Path and query. Brackets in Spatie-style keys are written literally for readability; clients may percent-encode them. D126: may hold placeholders `{{name}}` (`vars`), inserted as `encodeURIComponent(value)`; or be exactly one placeholder, inserted raw, whose value must be a `localHref` outside `/_xk/` (a captured page or media link), else the step fails. Default headers are chosen from the substituted URL.
@@ -1120,14 +1148,29 @@ export type CaseRequestStep = {
  */
 export type CaseFactor =
   | {
+      /**
+       * `totp`: the body carries the RFC 6238 code of the actor at step `floor(time / 30) + offset`.
+       */
       type: "totp";
+      /**
+       * Offset in 30-second steps from the step time, -10 to 10.
+       */
       offset: number;
     }
   | {
+      /**
+       * `recovery`: the body carries the actor's recovery code at `index`.
+       */
       type: "recovery";
+      /**
+       * Zero-based index into the actor's `twoFactor.recoveryCodes`.
+       */
       index: number;
     }
   | {
+      /**
+       * `wrong`: the body carries a code that is neither a valid TOTP code nor a recovery code of the actor.
+       */
       type: "wrong";
     };
 /**
@@ -1149,9 +1192,14 @@ export type ConformanceCase =
  */
 export type ScenarioCase = CaseHead & {
   kind?: "scenario";
+  /**
+   * What `input.json` declares and which oracle `check:cases` applies (`docs/fixtures.md`).
+   */
   subject:
     "table" | "form" | "dashboard" | "auth" | "notifications" | "palette" | "detail" | "media";
   /**
+   * Actors the case runs, by their names in `actor.json`, in order; each has `expected.<actor>.protocol.json`.
+   *
    * @minItems 1
    */
   actors: [Name, ...Name[]];
@@ -1161,13 +1209,20 @@ export type ScenarioCase = CaseHead & {
    */
   leaks?: {
     /**
+     * Actors that must never receive these values.
+     *
      * @minItems 1
      */
     actors: [Name, ...Name[]];
     /**
+     * Strings that must not appear in anything these actors receive: bodies, decoded JSON, `location` and other headers. Matched as substrings and, with 7 or more digits, also on digits alone.
+     *
      * @minItems 1
      */
     values: [string, ...string[]];
+    /**
+     * Why the values must not reach these actors, for readers.
+     */
     reason: string;
     /**
      * Step ids whose answers the leak covers; absent means every step. Lets a sign-in case keep the account out of the guest steps while its signed-in pages show the user (D91).
@@ -1181,6 +1236,10 @@ export type ScenarioCase = CaseHead & {
    */
   session?: "actor" | "guest";
 };
+/**
+ * Contract generation marker `$v` (D98). It is `1` in every 0.x version and in every 1.x release, including those with breaking changes before 1.0.0 (which `SPEC_VERSION` and the CHANGELOG's breaking mark track). It changes only together with a major `SPEC_VERSION` from 2.0.0 on, and only if that major changes the shape of the payloads that carry `$v`; then the new value gets its own fixture branch. A payload with another value does not validate against this version.
+ */
+export type SchemaVersion2 = 1;
 /**
  * Publication date of the ISO 4217 List One the minor units come from.
  */
@@ -1198,12 +1257,18 @@ export type SearchCase = CaseHead & {
   input: RelativeFile;
   actors?: RelativeFile;
   actor?: Name8;
-  spec: SearchSpec;
+  spec: SearchSpec1;
+  /**
+   * The table request URL with its search query.
+   */
   url: string;
   /**
    * Matching primary keys as a set, written in ascending order.
    */
   expected_ids: Key[];
+  /**
+   * The `meta.ignored` entries the answer must carry.
+   */
   expected_ignored?: IgnoredParam[];
 };
 /**
@@ -1214,9 +1279,75 @@ export type RelativeFile = string;
  * Column, field, filter or attribute name.
  */
 export type Name8 = string;
+/**
+ * Search declaration of a table or async select (§8.14). The built-in driver is plain SQL in the same SELECT as scope and filters, and the matching rules below (tokens, LIKE, escaping, case) are its rules; with `driver: "engine"` (D124) matching and rank are the engine's while term cleaning stays the server's; the driver never bypasses scope or masks. Masked columns must not appear in any list here; hidden columns drop out of every list for the actor that cannot see them. There is no `contains` mode. Matching is case-insensitive for every letter: Unicode default case mapping, locale-independent (LOWER on both sides, not ASCII-only; see docs/decisions.md for the SQLite, PostgreSQL and MySQL requirements). A term is never a 422: each control character (U+0000–U+001F, U+007F–U+009F) is first replaced with a space; servers SHOULD bound a term's length (255 characters recommended, longer is cut; D41). Terms are trimmed of Unicode White_Space, split into tokens on runs of White_Space (U+0009–U+000D, U+0020, U+0085, U+00A0, U+1680, U+2000–U+200A, U+2028, U+2029, U+202F, U+205F, U+3000; not U+FEFF), and measured in Unicode code points. `search=` uses `fields`, `exact` and `relations`; each `search[key]=` runs the same pipeline on that one key (LIKE for a field or relation field, `=` for an `exact` key) and is joined with AND. Every LIKE, in every mode, is `LIKE ? ESCAPE '\'`. Outside strict mode `%`, `_` and `\` in a term are escaped and literal. With `enabled: false` every `search=`, `search[key]=` and `strict=` is ignored with reason `disabled`.
+ */
+export type SearchSpec1 = {
+  [k: string]: unknown | undefined;
+} & {
+  /**
+   * `false` switches search off: `search=`, `search[key]=` and `strict=` are ignored and reported with reason `disabled`.
+   */
+  enabled: boolean;
+  /**
+   * D124: `sql` (default) runs search in the same SELECT as scope and filters. `engine` uses an external full-text engine the server chooses (the contract names none): hybrid mode over `fields` and `relations` only, so no `exact`, `allowlist`, `keyExact`, `normalize`, `strategy`, `strictToggle` or mode other than `hybrid`. The engine only proposes candidate keys and a rank; the server re-reads them through SQL with the actor's scope and the applied filters, so the engine never widens what the actor sees.
+   */
+  driver?: "sql" | "engine";
+  /**
+   * Default mode. `hybrid`: the term is split into tokens and every token must match somewhere (AND between tokens, OR between fields and relations); `fields` and relations use the per-field `strategy`, `exact[]` fields are compared with `=`. `exact`: the whole term is compared with `=` on every field and relation field, no tokens, no partial match. `strict` (or `strict=1` when `strictToggle` is true): the whole term is a LIKE pattern (with `ESCAPE '\'`) on root `fields` only; the caller supplies wildcards; no relations, no `keyExact`, no normalizers. In strict mode `search[key]=` on a root key is a LIKE pattern on that key, and a relation key (`brand.name`) is ignored with reason `disabled`.
+   */
+  mode?: "hybrid" | "exact" | "strict";
+  /**
+   * Allows `strict=1` in the URL. When false the parameter is ignored and reported in `meta.ignored` as `{"param": "strict", "value": "1", "reason": "disabled"}`.
+   */
+  strictToggle?: boolean;
+  placeholder?: PlainText;
+  /**
+   * Root columns searched with LIKE (or the per-field `strategy`).
+   */
+  fields?: Name[];
+  /**
+   * Root columns compared with `=` (after normalizing) for each token in hybrid mode, for `search=` and for `search[key]=` on that key. Never matched partially.
+   */
+  exact?: Name[];
+  /**
+   * Related columns searched through `EXISTS` on the declared relation.
+   */
+  relations?: SearchRelation[];
+  /**
+   * Keys accepted as `search[key]=`. Each key must be declared in `fields`, `exact` or a relation's `fields` as `path.field` (checked by `check:schema`). Other keys are ignored and reported in `meta.ignored`: `not_allowed` for a visible column, `unknown` otherwise (including hidden columns). Absent means no per-field search.
+   */
+  allowlist?: Path[];
+  /**
+   * Hybrid `search=` only: a fragment of ASCII digits also matches the primary key with `=`. The fragment is read as an unsigned decimal integer without loss: leading zeros are ignored (`007` is key 7), and a value above 2^63-1 matches no key. Never parse it through a float.
+   */
+  keyExact?: boolean;
+  /**
+   * Hybrid only: commas split the term into fragments joined with OR; each fragment is tokenized on whitespace.
+   */
+  splitByComma?: boolean;
+  /**
+   * Trimmed terms shorter than this many Unicode code points add no constraint.
+   */
+  minLength?: number;
+  /**
+   * Per-field normalizer applied to both the term (per token) and the column (SQL `REGEXP_REPLACE` or equivalent). `digits` keeps 0-9; `alnum_upper` keeps ASCII letters and digits and uppercases them. A token that normalizes to an empty string cannot match that field. Not applied in strict mode. Keys must be declared fields.
+   */
+  normalize?: {
+    [k: string]: "digits" | "alnum_upper" | undefined;
+  };
+  /**
+   * Per-field match strategy for hybrid tokens. `like` (default) is `%term%`; `prefix` is `term%`; `full_text` uses the engine full-text index on mysql, mariadb and pgsql and falls back to `like` on sqlite. Keys must be declared fields.
+   */
+  strategy?: {
+    [k: string]: "like" | "prefix" | "full_text" | undefined;
+  };
+};
 export type MoneyCase = CaseHead & {
   kind?: "money";
   /**
+   * Money codec vectors: each names an `op`, its `input` and the `expected` result or `error`.
+   *
    * @minItems 1
    */
   vectors: [MoneyVector, ...MoneyVector[]];
@@ -1233,8 +1364,17 @@ export type MoneyVector =
           [k: string]: unknown | undefined;
         }
     ) & {
+      /**
+       * The codec operation the vector exercises.
+       */
       op: "canonicalize";
+      /**
+       * What the vector shows, for readers.
+       */
       note?: string;
+      /**
+       * Arguments of the operation.
+       */
       input: {
         amount: string;
         currency: string;
@@ -1247,26 +1387,26 @@ export type MoneyVector =
       op: "divide";
       note?: string;
       input: {
-        money: Money;
+        money: Money1;
         by: number;
       };
-      expected: Money;
+      expected: Money1;
     }
   | {
       op: "convert";
       note?: string;
       input: {
-        money: Money;
+        money: Money1;
         rate: DecimalAmount;
         to: CurrencyCode;
       };
-      expected: Money;
+      expected: Money1;
     }
   | {
       op: "format";
       note?: string;
       input: {
-        money: Money;
+        money: Money1;
         locale: Locale;
         /**
          * Display scale; defaults to the currency exponent.
@@ -1277,6 +1417,9 @@ export type MoneyVector =
         formatted: string;
       };
     };
+/**
+ * The error the operation must raise instead of a result.
+ */
 export type MoneyError = "invalid_amount" | "invalid_currency" | "scale_exceeds_precision";
 export type PhoneCase = CaseHead & {
   kind?: "phone";
@@ -1803,7 +1946,7 @@ export type AnyStatValue = StatValue | StatText | Date1 | Instant1 | Badge | Sta
  * This interface was referenced by `Dashboard`'s JSON-Schema
  * via the `definition` "statValue".
  */
-export type StatValue = SafeInteger | Decimal | Money;
+export type StatValue = SafeInteger | Decimal | Money1;
 /**
  * Value of a `text` stat: server-localized plain text, not empty, at most 120 characters. Rendered escaped, never as HTML.
  *
@@ -1992,7 +2135,7 @@ export type ReorderRequest =
 export type Cell = {
   v?:
     | ((string | boolean | null) | SafeInteger)
-    | Money
+    | Money1
     | Phone1
     | ((string | boolean) | SafeInteger)[];
   text?: PlainText;
@@ -2797,7 +2940,7 @@ export type Endpoint5 = string;
 export type Cell1 = {
   v?:
     | ((string | boolean | null) | SafeInteger)
-    | Money
+    | Money1
     | Phone1
     | ((string | boolean) | SafeInteger)[];
   text?: PlainText;
@@ -3310,7 +3453,7 @@ export interface XitekitSpec {
   i18n?: I18NDictionary;
   layout?: Layout;
   menu?: Menu;
-  money?: Money;
+  money?: Money1;
   notifications?: NotificationsPage;
   options?: OptionsResponse;
   page?: XitekitPage;
@@ -3504,6 +3647,9 @@ export interface OptionsSource {
 /**
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "relation".
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "relation".
  */
 export interface SearchRelation {
   path: Path;
@@ -3514,6 +3660,9 @@ export interface SearchRelation {
 }
 /**
  * Effective search state echoed in table `meta`. All keys are always present so the JSON is byte-stable.
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "state".
  *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "state".
@@ -3978,7 +4127,7 @@ export interface NonGeographicPhone {
  * Language-neutral DSL `input.json` of a conformance case (§7): the resource, its row scope, and the table, form, dashboard, sign-in flow, notifications inbox and/or palette search as a backend would declare them, including server-only rules (abilities, masks, per-row policies) that never reach the client. Abilities are plain strings matched against `actor.json` abilities.
  */
 export interface CaseInput {
-  $v: SchemaVersion;
+  $v: SchemaVersion1;
   resource: CaseResource;
   scope?: CaseScope1;
   table?: CaseTable;
@@ -3999,6 +4148,7 @@ export interface CaseInput {
   auth?: CaseAuth;
   notifications?: CaseNotifications;
   palette?: CasePalette;
+  engine?: CaseEngineIndex;
 }
 /**
  * This interface was referenced by `CaseInput`'s JSON-Schema
@@ -12451,6 +12601,691 @@ export interface CasePalette {
       ];
 }
 /**
+ * D140: the search engine index of a table whose `search.driver` is `engine` (D124). The test adapter builds the index from `seed.sql` through the backend's own indexer, then writes for each `stale` row the document that indexer would produce for it, without touching the database, replacing the document with the same key or adding one. A stale row models an index that has not caught up: a key missing from the seed is a deleted row, other values a row that has changed since (other scope values: a row that moved between scopes). The backend must answer from SQL after a scoped engine query (D124 items 2 and 3).
+ *
+ * This interface was referenced by `CaseInput`'s JSON-Schema
+ * via the `definition` "engine".
+ */
+export interface CaseEngineIndex {
+  /**
+   * Rows as the index last saw them: exactly the columns of the resource table, by name, with a key of the seed's key type.
+   *
+   * @minItems 1
+   * @maxItems 20
+   */
+  stale:
+    | [
+        {
+          [k: string]: string | number | null | undefined;
+        },
+      ]
+    | [
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+      ]
+    | [
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+      ]
+    | [
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+      ]
+    | [
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+      ]
+    | [
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+      ]
+    | [
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+      ]
+    | [
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+      ]
+    | [
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+      ]
+    | [
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+      ]
+    | [
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+      ]
+    | [
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+      ]
+    | [
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+      ]
+    | [
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+      ]
+    | [
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+      ]
+    | [
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+      ]
+    | [
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+      ]
+    | [
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+      ]
+    | [
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+      ]
+    | [
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+        {
+          [k: string]: string | number | null | undefined;
+        },
+      ];
+}
+/**
  * This interface was referenced by `CaseInput`'s JSON-Schema
  * via the `definition` "authPage".
  */
@@ -12463,14 +13298,15 @@ export interface CaseAuthPage6 {
  */
 export interface CaseProtocol {
   /**
+   * The expected answer to every step of `request.json`, one per step, in the same order and with the same ids.
+   *
    * @minItems 1
    */
   steps: [CaseProtocolStep, ...CaseProtocolStep[]];
   effects?: CaseEffects;
 }
 /**
- * This interface was referenced by `CaseProtocol`'s JSON-Schema
- * via the `definition` "effects".
+ * State after the last step. `audit` and `sms` are compared as complete lists, `db` only on the listed rows and columns; an absent key asserts nothing.
  */
 export interface CaseEffects {
   /**
@@ -12491,7 +13327,13 @@ export interface CaseEffects {
    * D111: complete ordered list of the one-time codes the backend's sender fake recorded during the case (D109 item 5): the E.164 number and the purpose, never the code. `check:cases` predicts it for phone cases from the code requests, the actor's number and `auth.codes`.
    */
   sms?: {
+    /**
+     * E.164 number the fake SMS sender recorded.
+     */
     number: string;
+    /**
+     * Why the code was sent: `sign-in`, `sign-up` or `reset` (D111).
+     */
     purpose: "sign-in" | "sign-up" | "reset";
   }[];
 }
@@ -12510,10 +13352,45 @@ export interface AuditEntry {
   at: Instant1;
 }
 /**
+ * This interface was referenced by `CaseProtocol`'s JSON-Schema
+ * via the `definition` "effects".
+ */
+export interface CaseEffects1 {
+  /**
+   * Complete list of audit entries written during the case, in order.
+   */
+  audit?: AuditEntry[];
+  /**
+   * Row state after the last step, by table. Rows are matched by `id`; only the listed columns are compared.
+   */
+  db?: {
+    [k: string]:
+      | {
+          [k: string]: string | number | boolean | null | undefined;
+        }[]
+      | undefined;
+  };
+  /**
+   * D111: complete ordered list of the one-time codes the backend's sender fake recorded during the case (D109 item 5): the E.164 number and the purpose, never the code. `check:cases` predicts it for phone cases from the code requests, the actor's number and `auth.codes`.
+   */
+  sms?: {
+    /**
+     * E.164 number the fake SMS sender recorded.
+     */
+    number: string;
+    /**
+     * Why the code was sent: `sign-in`, `sign-up` or `reset` (D111).
+     */
+    purpose: "sign-in" | "sign-up" | "reset";
+  }[];
+}
+/**
  * `request.json` of a scenario case: HTTP steps run in order, in one session, for each actor. Bodies are client input and may be deliberately malformed or forged; they are not validated against the protocol schemas.
  */
 export interface CaseRequest {
   /**
+   * The steps one actor sends, in order. Each actor of the case runs all of them in its own session (D126).
+   *
    * @minItems 1
    */
   steps: [CaseRequestStep, ...CaseRequestStep[]];
@@ -12528,136 +13405,369 @@ export interface CaseRequest {
  * D126: a `multipart/form-data` body instead of `body`: text `fields` and synthetic file `parts`, in this order. The runner builds each file from `kind` (`docs/fixtures.md`, "Placeholders, multipart and preflight steps") and pads it to `size` bytes when given; the part's declared `mime` and `filename` are sent as written (they may lie, to test content sniffing). A part without `mime` has no part `Content-Type`. Text fields are UTF-8.
  */
 export interface CaseMultipart {
+  /**
+   * Text fields by name, sent first as UTF-8 parts, in key order. Values may hold placeholders.
+   */
   fields?: {
     [k: string]: string | undefined;
   };
   /**
+   * File parts (1 to 5), sent after the fields in this order, each built from its synthetic `kind`.
+   *
    * @minItems 1
    * @maxItems 5
    */
   parts:
     | [
         {
+          /**
+           * Form field name of the part.
+           */
           name: string;
+          /**
+           * File name sent in the part's `Content-Disposition` as written; it may lie about the content.
+           */
           filename: string;
+          /**
+           * Part `Content-Type` sent as written; it may lie about the content. Without it the part has no `Content-Type`.
+           */
           mime?: string;
+          /**
+           * The synthetic file whose bytes the part carries (`docs/fixtures.md`, "Placeholders, multipart and preflight steps").
+           */
           kind: "text" | "png" | "svg-script" | "html";
+          /**
+           * Byte length: the synthetic file is cut or padded to this size (`text` repeats its line).
+           */
           size?: number;
         },
       ]
     | [
         {
+          /**
+           * Form field name of the part.
+           */
           name: string;
+          /**
+           * File name sent in the part's `Content-Disposition` as written; it may lie about the content.
+           */
           filename: string;
+          /**
+           * Part `Content-Type` sent as written; it may lie about the content. Without it the part has no `Content-Type`.
+           */
           mime?: string;
+          /**
+           * The synthetic file whose bytes the part carries (`docs/fixtures.md`, "Placeholders, multipart and preflight steps").
+           */
           kind: "text" | "png" | "svg-script" | "html";
+          /**
+           * Byte length: the synthetic file is cut or padded to this size (`text` repeats its line).
+           */
           size?: number;
         },
         {
+          /**
+           * Form field name of the part.
+           */
           name: string;
+          /**
+           * File name sent in the part's `Content-Disposition` as written; it may lie about the content.
+           */
           filename: string;
+          /**
+           * Part `Content-Type` sent as written; it may lie about the content. Without it the part has no `Content-Type`.
+           */
           mime?: string;
+          /**
+           * The synthetic file whose bytes the part carries (`docs/fixtures.md`, "Placeholders, multipart and preflight steps").
+           */
           kind: "text" | "png" | "svg-script" | "html";
-          size?: number;
-        },
-      ]
-    | [
-        {
-          name: string;
-          filename: string;
-          mime?: string;
-          kind: "text" | "png" | "svg-script" | "html";
-          size?: number;
-        },
-        {
-          name: string;
-          filename: string;
-          mime?: string;
-          kind: "text" | "png" | "svg-script" | "html";
-          size?: number;
-        },
-        {
-          name: string;
-          filename: string;
-          mime?: string;
-          kind: "text" | "png" | "svg-script" | "html";
-          size?: number;
-        },
-      ]
-    | [
-        {
-          name: string;
-          filename: string;
-          mime?: string;
-          kind: "text" | "png" | "svg-script" | "html";
-          size?: number;
-        },
-        {
-          name: string;
-          filename: string;
-          mime?: string;
-          kind: "text" | "png" | "svg-script" | "html";
-          size?: number;
-        },
-        {
-          name: string;
-          filename: string;
-          mime?: string;
-          kind: "text" | "png" | "svg-script" | "html";
-          size?: number;
-        },
-        {
-          name: string;
-          filename: string;
-          mime?: string;
-          kind: "text" | "png" | "svg-script" | "html";
+          /**
+           * Byte length: the synthetic file is cut or padded to this size (`text` repeats its line).
+           */
           size?: number;
         },
       ]
     | [
         {
+          /**
+           * Form field name of the part.
+           */
           name: string;
+          /**
+           * File name sent in the part's `Content-Disposition` as written; it may lie about the content.
+           */
           filename: string;
+          /**
+           * Part `Content-Type` sent as written; it may lie about the content. Without it the part has no `Content-Type`.
+           */
           mime?: string;
+          /**
+           * The synthetic file whose bytes the part carries (`docs/fixtures.md`, "Placeholders, multipart and preflight steps").
+           */
           kind: "text" | "png" | "svg-script" | "html";
+          /**
+           * Byte length: the synthetic file is cut or padded to this size (`text` repeats its line).
+           */
           size?: number;
         },
         {
+          /**
+           * Form field name of the part.
+           */
           name: string;
+          /**
+           * File name sent in the part's `Content-Disposition` as written; it may lie about the content.
+           */
           filename: string;
+          /**
+           * Part `Content-Type` sent as written; it may lie about the content. Without it the part has no `Content-Type`.
+           */
           mime?: string;
+          /**
+           * The synthetic file whose bytes the part carries (`docs/fixtures.md`, "Placeholders, multipart and preflight steps").
+           */
           kind: "text" | "png" | "svg-script" | "html";
+          /**
+           * Byte length: the synthetic file is cut or padded to this size (`text` repeats its line).
+           */
           size?: number;
         },
         {
+          /**
+           * Form field name of the part.
+           */
           name: string;
+          /**
+           * File name sent in the part's `Content-Disposition` as written; it may lie about the content.
+           */
           filename: string;
+          /**
+           * Part `Content-Type` sent as written; it may lie about the content. Without it the part has no `Content-Type`.
+           */
           mime?: string;
+          /**
+           * The synthetic file whose bytes the part carries (`docs/fixtures.md`, "Placeholders, multipart and preflight steps").
+           */
           kind: "text" | "png" | "svg-script" | "html";
+          /**
+           * Byte length: the synthetic file is cut or padded to this size (`text` repeats its line).
+           */
+          size?: number;
+        },
+      ]
+    | [
+        {
+          /**
+           * Form field name of the part.
+           */
+          name: string;
+          /**
+           * File name sent in the part's `Content-Disposition` as written; it may lie about the content.
+           */
+          filename: string;
+          /**
+           * Part `Content-Type` sent as written; it may lie about the content. Without it the part has no `Content-Type`.
+           */
+          mime?: string;
+          /**
+           * The synthetic file whose bytes the part carries (`docs/fixtures.md`, "Placeholders, multipart and preflight steps").
+           */
+          kind: "text" | "png" | "svg-script" | "html";
+          /**
+           * Byte length: the synthetic file is cut or padded to this size (`text` repeats its line).
+           */
           size?: number;
         },
         {
+          /**
+           * Form field name of the part.
+           */
           name: string;
+          /**
+           * File name sent in the part's `Content-Disposition` as written; it may lie about the content.
+           */
           filename: string;
+          /**
+           * Part `Content-Type` sent as written; it may lie about the content. Without it the part has no `Content-Type`.
+           */
           mime?: string;
+          /**
+           * The synthetic file whose bytes the part carries (`docs/fixtures.md`, "Placeholders, multipart and preflight steps").
+           */
           kind: "text" | "png" | "svg-script" | "html";
+          /**
+           * Byte length: the synthetic file is cut or padded to this size (`text` repeats its line).
+           */
           size?: number;
         },
         {
+          /**
+           * Form field name of the part.
+           */
           name: string;
+          /**
+           * File name sent in the part's `Content-Disposition` as written; it may lie about the content.
+           */
           filename: string;
+          /**
+           * Part `Content-Type` sent as written; it may lie about the content. Without it the part has no `Content-Type`.
+           */
           mime?: string;
+          /**
+           * The synthetic file whose bytes the part carries (`docs/fixtures.md`, "Placeholders, multipart and preflight steps").
+           */
           kind: "text" | "png" | "svg-script" | "html";
+          /**
+           * Byte length: the synthetic file is cut or padded to this size (`text` repeats its line).
+           */
+          size?: number;
+        },
+        {
+          /**
+           * Form field name of the part.
+           */
+          name: string;
+          /**
+           * File name sent in the part's `Content-Disposition` as written; it may lie about the content.
+           */
+          filename: string;
+          /**
+           * Part `Content-Type` sent as written; it may lie about the content. Without it the part has no `Content-Type`.
+           */
+          mime?: string;
+          /**
+           * The synthetic file whose bytes the part carries (`docs/fixtures.md`, "Placeholders, multipart and preflight steps").
+           */
+          kind: "text" | "png" | "svg-script" | "html";
+          /**
+           * Byte length: the synthetic file is cut or padded to this size (`text` repeats its line).
+           */
+          size?: number;
+        },
+      ]
+    | [
+        {
+          /**
+           * Form field name of the part.
+           */
+          name: string;
+          /**
+           * File name sent in the part's `Content-Disposition` as written; it may lie about the content.
+           */
+          filename: string;
+          /**
+           * Part `Content-Type` sent as written; it may lie about the content. Without it the part has no `Content-Type`.
+           */
+          mime?: string;
+          /**
+           * The synthetic file whose bytes the part carries (`docs/fixtures.md`, "Placeholders, multipart and preflight steps").
+           */
+          kind: "text" | "png" | "svg-script" | "html";
+          /**
+           * Byte length: the synthetic file is cut or padded to this size (`text` repeats its line).
+           */
+          size?: number;
+        },
+        {
+          /**
+           * Form field name of the part.
+           */
+          name: string;
+          /**
+           * File name sent in the part's `Content-Disposition` as written; it may lie about the content.
+           */
+          filename: string;
+          /**
+           * Part `Content-Type` sent as written; it may lie about the content. Without it the part has no `Content-Type`.
+           */
+          mime?: string;
+          /**
+           * The synthetic file whose bytes the part carries (`docs/fixtures.md`, "Placeholders, multipart and preflight steps").
+           */
+          kind: "text" | "png" | "svg-script" | "html";
+          /**
+           * Byte length: the synthetic file is cut or padded to this size (`text` repeats its line).
+           */
+          size?: number;
+        },
+        {
+          /**
+           * Form field name of the part.
+           */
+          name: string;
+          /**
+           * File name sent in the part's `Content-Disposition` as written; it may lie about the content.
+           */
+          filename: string;
+          /**
+           * Part `Content-Type` sent as written; it may lie about the content. Without it the part has no `Content-Type`.
+           */
+          mime?: string;
+          /**
+           * The synthetic file whose bytes the part carries (`docs/fixtures.md`, "Placeholders, multipart and preflight steps").
+           */
+          kind: "text" | "png" | "svg-script" | "html";
+          /**
+           * Byte length: the synthetic file is cut or padded to this size (`text` repeats its line).
+           */
+          size?: number;
+        },
+        {
+          /**
+           * Form field name of the part.
+           */
+          name: string;
+          /**
+           * File name sent in the part's `Content-Disposition` as written; it may lie about the content.
+           */
+          filename: string;
+          /**
+           * Part `Content-Type` sent as written; it may lie about the content. Without it the part has no `Content-Type`.
+           */
+          mime?: string;
+          /**
+           * The synthetic file whose bytes the part carries (`docs/fixtures.md`, "Placeholders, multipart and preflight steps").
+           */
+          kind: "text" | "png" | "svg-script" | "html";
+          /**
+           * Byte length: the synthetic file is cut or padded to this size (`text` repeats its line).
+           */
+          size?: number;
+        },
+        {
+          /**
+           * Form field name of the part.
+           */
+          name: string;
+          /**
+           * File name sent in the part's `Content-Disposition` as written; it may lie about the content.
+           */
+          filename: string;
+          /**
+           * Part `Content-Type` sent as written; it may lie about the content. Without it the part has no `Content-Type`.
+           */
+          mime?: string;
+          /**
+           * The synthetic file whose bytes the part carries (`docs/fixtures.md`, "Placeholders, multipart and preflight steps").
+           */
+          kind: "text" | "png" | "svg-script" | "html";
+          /**
+           * Byte length: the synthetic file is cut or padded to this size (`text` repeats its line).
+           */
           size?: number;
         },
       ];
 }
 export interface CaseHead {
-  $v: SchemaVersion;
+  $v: SchemaVersion2;
   /**
    * Path of the case directory under `fixtures/`.
    */
   id: string;
+  /**
+   * Case kind: `scenario` runs requests against a backend; every other kind is a list of vectors for one codec, run by unit tests.
+   */
   kind:
     | "scenario"
     | "search"
@@ -12669,7 +13779,13 @@ export interface CaseHead {
     | "cspStrict"
     | "cookieStrict"
     | "cookieRememberDevice";
+  /**
+   * Short human title of the case.
+   */
   title: string;
+  /**
+   * What the case proves, for readers; not compared.
+   */
   description?: string;
   /**
    * Sections of docs/02-schema-contract.md this case pins.
@@ -12725,9 +13841,16 @@ export interface IgnoredParam {
   reason: "unknown" | "masked" | "not_allowed" | "disabled";
 }
 /**
- * Money wire value (§8.13). `amount` is a decimal string in major units; `currency` is ISO 4217. Canonical scale equals the currency exponent (`12.50` UAH, `1200` JPY); a larger scale is allowed only when the column or field declares `precision`. Storage (decimal, minor units) is a package detail. Display text travels separately as `formatted`.
+ * The exact result of the operation.
  */
 export interface Money {
+  amount: DecimalAmount;
+  currency: CurrencyCode;
+}
+/**
+ * Money wire value (§8.13). `amount` is a decimal string in major units; `currency` is ISO 4217. Canonical scale equals the currency exponent (`12.50` UAH, `1200` JPY); a larger scale is allowed only when the column or field declares `precision`. Storage (decimal, minor units) is a package detail. Display text travels separately as `formatted`.
+ */
+export interface Money1 {
   amount: DecimalAmount;
   currency: CurrencyCode;
 }
@@ -13572,7 +14695,7 @@ export interface DiffValues {
     | boolean
     | null
     | SafeInteger
-    | Money
+    | Money1
     | Phone1
     | ((string | boolean) | SafeInteger)[]
     | undefined;
@@ -14231,7 +15354,7 @@ export interface XitekitPartialProps {
  * Reveal v1 (§6a.5, §8.16): `POST {endpoint}/reveal {key, column}` (exactly `endpoint + "/reveal"`, D25) returns the raw value only when the actor holds the reveal right for that column. The row is loaded through the actor scope first (out of scope is 404), then the right is checked (403). Every successful call writes an audit entry (common.schema.json#/$defs/auditEntry). This is the only way a client receives a raw sensitive value.
  */
 export interface RevealResponse {
-  value: ((string | boolean | null) | SafeInteger) | Money | Phone1;
+  value: ((string | boolean | null) | SafeInteger) | Money1 | Phone1;
 }
 /**
  * This interface was referenced by `RevealResponse`'s JSON-Schema
