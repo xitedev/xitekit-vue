@@ -11,6 +11,7 @@ import { useCallFeedback } from '../table/callFeedback'
 import { FORM_UPLOADS, fileItems, fileValue, isFileField } from './upload'
 import { useFormChild } from './child'
 import { passVisit, registerLeaveGuard } from './leaveGuard'
+import { carryToasts } from '../layouts/actor'
 import { parentHeaders } from './modal'
 import { confirmationName, editableSnapshot, fieldLabel, hasConfirmation, initialValues, interpretSaveResponse, saveRequest, saveTarget, sensitiveNames, isFieldlessErrorKey, isLockVersion, formProblem, type SaveLock, type SaveOutcome } from './model'
 import { resolveField } from '../registry'
@@ -638,10 +639,9 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
     if (target === undefined) {
       return false
     }
-    if (message) {
-      toast.add({ title: message, color: 'success', icon: TOAST_ICONS.success })
-    }
-    passVisit(() => router.visit(target))
+    // The message announces the page it leads to, which may be another actor's (a sign-in).
+    const announced = message ? [toast.add({ title: message, color: 'success', icon: TOAST_ICONS.success })] : []
+    passVisit(() => router.visit(target, carryToasts(announced)))
     return true
   }
 

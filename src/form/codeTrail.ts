@@ -29,7 +29,7 @@ export function resendDeadline(path: string, seconds: number, now = Date.now()):
   return deadline
 }
 
-/** Tests only. */
+/** On an actor change (`forgetActor`), and in tests. */
 export function forgetCodeTrail(): void {
   numberForm = undefined
   deadlines.clear()

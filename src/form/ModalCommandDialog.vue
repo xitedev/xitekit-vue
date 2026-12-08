@@ -11,6 +11,7 @@ import { safeRedirect } from '../security/href'
 import type { Form } from '../spec'
 import { loadModalForm, modalOptions, type ModalLoad, type ModalRequest } from './modal'
 import { formTitle, formProblem, type CreatedSecret, type SaveOutcome } from './model'
+import { carryToasts } from '../layouts/actor'
 import { resolveField } from '../registry'
 import CommandConfirm from '../table/CommandConfirm.vue'
 import ModalForm from './ModalForm.vue'
@@ -191,16 +192,15 @@ function secretClosed(): void {
 }
 
 function finish(outcome: Extract<SaveOutcome, { type: 'saved' }>): void {
-  if (outcome.message) {
-    toast.add({ title: outcome.message, color: 'success', icon: TOAST_ICONS.success })
-  }
+  const added = outcome.message ? toast.add({ title: outcome.message, color: 'success', icon: TOAST_ICONS.success }) : undefined
   if (props.nested) {
     emit('saved', outcome)
     return
   }
   const redirect = outcome.redirect === undefined ? undefined : safeRedirect(outcome.redirect)
   if (redirect !== undefined) {
-    passVisit(() => router.visit(redirect))
+    // The message stays through the redirect, even to another actor's page (impersonation).
+    passVisit(() => router.visit(redirect, carryToasts([added])))
     return
   }
   emit('refresh')

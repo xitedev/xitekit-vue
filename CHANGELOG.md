@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Spec 0.7.0-alpha.31: SEC-3 renderer duties, reviewed uk catalog (XIT-293)
+
+- Pinned to xitekit-spec `24f21a1` (0.7.0-alpha.31). D135 pins session cookies, history clearing and `no-store` on secret answers for servers; the vendored `uk` catalog carries the reviewed texts (XIT-277), among them `ui.action.leave` «Залишити сторінку» and `ui.state.unsaved_changes`.
+- Actor change (docs/security.md §7): `createXitekit` installs `listenForActor`. A page the server sends for another signed-in user (a guest signing in and a sign-out included), or with `clearHistory: true`, makes the renderer forget the previous actor before the page renders (`forgetActor`: recent palette pages, shown toast ids and the toasts on screen, the phone-code trail, inbox polls, chart and stat refreshes, realtime subscriptions). A save message shown right before its redirect is carried through the page answer of the visit it announces and nothing else (`carryToasts`, bound with that visit's `onBeforeUpdate`), so a sign-in or impersonation message stays; a sign-out drops every toast. A full page load with `clearHistory` forgets what storage kept (toast ids claimed by that load stay); back or forward into the app after a full load starts the count there. A visit that keeps the page component (`preserveState`) mounts the shell and the kind afresh, so no form value, revealed value or open dialog carries over. Inertia clears its history on that page itself. Sign-out from the user menu uses the same `forgetActor`.
+- The one-time secret dialog (§5) is kept out of more session-replay and monitoring tools (Sentry, Datadog, Clarity, FullStory, OpenReplay) and now has its own tests: text only, copied only to the clipboard, closes only through its button (not Escape or a click outside), no copy in storage, history, the URL, the DOM after closing or the console, a redirect followed only after closing, and a save whose answer was lost is never resent.
+
 ### Lazy stats on the shared live-widget transport (XIT-280)
 
 - `StatWidget` now uses `useLiveWidget` (as list and progress widgets do) instead of its own copy of the D56/D110 load and refresh loop. One difference: a stat whose shown value stops fitting after a locale change keeps refreshing (it used to stop), and the next answer is read in the new locale. `useLiveWidget` gains `refreshed` and an optional `deps` getter. Internal helper `readStatResponse` in `src/dashboard/lazy.ts` (not exported from the package); `loadStatWidget` keeps its signature and results.

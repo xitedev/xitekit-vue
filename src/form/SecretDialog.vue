@@ -86,9 +86,13 @@ async function copy(): Promise<void> {
       />
       <div class="flex items-start gap-2 rounded-md border border-default bg-elevated/50 p-3">
         <code
-          class="min-w-0 flex-1 font-mono text-sm break-all select-all ph-no-capture rr-block"
+          class="min-w-0 flex-1 font-mono text-sm break-all select-all ph-no-capture rr-block fs-exclude"
           data-private
           data-hj-suppress
+          data-sentry-block
+          data-dd-privacy="hidden"
+          data-clarity-mask="true"
+          data-openreplay-obscured
           data-xk="secret-value"
         >{{ secret.value }}</code>
         <UButton

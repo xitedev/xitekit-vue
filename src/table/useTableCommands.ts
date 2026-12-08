@@ -4,6 +4,7 @@ import { useToast } from '@nuxt/ui/composables/useToast'
 import { computed, shallowRef } from 'vue'
 import { useXitekit, useXitekitI18n } from '../context'
 import { claimToast, toNuxtToast } from '../layouts/toasts'
+import { carryToasts } from '../layouts/actor'
 import { isSafeKey, safeLocalHref } from '../security/href'
 import { postJson } from '../http'
 import { normalizeErrors, type Toast } from '../spec'
@@ -167,10 +168,11 @@ export function useTableCommands(settings: TableCommandsOptions = {}) {
       fail(t('ui.state.error'))
       return
     }
-    showNotify(answer.notify)
+    const shown = showNotify(answer.notify)
     const redirect = safeLocalHref(answer.redirect)
     if (redirect !== undefined) {
-      router.visit(redirect)
+      // The toasts announce the redirect, which may land on another actor's page (impersonation).
+      router.visit(redirect, carryToasts(shown))
     } else {
       // No redirect, or one the renderer refuses: stay and reload the rows.
       router.reload()
@@ -178,12 +180,15 @@ export function useTableCommands(settings: TableCommandsOptions = {}) {
     onDone?.()
   }
 
-  function showNotify(list: readonly unknown[]): void {
+  /** Shows the answer's toasts; returns what Nuxt UI added (a redirect may carry them, `carryToasts`). */
+  function showNotify(list: readonly unknown[]): ReturnType<typeof toast.add>[] {
+    const added: ReturnType<typeof toast.add>[] = []
     for (const item of list) {
       if (isToast(item) && claimToast(item.id)) {
-        toast.add(toNuxtToast(item))
+        added.push(toast.add(toNuxtToast(item)))
       }
     }
+    return added
   }
 
   /** A widget action: a plain-JSON call answered with `buttonResponse` (D40). */
@@ -200,10 +205,10 @@ export function useTableCommands(settings: TableCommandsOptions = {}) {
         fail(t('ui.state.error'))
         return
       }
-      showNotify(response.notify)
+      const shown = showNotify(response.notify)
       const redirect = safeLocalHref(response.redirect)
       if (redirect !== undefined) {
-        router.visit(redirect)
+        router.visit(redirect, carryToasts(shown))
         return
       }
       onDone?.()

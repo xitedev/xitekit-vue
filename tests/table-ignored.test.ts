@@ -162,6 +162,6 @@ describe('meta.ignored notice', () => {
   it('uses the page locale', async () => {
     await render(data([{ param: 'sort', value: '-phone', reason: 'masked' }]), undefined, 'uk')
     expect(notice()?.textContent).toContain(dictionary('uk')['ui.table.ignored.title'])
-    expect(notice()?.textContent).toContain('sort=-phone: замасковану колонку')
+    expect(notice()?.textContent).toContain('sort=-phone: замаскований стовпець')
   })
 })

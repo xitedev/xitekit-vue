@@ -7,6 +7,8 @@ import { disarmLeaveGuard } from './form/leaveGuard'
 import { applyTheme, type XitekitTheme } from './theme'
 import { listenToHead } from './head'
 import { listenForOffline } from './offline'
+import { listenForActor, useActorToasts } from './layouts/actor'
+import { useToast } from '@nuxt/ui/composables/useToast'
 import type { App, DefineComponent } from 'vue'
 import XitekitErrorPage from './components/XitekitErrorPage.vue'
 import XitekitPage from './components/XitekitPage.vue'
@@ -192,6 +194,11 @@ export function createXitekit(options: XitekitOptions = {}): Xitekit {
       if (typeof window !== 'undefined') {
         const stop = listenToHead(router, resolved)
         app.onUnmount?.(stop)
+        // docs/security.md §7: forget the previous actor before a page of another one renders.
+        if (typeof app.runWithContext === 'function') {
+          useActorToasts(app.runWithContext(() => useToast()))
+        }
+        app.onUnmount?.(listenForActor(router))
         if (resolved.errorPages.offline) {
           app.onUnmount?.(listenForOffline(resolved.errorComponent))
         }

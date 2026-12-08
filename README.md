@@ -35,7 +35,7 @@ The registry package carries the built `dist/` (no install script runs), its typ
 
 | `@xitedev/xitekit` | xitekit-spec | Vue | Inertia | Nuxt UI |
 | --- | --- | --- | --- | --- |
-| git `main` (unreleased) | 0.7.0-alpha.29 (`spec.lock`) | `^3.5.47` | `^3.11.0` | `^4.13.1` (reka-ui `2.11.0`) |
+| git `main` (unreleased) | 0.7.0-alpha.31 (`spec.lock`) | `^3.5.47` | `^3.11.0` | `^4.13.1` (reka-ui `2.11.0`) |
 
 A release adds its row here; the spec version is the one in `spec.lock` at the release commit. A backend (xitekit-rs, xitekit-php) must speak the same spec version.
 
@@ -400,7 +400,7 @@ xitekit pages may serve untrusted users, such as a client cabinet. The renderer 
   - Revealed values live only in the view: never in history state, storage or the URL, and they are dropped on new rows.
   - The renderer never puts a lockedState token (D66) or an upload token into a URL or web storage. Tokens that arrive in page props sit in history with those props; see the server duties below.
   - Browser storage holds only the colour mode, the ids of recent palette pages and the ids of toasts already shown. A sign-in page forgets the recent pages, so the next person on a shared device does not see them.
-  - Signing out from the user menu forgets those recent pages and toast ids, and clears Inertia's history once the logout succeeds. A change of the signed-in user forgets the recent pages too.
+  - Signing out from the user menu forgets those recent pages and toast ids, and clears Inertia's history once the logout succeeds. A page the server sends for another signed-in user (a guest signing in and a sign-out included), or with `clearHistory`, counts as an actor change: before it renders, the renderer forgets the recent pages, the shown toast ids and the toasts on screen, the phone-code trail, and stops live polls, refreshes and subscriptions; a visit that keeps the page component mounts it afresh, so no typed or revealed value of the previous actor stays on screen.
   - A child form's `parent` handle (D73) is sent only as the `X-Xitekit-Parent` header to that child form's own endpoints, never in a URL or body, and is never stored. Masked, `sensitive` and password fields never travel as `fill` or options `dependsOn` values.
   - A created secret (D74) is shown once as text, kept only in that dialog's memory, marked for session-replay tools to skip, and gone when the dialog closes. A lost save answer is never resent automatically.
   - Unsaved form values stay in memory only; the leave guard stores nothing.

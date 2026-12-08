@@ -760,6 +760,22 @@ describe('redirectAfterSave', () => {
     expect(visits).toEqual(['/_xk/form/public.contact', '/admin/items'])
   })
 
+  it('binds the saved message to the redirect visit, so it survives a page of another actor (docs/security.md §7)', async () => {
+    const options: unknown[] = []
+    vi.spyOn(router, 'visit').mockImplementation((_url, visit) => {
+      options.push(visit)
+      if (options.length === 1) {
+        visit?.onHttpException?.({ status: 200, data: JSON.stringify(fixture('form/defs/saveResponse/valid/updated.json')), headers: {} } as never)
+      }
+    })
+    const schema = fixture<Form>('form/valid/without-model.json')
+    const page = await render({ schema: { ...schema, page: { ...schema.page, redirectAfterSave: '/admin/items' } }, xk: guest })
+    page.root.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    await flush()
+    expect(options).toHaveLength(2)
+    expect((options[1] as { onBeforeUpdate?: unknown }).onBeforeUpdate).toBeTypeOf('function')
+  })
+
   it('prefers the redirect of the save answer', async () => {
     const answer = fixture<{ redirect: string }>('form/defs/saveResponse/valid/redirect.json')
     const { visits } = await saveWith('/admin/items', answer)

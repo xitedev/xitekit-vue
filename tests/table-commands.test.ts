@@ -889,6 +889,19 @@ describe('table page: global buttons and row commands', () => {
       return server!.sent.filter((request) => request.method.toUpperCase() === 'GET').map((request) => request.url.replace(window.location.origin, ''))
     }
 
+    it('keeps its toasts through a redirect to another actor\'s page, and drops the rest (docs/security.md §7)', async () => {
+      const table = itemsTable()
+      ;(table.buttons!.row![2] as { confirm?: unknown }).confirm = false
+      await renderItems(table, itemsData(), { archive: () => ({ status: 200, body: { redirect: '/admin/items/done', notify: [{ id: 'j2', type: 'info', message: 'Now acting as Other.' }] } }) })
+      const other = { ...app, user: { ...(app.user as object), id: 99, name: 'Other' } }
+      server!.route('GET', '/admin/items/done', () => ({ page: { component: 'Test', url: '/admin/items/done', props: { schema: table, xk: other, data: itemsData(['Done']) }, clearHistory: true } }))
+      useToast().add({ title: 'Earlier toast of the first user', duration: 0 })
+      await flush()
+      command('archive')!.click()
+      await flush(20)
+      expect(toastTitles()).toEqual(['Now acting as Other.'])
+    })
+
     it('follows a localHref redirect and shows the toasts', async () => {
       await answer({ redirect: '/admin/items/done', notify: [{ id: 'j1', type: 'info', message: 'Archived (JSON).' }] })
       expect(gets()).toEqual(['/admin/items/done'])

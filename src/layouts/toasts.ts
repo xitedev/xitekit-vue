@@ -49,6 +49,8 @@ const STORAGE_KEY = 'xitekit:shown-toasts'
 // lives at module level and is mirrored to sessionStorage so a reload of a
 // restored entry does not replay it either.
 const shownToasts = new Set<string>()
+/** Ids claimed by this document (not loaded from storage). */
+const claimedHere = new Set<string>()
 let storageLoaded = false
 
 function sessionStore(): Storage | undefined {
@@ -88,11 +90,13 @@ export function claimToast(id: string): boolean {
     return false
   }
   shownToasts.add(id)
+  claimedHere.add(id)
   for (const oldest of shownToasts) {
     if (shownToasts.size <= SHOWN_TOAST_LIMIT) {
       break
     }
     shownToasts.delete(oldest)
+    claimedHere.delete(oldest)
   }
   try {
     sessionStore()?.setItem(STORAGE_KEY, JSON.stringify([...shownToasts]))
@@ -102,12 +106,30 @@ export function claimToast(id: string): boolean {
   return true
 }
 
-/** Forgets every shown toast id (memory and sessionStorage): on sign-out, and in tests. */
+/** Forgets every shown toast id (memory and sessionStorage): on an actor change (`forgetActor`), and in tests. */
 export function forgetShownToasts(): void {
   shownToasts.clear()
+  claimedHere.clear()
   storageLoaded = false
   try {
     sessionStore()?.removeItem(STORAGE_KEY)
+  } catch {
+    // Nothing to forget.
+  }
+}
+
+/**
+ * Forgets the ids a previous document stored, keeping those claimed since
+ * this page load: on a full load that starts with `clearHistory`.
+ */
+export function forgetStoredToasts(): void {
+  shownToasts.clear()
+  for (const id of claimedHere) {
+    shownToasts.add(id)
+  }
+  storageLoaded = true
+  try {
+    sessionStore()?.setItem(STORAGE_KEY, JSON.stringify([...shownToasts]))
   } catch {
     // Nothing to forget.
   }

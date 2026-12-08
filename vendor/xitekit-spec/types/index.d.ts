@@ -1,4 +1,4 @@
-/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.7.0-alpha.29. Do not edit. */
+/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.7.0-alpha.31. Do not edit. */
 
 /**
  * Auth and profile pages (§8.6): an ordinary `kind: "form"` page form with a `preset` (`auth.*` or `profile.*`). This schema is the form schema plus a required `preset`; the preset rules (page mode, no model, `/_xk/auth|profile/*` endpoint, `autocomplete` on password and email inputs) live in form.schema.json and apply to every form that carries a preset.
@@ -999,6 +999,10 @@ export type CaseProtocolStep = {
    */
   csp?: "strict";
   /**
+   * D135: checked by `setCookiesStrictProblems` (vectors `fixtures/cookies/strict`) over the answer's `Set-Cookie` lines as the application sent them, one cookie per line, never joined: every cookie, cleared ones included, has `Secure`, `SameSite=Lax` or `SameSite=Strict`, `Path=/` and no `Domain` (every occurrence of an attribute counts, names in any case), and `HttpOnly` unless its name is exactly `XSRF-TOKEN`; at least one is a live session cookie (`HttpOnly`, not `XSRF-TOKEN`, a value with one pair of surrounding quotes stripped, not cleared: every `Max-Age` a positive integer and every `Expires` an HTTP-date in GMT after the step's case time, `clock` plus `at`; anything unparseable clears). Required on every sign-in step of an `auth` case (a correct password, a valid code).
+   */
+  setCookies?: "strict";
+  /**
    * D133: the body is an HTML document (a full page load) that the runner does not compare. Only on a `200` `GET` step without `body`, `bodyFile` or `schema`.
    */
   document?: true;
@@ -1078,6 +1082,10 @@ export type CaseRequestStep = {
    */
   restart?: true;
   /**
+   * D135, `subject: "auth"` cases only: the runner sends this step with the cookies as they stood just before the sign-in step named here (the step that signed the actor in, who is still signed in on that session), discards the answer's `Set-Cookie` (neither jar changes) and goes on with the current cookies; it fails the step if that snapshot holds no cookie. A visit of the home page with them must be signed out (the redirect to the login page), which shows the session id changed at sign-in (no session fixation).
+   */
+  jarFrom?: string;
+  /**
    * D134: the runner alters the substituted signed URL (its grant is in the query) before sending it, working on the raw query text (not percent-decoded; a parameter without `=` has an empty value; parameters are joined with `&`). `values`: the step is sent once per query parameter, with the first character of that parameter's value changed (a digit to the next digit, 9 to 0; a letter to the next letter of the same case, z to a; anything else, or an empty value, to `0`); `truncate`: the last character is dropped; `append`: `&x=1` is added; `repeat`: the step is sent three times per query parameter: with a changed copy of it (changed as for `values`) added at the end, with that copy put before the original, and with an exact copy added at the end. Every request of the step must get the expected answer. One of `tamper`, `queryFrom` and `anonymous` per step, only on a step whose `url` is exactly one placeholder, in a case with `media.signed`.
    */
   tamper?: "values" | "truncate" | "append" | "repeat";
@@ -1112,7 +1120,7 @@ export type CaseFactor =
       type: "wrong";
     };
 /**
- * Manifest `case.json` of a conformance case (§7, docs/fixtures.md). `scenario` cases run requests per actor against `seed.sql` and `input.json`; `search` cases assert the set of matching ids; `money`, `phone` and `mask` cases are codec vectors; `widgetQuery` cases are the D72 mapping between the page URL and the query of a lazy table widget; `documentTitle` cases are the D125 title chain. `cspStrict` cases are D133 vectors of the strict Content-Security-Policy rule.
+ * Manifest `case.json` of a conformance case (§7, docs/fixtures.md). `scenario` cases run requests per actor against `seed.sql` and `input.json`; `search` cases assert the set of matching ids; `money`, `phone` and `mask` cases are codec vectors; `widgetQuery` cases are the D72 mapping between the page URL and the query of a lazy table widget; `documentTitle` cases are the D125 title chain. `cspStrict` cases are D133 vectors of the strict Content-Security-Policy rule. `cookieStrict` cases are D135 vectors of the strict `Set-Cookie` rule.
  */
 export type ConformanceCase =
   | ScenarioCase
@@ -1122,7 +1130,8 @@ export type ConformanceCase =
   | WidgetQueryCase
   | MaskCase
   | DocumentTitleCase
-  | CspStrictCase;
+  | CspStrictCase
+  | CookieStrictCase;
 /**
  * Files next to the manifest: `input.json`, `seed.sql`, `actor.json`, `request.json`, and per actor `expected.<actor>.protocol.json` plus optional `expected.<actor>.schema.json` and `expected.<actor>.rows.json`. A `dashboard` subject declares `dashboard` in `input.json`; its expected schema files are `kind: "dashboard"`. An `auth` subject declares `auth` in `input.json` and runs one actor with credentials (D76).
  */
@@ -1403,6 +1412,39 @@ export type CspStrictCase = CaseHead & {
     ...{
       note?: string;
       input: string;
+      expected: boolean;
+    }[],
+  ];
+};
+/**
+ * D135: vectors of the strict `Set-Cookie` rule (`docs/fixtures.md`); `check:vectors` runs `setCookiesStrictProblems(input.setCookie, input.now)` and compares whether it passes.
+ */
+export type CookieStrictCase = CaseHead & {
+  kind?: "cookieStrict";
+  /**
+   * @minItems 1
+   */
+  vectors: [
+    {
+      note?: string;
+      input: {
+        /**
+         * The `Set-Cookie` header lines of one answer, one cookie each, as the application sent them.
+         */
+        setCookie: string[];
+        now: string;
+      };
+      expected: boolean;
+    },
+    ...{
+      note?: string;
+      input: {
+        /**
+         * The `Set-Cookie` header lines of one answer, one cookie each, as the application sent them.
+         */
+        setCookie: string[];
+        now: string;
+      };
       expected: boolean;
     }[],
   ];
@@ -12557,7 +12599,8 @@ export interface CaseHead {
     | "widgetQuery"
     | "mask"
     | "documentTitle"
-    | "cspStrict";
+    | "cspStrict"
+    | "cookieStrict";
   title: string;
   description?: string;
   /**

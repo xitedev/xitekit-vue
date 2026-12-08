@@ -6,6 +6,7 @@ import { XitekitPage, createXitekit, type Dashboard, type Detail, type Form, typ
 import { fillOnCreate, loadModalForm, modalLoadTarget, modalOptions, readFormRef, readLoadedForm } from '../src/form/modal.ts'
 import { appShared, fixture, fixtureDir } from './helpers/fixtures.ts'
 import { installInertiaServer, type StubServer } from './helpers/inertia-server.ts'
+import { keptAnywhere, recordConsole } from './helpers/leaks.ts'
 import { flush, mount, type Mounted } from './helpers/mount.ts'
 
 const app: SharedProps = { ...appShared<SharedProps>(), notify: [] }
@@ -349,6 +350,19 @@ describe('modal commands on a page table (D59)', () => {
     expect(server!.sent.map((request) => new URL(request.url, window.location.origin).pathname)).toEqual(['/admin/items/1'])
   })
 
+  it('keeps the save message through a redirect to another actor\'s page, and drops the rest (docs/security.md §7)', async () => {
+    stubFetch((call) => (call.method === 'GET' ? json(200, editForm(1)) : json(200, { status: 'updated', message: 'Now acting as Other', redirect: '/admin' })))
+    await renderTable()
+    const other = { ...app, user: { ...(app.user as object), id: 99, name: 'Other' } }
+    server!.route('GET', '/admin', () => ({ page: { component: 'Test', url: '/admin', props: { schema: itemsTable(), xk: other, data: itemsData() }, clearHistory: true } }))
+    useToast().add({ title: 'Earlier toast of the first user', duration: 0 })
+    rowButton('edit').click()
+    await flush(10)
+    dialog()!.querySelector<HTMLButtonElement>('[data-xk="submit"]')!.click()
+    await flush(20)
+    expect(toastTitles()).toEqual(['Now acting as Other'])
+  })
+
   it('cancelling sends nothing and refreshes nothing', async () => {
     const calls = stubFetch(() => json(200, editForm(1)))
     await renderTable()
@@ -432,6 +446,110 @@ describe('fillOnCreate filters (D80)', () => {
     await flush(10)
     const formCalls = calls.filter((call) => call.url.startsWith('/_xk/form/'))
     expect(formCalls.map((call) => call.url)).toEqual(['/_xk/form/admin.items.edit-form?fill[brand_id]=7', '/_xk/form/admin.items.edit-form'])
+  })
+})
+
+describe('created secret (D74, docs/security.md §5)', () => {
+  const SECRET = 'sk-example-0001'
+
+  function secretValue(): HTMLElement | null {
+    return document.body.querySelector<HTMLElement>('[data-xk="secret-value"]')
+  }
+
+  async function createWithSecret(extra: Record<string, unknown> = {}): Promise<Call[]> {
+    const calls = stubFetch((call) =>
+      call.method === 'GET'
+        ? json(200, editForm(undefined, { values: { name: '' } }))
+        : json(201, { status: 'created', secret: { label: 'API key', value: SECRET }, ...extra }),
+    )
+    await renderTable()
+    root().querySelector<HTMLButtonElement>('[data-xk="table-toolbar"] [data-xk-command="create"]')!.click()
+    await flush(10)
+    dialog()!.querySelector<HTMLButtonElement>('[data-xk="submit"]')!.click()
+    await flush(15)
+    return calls
+  }
+
+  it('shows it once as text, closes only through its own button, and keeps no copy anywhere', async () => {
+    const logged = recordConsole((object, method) => vi.spyOn(object, method).mockImplementation(() => undefined))
+    await createWithSecret()
+    expect(secretValue()?.textContent).toBe(SECRET)
+    expect(secretValue()?.tagName).toBe('CODE')
+    expect(document.body.querySelector('[data-xk="secret"] input, [data-xk="secret"] textarea')).toBeNull()
+    for (const attribute of ['data-private', 'data-hj-suppress', 'data-sentry-block', 'data-openreplay-obscured']) {
+      expect(secretValue()?.hasAttribute(attribute), attribute).toBe(true)
+    }
+    expect(secretValue()?.getAttribute('data-dd-privacy')).toBe('hidden')
+    expect(secretValue()?.getAttribute('data-clarity-mask')).toBe('true')
+    expect(['ph-no-capture', 'rr-block', 'fs-exclude'].every((name) => secretValue()?.classList.contains(name))).toBe(true)
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flush(5)
+    expect(secretValue()).not.toBeNull()
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+    document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await flush(5)
+    expect(secretValue()).not.toBeNull()
+    expect(keptAnywhere(SECRET)).toEqual([])
+    document.body.querySelector<HTMLButtonElement>('[data-xk="secret-close"]')!.click()
+    await flush(15)
+    expect(secretValue()).toBeNull()
+    expect(document.body.innerHTML).not.toContain(SECRET)
+    expect(keptAnywhere(SECRET)).toEqual([])
+    expect(logged.text()).not.toContain(SECRET)
+  })
+
+  it('follows the redirect of the answer only after the dialog closes', async () => {
+    await createWithSecret({ redirect: '/admin/items/9' })
+    server!.route('GET', '/admin/items/9', () => ({ page: { component: 'Test', url: '/admin/items/9', props: { schema: itemsTable(), xk: app, data: itemsData() } } }))
+    await flush(10)
+    expect(secretValue()?.textContent).toBe(SECRET)
+    expect(server!.sent).toEqual([])
+    document.body.querySelector<HTMLButtonElement>('[data-xk="secret-close"]')!.click()
+    await flush(15)
+    expect(server!.sent.map((request) => new URL(request.url, window.location.origin).pathname)).toEqual(['/admin/items/9'])
+    expect(document.body.innerHTML).not.toContain(SECRET)
+  })
+
+  it('never resends a save whose answer was lost', async () => {
+    const calls = stubFetch((call) => {
+      if (call.method === 'GET') {
+        return json(200, editForm(undefined, { values: { name: '' } }))
+      }
+      throw new TypeError('network down')
+    })
+    await renderTable()
+    root().querySelector<HTMLButtonElement>('[data-xk="table-toolbar"] [data-xk-command="create"]')!.click()
+    await flush(10)
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] })
+    try {
+      dialog()!.querySelector<HTMLButtonElement>('[data-xk="submit"]')!.click()
+      await flush(10)
+      await vi.advanceTimersByTimeAsync(120_000)
+      await flush(10)
+    } finally {
+      vi.useRealTimers()
+    }
+    expect(calls.filter((call) => call.method !== 'GET')).toHaveLength(1)
+    expect(dialog()).not.toBeNull()
+  })
+
+  it('copies only to the clipboard, and a refused copy leaves no trace', async () => {
+    const logged = recordConsole((object, method) => vi.spyOn(object, method).mockImplementation(() => undefined))
+    const writeText = vi.fn(async () => undefined)
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+    await createWithSecret()
+    const copy = document.body.querySelector<HTMLButtonElement>('[data-xk="secret-copy"]')!
+    copy.click()
+    await flush(5)
+    expect(writeText).toHaveBeenCalledWith(SECRET)
+    writeText.mockRejectedValueOnce(new Error('denied'))
+    copy.click()
+    await flush(5)
+    expect(keptAnywhere(SECRET)).toEqual([])
+    expect(logged.text()).not.toContain(SECRET)
+    document.body.querySelector<HTMLButtonElement>('[data-xk="secret-close"]')!.click()
+    await flush(10)
+    expect(document.body.innerHTML).not.toContain(SECRET)
   })
 })
 

@@ -8,14 +8,14 @@ Related repositories: [xitekit-spec](https://github.com/xitedev/xitekit-spec), [
 
 | Pin | Value |
 | --- | --- |
-| Pinned spec | `0.7.0-alpha.29` at `2c432e77bec893d52c669036537bef89e75d3b5f` (`spec.lock`, D35–D134) |
+| Pinned spec | `0.7.0-alpha.31` at `24f21a108ddd66ee068ecb72037d0e0a0d3b5535` (`spec.lock`, D35–D135) |
 | Last pull request | #77 (`[XIT-228]`); since XIT-230 tasks are committed straight to `main` |
 
-Done: VUE-1 to VUE-53 (see the task index). The renderer side of every merged decision up to
-D134 is in; decisions that are access cases or server duties only (D97, D98, D101 to D107, D120, D124,
+Done: VUE-1 to VUE-54 (see the task index). The renderer side of every merged decision up to
+D135 is in; decisions that are access cases or server duties only (D97, D98, D101 to D107, D120, D124,
 D126, D128 to D134) needed no renderer change (`CHANGELOG.md`, `docs/agents/contract-map.md`).
 Earlier repins: XIT-087 (D35–D53) to XIT-119 (D68, breaking), then one task per spec minor up to
-XIT-278 (0.7.0-alpha.29).
+XIT-293 (0.7.0-alpha.31).
 
 Roadmap 1.0, vue items done, among others: CI for the self-hosted runner, manual runs only (VUE-35), repo
 hygiene (VUE-36), peer ranges (VUE-37), document head (VUE-38), theme tokens (VUE-39),
@@ -23,10 +23,7 @@ accessibility (VUE-40), agent docs (VUE-41), list and progress widgets (VUE-42),
 repeaters and wizards (VUE-43), error pages (VUE-45, VUE-47), publishing preparation with
 nothing published (VUE-48), Ukrainian self-review (VUE-50).
 
-Waiting on others: the review items the spec still lists for the renderer (D133 "Not yet
-checked": `clearHistory` after an actor change, the one-time secret dialog; sign-out already
-clears history, see the security model in the README); the spec `uk.json` fixes found in VUE-50
-and their repin; the native-speaker review of `uk` (spec Q21, D129); CI turned on with a runner
+Waiting on others: the native-speaker review of `uk` (spec Q21, D129); CI turned on with a runner
 (owner, `docs/ci.md`); the 1.0 release gate (`docs/v1-readiness.md` in xitekit-spec).
 
 Motion for base interactions is done (XIT-140: CSS only, `createXitekit({ motion })`). The command palette is done (XIT-144: menu pages, page commands, recent pages; server search D79, XIT-180). Open: animated number counters. Design references for later full blocks: UI Stacks (uistacks.dev) and more the owner will send. Copy the style, never the code; check a source's licence before borrowing any asset. The README "Not built in yet" list stays open. Re-read `origin/main` and the pinned
@@ -126,6 +123,7 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-51 | Spec 0.7.0-alpha.29: D128–D134 (SEC-2 and SEC-3 cases) | P1 | None | Done (XIT-278). No renderer change; catalog key `form.validation.upload_invalid`; leak tests for the parent handle and refused upload tokens. |
 | VUE-52 | Backlog "Current state" refreshed (roadmap P5.2) | P2 | None | Done (XIT-279). |
 | VUE-53 | Lazy stats on `useLiveWidget` (VUE-42 follow-up) | P2 | None | Done (XIT-280). |
+| VUE-54 | Spec 0.7.0-alpha.31: SEC-3 renderer duties (D133–D135: actor change, secret dialog), reviewed uk catalog | P1 | spec D135, XIT-277 | Done (XIT-293). |
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 
