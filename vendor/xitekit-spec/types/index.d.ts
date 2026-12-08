@@ -1,4 +1,4 @@
-/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.8.0-alpha.3. Do not edit. */
+/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.8.0-alpha.5. Do not edit. */
 
 /**
  * Auth and profile pages (§8.6): an ordinary `kind: "form"` page form with a `preset` (`auth.*` or `profile.*`). This schema is the form schema plus a required `preset`; the preset rules (page mode, no model, `/_xk/auth|profile/*` endpoint, `autocomplete` on password and email inputs) live in form.schema.json and apply to every form that carries a preset.
@@ -916,6 +916,10 @@ export type Form1 = FormBody & {
  */
 export type Name6 = string;
 /**
+ * Column, field, filter or attribute name.
+ */
+export type Name7 = string;
+/**
  * Sign-in flow with the TOTP two-factor challenge (D76) as a backend declares it, for `subject: "auth"` cases. `check:cases` replays the steps against this declaration, the actor's credentials (`actor.json` `password`, `twoFactor`) and the step times (`clock` plus `at`) and checks that every expected answer is the one D76 requires: the challenge opens only after a correct password and signs in only after a valid code; a code is valid for the steps `t-1`, `t` and `t+1` and only after the last accepted step, a recovery code once; a challenge dies after `lifetimeSeconds`, after `maxAttempts` failed codes, and when the credentials change (a password reset); the per-actor throttle refuses every second-factor check after `throttle.maxFailures` failures within `throttle.windowSeconds`, across challenges; a password reset and a remember-me cookie never sign the actor in; the `settings` actions are plain-JSON only, re-authenticated, refused with `403` when not offered now, and a session that must enroll is confined to them (D76 item 7). Storage and policy stay the backend's: a runner provisions the declared credentials through the backend's test adapter.
  *
  * This interface was referenced by `CaseInput`'s JSON-Schema
@@ -978,7 +982,7 @@ export type LocalHref8 = string;
 /**
  * Column, field, filter or attribute name.
  */
-export type Name7 = string;
+export type Name8 = string;
 /**
  * This interface was referenced by `CaseProtocol`'s JSON-Schema
  * via the `definition` "step".
@@ -1005,6 +1009,32 @@ export type CaseProtocolStep = {
     ...(200 | 204 | 400 | 403 | 404 | 405)[],
   ];
   location?: LocalHref9;
+  /**
+   * D143: the `Location` of a `302` is a temporary storage URL. The runner parses it as an absolute URL without userinfo or fragment: its origin is `origin`, its path is exactly `path`, it carries `expiresParam` exactly once as Unix seconds after the step's case time and at most `maxSeconds` after it, and `dispositionParam` exactly once equal to `disposition` when that is given and not at all otherwise. No value of the request's own query occurs in it (the grant is never forwarded). The runner does not follow it. Not with `location`.
+   */
+  temporaryLocation?: {
+    /**
+     * D143: the storage origin the target starts with.
+     */
+    origin: string;
+    /**
+     * D143: the exact path of the target: `/<media table>/<id>/<name>` of the media the signed URL names.
+     */
+    path: string;
+    expiresParam: Name9;
+    /**
+     * D143: the longest lifetime accepted: the smaller of `media.signed.redirect.maxSeconds` and the seconds left of the D134 URL at the step's case time.
+     */
+    maxSeconds: number;
+    /**
+     * D143: the query parameter holding the content-disposition override.
+     */
+    dispositionParam: string;
+    /**
+     * D143: the exact override value, `attachment; filename="<name>"`, for every type but the raster images of D130; absent for those.
+     */
+    disposition?: string;
+  };
   /**
    * Expected response headers, by name (compared case-insensitively). Only the listed headers are compared: a string value must equal the header's value exactly, `null` means the header must be absent. `Location` is not listed here; it is `location`. `Retry-After` is whole seconds (`"60"`), computed against the case's frozen `clock`; a 429 to a rate-limited plain-JSON call carries it, the 303 to an Inertia visit must not (`"Retry-After": null`, D26, D47).
    */
@@ -1081,6 +1111,10 @@ export type CaseProtocolStep = {
  * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
  */
 export type LocalHref9 = string;
+/**
+ * Column, field, filter or attribute name.
+ */
+export type Name9 = string;
 /**
  * This interface was referenced by `CaseRequest`'s JSON-Schema
  * via the `definition` "step".
@@ -1256,7 +1290,7 @@ export type SearchCase = CaseHead & {
   seed: RelativeFile;
   input: RelativeFile;
   actors?: RelativeFile;
-  actor?: Name8;
+  actor?: Name10;
   spec: SearchSpec1;
   /**
    * The table request URL with its search query.
@@ -1278,7 +1312,7 @@ export type RelativeFile = string;
 /**
  * Column, field, filter or attribute name.
  */
-export type Name8 = string;
+export type Name10 = string;
 /**
  * Search declaration of a table or async select (§8.14). The built-in driver is plain SQL in the same SELECT as scope and filters, and the matching rules below (tokens, LIKE, escaping, case) are its rules; with `driver: "engine"` (D124) matching and rank are the engine's while term cleaning stays the server's; the driver never bypasses scope or masks. Masked columns must not appear in any list here; hidden columns drop out of every list for the actor that cannot see them. There is no `contains` mode. Matching is case-insensitive for every letter: Unicode default case mapping, locale-independent (LOWER on both sides, not ASCII-only; see docs/decisions.md for the SQLite, PostgreSQL and MySQL requirements). A term is never a 422: each control character (U+0000–U+001F, U+007F–U+009F) is first replaced with a space; servers SHOULD bound a term's length (255 characters recommended, longer is cut; D41). Terms are trimmed of Unicode White_Space, split into tokens on runs of White_Space (U+0009–U+000D, U+0020, U+0085, U+00A0, U+1680, U+2000–U+200A, U+2028, U+2029, U+202F, U+205F, U+3000; not U+FEFF), and measured in Unicode code points. `search=` uses `fields`, `exact` and `relations`; each `search[key]=` runs the same pipeline on that one key (LIKE for a field or relation field, `=` for an `exact` key) and is joined with AND. Every LIKE, in every mode, is `LIKE ? ESCAPE '\'`. Outside strict mode `%`, `_` and `\` in a term are escaped and literal. With `enabled: false` every `search=`, `search[key]=` and `strict=` is ignored with reason `disabled`.
  */
@@ -4930,6 +4964,17 @@ export interface CaseFormField {
     kind: "slug";
     from: Name;
   };
+  /**
+   * D121, D122, D142: the children of a `group` or `repeater` field (case-input form fields, with their own `see` and `update`). The test adapter stores a group child in the resource column `<group>_<child>` and a repeater's rows as JSON text in the column named like the repeater; `effects.db` compares a repeater column as a JSON value.
+   *
+   * @minItems 1
+   * @maxItems 50
+   */
+  fields?: [CaseFormField, ...CaseFormField[]];
+  /**
+   * D122: a repeater's row limit (default 100).
+   */
+  max?: number;
 }
 /**
  * Dashboard page (docs/dashboard.md) as a backend would declare it. `url` is the page URL; a runner compares the page payload (`props.schema` of the Xitekit page, D16) with `expected.<actor>.schema.json`. Widgets keep their order; a widget whose `see` ability the actor lacks is absent from the payload.
@@ -5495,6 +5540,24 @@ export interface CaseMedia {
   field?: Name;
   signed?: {
     ttlMinutes: number;
+    /**
+     * D143: redirect mode. A live signed URL (D134) answers `302` to a temporary URL of the file storage (the media library's temporary URL) instead of streaming the file. The test adapter backs the media table with a fake storage on `origin` whose temporary URL for a media row is `<origin>/<media table>/<id>/<name>` with the expiry as Unix seconds in the query parameter `expiresParam` and the content-disposition override in `dispositionParam`, issued through the same code path as production; `maxSeconds` is the longest lifetime the server gives them (at most 60).
+     */
+    redirect?: {
+      /**
+       * D143: the fake storage origin, `https://` with a host and no path.
+       */
+      origin: string;
+      expiresParam: Name6;
+      /**
+       * D143: the query parameter of a temporary URL that carries the signed content-disposition override (for example `response-content-disposition`).
+       */
+      dispositionParam: string;
+      /**
+       * D143: the lifetime of a temporary URL, at most 60 seconds.
+       */
+      maxSeconds: number;
+    };
   };
 }
 /**
@@ -5505,7 +5568,7 @@ export interface CaseMedia {
  */
 export interface CaseDetail {
   id: Identifier;
-  title: Name6;
+  title: Name7;
   url: string;
   endpoint: string;
   activity: {
@@ -5608,7 +5671,7 @@ export interface CaseAuthCodes {
 export interface CaseNotifications {
   table: Name;
   key: Name;
-  owner: Name7;
+  owner: Name8;
   title: Name;
   message?: Name;
   url: Name;
@@ -13781,7 +13844,7 @@ export interface CaseEffects {
    */
   audit?: AuditEntry[];
   /**
-   * Row state after the last step, by table. Rows are matched by `id`; only the listed columns are compared.
+   * Row state after the last step, by table. Rows are matched by `id`; only the listed columns are compared. A column that `input.json` declares as a `repeater` (D142) holds JSON text and is compared as parsed JSON.
    */
   db?: {
     [k: string]:
@@ -13828,7 +13891,7 @@ export interface CaseEffects1 {
    */
   audit?: AuditEntry[];
   /**
-   * Row state after the last step, by table. Rows are matched by `id`; only the listed columns are compared.
+   * Row state after the last step, by table. Rows are matched by `id`; only the listed columns are compared. A column that `input.json` declares as a `repeater` (D142) holds JSON text and is compared as parsed JSON.
    */
   db?: {
     [k: string]:

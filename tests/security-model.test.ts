@@ -51,6 +51,15 @@ describe('security model: what the renderer keeps in the browser', () => {
     expect(channels).toEqual([])
   })
 
+  it('loads media only as plain elements and links, which follow a redirect to storage (D143)', () => {
+    // A storage temporary URL allows no CORS reads, so a CORS-mode media
+    // element or a script read of a media URL would break the redirect mode.
+    const cors = files.filter((file) => /\bcrossorigin\s*=|:crossorigin\b|\.crossOrigin\s*=|crossOrigin\s*:/i.test(file.text)).map((file) => file.path)
+    expect(cors).toEqual([])
+    const scripted = files.filter((file) => /getContext\(|new Image\(|createImageBitmap|new Audio\(/.test(file.text)).map((file) => file.path)
+    expect(scripted).toEqual([])
+  })
+
   it('opens new windows only without an opener and a referrer', () => {
     for (const file of files) {
       for (const match of file.text.matchAll(/window\.open\(([^)]*)\)/g)) {
