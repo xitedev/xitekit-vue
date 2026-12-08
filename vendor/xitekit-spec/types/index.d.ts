@@ -1,4 +1,4 @@
-/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.8.0-alpha.2. Do not edit. */
+/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.8.0-alpha.3. Do not edit. */
 
 /**
  * Auth and profile pages (§8.6): an ordinary `kind: "form"` page form with a `preset` (`auth.*` or `profile.*`). This schema is the form schema plus a required `preset`; the preset rules (page mode, no model, `/_xk/auth|profile/*` endpoint, `autocomplete` on password and email inputs) live in form.schema.json and apply to every form that carries a preset.
@@ -4245,6 +4245,473 @@ export interface CaseTable {
     column: Name;
     ability: Ability;
   };
+  /**
+   * D120, D141: the relations a plain-JSON client may ask for with `include=`, in the order the table declares them (at most 10). `name` is a key of `resource.relations` (`has_many` only: the oracle covers lists); `see` is the ability an actor needs for the relation to be in its `includes`; `columns` are the related resource's columns, with the same `see` and `sensitive` rules as table columns. Related rows pass the relation's own `scope`.
+   *
+   * @minItems 1
+   * @maxItems 10
+   */
+  includes?:
+    | [
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+      ]
+    | [
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+      ]
+    | [
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+      ]
+    | [
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+      ]
+    | [
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+      ]
+    | [
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+      ]
+    | [
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+      ]
+    | [
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+      ]
+    | [
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+      ]
+    | [
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+        {
+          name: Name;
+          see?: Ability;
+          /**
+           * @minItems 1
+           */
+          columns: [CaseColumn, ...CaseColumn[]];
+        },
+      ];
 }
 /**
  * This interface was referenced by `CaseInput`'s JSON-Schema

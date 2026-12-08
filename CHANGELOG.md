@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Release workflow and spec 0.8.0-alpha.3 (XIT-310)
+
+- `.github/workflows/release.yml`: publishes `@xitedev/xitekit` on a pushed `v[0-9]*` tag (or by hand on a tag) from a GitHub-hosted runner: checks, build and `npm pack` in a job without `id-token`, then a job (Node 24, bundled npm 11) that only publishes that tarball with `--provenance --access public` with npm trusted publishing (OIDC) and `NPM_TOKEN` only as the first-release fallback; package `version` must equal the tag. Nothing is tagged or published; `private: true` still blocks a publish (`docs/ci.md`, `docs/release.md`).
+- Pinned to xitekit-spec `e1421d7` (0.8.0-alpha.3). D141 (`include=` scope case) changes case schemas only.
+
 ### Spec 0.8.0-alpha.2 and the reka-ui peer range (XIT-305)
 
 - Pinned to xitekit-spec `40e5962` (0.8.0-alpha.2). D139 (case DSL frozen at version 1) and D140 (search engine scope case) change only case schemas; nothing in the renderer.

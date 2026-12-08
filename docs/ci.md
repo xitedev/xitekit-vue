@@ -43,6 +43,27 @@ A self-hosted runner executes the code of whatever triggers a job, so these hold
 5. **Pinned actions.** Third-party actions are pinned to full commit SHAs (the tag in a comment). Organisation settings allow only these actions.
 6. **Bounded jobs.** Every job has `timeout-minutes`; a new run on the same ref cancels the previous one (`concurrency`).
 
+## Release workflow
+
+`.github/workflows/release.yml` publishes `@xitedev/xitekit` to npm (owner decision 2026-12-08). Unlike `ci.yml` it runs on a **GitHub-hosted** runner (`ubuntu-latest`), because npm provenance and trusted publishing work only there, and it starts on a pushed `v[0-9]*` tag or by hand on a tag (`workflow_dispatch`, "Use workflow from": the tag; a run from a branch does nothing).
+
+| Job | Permissions | What it runs |
+|---|---|---|
+| `check` | `contents: read` | package `version` equals the tag without `v`; `npm ci`, lint, typecheck, vitest, `check:spec`, `check:licenses`, `check:scrub` (installs ripgrep when missing), `check:agents`, build, `check:pack`, `npm pack`; uploads the tarball as the artifact `package` |
+| `publish` | `contents: read`, `id-token: write`; environment `npm` | downloads `package`, Node 24 with its bundled npm 11 (trusted publishing needs 11.5.1+, asserted), checks the tarball's name and its `package.json` carry the tag's version, `npm publish <tarball> --provenance --access public --ignore-scripts` |
+
+Only the `publish` job can mint the OIDC token. It has no checkout, no `npm ci` and no build, so no dependency code runs there (only Node's bundled npm), and it publishes the tarball whose file list `check` asserted after packing. npm tries OIDC first and falls back to `NODE_AUTH_TOKEN`, which comes from the `NPM_TOKEN` secret of the `npm` environment when one exists. `private: true` in `package.json` still blocks every publish until the release commit removes it (`docs/release.md`).
+
+Owner steps, none automated (agents never tag, run this workflow or add secrets). Step 1 must be done before the release commit and its tag: a tag pushed earlier makes GitHub create the `npm` environment without a reviewer (today `private: true` and the missing token still make such a run fail).
+
+1. Create the environment `npm` (Settings → Environments), with a required reviewer and deployment limited to `v*` tags; enable "prevent self-review"; protect `v*` tags with a ruleset so only maintainers create them and nobody updates or deletes them.
+2. First 1.0 publish: a granular npm token with read and write on the `@xitedev` scope (a token cannot select a package that does not exist yet), allowed to publish without an interactive 2FA prompt, one-day expiry, stored only as the `npm` environment secret `NPM_TOKEN`; push the tag.
+3. After it: on npmjs.com set the trusted publisher (repository `xitedev/xitekit-vue`, workflow `release.yml`, environment `npm`), delete the secret and revoke the token; then drop the `NODE_AUTH_TOKEN` line from `release.yml` (a task) so the file is OIDC-only too.
+
+A prerelease tag (`v1.0.0-rc.1`) fails closed: npm 11 refuses a prerelease without an explicit `--tag`, which this workflow does not pass.
+
+Locally, the same publish without the registry: `npm run build && npm pack --ignore-scripts && npm publish ./xitedev-xitekit-<version>.tgz --dry-run --provenance --access public --ignore-scripts`. A dry run neither checks `private` nor reaches the registry, so the latch and provenance are first exercised by a real publish.
+
 ## Owner steps (not automated)
 
 Only the owner registers runners and changes settings. Runner tokens are never printed, logged or committed.

@@ -1,0 +1,142 @@
+name: release
+
+# Publishes @xitedev/xitekit to npm (docs/ci.md "Release workflow",
+# docs/release.md). Owner decision 2026-12-08: GitHub-hosted runner, npm
+# trusted publishing (OIDC) with provenance. The first 1.0 publish may use a
+# temporary NPM_TOKEN secret while the trusted publisher is not set yet; npm
+# tries OIDC first and falls back to the token. After that publish the owner
+# sets the trusted publisher (xitedev/xitekit-vue, release.yml, environment
+# npm), deletes the secret and revokes the token.
+#
+# Runs on a pushed v* tag, or by hand on a tag (Run workflow, "Use workflow
+# from": the tag). package.json `version` must equal the tag without `v`,
+# and `private: true` must be gone (the release commit removes it); npm
+# refuses to publish a private package.
+#
+# Safety:
+# - the check job installs, checks, builds and packs without id-token; the
+#   publish job (the only one that can mint the OIDC token) has no checkout,
+#   no npm ci and no build: it publishes the exact tarball check packed;
+# - third-party actions pinned to full commit SHAs; no persisted git
+#   credentials;
+# - the npm environment requires an approving reviewer before publish
+#   (create it before the first release tag, docs/ci.md).
+# After the trusted publisher is set and NPM_TOKEN deleted, drop the
+# NODE_AUTH_TOKEN line below so the file is OIDC-only too.
+
+on:
+  push:
+    tags:
+      - 'v[0-9]*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: check
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Version matches the tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: test "v$(node -p 'require("./package.json").version')" = "$TAG"
+
+      - name: Tools
+        run: command -v rg || { sudo apt-get update && sudo apt-get install -y --no-install-recommends ripgrep; }
+
+      - name: Install
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test
+
+      - name: Check spec.lock and vendored spec
+        run: npm run check:spec
+
+      - name: Check licences
+        run: npm run check:licenses
+
+      - name: Scrub check
+        run: npm run check:scrub
+
+      - name: Agent docs
+        run: npm run check:agents
+
+      - name: Build library
+        run: npm run build
+
+      - name: Package contents
+        run: npm run check:pack
+
+      # npm 10 reruns `prepare` (a build) here, so check the tarball itself.
+      - name: Pack
+        run: |
+          npm pack --ignore-scripts
+          tar -tzf xitedev-xitekit-*.tgz | sort > files.txt
+          printf '%s\n' package/LICENSE package/README.md package/THIRD-PARTY-NOTICES.md package/dist/index.d.ts package/dist/index.js package/package.json | diff - files.txt
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package
+          path: xitedev-xitekit-*.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: publish
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write # OIDC for trusted publishing and provenance
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: package
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          # Node 24 LTS bundles npm 11; trusted publishing needs 11.5.1+.
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: npm supports trusted publishing
+        run: |
+          node -e 'const [a, b, c] = process.argv[1].split(".").map(Number); process.exit(a > 11 || (a === 11 && (b > 5 || (b === 5 && c >= 1))) ? 0 : 1)' "$(npm -v)"
+
+      - name: Tarball matches the tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          test -f "xitedev-xitekit-${TAG#v}.tgz"
+          test "$(tar -xOzf "xitedev-xitekit-${TAG#v}.tgz" package/package.json | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).version')" = "${TAG#v}"
+
+      - name: Publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: npm publish "./xitedev-xitekit-${TAG#v}.tgz" --provenance --access public --ignore-scripts

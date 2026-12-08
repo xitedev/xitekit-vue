@@ -112,3 +112,4 @@ One row per spec decision from D35 on: the decision, its schemas and fixture dir
 | D138 | Two-factor remember-device in the access cases | `case.schema.json` | access cases (not vendored) | nothing required; `remember_device` shows and is `true` only while the code input is shown (`src/form/FormRenderer.vue`); `tests/auth.test.ts` |
 | D139 | The case DSL is frozen at version 1 | `case*.schema.json` | case fixtures (not vendored) | nothing: the renderer reads no case schema |
 | D140 | External search engine scope in the access cases | `case-input.schema.json` | access cases (not vendored) | nothing: search engines are server-side (D124); the renderer only sends `search` |
+| D141 | `include=` scope in the access cases | `case-input.schema.json` | access cases (not vendored) | nothing: the renderer never sends `include=` (D120 item 1) |
