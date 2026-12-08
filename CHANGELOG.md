@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Spec 0.7.0-alpha.29: SEC-2 and SEC-3 cases (XIT-278)
+
+- Pinned to xitekit-spec `2c432e7` (0.7.0-alpha.29). D128 to D134 are access cases and server duties; the renderer changes nothing. The vendored `en` and `uk` catalogs gain `form.validation.upload_invalid` (D128), shown under the file field like any `422`.
+- Tests: a refused upload token shows the catalog message under the field, never the token (DOM, storage, URL, console), and a new upload replaces it; the child-form parent handle (D131) has no copy in the URL, web storage, history (beyond the page props as the server sent them), the DOM or the console.
+
 ### Ukrainian texts reviewed (XIT-272)
 
 - Self-review of the renderer's `uk` texts against the spec dictionary: one term per idea (rows are "вибрані", a page is "оновлена"), the session-expired text no longer says "we" signed out, the pagination label no longer equals the palette's "Pages", upload progress no longer equals "Loading…", retry buttons read alike, one apostrophe (`'`, as in the spec). Owner's answers applied: «Номер запиту: {reference}», «Кратно {step}», «Текст» for the markdown source tab, «Підкреслення»/«Закреслення», upload = «завантажити».

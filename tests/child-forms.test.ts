@@ -8,6 +8,7 @@ import { PARENT_HEADER, modalLoadTarget, readFormRef } from '../src/form/modal.t
 import { editableSnapshot, interpretSaveResponse } from '../src/form/model.ts'
 import { patchedFields } from '../src/form/resolve.ts'
 import { fixture, fixtureDir } from './helpers/fixtures.ts'
+import { keptAnywhere, recordConsole } from './helpers/leaks.ts'
 import { flush, mount, type Mounted } from './helpers/mount.ts'
 
 const guest: SharedProps = { i18n: {}, locale: 'en', user: null }
@@ -206,7 +207,8 @@ describe('child form calls (D73 items 2, 5, 8)', () => {
     values: { name: '' },
   })
 
-  it('sends the parent handle on the load, the options and the save of the child, never in a URL', async () => {
+  it('sends the parent handle on the load, the options and the save of the child, never in a URL, storage or a log', async () => {
+    const logged = recordConsole((object, method) => vi.spyOn(object, method).mockImplementation(() => undefined))
     vi.spyOn(router, 'visit').mockImplementation(() => undefined)
     const nested = { type: 'async_select', name: 'country_id', label: 'Country', source: { options: 'country_id' }, selected: [] }
     const fetch = vi.fn(async (url: string) => {
@@ -240,6 +242,15 @@ describe('child form calls (D73 items 2, 5, 8)', () => {
       expect(String(init.body ?? '')).not.toContain(HANDLE)
     }
     expect(trigger('brand_id').textContent).toContain('Zeta')
+    // The page props the server sent sit in history as they arrived (encryptHistory is the server's
+    // duty); the renderer adds no copy of its own there, in storage, the URL or a log. router.visit is
+    // mocked, but Inertia's replaceState on mount ran, so history.state is real.
+    const { props, ...page } = (window.history.state as { page: { props: unknown } }).page
+    expect(JSON.stringify(props)).toContain(HANDLE)
+    expect(JSON.stringify(page)).not.toContain(HANDLE)
+    expect(keptAnywhere(HANDLE).filter((place) => place !== 'history.state')).toEqual([])
+    expect(logged.text()).not.toContain(HANDLE)
+    expect(document.body.innerHTML).not.toContain(HANDLE)
   })
 
   it('sends no parent header from a root form, and none from a ref without a handle', async () => {

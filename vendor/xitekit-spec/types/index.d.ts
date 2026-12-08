@@ -1,4 +1,4 @@
-/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.7.0-alpha.19. Do not edit. */
+/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 0.7.0-alpha.29. Do not edit. */
 
 /**
  * Auth and profile pages (§8.6): an ordinary `kind: "form"` page form with a `preset` (`auth.*` or `profile.*`). This schema is the form schema plus a required `preset`; the preset rules (page mode, no model, `/_xk/auth|profile/*` endpoint, `autocomplete` on password and email inputs) live in form.schema.json and apply to every form that carries a preset.
@@ -970,7 +970,17 @@ export type CaseProtocolStep = {
   [k: string]: unknown | undefined;
 } & {
   id: string;
-  status: 200 | 201 | 204 | 302 | 303 | 400 | 401 | 403 | 404 | 405 | 409 | 413 | 415 | 422 | 429;
+  status?: 200 | 201 | 204 | 302 | 303 | 400 | 401 | 403 | 404 | 405 | 409 | 413 | 415 | 422 | 429;
+  /**
+   * D133: instead of `status`, the answer's status is any of these. Only on an `OPTIONS` step, which then pins no body.
+   *
+   * @minItems 2
+   */
+  statusIn?: [
+    200 | 204 | 400 | 403 | 404 | 405,
+    200 | 204 | 400 | 403 | 404 | 405,
+    ...(200 | 204 | 400 | 403 | 404 | 405)[],
+  ];
   location?: LocalHref9;
   /**
    * Expected response headers, by name (compared case-insensitively). Only the listed headers are compared: a string value must equal the header's value exactly, `null` means the header must be absent. `Location` is not listed here; it is `location`. `Retry-After` is whole seconds (`"60"`), computed against the case's frozen `clock`; a 429 to a rate-limited plain-JSON call carries it, the 303 to an Inertia visit must not (`"Retry-After": null`, D26, D47).
@@ -978,6 +988,20 @@ export type CaseProtocolStep = {
   headers?: {
     [k: string]: string | null | undefined;
   };
+  /**
+   * D133: expected response headers whose value the server chooses within a rule: header name (compared case-insensitively) → a regular expression matched case-insensitively against the whole header value (repeated headers joined with `, `); a missing header fails. Rules use only the syntax common to ECMAScript (flags `iu`) and the Rust `regex` crate: no lookaround and no backreferences. A name is not listed in both `headers` and `headersLike`.
+   */
+  headersLike?: {
+    [k: string]: string | undefined;
+  };
+  /**
+   * D133: `strict`: the `Content-Security-Policy` header (repeated headers joined with `, `) passes the strict rule of `docs/fixtures.md` (vectors `fixtures/csp/strict`, `cspStrictProblems` in `scripts/lib.mjs`).
+   */
+  csp?: "strict";
+  /**
+   * D133: the body is an HTML document (a full page load) that the runner does not compare. Only on a `200` `GET` step without `body`, `bodyFile` or `schema`.
+   */
+  document?: true;
   /**
    * Schema of the body, relative to `schema/`, e.g. `reveal.schema.json` or `command.schema.json#/$defs/runStarted`.
    */
@@ -999,6 +1023,16 @@ export type CaseProtocolStep = {
    * @minItems 1
    */
   has?: [string, ...string[]];
+  /**
+   * D133: JSON pointer → the exact JSON value the body holds there, on a schema-only `200` page step (like `has`), e.g. `{"/encryptHistory": true}`.
+   */
+  bodyValues?: {};
+  /**
+   * D130: the body is the synthetic file of `kind` (`docs/fixtures.md`, D126), byte for byte, as the test adapter stored it from the seed. Only on a `200` step without `body`, `bodyFile` or `schema`.
+   */
+  file?: {
+    kind: "text" | "png" | "svg-script" | "html";
+  };
   /**
    * D126: values this actor's answer issues, kept for later steps of the same actor (`{{name}}` in `case-request`): a JSON pointer into the body (`/token`), or `header:<Name>` (exactly one such header; a missing or repeated one fails the step). The value must exist and be a string or a safe integer; one used in a header must be visible ASCII. A missing value fails the step. A body pointer needs a pinned `body` or `bodyFile` (where it resolves to a string or safe integer listed in `ignore`) or a `schema`. The runner treats every captured value as a leak value in the actor's later answers.
    */
@@ -1036,13 +1070,25 @@ export type CaseRequestStep = {
     [k: string]: unknown | undefined;
   };
   /**
-   * Seconds after the case `clock` at which the step runs; the server clock stands still in between. Never smaller than the previous step's `at`; absent means the previous step's time (0 on the first step).
+   * Seconds after the case `clock` at which the step runs; the server clock stands still in between. Never smaller than the previous step's `at`; absent means the previous step's time (0 on the first step). Outside `subject: "auth"` only in cases with `media.signed` (D134).
    */
   at?: number;
   /**
    * Before this step the runner ends the browser session: it drops every cookie without `Expires` or `Max-Age` and keeps the persistent ones (a remember-me or remember-device cookie). Tests that no persistent cookie signs an actor in who never passed the second factor (D76 item 2). D126: outside `subject: "auth"` the runner drops every cookie (persistent ones too), leaves the old server session alive (not logged out), and signs the same actor in again through its test adapter, so the next steps run in a new login session of the same actor (tests binding to the login session: upload tokens, handles, cursors). Captured values survive a restart.
    */
   restart?: true;
+  /**
+   * D134: the runner alters the substituted signed URL (its grant is in the query) before sending it, working on the raw query text (not percent-decoded; a parameter without `=` has an empty value; parameters are joined with `&`). `values`: the step is sent once per query parameter, with the first character of that parameter's value changed (a digit to the next digit, 9 to 0; a letter to the next letter of the same case, z to a; anything else, or an empty value, to `0`); `truncate`: the last character is dropped; `append`: `&x=1` is added; `repeat`: the step is sent three times per query parameter: with a changed copy of it (changed as for `values`) added at the end, with that copy put before the original, and with an exact copy added at the end. Every request of the step must get the expected answer. One of `tamper`, `queryFrom` and `anonymous` per step, only on a step whose `url` is exactly one placeholder, in a case with `media.signed`.
+   */
+  tamper?: "values" | "truncate" | "append" | "repeat";
+  /**
+   * D134: the runner sends the path of the substituted URL with the query of the placeholder named here (another media's signed URL), so a signature that does not cover the path is caught. Only on a step whose `url` is exactly one placeholder, in a case with `media.signed`.
+   */
+  queryFrom?: string;
+  /**
+   * D134: the runner sends this step without any cookie (a URL that leaked from a log, history or proxy), and the login session stays as it was for the next steps. Only on a step whose `url` is exactly one placeholder, in a case with `media.signed`.
+   */
+  anonymous?: true;
   factor?: CaseFactor;
   /**
    * D106, `subject: "auth"` cases only: this step is the unknown-account twin of the earlier step named here, a `POST` submit of `auth.login`, `auth.forgot`, `auth.register` (D107) or `auth.reset` or the Inertia visit that follows one. A twin submit has the same method, URL and headers and a body that differs only in `values.email`; a twin visit opens the same redirect. Both run in the same guest session, which the runner keeps (cookies, CSRF token); the test adapter lifts the D26 submit limits for the case (not a per-account resend limit, which must answer like a success), and a run whose limits cannot be lifted fails. Besides comparing each answer with its expected step, the runner compares the two actual answers with each other after replacing, in the unknown twin's answer, every string exactly equal to its email (for a visit, the email of the submit before it) by the known email, case-sensitively: for submits the status, `Location` and whole body; for visits the status, `component`, `url`, `props.errors`, `props.schema` and `props.xk.notify` without toast `id`s. On pair visits it also checks that `props.errors` is exactly `{email: <catalog text>}` after a login or reset pair and `props.xk.notify` exactly one `success` toast with the `auth.forgot.sent` text after a forgot pair (`auth.register.sent` after an accepted sign-up pair; `{password: <catalog text>}` errors after a refused one). `Set-Cookie` and other headers are not compared. Any difference is an account-enumeration failure.
@@ -1066,7 +1112,7 @@ export type CaseFactor =
       type: "wrong";
     };
 /**
- * Manifest `case.json` of a conformance case (§7, docs/fixtures.md). `scenario` cases run requests per actor against `seed.sql` and `input.json`; `search` cases assert the set of matching ids; `money`, `phone` and `mask` cases are codec vectors; `widgetQuery` cases are the D72 mapping between the page URL and the query of a lazy table widget; `documentTitle` cases are the D125 title chain.
+ * Manifest `case.json` of a conformance case (§7, docs/fixtures.md). `scenario` cases run requests per actor against `seed.sql` and `input.json`; `search` cases assert the set of matching ids; `money`, `phone` and `mask` cases are codec vectors; `widgetQuery` cases are the D72 mapping between the page URL and the query of a lazy table widget; `documentTitle` cases are the D125 title chain. `cspStrict` cases are D133 vectors of the strict Content-Security-Policy rule.
  */
 export type ConformanceCase =
   | ScenarioCase
@@ -1075,13 +1121,15 @@ export type ConformanceCase =
   | PhoneCase
   | WidgetQueryCase
   | MaskCase
-  | DocumentTitleCase;
+  | DocumentTitleCase
+  | CspStrictCase;
 /**
  * Files next to the manifest: `input.json`, `seed.sql`, `actor.json`, `request.json`, and per actor `expected.<actor>.protocol.json` plus optional `expected.<actor>.schema.json` and `expected.<actor>.rows.json`. A `dashboard` subject declares `dashboard` in `input.json`; its expected schema files are `kind: "dashboard"`. An `auth` subject declares `auth` in `input.json` and runs one actor with credentials (D76).
  */
 export type ScenarioCase = CaseHead & {
   kind?: "scenario";
-  subject: "table" | "form" | "dashboard" | "auth" | "notifications" | "palette" | "detail";
+  subject:
+    "table" | "form" | "dashboard" | "auth" | "notifications" | "palette" | "detail" | "media";
   /**
    * @minItems 1
    */
@@ -1337,6 +1385,27 @@ export type DocumentTitleCase = CaseHead & {
    * @minItems 1
    */
   vectors: [DocumentTitleVector, ...DocumentTitleVector[]];
+};
+/**
+ * D133: vectors of the strict Content-Security-Policy rule (`docs/fixtures.md`); `check:vectors` runs `cspStrictProblems` and compares whether it passes.
+ */
+export type CspStrictCase = CaseHead & {
+  kind?: "cspStrict";
+  /**
+   * @minItems 1
+   */
+  vectors: [
+    {
+      note?: string;
+      input: string;
+      expected: boolean;
+    },
+    ...{
+      note?: string;
+      input: string;
+      expected: boolean;
+    }[],
+  ];
 };
 /**
  * Table column (§2.2 v1.1). Ten primitives: `text`, `badge`, `relation`, `media`, `link`, `stack`, `actions`, `checkbox`, `drag_handle`, `component`. `text` takes a `format` from the registry; any column takes composable `decorations`. Legacy class names (IdColumn, MoneyColumn, ...) are server-side presets that expand to these primitives (docs/columns.md). There is no `html` type. A column the actor may not see is absent; a masked column stays with `masked: true` and is never sortable, filterable or searchable (§6a.2-3).
@@ -3810,6 +3879,13 @@ export interface CaseInput {
   table?: CaseTable;
   form?: CaseForm;
   dashboard?: CaseDashboard;
+  media?: CaseMedia;
+  /**
+   * D132: the backend's broadcast auth endpoint (D82 item 1; Laravel `/broadcasting/auth`), outside `/_xk/`. A step `POST <auth>` with `{socket_id, channel_name}` subscribes to a private channel: `private-xk.run.{runId}` answers `200 {auth}` (`/auth` ignored) only to the actor and login session that started the run, else `403`.
+   */
+  realtime?: {
+    auth: string;
+  };
   detail?: CaseDetail;
   auth?: CaseAuth;
   notifications?: CaseNotifications;
@@ -4099,6 +4175,22 @@ export interface CaseFormField {
     in: [string | number | boolean, ...(string | number | boolean)[]];
   };
   dependsOn?: Name[];
+  /**
+   * D131: the `create` child form of an `async_select` field (D73). The parent form's load sends `create {form, mode, parent}` on this field exactly to actors who may write the field (`update`) and hold `ability`, with a fresh `parent` handle. The child form `form` lives at `endpoint`; its save creates a row in `table` with the `label` column from the sent value and answers `{model: {key, label}, status: "created"}`. Calls that carry `X-Xitekit-Parent` answer `400` without `X-Xitekit`, `403` without `ability`, then `404` (load) for every handle that cannot be resolved for that call, and `no-store` on every answer.
+   */
+  child?: {
+    form: string;
+    endpoint: Endpoint;
+    ability: string;
+    table: Name;
+    label: Name;
+  };
+  /**
+   * D128: the types a `file` field accepts, as `type/subtype` or `type/*` (the field's `accept`, D69 item 3). The upload oracle detects the type of a synthetic part from its `kind` (`png` image/png, `text` text/plain, `svg-script` image/svg+xml, `html` text/html), never from the declared `mime` or file name.
+   *
+   * @minItems 1
+   */
+  accept?: [string, ...string[]];
   /**
    * D101: the options of an `async_select` field are the case resource's own rows inside the actor's scope (`scope`), ordered by `resource.key` ascending, each `{value: <key>, label: <this column>}`; `GET {form.endpoint}/options/{name}` answers them all with `hasMore: false` (a case keeps them at 20 or fewer). Without the field's `see` ability, or for a name that is not such a field, the request answers `404`.
    */
@@ -4662,6 +4754,22 @@ export interface BulkRunProgress {
   total: number;
   failed: number;
   finished: boolean;
+}
+/**
+ * D130 (`subject: "media"`): stored files of the case resource, served by `GET <url>` with `{id}` the media id, outside `/_xk/` (an `<img>` or a download link cannot send `X-Xitekit`). The seed `table` has the columns `id`, `<foreignKey>` (the record key), `name` (an ASCII file name without `"` or `\`), `mime` and `kind` (the synthetic file the test adapter stores, D126). A media is served only when its record is inside the actor's scope and the actor holds `see`; every other id, unknown ones included, is the same bare `404`. D134: with `signed` the case is a form case (`subject: "form"`): the form load lists the record's media in the `existing` of `field` (a `file` or `media_gallery` field) as `{id, name, mime, url}` in id order, with no value for that field (D69 item 7) and `Cache-Control: no-store`, and `url` is a signed URL of at most `ttlMinutes` minutes, bound to the media and the login session, that serves the file like the endpoint above plus `Referrer-Policy: no-referrer`; the test adapter issues it with the server's own signer as a local path outside `/_xk/` whose path names the media and whose query carries the grant.
+ *
+ * This interface was referenced by `CaseInput`'s JSON-Schema
+ * via the `definition` "media".
+ */
+export interface CaseMedia {
+  table: Name;
+  foreignKey: Name;
+  url: string;
+  see?: string;
+  field?: Name;
+  signed?: {
+    ttlMinutes: number;
+  };
 }
 /**
  * D77, D99 detail page of `resource` with one activity block (XIT-251 a). The page `url` and `endpoint` hold `{key}`. Activity entries come from `activity.table` (columns `id`, `<foreignKey>`, `at`, `text`, `field`), newest first (`at`, then `id`, descending); an entry whose `field` names a `table` column the actor does not get or gets masked is absent (D77 item 6). The page answers the newest `pageSize` visible entries, with `url` and `cursor` only when older ones exist; a JSON `GET {activity.url}?cursor=` with the page's cursor answers the next `pageSize`; a cursor from another record or not issued answers `{items: [], cursor: null}`; a record outside the scope `404`; `400` without `X-Xitekit` first (D99).
@@ -12441,7 +12549,15 @@ export interface CaseHead {
    * Path of the case directory under `fixtures/`.
    */
   id: string;
-  kind: "scenario" | "search" | "money" | "phone" | "widgetQuery" | "mask" | "documentTitle";
+  kind:
+    | "scenario"
+    | "search"
+    | "money"
+    | "phone"
+    | "widgetQuery"
+    | "mask"
+    | "documentTitle"
+    | "cspStrict";
   title: string;
   description?: string;
   /**

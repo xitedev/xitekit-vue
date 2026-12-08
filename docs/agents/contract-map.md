@@ -99,3 +99,10 @@ One row per spec decision from D35 on: the decision, its schemas and fixture dir
 | D125 | Document head metadata | `shared-props.schema.json`, `table.schema.json` | `fixtures/head/`, `fixtures/page/`, `fixtures/shared-props/`, `fixtures/table-data/` | `src/components/XitekitErrorPage.vue`, `src/head.ts`, `src/plugin.ts` |
 | D126 | Case DSL for the security cases | `case.schema.json` | access cases (not vendored) | — |
 | D127 | Error page props | `page.schema.json` | `fixtures/page/defs/errorProps/`, `fixtures/page/defs/errorPage/` | `src/components/XitekitErrorPage.vue`, `src/components/ErrorPageBody.vue`, `src/components/errorStatus.ts`; status 0 is the renderer's own offline page (`src/offline.ts`) |
+| D128 | Upload tokens in the access cases; catalog key `form.validation.upload_invalid` | `case.schema.json`, `i18n/` | access cases (not vendored) | nothing new: a refused token is a `422` shown under the field like any other (`tests/file-fields.test.ts`); the key comes with the vendored catalogs |
+| D129 | Catalogs in `en` and `uk` only | `i18n/` | — | `src/i18n/translator.ts` (already `en` and `uk` since XIT-231) |
+| D130 | Media access | `case.schema.json` | access cases (not vendored) | nothing: the server serves the file; stored-file links use `rel="noopener noreferrer"` (`src/form/fields/FileField.vue`) |
+| D131 | Child-form handles in the access cases | `case.schema.json` | access cases (not vendored) | nothing new: the handle goes only in `X-Xitekit-Parent` (`src/form/modal.ts`); `tests/child-forms.test.ts` checks no copy in the URL, storage, history (beyond the props as sent), DOM or console |
+| D132 | Run polls and run channels in the access cases | `case.schema.json` | access cases (not vendored) | nothing: the renderer already polls and subscribes per D82 (`src/table/useBulkRun.ts`, `src/realtime.ts`) |
+| D133 | Security headers and CORS in the access cases | `case.schema.json` | — | nothing: headers are the server's |
+| D134 | Signed media URLs | `case.schema.json` | access cases (not vendored) | nothing: a media URL is used as given, never built; past its lifetime it stops working until the payload is reloaded |

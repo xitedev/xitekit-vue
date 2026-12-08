@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { XitekitPage, createXitekit, type Form, type SharedProps } from '../src/index.ts'
 import { initialValues, saveRequest, shownErrorKey } from '../src/form/model.ts'
 import { acceptsFile, fileItem, fileItems, fileLimit, initialFileValue, readUploadResponse, uploadFile, uploadTarget, type FileField } from '../src/form/upload.ts'
+import en from '../vendor/xitekit-spec/i18n/en.json'
 import { fixture, fixtureDir, refusedFixtureDir } from './helpers/fixtures.ts'
 import { keptAnywhere, recordConsole } from './helpers/leaks.ts'
 import { flush, mount, type Mounted } from './helpers/mount.ts'
@@ -246,6 +247,30 @@ describe('file and media_gallery fields', () => {
     await saved(visit)
     expect(visit).not.toHaveBeenCalled()
     expect(mounted!.root.querySelector('[data-xk="form-alert"]')?.textContent).toContain('The files are reloading')
+  })
+
+  it('shows a refused token (D128) under the field, never the token, and lets the user upload again', async () => {
+    const logged = recordConsole((object, method) => vi.spyOn(object, method).mockImplementation(() => undefined))
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
+    const fetch = vi.fn(async () => new Response(JSON.stringify({ token: TOKEN_B, name: 'again.pdf' }), { status: 201 }))
+    vi.stubGlobal('fetch', fetch)
+    const message = en['form.validation.upload_invalid']
+    expect(message).toBe('The uploaded file is no longer available. Upload it again.')
+    await render(form([attachment], { attachment: { token: TOKEN_A } }), { attachment: message })
+    expect(mounted!.root.querySelector('[data-xk-field="attachment"]')!.textContent).toContain(message)
+    expect(mounted!.root.innerHTML).not.toContain(TOKEN_A)
+    pick([file('again.pdf', 'application/pdf')])
+    await flush(10)
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(mounted!.root.querySelector('[data-xk="file-item"]')?.textContent).toContain('again.pdf')
+    expect(mounted!.root.innerHTML).not.toContain(TOKEN_A)
+    expect(mounted!.root.innerHTML).not.toContain(TOKEN_B)
+    expect(await saved(visit)).toEqual({ attachment: { token: TOKEN_B } })
+    // TOKEN_A arrived in the page props, which sit in history as sent; the renderer adds no copy elsewhere.
+    expect(keptAnywhere(TOKEN_A).filter((place) => place !== 'history.state')).toEqual([])
+    expect(keptAnywhere(TOKEN_B)).toEqual([])
+    expect(logged.text()).not.toContain(TOKEN_A)
+    expect(logged.text()).not.toContain(TOKEN_B)
   })
 
   it('stops at maxFiles and shows item errors under their item', async () => {

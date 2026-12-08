@@ -62,6 +62,7 @@
   "form.validation.min_value": "Поле «{attribute}» має бути не менше {min}.",
   "form.validation.numeric": "Поле «{attribute}» має бути числом.",
   "form.validation.required": "Поле «{attribute}» обов'язкове.",
+  "form.validation.upload_invalid": "Надісланий файл більше недоступний. Надішліть його знову.",
   "form.validation.url": "Поле «{attribute}» має містити коректне посилання.",
   "table.filter.invalid": "{filter}: некоректне значення.",
   "ui.a11y.breadcrumbs": "Навігаційний ланцюжок",

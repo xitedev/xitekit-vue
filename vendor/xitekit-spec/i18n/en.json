@@ -62,6 +62,7 @@
   "form.validation.min_value": "{attribute} must be at least {min}.",
   "form.validation.numeric": "{attribute} must be a number.",
   "form.validation.required": "{attribute} is required.",
+  "form.validation.upload_invalid": "The uploaded file is no longer available. Upload it again.",
   "form.validation.url": "{attribute} must be a valid URL.",
   "table.filter.invalid": "{filter}: invalid value.",
   "ui.a11y.breadcrumbs": "Breadcrumbs",
