@@ -69,7 +69,7 @@ Only the `publish` job can mint the OIDC token. It has no checkout, no `npm ci` 
 
 Owner steps, none automated (agents never tag, run this workflow or add secrets). Step 1 must be done before the release commit and its tag: a tag pushed earlier makes GitHub create the `npm` environment without a reviewer (without a token or a trusted publisher such a run still fails at publish).
 
-1. Create the environment `npm` (Settings → Environments), with a required reviewer and deployment limited to `v*` tags; enable "prevent self-review"; protect `v*` tags with a ruleset so only maintainers create them and nobody updates or deletes them.
+1. Create the environment `npm` (Settings → Environments), with a required reviewer (the owner, who approves the publish job of their own tag, so leave "prevent self-review" off, the default) and deployment limited to `v*` tags; protect `v*` tags with a ruleset so only maintainers create them and nobody updates or deletes them.
 2. First 1.0 publish: a granular npm token with read and write on the `@xitedev` scope (a token cannot select a package that does not exist yet), allowed to publish without an interactive 2FA prompt, one-day expiry, stored only as the `npm` environment secret `NPM_TOKEN`; push the tag.
 3. After it: on npmjs.com set the trusted publisher (repository `xitedev/xitekit-vue`, workflow `release.yml`, environment `npm`), delete the secret and revoke the token; then drop the `NODE_AUTH_TOKEN` line from `release.yml` (a task) so the file is OIDC-only too.
 
