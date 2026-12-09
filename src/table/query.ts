@@ -39,7 +39,7 @@ export function isName(value: unknown): value is string {
   return typeof value === 'string' && value.length <= 128 && NAME.test(value)
 }
 
-export function isPath(value: unknown): value is string {
+function isPath(value: unknown): value is string {
   return typeof value === 'string' && value.length <= 255 && PATH.test(value)
 }
 

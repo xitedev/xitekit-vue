@@ -13,18 +13,18 @@ import { getCountryCallingCode, isSupportedCountry, parsePhoneNumberFromString, 
 
 export type PhoneValue = { number: string; country: string } | { number: string; country: null }
 
-export interface PhoneOptions {
+interface PhoneOptions {
   /** D114: the field's `nonGeographic` option. */
   nonGeographic?: boolean
 }
 
-export type PhoneParse =
+type PhoneParse =
   | { ok: true; value: PhoneValue; international: string; national: string; uri: string }
   | { ok: false; error: 'not_a_number' | 'non_geographic' | 'invalid_number' }
 
 /** `phone.schema.json` geographic `number`. */
 export const E164 = /^\+(?!(?:800|808|870|878|881|882|883|888|979))[1-9][0-9]{6,14}$/
-export const NON_GEOGRAPHIC = /^\+(?:800|808|870|878|881|882|883|888|979)/
+const NON_GEOGRAPHIC = /^\+(?:800|808|870|878|881|882|883|888|979)/
 /** `phone.schema.json` non-geographic `number`: one of the nine calling codes, 7 to 12 more digits. */
 export const NON_GEOGRAPHIC_E164 = /^\+(?:800|808|870|878|881|882|883|888|979)[0-9]{7,12}$/
 const REGION = /^[A-Z]{2}$/

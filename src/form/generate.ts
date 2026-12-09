@@ -11,7 +11,7 @@ import { confirmationName, hasConfirmation, isPasswordField, isRendered, saveReq
  */
 
 /** Provided by a form to its text fields. */
-export interface FormGenerate {
+interface FormGenerate {
   /** Names of fields whose generate call is on its way. */
   busy: Ref<ReadonlySet<string>>
   /** Epoch ms before which the generate button of a field stays disabled (429). */

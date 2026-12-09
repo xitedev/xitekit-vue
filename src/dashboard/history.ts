@@ -9,17 +9,17 @@ import { emptyQuery, queryPairs, type TableControls, type TableQuery } from '../
  * strings, never decoded into nested objects.
  */
 
-export type Pairs = [string, string][]
+type Pairs = [string, string][]
 
 /** A page URL holds at most this many characters (spec `localHref`). */
-export const PAGE_URL_LIMIT = 2048
+const PAGE_URL_LIMIT = 2048
 
 const NAME = /^[^[\]]+$/
 const SEGMENTS = /^(\[[^[\]]*\])*$/
 const ONE_NAMED_SEGMENT = /^\[[^[\]]+\]$/
 
 /** Whether a bare table key belongs to a feature that is on. */
-export function historyKeyAllowed(bare: string, features: TableWidgetFeatures): boolean {
+function historyKeyAllowed(bare: string, features: TableWidgetFeatures): boolean {
   const open = bare.indexOf('[')
   const name = open === -1 ? bare : bare.slice(0, open)
   const rest = open === -1 ? '' : bare.slice(open)

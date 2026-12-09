@@ -26,7 +26,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-export function isActivityCursor(value: unknown): value is string {
+function isActivityCursor(value: unknown): value is string {
   return typeof value === 'string' && CURSOR.test(value)
 }
 
@@ -90,7 +90,7 @@ export function readActivityPage(body: unknown): { items: DetailActivityView[]; 
   return { items, cursor: body.cursor }
 }
 
-export type ActivityPageResult =
+type ActivityPageResult =
   | { state: 'ready'; items: DetailActivityView[]; cursor: string | null }
   | { state: 'forbidden' }
   | { state: 'not_found' }

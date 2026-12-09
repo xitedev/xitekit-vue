@@ -231,7 +231,7 @@ export function formatDelta(delta: unknown, stat: StatValue | unknown, locale: s
 }
 
 /** `column.schema.json#/$defs/formatOptions` without `pattern` (dates) and `asLink` (links). */
-export interface FigureOptions {
+interface FigureOptions {
   precision?: number
   hideZero?: boolean
   showSign?: boolean
@@ -265,7 +265,7 @@ export function isZeroFigure(value: unknown): boolean {
 }
 
 /** A figure shown with `formatOptions`: the text, and whether it shows as zero after rounding. */
-export interface FigureText {
+interface FigureText {
   text: string
   zero: boolean
 }

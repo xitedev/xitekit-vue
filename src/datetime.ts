@@ -15,7 +15,7 @@ import { shallowRef } from 'vue'
  * is used and named (`fallbackZone`), so no time is read or shown in a zone
  * the user cannot see (item 4).
  */
-export interface DatetimeView {
+interface DatetimeView {
   /** The resolved IANA zone; absent: the browser's zone. */
   timeZone?: string
   hourCycle?: 'h23' | 'h12'

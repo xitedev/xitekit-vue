@@ -18,7 +18,7 @@ function text(value: unknown, max: number): string | undefined {
   return typeof value === 'string' && value.length > 0 && Array.from(value).length <= max ? value : undefined
 }
 
-export const MAX_LIST_ITEMS = 50
+const MAX_LIST_ITEMS = 50
 
 export interface ListItemView {
   label: string

@@ -14,7 +14,7 @@ import type { InjectionKey } from 'vue'
 export type FileField = Extract<Field, { type: 'file' | 'media_gallery' }>
 export type FileItem = { id: string | number } | { token: string }
 
-export interface Media {
+interface Media {
   id: string | number
   url: string
   thumbnail?: string
@@ -45,7 +45,7 @@ export function isFileList(field: FileField): boolean {
   return field.type === 'media_gallery' || field.multiple === true
 }
 
-export function isUploadToken(value: unknown): value is string {
+function isUploadToken(value: unknown): value is string {
   return typeof value === 'string' && TOKEN.test(value)
 }
 
@@ -194,7 +194,7 @@ export function readUploadResponse(body: unknown): ({ token: string } & UploadIn
   return out
 }
 
-export type UploadResult =
+type UploadResult =
   | { type: 'uploaded'; token: string; info: UploadInfo }
   | { type: 'refused'; message?: string }
   | { type: 'throttled'; message?: string; retryAfter?: number }

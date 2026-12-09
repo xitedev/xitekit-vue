@@ -17,7 +17,7 @@ interface NetworkFailure {
 }
 
 /** Status 0 of the error component: the renderer's own offline page. */
-export const OFFLINE_STATUS = 0
+const OFFLINE_STATUS = 0
 
 /**
  * The offline page: a navigation (an Inertia GET of a whole new page, not a

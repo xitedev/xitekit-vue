@@ -152,7 +152,7 @@ export const LAYOUT_HEADING_KEY: InjectionKey<boolean> = Symbol('xitekit-layout-
  * or any table while the area is not mounted (SSR included), keeps them in
  * its own toolbar.
  */
-export interface PageActionsArea {
+interface PageActionsArea {
   target: ShallowRef<HTMLElement | null>
   owner: symbol | undefined
 }

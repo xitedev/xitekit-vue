@@ -4,7 +4,7 @@ import type { Form } from '../spec'
 /** D76 settings actions, in the order their buttons show. */
 export type TwoFactorAction = 'enable' | 'regenerate' | 'disable'
 
-export interface TwoFactorView {
+interface TwoFactorView {
   status: 'disabled' | 'enabled'
   actions: TwoFactorAction[]
   recoveryCodesLeft?: number
@@ -12,7 +12,7 @@ export interface TwoFactorView {
   low: boolean
 }
 
-export type TwoFactorAnswer =
+type TwoFactorAnswer =
   | { type: 'setup'; secret: string; otpauthUri: string }
   | { type: 'codes'; codes: string[] }
   | { type: 'disabled' }
@@ -81,7 +81,7 @@ function decoded(text: string): string | undefined {
  * each at most once. Anything else (an `image` parameter, a second secret,
  * a mismatch) means no QR code.
  */
-export function isSafeSetup(secret: unknown, otpauthUri: unknown): boolean {
+function isSafeSetup(secret: unknown, otpauthUri: unknown): boolean {
   if (typeof secret !== 'string' || typeof otpauthUri !== 'string' || !SECRET.test(secret) || !BASE32_TAILS.has(secret.length % 8)) {
     return false
   }

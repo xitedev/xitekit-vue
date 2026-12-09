@@ -6,7 +6,7 @@ import { loadPartWidget, type LazyPartResult } from './lazy'
 
 export type LiveState = 'loading' | 'forbidden' | 'not_found' | 'error' | undefined
 
-export interface LiveWidget<T> {
+interface LiveWidget<T> {
   loaded: ShallowRef<LazyPartResult<T> | { state: 'loading' }>
   /** The load's state shown in place of the content; `undefined` once content shows. */
   state: ComputedRef<LiveState>

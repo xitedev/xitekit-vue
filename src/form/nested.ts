@@ -13,11 +13,11 @@ function isRecord(value: unknown): value is JsonRecord {
 }
 
 /** Field types allowed inside a group or repeater (D121 item 3). */
-export const NESTED_TYPES: ReadonlySet<string> = new Set(['text', 'textarea', 'boolean', 'select', 'radio', 'checkbox', 'datetime', 'time', 'money', 'phone', 'tags', 'text_list', 'key_value', 'rich_text', 'markdown', 'group', 'repeater'])
+const NESTED_TYPES: ReadonlySet<string> = new Set(['text', 'textarea', 'boolean', 'select', 'radio', 'checkbox', 'datetime', 'time', 'money', 'phone', 'tags', 'text_list', 'key_value', 'rich_text', 'markdown', 'group', 'repeater'])
 const FORBIDDEN_KEYS = ['masked', 'mask', 'revealable', 'sensitive', 'dependsOn', 'generator'] as const
-export const MAX_DEPTH = 3
-export const MAX_CHILDREN = 50
-export const MAX_ROWS = 100
+const MAX_DEPTH = 3
+const MAX_CHILDREN = 50
+const MAX_ROWS = 100
 const STEP_ID = /^[a-z0-9][a-z0-9_.-]*$/
 
 export type NestedField = Field & { type: 'group' | 'repeater'; fields: Field[]; min?: number; max?: number; sortable?: boolean; addLabel?: string }
@@ -147,7 +147,7 @@ function stepsProblem(form: Pick<Form, 'fields' | 'preset'> & { steps?: unknown 
   return seen.size !== top.size
 }
 
-export interface WizardStep {
+interface WizardStep {
   id: string
   title: string
   description?: string
@@ -168,7 +168,7 @@ export function wizardSteps(form: { steps?: unknown }): WizardStep[] | undefined
 }
 
 /** An empty row or group value: `{}` with nested groups `{}` and repeaters `[]` (repeaters filled to `min`). */
-export function emptyNestedValue(field: NestedField): unknown {
+function emptyNestedValue(field: NestedField): unknown {
   if (field.type === 'repeater') {
     return Array.from({ length: repeaterBounds(field).min }, () => emptyRow(field))
   }

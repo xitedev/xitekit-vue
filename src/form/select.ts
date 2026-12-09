@@ -14,7 +14,7 @@ import type { Option } from '../spec'
  */
 
 /** One menu item: key, label, description and `disabled`, all from the option. */
-export interface SelectItem {
+interface SelectItem {
   value: string
   label: string
   description?: string

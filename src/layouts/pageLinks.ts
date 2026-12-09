@@ -10,7 +10,7 @@ import { safeLocalHref } from '../security/href'
  */
 
 /** A tab or user menu entry, read. */
-export interface PageLink {
+interface PageLink {
   id: string
   title: string
   href: string

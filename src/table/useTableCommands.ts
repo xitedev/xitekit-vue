@@ -64,7 +64,7 @@ export function commandId(item: RowCommand): string {
  */
 export type CommandTransport = 'inertia' | 'json'
 
-export interface TableCommandsOptions {
+interface TableCommandsOptions {
   transport?: CommandTransport
   /** After a successful action: a lazy widget reloads its rows, an embedded one the page. */
   onDone?: () => void

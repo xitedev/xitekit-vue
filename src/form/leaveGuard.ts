@@ -20,7 +20,7 @@ import type { CommandConfirm } from '../table/commands'
  * location visits (the asset-version reload of D30) and session expiry
  * (401 / 419) until the page turns out to stay (`disarmLeaveGuard`).
  */
-export interface LeaveGuardEntry {
+interface LeaveGuardEntry {
   /** A page form: `true` when its `confirmDirtyLeave` guard is on. */
   page?: boolean
   /** A modal form with `confirmDirtyClose: true`. */

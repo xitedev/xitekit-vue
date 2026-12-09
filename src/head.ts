@@ -138,7 +138,7 @@ export function documentTitle(sources: TitleSources): string {
 }
 
 /** One managed `<meta>`: `name` or `property`, its content, and an optional `media`. */
-export interface HeadTag {
+interface HeadTag {
   attr: 'name' | 'property'
   key: string
   content: string
@@ -146,9 +146,9 @@ export interface HeadTag {
 }
 
 /** The effective layout kind for robots (D18, D65); `none` is a page without `layout`. */
-export type HeadLayoutKind = 'app' | 'auth' | 'guest' | 'none'
+type HeadLayoutKind = 'app' | 'auth' | 'guest' | 'none'
 
-export function headLayoutKind(schema: PageSchema | undefined, shared: SharedProps | undefined): HeadLayoutKind {
+function headLayoutKind(schema: PageSchema | undefined, shared: SharedProps | undefined): HeadLayoutKind {
   if (isFormSchema(schema) && isAuthPreset(schema.preset)) {
     return 'auth'
   }
@@ -157,7 +157,7 @@ export function headLayoutKind(schema: PageSchema | undefined, shared: SharedPro
 }
 
 /** The forced theme of the toggle (`light` | `dark`), or `undefined` while the system decides. */
-export type ForcedTheme = 'light' | 'dark' | undefined
+type ForcedTheme = 'light' | 'dark' | undefined
 
 const NOINDEX: HeadTag = { attr: 'name', key: 'robots', content: 'noindex, nofollow' }
 
@@ -199,7 +199,7 @@ export interface HeadPageOptions {
 }
 
 /** What a page asks of the document head; `undefined` head = the page sends none. */
-export interface HeadPlan {
+interface HeadPlan {
   head: HeadSettings | undefined
   sources: TitleSources
   kind: HeadLayoutKind
@@ -277,7 +277,7 @@ function managedIdentity(meta: HTMLMetaElement): string {
  * Adds, updates or removes only `meta[data-xk-head]`; every value is set
  * as an attribute, never parsed as HTML.
  */
-export function syncHeadTags(doc: Document, tags: readonly HeadTag[]): void {
+function syncHeadTags(doc: Document, tags: readonly HeadTag[]): void {
   const wanted = new Map(tags.map((tag) => [tagIdentity(tag.attr, tag.key, tag.media), tag]))
   for (const meta of Array.from(doc.head.querySelectorAll<HTMLMetaElement>(MANAGED))) {
     const identity = managedIdentity(meta)

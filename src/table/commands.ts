@@ -363,7 +363,7 @@ function rowText(value: unknown): string | undefined {
 const ROW_CONFIRM_KEYS = new Set(['title', 'message', 'confirmLabel', 'cancelLabel', 'danger'])
 
 /** D96: one `rows[].confirms` entry, or `null` when it breaks `rowConfirm` (the command is then dropped for the row). */
-export function readRowConfirm(value: unknown): Omit<CommandConfirm, 'danger' | 'implicit'> & { danger?: boolean } | null {
+function readRowConfirm(value: unknown): Omit<CommandConfirm, 'danger' | 'implicit'> & { danger?: boolean } | null {
   if (typeof value === 'string') {
     const message = rowText(value)
     return message === undefined ? null : { message }
@@ -396,7 +396,7 @@ export function readRowConfirm(value: unknown): Omit<CommandConfirm, 'danger' | 
  * malformed), or `'invalid'` when the whole value breaks its schema (not an
  * object, more than 50 entries, a key outside the command key pattern).
  */
-export function readRowConfirms(value: unknown): Map<string, ReturnType<typeof readRowConfirm>> | 'invalid' {
+function readRowConfirms(value: unknown): Map<string, ReturnType<typeof readRowConfirm>> | 'invalid' {
   const out = new Map<string, ReturnType<typeof readRowConfirm>>()
   if (value === undefined) {
     return out

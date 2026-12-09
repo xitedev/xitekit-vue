@@ -11,7 +11,7 @@
 /** Name of the D24 request header. */
 export const XITEKIT_HEADER = 'X-Xitekit'
 
-export function readCookie(name: string): string | undefined {
+function readCookie(name: string): string | undefined {
   if (typeof document === 'undefined') {
     return undefined
   }
@@ -157,7 +157,7 @@ export async function getJson(target: string, options: GetJsonOptions = {}): Pro
   }
 }
 
-export interface PostJsonOptions extends GetJsonOptions {
+interface PostJsonOptions extends GetJsonOptions {
   /** `POST` by default; a modal form saves an existing record with `PUT` (or its `submit.method`, D59). */
   method?: 'POST' | 'PUT'
   /** More statuses whose body is read (a reorder shows the `{message}` of a 400, 403 or 404, D92, D93). */

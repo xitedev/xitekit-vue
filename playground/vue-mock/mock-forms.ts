@@ -5,7 +5,6 @@
 type JsonObject = Record<string, unknown>
 
 export const ALL_FIELDS_PATH = '/mock/form-all'
-export const ALL_FIELDS_MODAL_PATH = '/mock/form-all-modal'
 
 /** D73 handles of the child refs above; the mock answers 404 to a child call without its own. */
 export const CHILD_PARENT_HANDLES = { brand: 'mock.parent.brand-create-0001', model: 'mock.parent.model-create-0002' }

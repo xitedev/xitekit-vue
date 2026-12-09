@@ -5,7 +5,7 @@ import { throttleMessage, type JsonAnswer } from '../http'
 import { normalizeErrors } from '../spec'
 
 /** The 422 messages of an answer (`validation-error`), flat. */
-export function answerMessages(answer: JsonAnswer): string[] {
+function answerMessages(answer: JsonAnswer): string[] {
   return answer.status === 422 && answer.json ? Object.values(normalizeErrors(answer.body)).flat().filter((message) => message !== '') : []
 }
 

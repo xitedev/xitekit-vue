@@ -60,7 +60,7 @@ const SUBMIT_METHODS: ReadonlySet<unknown> = new Set(['post', 'put'])
  * datetime `mode`, `submit.method`). Such a form shows an invalid-payload
  * error, no input and nothing that can submit. Expects well-formed fields.
  */
-export function unknownFormDiscriminator(form: { fields: readonly unknown[]; submit?: unknown }, knownType: (type: string) => boolean): string | undefined {
+function unknownFormDiscriminator(form: { fields: readonly unknown[]; submit?: unknown }, knownType: (type: string) => boolean): string | undefined {
   for (const raw of form.fields) {
     const field = raw as { type: string; inputType?: unknown; mode?: unknown; fields?: unknown }
     // D121: the children of a group or repeater follow the same rules.
@@ -739,7 +739,7 @@ function humanize(name: string): string {
 export type FieldLabelSource = 'label' | 'dictionary' | 'name'
 
 /** The password input named `current_password` (D51: the single canonical name). */
-export function isCurrentPasswordInput(field: Field): boolean {
+function isCurrentPasswordInput(field: Field): boolean {
   return field.type === 'text' && field.name === 'current_password' && isPasswordField(field)
 }
 

@@ -74,7 +74,7 @@ export interface LockedState {
 
 const TOKEN = /^[A-Za-z0-9._~-]+$/
 
-export function readLockedState(value: unknown): LockedState | undefined {
+function readLockedState(value: unknown): LockedState | undefined {
   if (!isRecord(value)) {
     return undefined
   }
@@ -118,7 +118,7 @@ export type SelectionRequest =
   | { op: 'all' | 'clear' | 'toggleShowSelected' }
 
 /** At most 1000 keys per call (`selection.schema.json#/$defs/request`). */
-export const MAX_SELECTION_KEYS = 1000
+const MAX_SELECTION_KEYS = 1000
 
 /** A selection request with spec keys only, or `undefined` (nothing to send). */
 export function selectionRequest(op: SelectionRequest['op'], keys: readonly unknown[] = []): SelectionRequest | undefined {
@@ -322,7 +322,7 @@ export function readRunStarted(value: unknown): { runId: string; progress?: RunP
 export type ReorderRequest = { op: 'up' | 'down'; key: string | number } | { op: 'order'; keys: (string | number)[] }
 
 /** At most 500 keys in an `order` request (D68). */
-export const MAX_REORDER_KEYS = 500
+const MAX_REORDER_KEYS = 500
 
 /** A reorder request with spec keys only (`order`: 2 to 500 unique keys), or `undefined`. */
 export function reorderRequest(op: 'up' | 'down' | 'order', keys: readonly unknown[]): ReorderRequest | undefined {

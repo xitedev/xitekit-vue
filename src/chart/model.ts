@@ -92,7 +92,7 @@ function plainText(value: unknown, max: number): value is string {
   return typeof value === 'string' && value.length >= 1 && value.length <= max
 }
 
-export function isFigure(value: unknown): value is Figure {
+function isFigure(value: unknown): value is Figure {
   return (typeof value === 'number' && Number.isSafeInteger(value)) || isDecimalString(value)
 }
 
