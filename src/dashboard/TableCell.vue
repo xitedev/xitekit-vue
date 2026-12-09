@@ -1,12 +1,15 @@
 <script setup lang="ts">
+import { MEDIA_REFRESH, onMediaError as reloadPageMedia } from '../mediaRefresh'
 import UButton from '@nuxt/ui/components/Button.vue'
 import UIcon from '@nuxt/ui/components/Icon.vue'
 import ULink from '@nuxt/ui/components/Link.vue'
-import { computed } from 'vue'
+import { computed, inject } from 'vue'
 import { useXitekitI18n } from '../context'
 import type { CellFilter, CellView } from './cells'
 import CellBadge from './CellBadge.vue'
 import CellDecorations from './CellDecorations.vue'
+
+const onMediaError = inject(MEDIA_REFRESH, reloadPageMedia)
 
 /**
  * One table cell: escaped text, a badge, a safe display link, a relation
@@ -91,6 +94,7 @@ function applyFilter(): void {
           loading="lazy"
           :class="['size-8 rounded object-cover', view.mediaClass]"
           data-xk="cell-image"
+          @error="onMediaError"
         >
       </template>
     </template>

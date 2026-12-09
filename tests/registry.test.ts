@@ -53,7 +53,7 @@ describe('createXitekit', () => {
   it('exposes the version and the merged registry', () => {
     const xitekit = createXitekit({ registry: defineRegistry({ kinds: { report: A } }) })
     expect(xitekit.version).toBe(version)
-    expect(version).toBe('1.0.1')
+    expect(version).toBe('1.1.0')
     expect(Object.keys(xitekit.registry.kinds).sort()).toEqual(['dashboard', 'detail', 'form', 'report', 'table'])
   })
 

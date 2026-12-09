@@ -2,7 +2,7 @@
 
 Vue 3 + Inertia v3 + Nuxt UI v4 renderer for xitekit.
 
-Status: 1.0.1 (xitekit-spec 1.0.0), published on npm as `@xitedev/xitekit`.
+Status: 1.1.0 (xitekit-spec 1.1.0), published on npm as `@xitedev/xitekit`.
 
 ## Stack
 
@@ -35,6 +35,7 @@ The registry package carries the built `dist/` (no install script runs), its typ
 
 | `@xitedev/xitekit` | xitekit-spec | Vue | Inertia | Nuxt UI |
 | --- | --- | --- | --- | --- |
+| 1.1.0 | 1.1.0 (`spec.lock`) | `^3.5.47` | `^3.11.0` | `^4.13.1` (reka-ui `^2.11.0`) |
 | 1.0.1 | 1.0.0 (`spec.lock`) | `^3.5.47` | `^3.11.0` | `^4.13.1` (reka-ui `^2.11.0`) |
 | 1.0.0 | 1.0.0 (`spec.lock`) | `^3.5.47` | `^3.11.0` | `^4.13.1` (reka-ui `^2.11.0`) |
 

@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.1.0] - 2026-12-09
+
+Pinned to xitekit-spec `1.1.0` (`83eedf3`). Additive; no API removed or changed.
+
+### Spec 1.1.0: D168–D171 (XIT-353)
+
+- D168 (signed-out page visit answers a bare `302` to sign-in): Inertia's XHR follows the redirect and renders the sign-in page; a full page load is the browser's. No renderer change.
+- D169 (`Origin: null` is foreign; a cookieless `/_xk/` call answers a bare `401`): every plain-JSON `401`/`419` already goes to `onSessionExpired` (D161), whatever the body. No renderer change.
+- D170 (`props.xk.notifications.channel` equals the authorized channel): the bell subscribes to exactly the channel the page names (the `private-` prefix goes to the realtime client's private-channel call) and to nothing it computes itself. No renderer change.
+- D171 (a signed URL lives at most 15 minutes) and D134 item 1 ("a renderer that needs the file again reloads the payload that carries it"): a read-only media image that fails to load (detail media block, media detail values, table media cells) now asks the owner of its payload for fresh URLs: a lazy table widget refetches its own rows in the background (only a `ready` answer replaces them; an error keeps the rows on screen), anything else is one `router.reload()` of the current page (an async visit, so it never cancels one the user started). A burst of failing images shares one refresh, and the same payload is refreshed at most once every 5 minutes (`MEDIA_REFRESH_INTERVAL_MS`), only a refresh that started counts, so a page left open keeps working and a file that is really gone costs at most one refresh per interval, never a loop. Form file fields do not refresh, so nothing reloads under a form being edited. A file link or full-size image opened in a new tab after its URL expired still shows the server's `404`; a refresh of the page fixes it (`src/mediaRefresh.ts`, `tests/media-refresh.test.ts`, which also pins a bare `401` with no body for D169).
+
 ## [1.0.1] - 2026-12-09
 
 No renderer change; same spec pin (1.0.0, `996c87f`).

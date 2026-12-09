@@ -5,13 +5,14 @@ import UAlert from '@nuxt/ui/components/Alert.vue'
 import UButton from '@nuxt/ui/components/Button.vue'
 import UCard from '@nuxt/ui/components/Card.vue'
 import USkeleton from '@nuxt/ui/components/Skeleton.vue'
-import { computed, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, provide, shallowRef, watch } from 'vue'
 import { useXitekit, useXitekitI18n } from '../context'
 import type { Table, TableData } from '../spec'
 import { blankPairs, featureGates, NO_FEATURES, queryFromMeta, queryPairs, tableControls, widgetQueryTarget, type TableControls, type TableQuery } from '../table/query'
 import { historyState, pageQuery, readWidgetQuery, replacePageUrl, writePageUrl } from './history'
 import TableView from '../table/TableView.vue'
 import { loadTableWidget, type LazyWidgetResult } from './lazy'
+import { MEDIA_REFRESH, onMediaError as reloadPageMedia, throttledMediaRefresh } from '../mediaRefresh'
 import type { WidgetView } from './model'
 
 /**
@@ -231,6 +232,40 @@ async function load(keepRows = false): Promise<void> {
     // Aborted: the widget was unmounted or reloaded.
   }
 }
+
+// Rows of a lazy widget come from its own URL, not the page: a failed media image there (an expired signed URL, D171) refetches the widget in the background. Only a `ready` answer replaces the rows; anything else keeps them (the images stay broken until the next refresh), except 401/419, which go to session expiry as everywhere.
+const refreshLazyMedia = throttledMediaRefresh(() => {
+  if (!alive || props.view.source !== 'lazy' || state.value.state !== 'ready' || pending.value !== undefined || refreshing.value) {
+    return false
+  }
+  controller?.abort()
+  const current = new AbortController()
+  controller = current
+  const requestPath = pathOf(page.url)
+  const url = props.view.url
+  void loadTableWidget(url, { signal: current.signal, query: lastQuery })
+    .then((result) => {
+      if (current.signal.aborted || !alive) {
+        return
+      }
+      if (result.state === 'expired') {
+        options.onSessionExpired(result.status)
+      } else if (result.state === 'ready') {
+        state.value = result
+        writeHistory(result.table, result.data, requestPath)
+      }
+    })
+    .catch(() => {
+      // Aborted: the widget was unmounted or reloaded.
+    })
+    .finally(() => {
+      if (controller === current) {
+        controller = undefined
+      }
+    })
+  return true
+})
+provide(MEDIA_REFRESH, () => (props.view.source === 'lazy' ? refreshLazyMedia() : reloadPageMedia()))
 
 /** A control change: reload with its query, keeping the rows on screen whatever the answer. */
 async function reload(request: QueryRequest): Promise<void> {

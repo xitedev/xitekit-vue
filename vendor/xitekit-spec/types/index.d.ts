@@ -1,4 +1,4 @@
-/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 1.0.0. Do not edit. */
+/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 1.1.0. Do not edit. */
 
 /**
  * Auth and profile pages (§8.6): an ordinary `kind: "form"` page form with a `preset` (`auth.*` or `profile.*`). This schema is the form schema plus a required `preset`; the preset rules (page mode, no model, `/_xk/auth|profile/*` endpoint, `autocomplete` on password and email inputs) live in form.schema.json and apply to every form that carries a preset.
@@ -1220,7 +1220,7 @@ export type CaseRequestStep = {
    */
   queryFrom?: string;
   /**
-   * D134: the runner sends this step without any cookie (a URL that leaked from a log, history or proxy), and the login session stays as it was for the next steps. Only on a step whose `url` is exactly one placeholder, in a case with `media.signed`. D164: also on a media step of a `subject: "media"` case, which then answers the same bare `404` as an unknown id.
+   * D134: the runner sends this step without any cookie (a URL that leaked from a log, history or proxy), and the login session stays as it was for the next steps. Only on a step whose `url` is exactly one placeholder, in a case with `media.signed`. D164: also on a media step of a `subject: "media"` case, which then answers the same bare `404` as an unknown id. D169: also on exactly one plain-JSON `POST` under `/_xk/` of `access/security-headers`, which answers a bare `401`. An `anonymous` step carries no CSRF token either.
    */
   anonymous?: true;
   factor?: CaseFactor;
@@ -12347,6 +12347,9 @@ export interface CaseMedia {
   see?: string;
   field?: Name;
   signed?: {
+    /**
+     * The signer's configured lifetime in minutes. D171: a server serves a URL for at most 15 minutes whatever is configured, so above 15 the case expects the URL to end at 15.
+     */
     ttlMinutes: number;
     /**
      * D143: redirect mode. A live signed URL (D134) answers `302` to a temporary URL of the file storage (the media library's temporary URL) instead of streaming the file. The test adapter backs the media table with a fake storage on `origin` whose temporary URL for a media row is `<origin>/<media table>/<id>/<name>` with the expiry as Unix seconds in the query parameter `expiresParam` and the content-disposition override in `dispositionParam`, issued through the same code path as production; `maxSeconds` is the longest lifetime the server gives them (at most 60).
@@ -14740,6 +14743,10 @@ export interface CaseNotifications {
           }[];
         },
       ];
+  /**
+   * D170: a signed-in app page of the actor, a same-origin path without query. An Inertia visit of it answers `200` with `props.xk.notifications.channel` equal to the actor's name from `realtime.notifications`, so the renderer subscribes to exactly the channel the server authorizes.
+   */
+  page?: string;
   /**
    * D156: the page size of `GET /_xk/notifications` the test adapter configures. Page `N` (`?page=N`, a decimal from 1 without leading zeros) holds the actor's rows `(N-1)*perPage` to `N*perPage - 1` newest first, `hasMore` tells whether more follow, and a page past the end is empty; `unreadCount` and `menuBadges` are the same on every page, and any other `page` is a bare `400`. Without it page 1 holds every row (20 or fewer per actor).
    */

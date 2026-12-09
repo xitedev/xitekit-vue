@@ -1,12 +1,15 @@
 <script setup lang="ts">
+import { MEDIA_REFRESH, onMediaError as reloadPageMedia } from '../mediaRefresh'
 import UButton from '@nuxt/ui/components/Button.vue'
 import ULink from '@nuxt/ui/components/Link.vue'
-import { computed } from 'vue'
+import { computed, inject } from 'vue'
 import { useXitekitI18n } from '../context'
 import { cellView, type CellLabels } from '../dashboard/cells'
 import ComponentCell from '../dashboard/ComponentCell.vue'
 import TableCell from '../dashboard/TableCell.vue'
 import { isEmptyView, type DetailItemView, type FieldsReveal } from './model'
+
+const onMediaError = inject(MEDIA_REFRESH, reloadPageMedia)
 
 /**
  * One value of a record page (a detail item): formatted as a table cell, a
@@ -91,6 +94,7 @@ const shown = computed(() => cellView(props.item.column, props.item.cell, locale
           loading="lazy"
           class="h-20 w-28 object-cover sm:h-24 sm:w-32"
           data-xk="cell-image"
+          @error="onMediaError"
         >
       </a>
     </template>
