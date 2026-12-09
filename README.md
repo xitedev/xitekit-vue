@@ -19,7 +19,7 @@ Related repositories:
 
 - https://github.com/xitedev/xitekit-spec
 - https://github.com/xitedev/xitekit-rs
-- https://github.com/xitedev/xitekit-php
+- https://github.com/xitedev/xitekit-php (deferred)
 
 ## Install
 
@@ -38,57 +38,24 @@ The registry package carries the built `dist/` (no install script runs), its typ
 | 1.0.1 | 1.0.0 (`spec.lock`) | `^3.5.47` | `^3.11.0` | `^4.13.1` (reka-ui `^2.11.0`) |
 | 1.0.0 | 1.0.0 (`spec.lock`) | `^3.5.47` | `^3.11.0` | `^4.13.1` (reka-ui `^2.11.0`) |
 
-A release adds its row here; the spec version is the one in `spec.lock` at the release commit. A backend (xitekit-rs, xitekit-php) must speak the same spec version.
+A release adds its row here; the spec version is the one in `spec.lock` at the release commit. A backend (xitekit-rs; xitekit-php is deferred) must speak the same spec version: xitekit-rs 1.x speaks spec 1.0.0.
 
-## Install from git
+### Peers
 
-To track unreleased work, pin it as a git dependency by commit SHA or release tag (`v1.0.1`), never by branch:
+- The peers are `^major` ranges from the tested minimum: `vue` `^3.5.47`, `@inertiajs/vue3` and `@inertiajs/core` `^3.11.0`, `@nuxt/ui` `^4.13.1`, `tailwindcss` `^4.3.5`, `@iconify/vue` `^5.0.5`. npm installs missing peers on its own, but list them (all but `reka-ui`) in your `package.json` so the versions stay under your control.
+- `reka-ui` is `^2.11.0` from the version `@nuxt/ui` 4.13.1 depends on, and must resolve to the one copy your `@nuxt/ui` uses: a second copy splits reka-ui's injection contexts (the table's tooltip provider stops reaching Nuxt UI's tooltips). `@nuxt/ui` depends on one exact reka-ui version, so leave `reka-ui` out of your `package.json` and let npm satisfy the peer with that copy (on pnpm or yarn, check `pnpm why reka-ui` / `yarn why reka-ui` shows one version); if you must list it, pin it to exactly `npm view @nuxt/ui@<your version> dependencies.reka-ui`, never a bare or `^` range, which can install a second, newer copy. reka-ui is tested only at the version the newest in-range `@nuxt/ui` depends on.
+- `@inertiajs/core` must be the copy your `@inertiajs/vue3` uses (the renderer registers an Inertia visit interceptor on the app's router). `npm ls reka-ui @inertiajs/core` must show one version of each.
+- The lockfile tests the minimum of each range; `scripts/check-peer-range.sh` (run before a release and when a peer publishes a new version) tests the newest versions in range and fails on a duplicate copy.
+- Runtime dependencies (`echarts`, `libphonenumber-js`, `uqr`) stay pinned exactly: `libphonenumber-js` metadata decides which phone numbers are valid, as the spec's vectors expect.
 
-```json
-{
-  "dependencies": {
-    "@xitedev/xitekit": "github:xitedev/xitekit-vue#<commit-sha>",
-    "@iconify/vue": "^5.0.5",
-    "@inertiajs/core": "^3.11.0",
-    "@inertiajs/vue3": "^3.11.0",
-    "@nuxt/ui": "^4.13.1",
-    "tailwindcss": "^4.3.5",
-    "vue": "^3.5.47"
-  },
-  "devDependencies": {
-    "@vitejs/plugin-vue": "6.1.1",
-    "vite": "8.4.1"
-  },
-  "allowScripts": {
-    "github:xitedev/xitekit-vue": true
-  }
-}
-```
+### Unreleased builds from git
 
-- `dist/` is not committed. On a git install npm clones the repo, installs its dev dependencies and runs the `prepare` script (`vite build`), so the first install takes a while and needs Node 22 or newer. The lockfile records the resolved commit.
-- The peers are `^major` ranges from the tested minimum: `vue` `^3.5.47`, `@inertiajs/vue3` and `@inertiajs/core` `^3.11.0`, `@nuxt/ui` `^4.13.1`, `tailwindcss` `^4.3.5`, `@iconify/vue` `^5.0.5`. `reka-ui` is `^2.11.0` from the version `@nuxt/ui` 4.13.1 depends on, and must resolve to the one copy your `@nuxt/ui` uses: a second copy splits reka-ui's injection contexts (the table's tooltip provider stops reaching Nuxt UI's tooltips). `@nuxt/ui` depends on one exact reka-ui version, so leave `reka-ui` out of your `package.json` and let npm satisfy the peer with that copy (on pnpm or yarn, check `pnpm why reka-ui` / `yarn why reka-ui` shows one version); if you must list it, pin it to exactly `npm view @nuxt/ui@<your version> dependencies.reka-ui`, never a bare or `^` range, which can install a second, newer copy. The range only spares a peer conflict when `@nuxt/ui` moves to a newer reka-ui 2.x; reka-ui is tested only at the version the newest in-range `@nuxt/ui` depends on (the lockfile's minimum comes from `@nuxt/ui` 4.13.1). `@inertiajs/core` must be the copy your `@inertiajs/vue3` uses (the renderer registers an Inertia visit interceptor on the app's router). `npm ls reka-ui @inertiajs/core` must show one version of each. The lockfile tests the minimum of each range; `scripts/check-peer-range.sh` (run before a release and when a peer publishes a new version) tests the newest versions in range and fails on a duplicate copy. npm installs missing peers on its own, but list them (all but `reka-ui`) in your `package.json` so the versions stay under your control. Runtime dependencies (`echarts`, `libphonenumber-js`, `uqr`) stay pinned exactly: `libphonenumber-js` metadata decides which phone numbers are valid, as the spec's vectors expect.
-- `allowScripts` approves the `prepare` build. npm 11 warns about unreviewed install scripts today and will block them in a later release (try it now with `--strict-allow-scripts`). For git dependencies the key is the repository spec (optionally `#<sha-prefix>`), not the package name, so `npm approve-scripts @xitedev/xitekit` does not cover it. Nuxt UI pulls in `vue-demi`, whose `postinstall` needs the same approval in your project.
+Use the npm package above. Only to try unreleased work from `main`, pin a git dependency by full commit SHA (never a branch): `"@xitedev/xitekit": "github:xitedev/xitekit-vue#<commit-sha>"`, with `"allowScripts": { "github:xitedev/xitekit-vue": true }`.
 
-### `git+ssh` in `package-lock.json`
+- `dist/` is not committed: npm clones the repo, installs its dev dependencies and runs `prepare` (`vite build`), which needs Node 22 or newer and the approval in `allowScripts` (for git dependencies the key is the repository spec, not the package name).
+- npm records `git+ssh://git@github.com/xitedev/xitekit-vue.git#<sha>` as `resolved` in the lockfile even for `github:` specs, but fetches over HTTPS first; in CI without SSH keys add `git config --global url."https://github.com/".insteadOf "ssh://git@github.com/"` before `npm ci`. Never put a token into the dependency URL.
+- Do not use the codeload tarball URL: npm does not run `prepare` for a tarball, so the package has no `dist/`.
 
-npm writes `"resolved": "git+ssh://git@github.com/xitedev/xitekit-vue.git#<sha>"` into the lockfile even when `package.json` says `github:` or `git+https://`. Checked with npm 11.21.1 (Node 24, a scratch project, the public repository at a pinned SHA):
-
-| Spec in `package.json` | `resolved` in the lockfile | Installs without SSH | `prepare` runs (`dist/` built) |
-| --- | --- | --- | --- |
-| `github:xitedev/xitekit-vue#<sha>` | `git+ssh://git@github.com/...#<sha>` | yes | yes |
-| `git+https://github.com/xitedev/xitekit-vue.git#<sha>` | `git+ssh://git@github.com/...#<sha>` | yes | yes |
-| `https://github.com/xitedev/xitekit-vue.git#<sha>` | `git+ssh://git@github.com/...#<sha>` | not checked (lockfile only) | not checked |
-| `https://codeload.github.com/xitedev/xitekit-vue/tar.gz/<sha>` | the same `https://` URL | yes | **no**: the raw source without `dist/`, unusable |
-
-- The `git+ssh` in the lockfile is only a record. For a GitHub repository npm fetches the commit as a tarball over HTTPS (`codeload.github.com`), then tries `git clone` over HTTPS, and uses SSH only when both fail. `npm install` and `npm ci` from such a lockfile worked with SSH blocked (`GIT_SSH_COMMAND` failing at once), and `prepare` built `dist/` both times. npm prints `skipping integrity check for git dependency`: the commit SHA is the pin.
-- Use `github:` (or `git+https://`) with the full commit SHA. Do not use the codeload tarball URL: npm does not run `prepare` for a tarball, so the package has no `dist/`.
-- CI without SSH keys: npm reaches the SSH URL only when the HTTPS fetches fail (a private fork, GitHub errors), and other tools that read the lockfile may use it directly. Rewrite it to HTTPS in the CI job, before `npm ci`:
-
-  ```bash
-  git config --global url."https://github.com/".insteadOf "ssh://git@github.com/"
-  ```
-
-  With this rewrite, git reaches `ssh://git@github.com/xitedev/xitekit-vue.git` over HTTPS with SSH blocked (checked with `git ls-remote`). Run it in the CI job only, not on a developer machine where SSH works. Never put a token into the dependency URL: npm keeps an authenticated `https://` URL in the lockfile as it is.
 ## Setup
 
 The bundle imports Nuxt UI components from `@nuxt/ui/components/*.vue`, so it has to go through your Vite build with the Nuxt UI plugin. Plain Node cannot import it.
