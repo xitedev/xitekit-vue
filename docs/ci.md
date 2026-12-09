@@ -4,7 +4,7 @@
 
 | Job | What it runs |
 |---|---|
-| `ci` | `npm ci`, lint, `check:spec`, typecheck, vitest, library and playground builds, `typecheck:playground`, `check:licenses`, `check:scrub`, `check:agents`, `check:pack` |
+| `ci` | `npm ci`, lint, `check:spec`, typecheck, vitest, library and playground builds, `typecheck:playground`, `check:licenses`, `check:scrub`, `check:agents`, `check:pack`, `check:ci-image` |
 | `e2e` | Playwright (Chromium) against the built playground; screenshots and the report are uploaded when it fails |
 | `gitleaks` | gitleaks 8.28.0 (pinned sha256) over the whole history |
 
@@ -17,29 +17,42 @@ bash scripts/check-all.sh --trailers   # no AI or co-author trailers in origin/m
 bash scripts/check-peer-range.sh       # newest peers inside the ^ranges (scratch copy of the index; before a release)
 ```
 
+The same run inside the CI image, isolated from the host. Use a throwaway clone in `$PWD`: the container runs as root, so `node_modules`, `dist` and test results it writes there belong to root (behind a proxy also pass its variables and CA bundle):
+
+```sh
+docker run --rm --init --shm-size=1g -v "$PWD":/work -w /work <image from ci.yml> \
+  bash -c 'git config --global --add safe.directory /work && bash scripts/ci-tools.sh && bash scripts/check-all.sh'
+```
+
+## Job container
+
+Owner rule 2026-12-09: every job that runs repository code runs isolated in Docker, nothing from the host. Each job of `ci.yml` and the release `check` job set `container:` to the official Playwright image `mcr.microsoft.com/playwright:v<@playwright/test version>-noble`, **pinned by digest**, with `--init --shm-size=1g`. The image carries Node, npm, git, curl, tar, sha256sum, Chromium and its system libraries (`PLAYWRIGHT_BROWSERS_PATH=/ms-playwright`, so e2e downloads no browser). `actions/setup-node` installs the `.nvmrc` Node inside the container; `scripts/ci-tools.sh` installs the pinned ripgrep release (sha256-checked) into the container's `/usr/local/bin` and refuses to run outside a container; gitleaks comes the same way from `check-all.sh --gitleaks`. Each job marks its workspace as a git `safe.directory` (the container user is root, the checkout belongs to the runner).
+
+`scripts/check-ci-image.mjs` (`npm run check:ci-image`, in `check-all.sh` and both workflows) knows the job set of both workflows (a new job fails it until it is listed) and fails when a job other than release `publish` has no container, an image is not pinned by `@sha256:`, or an image is not the Playwright image of the `@playwright/test` version. It does not look at `services:` or `docker://` steps; the workflows have none. A Playwright bump therefore changes the image tag and digest in the same commit: read the new digest with `docker buildx imagetools inspect mcr.microsoft.com/playwright:v<version>-noble` (the index digest). The runners are linux x64; `scripts/ci-tools.sh` refuses other architectures.
+
+The release `publish` job runs no repository code (no checkout, no `npm ci`): it publishes the tarball `check` built, on the host's Node 24, so it is the one job without a container.
+
 The full and `--no-e2e` runs end with the trailer check over the new commits (`BASE`, default `origin/main`, to `HEAD`). Older squash merges on `main` carry `Co-authored-by` trailers from GitHub, so pick `BASE` on or after the last pushed commit. gitleaks comes from `GITLEAKS_BIN`, a gitleaks 8.28.0 on `PATH`, or the pinned linux x64 release. `npm ci` reinstalls `node_modules` on every full run.
 
 ## Runner labels
 
-Jobs use `runs-on: ["self-hosted","linux","x64"]` unless the repository variable `XK_RUNS_ON` is set (a JSON array of labels). Switching runners is a change of that variable, not of the workflow. A GitHub-hosted runner is not a drop-in fallback: it lacks ripgrep and Chromium's system libraries, which this workflow does not install.
+Jobs use `runs-on: ["self-hosted","linux","x64"]` unless the repository variable `XK_RUNS_ON` is set (a JSON array of labels). Switching runners is a change of that variable, not of the workflow. Since the jobs run in the job container, any Linux x64 runner with Docker can take them, a GitHub-hosted one included.
 
-## Runner image
+## Runner host
 
-The job user has no sudo, so the image carries everything up front. In the `ci` job a missing tool fails the `Tools on the runner` step with `tool X missing on runner`; the `e2e` and `gitleaks` jobs fail at the step that needs it (gitleaks needs curl, tar and sha256sum).
+The runner host needs only the Actions runner and Docker (Linux x64); every tool comes from the job container. In the `ci` job a missing tool fails the `Tools in the container` step with `tool X missing on runner`.
 
-- Node 22 (`.nvmrc`); `actions/setup-node` installs it when the image lacks it, which needs egress to nodejs.org.
-- git, curl, tar, sha256sum, ripgrep (`rg`, for `check:scrub`).
-- Chromium's system libraries for Playwright. The job runs `npx playwright install chromium` without `--with-deps`. Set `PLAYWRIGHT_BROWSERS_PATH` to reuse a preinstalled browser.
-- Egress: registry.npmjs.org, github.com (actions, gitleaks release), objects.githubusercontent.com, the Playwright CDN (playwright.azureedge.net and its mirrors), nodejs.org.
+- Ephemeral (threat model item 1) is required by the container model too: job containers run as root, so the workspace, `/github/home` and the tool cache they write on the host belong to root, and a reused host would trip over them.
+- Egress: mcr.microsoft.com and `*.data.mcr.microsoft.com` (the image), registry.npmjs.org, github.com, objects.githubusercontent.com and release-assets.githubusercontent.com (actions, gitleaks and ripgrep releases), nodejs.org (`setup-node`).
 
 ## Threat model (public repository, self-hosted runner)
 
 A self-hosted runner executes the code of whatever triggers a job, so these hold:
 
-1. **Ephemeral runners.** Register with `--ephemeral` (or JIT config): one job per clean VM or container, nothing kept between jobs.
+1. **Ephemeral runners.** Register with `--ephemeral` (or JIT config): one job per clean VM, nothing kept between jobs.
 2. **No fork code.** The only trigger is `workflow_dispatch`, which needs write access to the repository, so code from a fork or a pull request never runs here unless a maintainer has merged it. Anyone with write access can dispatch any branch of this repository, so write access is the trust boundary. If a pull request trigger is ever added, it must skip forks (`github.event.pull_request.head.repo.full_name == github.repository`) and require approval for outside collaborators.
 3. **No elevated triggers or secrets.** No `pull_request_target`, no `workflow_run`. The token is `contents: read`, checkout runs with `persist-credentials: false`, and the workflow uses no secrets.
-4. **Isolation.** A runner group limited to the `xitedev/xitekit-*` repositories. The runner runs as an unprivileged user, with no `docker.sock` mounted, no credentials or keys on disk, and egress limited to the hosts above.
+4. **Isolation.** A runner group limited to the `xitedev/xitekit-*` repositories. The runner user is in the `docker` group, which job containers need and which is root-equivalent on the host, so the host is a dedicated, ephemeral VM for these jobs and nothing else. Job containers get no `docker.sock`, the host keeps no credentials or keys on disk, and egress is limited to the hosts above.
 5. **Pinned actions.** Third-party actions are pinned to full commit SHAs (the tag in a comment). Organisation settings allow only these actions.
 6. **Bounded jobs.** Every job has `timeout-minutes`; a new run on the same ref cancels the previous one (`concurrency`).
 
@@ -49,7 +62,7 @@ A self-hosted runner executes the code of whatever triggers a job, so these hold
 
 | Job | Permissions | What it runs |
 |---|---|---|
-| `check` | `contents: read` | package `version` equals the tag without `v`; `scripts/check-release.mjs` (`src/version.ts` matches, `spec.lock` pins a released spec, a dated CHANGELOG heading); `npm ci`, lint, typecheck, vitest, `check:spec`, `check:licenses`, `check:scrub` (installs ripgrep when missing), `check:agents`, build, `check:pack`, `npm pack`; uploads the tarball as the artifact `package` |
+| `check` | `contents: read`; job container | package `version` equals the tag without `v`; `scripts/check-release.mjs` (`src/version.ts` matches, `spec.lock` pins a released spec, a dated CHANGELOG heading); `npm ci`, lint, typecheck, vitest, `check:spec`, `check:licenses`, `check:scrub` (ripgrep from `scripts/ci-tools.sh`), `check:ci-image`, `check:agents`, build, `check:pack`, `npm pack`; uploads the tarball as the artifact `package` |
 | `publish` | `contents: read`, `id-token: write`; environment `npm` | downloads `package`, Node 24 with its bundled npm 11 (trusted publishing needs 11.5.1+, asserted), checks the tarball's name and its `package.json` carry the tag's version, `npm publish <tarball> --provenance --access public --ignore-scripts` |
 
 Only the `publish` job can mint the OIDC token. It has no checkout, no `npm ci` and no build, so no dependency code runs there (only Node's bundled npm), and it publishes the tarball whose file list `check` asserted after packing. npm tries OIDC first and falls back to `NODE_AUTH_TOKEN`, which comes from the `NPM_TOKEN` secret of the `npm` environment when one exists. Since 1.0.0 `package.json` has no `private`, so the tag is the only latch (`docs/release.md`).
@@ -68,7 +81,7 @@ Locally, the same publish without the registry: `npm run build && npm pack --ign
 
 Only the owner registers runners and changes settings. Runner tokens are never printed, logged or committed.
 
-1. Build the runner image above and register an ephemeral runner with the labels `self-hosted,linux,x64` in a runner group limited to the xitekit repositories.
+1. Install Docker on the runner host and register an ephemeral runner with the labels `self-hosted,linux,x64` in a runner group limited to the xitekit repositories.
 2. In the repository settings, Actions: allow only the pinned actions, require approval for outside collaborators, and keep the default token read-only.
 3. Enable the `CI` workflow (it is disabled in the repository's Actions settings). Start a run from the Actions tab when one is wanted (before a release, after a larger change); nothing starts it automatically.
 4. Turn on **Private vulnerability reporting** (Settings → Code security), which [SECURITY.md](../SECURITY.md) relies on.

@@ -3,7 +3,7 @@
 #
 #   bash scripts/check-all.sh             everything: tools, ci, e2e, gitleaks
 #   bash scripts/check-all.sh --no-e2e    everything but the browser tests
-#   bash scripts/check-all.sh --tools     only check the tools the runner needs
+#   bash scripts/check-all.sh --tools     only check the tools CI needs (in the job container)
 #   bash scripts/check-all.sh --gitleaks  only the secret scan (downloads a pinned gitleaks)
 #   bash scripts/check-all.sh --trailers  no AI or co-author trailers in BASE..HEAD (default origin/main..HEAD)
 #
@@ -21,7 +21,7 @@ tools() {
   local missing=0
   for tool in node npm git rg curl tar sha256sum; do
     if ! command -v "$tool" >/dev/null 2>&1; then
-      echo "tool $tool missing on runner (see docs/ci.md, runner image)" >&2
+      echo "tool $tool missing (see docs/ci.md, Job container)" >&2
       missing=1
     fi
   done
@@ -80,11 +80,15 @@ ci() {
   step check:scrub; npm run check:scrub
   step check:agents; npm run check:agents
   step check:pack; npm run check:pack
+  step check:ci-image; npm run check:ci-image
 }
 
 e2e() {
   step 'e2e (chromium)'
-  npx playwright install chromium
+  # The CI image already carries the browsers (PLAYWRIGHT_BROWSERS_PATH).
+  if [ "${PLAYWRIGHT_BROWSERS_PATH:-}" != /ms-playwright ]; then
+    npx playwright install chromium
+  fi
   CI=true npm run e2e
 }
 

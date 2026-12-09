@@ -12,7 +12,9 @@ name: CI
 # - only workflow_dispatch, which needs write access to the repository;
 # - no secrets, read-only token, no persisted git credentials;
 # - third-party actions pinned to full commit SHAs;
-# - no sudo: tools the runner lacks fail with a clear message.
+# - every job runs in a container pinned by digest (owner rule 2026-12-09):
+#   all tools come from the image or are installed inside the container by
+#   scripts/ci-tools.sh (pinned, sha256-checked); nothing from the host.
 
 on:
   workflow_dispatch:
@@ -28,19 +30,28 @@ jobs:
   ci:
     name: ci
     runs-on: ${{ fromJSON(vars.XK_RUNS_ON || '["self-hosted","linux","x64"]') }}
+    container:
+      # Pinned by digest; the tag must match @playwright/test (check-ci-image.mjs).
+      image: mcr.microsoft.com/playwright:v1.63.0-noble@sha256:eff16c30e6f3f4af0a03fa4b706120d5e9b0891c344a27d64559aff5900a4a27
+      options: --init --shm-size=1g
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
+      - name: Workspace is the container's
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
 
-      - name: Tools on the runner
-        run: bash scripts/check-all.sh --tools
+      - name: Tools in the container
+        run: |
+          bash scripts/ci-tools.sh
+          bash scripts/check-all.sh --tools
 
       - name: Install
         run: npm ci
@@ -78,14 +89,24 @@ jobs:
       - name: Package contents
         run: npm run check:pack
 
+      - name: CI containers
+        run: npm run check:ci-image
+
   e2e:
     name: e2e
     runs-on: ${{ fromJSON(vars.XK_RUNS_ON || '["self-hosted","linux","x64"]') }}
+    container:
+      # Pinned by digest; the tag must match @playwright/test (check-ci-image.mjs).
+      image: mcr.microsoft.com/playwright:v1.63.0-noble@sha256:eff16c30e6f3f4af0a03fa4b706120d5e9b0891c344a27d64559aff5900a4a27
+      options: --init --shm-size=1g
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Workspace is the container's
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -95,12 +116,8 @@ jobs:
       - name: Install
         run: npm ci
 
-      # Browser only, no system packages (no sudo): the runner image carries
-      # Chromium's system libraries (docs/ci.md). A preinstalled browser in
-      # PLAYWRIGHT_BROWSERS_PATH is reused.
-      - name: Chromium
-        run: npx playwright install chromium
-
+      # The image carries the browsers (PLAYWRIGHT_BROWSERS_PATH) and their
+      # system libraries; nothing is downloaded here.
       - name: E2E
         run: npm run e2e
 
@@ -117,12 +134,19 @@ jobs:
   gitleaks:
     name: gitleaks
     runs-on: ${{ fromJSON(vars.XK_RUNS_ON || '["self-hosted","linux","x64"]') }}
+    container:
+      # Pinned by digest; the tag must match @playwright/test (check-ci-image.mjs).
+      image: mcr.microsoft.com/playwright:v1.63.0-noble@sha256:eff16c30e6f3f4af0a03fa4b706120d5e9b0891c344a27d64559aff5900a4a27
+      options: --init --shm-size=1g
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
+
+      - name: Workspace is the container's
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
       - name: Run gitleaks
         run: bash scripts/check-all.sh --gitleaks

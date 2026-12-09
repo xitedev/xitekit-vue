@@ -63,6 +63,7 @@
     "check:scrub": "bash scripts/check-scrub.sh",
     "check:agents": "node scripts/check-agents.mjs",
     "check:pack": "node scripts/check-pack.mjs",
+    "check:ci-image": "node scripts/check-ci-image.mjs",
     "sync:spec": "node scripts/sync-spec.mjs"
   },
   "peerDependencies": {

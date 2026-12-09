@@ -19,6 +19,9 @@ name: release
 #   no npm ci and no build: it publishes the exact tarball check packed;
 # - third-party actions pinned to full commit SHAs; no persisted git
 #   credentials;
+# - the check job runs in a container pinned by digest (owner rule
+#   2026-12-09), tools from the image or scripts/ci-tools.sh; publish runs
+#   no repository code, only `npm publish` of the checked tarball;
 # - the npm environment requires an approving reviewer before publish
 #   (create it before the first release tag, docs/ci.md).
 # After the trusted publisher is set and NPM_TOKEN deleted, drop the
@@ -43,10 +46,17 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    container:
+      # Pinned by digest; the tag must match @playwright/test (check-ci-image.mjs).
+      image: mcr.microsoft.com/playwright:v1.63.0-noble@sha256:eff16c30e6f3f4af0a03fa4b706120d5e9b0891c344a27d64559aff5900a4a27
+      options: --init --shm-size=1g
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Workspace is the container's
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -63,7 +73,7 @@ jobs:
         run: node scripts/check-release.mjs "${TAG#v}"
 
       - name: Tools
-        run: command -v rg || { sudo apt-get update && sudo apt-get install -y --no-install-recommends ripgrep; }
+        run: bash scripts/ci-tools.sh
 
       - name: Install
         run: npm ci
@@ -94,6 +104,9 @@ jobs:
 
       - name: Package contents
         run: npm run check:pack
+
+      - name: CI containers
+        run: npm run check:ci-image
 
       # npm 10 reruns `prepare` (a build) here, so check the tarball itself.
       - name: Pack

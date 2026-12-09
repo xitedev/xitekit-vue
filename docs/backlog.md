@@ -11,7 +11,7 @@ Related repositories: [xitekit-spec](https://github.com/xitedev/xitekit-spec), [
 | Pinned spec | `1.0.0` at `996c87f55ef6d510051ceea06cbaa4de50f87c0c` (`spec.lock`, D35–D167) |
 | Last pull request | #77 (`[XIT-228]`); since XIT-230 tasks are committed straight to `main` |
 
-Done: VUE-1 to VUE-61 (see the task index). The renderer side of every merged decision up to
+Done: VUE-1 to VUE-62 (see the task index). The renderer side of every merged decision up to
 D167 is in; decisions that are access cases or server duties only (D97, D98, D101 to D107, D120, D124,
 D126, D128 to D134, D136 to D167) placed no duty on the renderer (D138 brought a hardening, D163 the `cspNonce` option; the D137 amendment made the channel refusal a schema rule, VUE-56) (`CHANGELOG.md`, `docs/agents/contract-map.md`).
 Earlier repins: XIT-087 (D35–D53) to XIT-119 (D68, breaking), then one task per spec minor up to
@@ -131,6 +131,7 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-59 | Spec 0.8.0-alpha.5: D142 (nested fields scope), D143 (signed media by stream or short redirect) | P1 | spec D142, D143 | Done (XIT-311). No renderer change; a static test forbids `crossorigin` so media keep following a redirect to storage. |
 | VUE-60 | Spec 0.8.0-alpha.24: the frozen 1.0 security set (D144–D167) | P0 | spec D144–D167 | Done (XIT-314). No renderer duty beyond what was in place; `cspNonce` for the theme style; expired-cursor test. |
 | VUE-61 | Release prep 1.0.0: `private` removed, version, CHANGELOG, README, SECURITY | P0 | owner word 2026-12-08 | Done (XIT-315). Release commit: spec 1.0.0 pin (`996c87f`), dated CHANGELOG; the `v1.0.0` tag is the owner's. |
+| VUE-62 | CI jobs isolated in Docker: digest-pinned Playwright image, tools inside the container | P0 | owner rule 2026-12-09 | Done (XIT-320). `check:ci-image` guards it; docs/ci.md "Job container". |
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 
