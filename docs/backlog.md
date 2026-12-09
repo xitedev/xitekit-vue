@@ -4,12 +4,13 @@ Self-sufficient briefs for xitekit work. Finished briefs stay for history and ca
 
 Related repositories: [xitekit-spec](https://github.com/xitedev/xitekit-spec), [xitekit-rs](https://github.com/xitedev/xitekit-rs). How this renderer talks to an Inertia backend: [`inertia-compat.md`](inertia-compat.md).
 
-## Current state (as of 2026-12-08)
+## Current state (as of 2026-12-09)
 
 | Pin | Value |
 | --- | --- |
 | Pinned spec | `1.0.0` at `996c87f55ef6d510051ceea06cbaa4de50f87c0c` (`spec.lock`, D35–D167) |
 | Last pull request | #77 (`[XIT-228]`); since XIT-230 tasks are committed straight to `main` |
+| Published | `@xitedev/xitekit` 1.0.0 and 1.0.1 on npm (1.0.1 through trusted publishing, XIT-325) |
 
 Done: VUE-1 to VUE-62 (see the task index). The renderer side of every merged decision up to
 D167 is in; decisions that are access cases or server duties only (D97, D98, D101 to D107, D120, D124,
@@ -20,11 +21,11 @@ XIT-314 (0.8.0-alpha.24), then the 1.0.0 pin in the release commit (XIT-315).
 Roadmap 1.0, vue items done, among others: CI for the self-hosted runner, manual runs only (VUE-35), repo
 hygiene (VUE-36), peer ranges (VUE-37), document head (VUE-38), theme tokens (VUE-39),
 accessibility (VUE-40), agent docs (VUE-41), list and progress widgets (VUE-42), groups,
-repeaters and wizards (VUE-43), error pages (VUE-45, VUE-47), publishing preparation with
-nothing published (VUE-48), Ukrainian self-review (VUE-50).
+repeaters and wizards (VUE-43), error pages (VUE-45, VUE-47), publishing preparation
+(VUE-48; published later, XIT-315, XIT-325), Ukrainian self-review (VUE-50).
 
 Waiting on others: the native-speaker review of `uk` (spec Q21, D129); CI turned on with a runner
-(owner, `docs/ci.md`); the 1.0 release gate (`docs/v1-readiness.md` in xitekit-spec).
+(owner, `docs/ci.md`).
 
 Motion for base interactions is done (XIT-140: CSS only, `createXitekit({ motion })`). The command palette is done (XIT-144: menu pages, page commands, recent pages; server search D79, XIT-180). Open: animated number counters. Design references for later full blocks: UI Stacks (uistacks.dev) and more the owner will send. Copy the style, never the code; check a source's licence before borrowing any asset. The README "Not built in yet" list stays open. Re-read `origin/main` and the pinned
 `vendor/xitekit-spec` before starting.
@@ -117,7 +118,7 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-45 | Designed error pages (401, 403, 404, 405, 409, 419, 429, 500, 502/503/504, offline) | P1 | Spec question: error page props `retryAfter` and `reference` are renderer conventions until the spec names them | Done (XIT-265). `src/components/ErrorPageBody.vue`, `errorStatus.ts`, `src/offline.ts`, `src/layouts/ErrorLayout.vue`; playground `/mock/error/{status}`. |
 | VUE-46 | Keep the renderer's head when the server marks it `data-inertia` | P1 | None | Done (XIT-268). `releaseFromInertia` in `src/head.ts`; head tests start from a root title carrying `data-inertia`. |
 | VUE-47 | Spec 0.7.0-alpha.19: D127 error page props | P1 | None | Done (XIT-270). `readErrorRetryAfter` (429 and 503 only); D127 fixtures in `tests/error-pages.test.ts`. D124 and D126 need nothing in the renderer. |
-| VUE-48 | Publishing preparation (roadmap P6.4, vue part) | P2 | Owner: npm name, numbering, trusted publishing on a hosted runner | Done (XIT-271), nothing published. `docs/release.md`, `scripts/check-pack.mjs`, `publishConfig`, `prepublishOnly`; `private: true` stays as the latch. |
+| VUE-48 | Publishing preparation (roadmap P6.4, vue part) | P2 | Owner: npm name, numbering, trusted publishing on a hosted runner | Done (XIT-271), nothing published then (1.0.0 and 1.0.1 published later, XIT-315, XIT-325). `docs/release.md`, `scripts/check-pack.mjs`, `publishConfig`, `prepublishOnly`; `private: true` stays as the latch. |
 | VUE-49 | Error pages: hide generic server messages | P2 | None | Done (XIT-274). `isGenericMessage` in `src/components/errorStatus.ts`; reason phrases count on any status. |
 | VUE-50 | Ukrainian texts: self-review (roadmap P6.1 prep) | P2 | Owner: native-speaker answers; spec `uk.json` changes are a spec task | Done (XIT-272): obvious fixes plus the owner's answers in `src/i18n/renderer.ts`; spec `uk.json` items go to a spec patch. |
 | VUE-51 | Spec 0.7.0-alpha.29: D128–D134 (SEC-2 and SEC-3 cases) | P1 | None | Done (XIT-278). No renderer change; catalog key `form.validation.upload_invalid`; leak tests for the parent handle and refused upload tokens. |
@@ -135,7 +136,7 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 
-`git+ssh` in a consumer `package-lock.json` is already documented in this README (`Install from git`). Not a code task.
+`git+ssh` in a consumer `package-lock.json` (git installs of unreleased builds only) is documented in this README (`Unreleased builds from git`). Not a code task.
 
 Global `action` commands, 429 handling, `meta.ignored` dictionary keys, and select-edge cases are **not** separate tasks: they are in VUE-1, because they depend on D35+.
 
