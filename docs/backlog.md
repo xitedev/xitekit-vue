@@ -8,14 +8,14 @@ Related repositories: [xitekit-spec](https://github.com/xitedev/xitekit-spec), [
 
 | Pin | Value |
 | --- | --- |
-| Pinned spec | `0.8.0-alpha.24` at `5789bc66cb8a1c52805c41da221cbedba10f7715` (`spec.lock`, D35–D167) |
+| Pinned spec | `1.0.0` at `996c87f55ef6d510051ceea06cbaa4de50f87c0c` (`spec.lock`, D35–D167) |
 | Last pull request | #77 (`[XIT-228]`); since XIT-230 tasks are committed straight to `main` |
 
 Done: VUE-1 to VUE-61 (see the task index). The renderer side of every merged decision up to
 D167 is in; decisions that are access cases or server duties only (D97, D98, D101 to D107, D120, D124,
 D126, D128 to D134, D136 to D167) placed no duty on the renderer (D138 brought a hardening, D163 the `cspNonce` option; the D137 amendment made the channel refusal a schema rule, VUE-56) (`CHANGELOG.md`, `docs/agents/contract-map.md`).
 Earlier repins: XIT-087 (D35–D53) to XIT-119 (D68, breaking), then one task per spec minor up to
-XIT-314 (0.8.0-alpha.24).
+XIT-314 (0.8.0-alpha.24), then the 1.0.0 pin in the release commit (XIT-315).
 
 Roadmap 1.0, vue items done, among others: CI for the self-hosted runner, manual runs only (VUE-35), repo
 hygiene (VUE-36), peer ranges (VUE-37), document head (VUE-38), theme tokens (VUE-39),
@@ -130,7 +130,7 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-58 | npm release workflow (trusted publishing, hosted runner) and spec 0.8.0-alpha.3 (D141, case schemas only) | P1 | roadmap P6.4 (owner decision 2026-12-08) | Done (XIT-310). Owner steps (environment, tag ruleset, first-release token, trusted publisher) in `docs/ci.md`. |
 | VUE-59 | Spec 0.8.0-alpha.5: D142 (nested fields scope), D143 (signed media by stream or short redirect) | P1 | spec D142, D143 | Done (XIT-311). No renderer change; a static test forbids `crossorigin` so media keep following a redirect to storage. |
 | VUE-60 | Spec 0.8.0-alpha.24: the frozen 1.0 security set (D144–D167) | P0 | spec D144–D167 | Done (XIT-314). No renderer duty beyond what was in place; `cspNonce` for the theme style; expired-cursor test. |
-| VUE-61 | Release prep 1.0.0: `private` removed, version, CHANGELOG, README, SECURITY | P0 | owner word 2026-12-08 | Done (XIT-315). Not tagged or published; repin to the spec 1.0 commit before the tag. |
+| VUE-61 | Release prep 1.0.0: `private` removed, version, CHANGELOG, README, SECURITY | P0 | owner word 2026-12-08 | Done (XIT-315). Release commit: spec 1.0.0 pin (`996c87f`), dated CHANGELOG; the `v1.0.0` tag is the owner's. |
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 

@@ -1,8 +1,12 @@
 # Changelog
 
-## [1.0.0] - Unreleased
+## [1.0.0] - 2026-12-09
 
-The first stable release of `@xitedev/xitekit` (the date is set with the `v1.0.0` tag). The package has its own semver, separate from the spec's; the README compatibility table maps them.
+The first stable release of `@xitedev/xitekit`, pinned to xitekit-spec `1.0.0` (`996c87f`). The package has its own semver, separate from the spec's; the README compatibility table maps them.
+
+### Spec 1.0.0
+
+- Pinned to xitekit-spec `996c87f` (1.0.0). Against 0.8.0-alpha.24 only the spec version, the schema `$id`s and one case description changed; no renderer change.
 
 ### Spec 0.8.0-alpha.24: the frozen 1.0 security set, D144–D167 (XIT-314)
 

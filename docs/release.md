@@ -1,6 +1,6 @@
 # Releasing `@xitedev/xitekit`
 
-Nothing is published yet. Publishing, tags, GitHub Releases and reserving the npm name happen only on the owner's explicit word. This file is the preparation: what is already in place, the owner's decisions, and the steps in order.
+Publishing, tags, GitHub Releases and reserving the npm name happen only on the owner's explicit word; until the `v1.0.0` release run has finished, nothing is published. This file is the checklist: what is already in place, the owner's decisions, and the steps in order.
 
 ## In place
 
@@ -25,7 +25,7 @@ Nothing is published yet. Publishing, tags, GitHub Releases and reserving the np
 
 1. Spec: `1.0.0` released and tagged (spec first).
 2. Repin: `node scripts/check-spec-lock.mjs --write --commit <spec release sha> --from ../xitekit-spec`, then `node scripts/sync-spec.mjs --from ../xitekit-spec`; add contract-map rows for any new decision.
-3. Done in XIT-315: `private` removed, `version` `1.0.0`, README status and compatibility row, `CHANGELOG.md` `## [1.0.0] - Unreleased`. At the tag: set the date in that heading and the README row's spec version after the repin of step 2.
+3. Done in XIT-315: `private` removed, `version` `1.0.0`, README status and compatibility row, `CHANGELOG.md` `## [1.0.0] - 2026-12-09` with spec 1.0.0 (`996c87f`).
 4. Locally: `node scripts/check-release.mjs 1.0.0` (the workflow runs it too), `bash scripts/check-all.sh` (with e2e), `bash scripts/check-peer-range.sh`, `npm pack --dry-run` (read the file list), `npm publish --dry-run` (without `--ignore-scripts` it runs `prepublishOnly`, the same checks the workflow's `check` job runs, and packs; it must pass. A dry run never reaches the registry, so provenance is first exercised by the real publish).
 5. Commit `chore: release 1.0.0 [XIT-NNN]`, push, tag `v1.0.0` (owner).
 6. Pushing the tag starts `release.yml` (first release: with the one-day token in the `npm` environment, see owner decision 3); the `npm` environment's reviewer approves the publish job.

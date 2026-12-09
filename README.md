@@ -2,7 +2,7 @@
 
 Vue 3 + Inertia v3 + Nuxt UI v4 renderer for xitekit.
 
-Status: 1.0.0, prepared and not yet published. The package is `@xitedev/xitekit`; until the `v1.0.0` tag publishes it to npm, install it from git (see [Install from git](#install-from-git)).
+Status: 1.0.0 (xitekit-spec 1.0.0). The package is `@xitedev/xitekit`; the `v1.0.0` tag publishes it to npm. Until that run has finished, install it from git (see [Install from git](#install-from-git)).
 
 ## Stack
 
@@ -35,13 +35,13 @@ The registry package carries the built `dist/` (no install script runs), its typ
 
 | `@xitedev/xitekit` | xitekit-spec | Vue | Inertia | Nuxt UI |
 | --- | --- | --- | --- | --- |
-| 1.0.0 (not yet published) | 0.8.0-alpha.24 (`spec.lock`; repinned to the spec's 1.0 commit before the tag) | `^3.5.47` | `^3.11.0` | `^4.13.1` (reka-ui `^2.11.0`) |
+| 1.0.0 | 1.0.0 (`spec.lock`) | `^3.5.47` | `^3.11.0` | `^4.13.1` (reka-ui `^2.11.0`) |
 
 A release adds its row here; the spec version is the one in `spec.lock` at the release commit. A backend (xitekit-rs, xitekit-php) must speak the same spec version.
 
 ## Install from git
 
-The package is not on npm yet. Pin it as a git dependency by commit SHA (or by a release tag once they exist), never by branch:
+Until the `v1.0.0` publish has finished, or to track unreleased work, pin it as a git dependency by commit SHA or release tag (`v1.0.0`), never by branch:
 
 ```json
 {
@@ -117,7 +117,7 @@ Then wire it into `createInertiaApp` as shown in [Usage](#usage).
 ## Docs
 
 - [`docs/inertia-compat.md`](docs/inertia-compat.md) — how the renderer talks to an Inertia backend
-- [`docs/release.md`](docs/release.md) — publishing preparation and the release checklist (nothing is published yet)
+- [`docs/release.md`](docs/release.md) — publishing and the release checklist
 - [`docs/backlog.md`](docs/backlog.md) — planned work, as self-sufficient briefs for the next tasks
 - [`docs/ci.md`](docs/ci.md) — CI jobs, the self-hosted runner and its threat model
 - [`docs/theme.md`](docs/theme.md) — theme tokens: radius, density, fonts, shadows and colours
