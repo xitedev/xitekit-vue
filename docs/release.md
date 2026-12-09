@@ -1,6 +1,6 @@
 # Releasing `@xitedev/xitekit`
 
-Publishing, tags, GitHub Releases and reserving the npm name happen only on the owner's explicit word; until the `v1.0.0` release run has finished, nothing is published. This file is the checklist: what is already in place, the owner's decisions, and the steps in order.
+Publishing, tags, GitHub Releases and reserving the npm name happen only on the owner's explicit word; 1.0.0 is on npm (2026-12-09). This file is the checklist: what is already in place, the owner's decisions, and the steps in order.
 
 ## In place
 
@@ -15,23 +15,25 @@ Publishing, tags, GitHub Releases and reserving the npm name happen only on the 
 
 ## Owner decisions
 
-1. **Package name.** `@xitedev/xitekit`. The npm organisation `xitedev` exists (owner, 2026-12-08); the package name is still free (`npm view @xitedev/xitekit` answers 404, read-only).
+1. **Package name.** `@xitedev/xitekit`, in the npm organisation `xitedev`; 1.0.0 published 2026-12-09.
 2. **Version numbering.** Decided: `1.0.0` together with spec `1.0.0`, then the package's own minors and patches, separate from the spec's; the compatibility table in the README maps package to spec versions.
-3. **Publishing path.** Decided (owner, 2026-12-08): npm trusted publishing (OIDC) from `release.yml` on a GitHub-hosted runner (CI here runs on a self-hosted runner, where provenance does not work). Trusted publishing needs npm 11.5.1 or newer (Node 22 bundles npm 10; the workflow installs a pinned npm 11).
-   - **First release.** A trusted publisher is set on the settings page of a package that already exists, so the very first publish cannot use it. Recommended: the owner creates a granular npm token with read and write on the `@xitedev` scope (a token cannot select a package that does not exist yet) and a one-day expiry, stores it only as a secret of the protected `npm` environment, runs the workflow once (with `NODE_AUTH_TOKEN` from that secret), then sets the trusted publisher, deletes the secret and revokes the token. Check the current npm docs on trusted publishing before the first release; nothing here may put a token into the repository, a log or a chat.
-4. **Tags and GitHub Release.** Tag `v1.0.0` on the release commit, after the spec's `v1.0.0`.
+3. **Publishing path.** Decided (owner, 2026-12-08): npm trusted publishing (OIDC) from `release.yml` on a GitHub-hosted runner (CI here runs on a self-hosted runner, where provenance does not work). Trusted publishing needs npm 11.5.1 or newer: the publish job uses the npm bundled with Node 24 and asserts the version.
+   - **First release (1.0.0).** A trusted publisher is set on the settings page of a package that already exists, so the very first publish could not use it: the owner created a granular npm token with read and write on the `@xitedev` scope and a one-day expiry, stored it only as a secret of the protected `npm` environment, ran the workflow once, then set the trusted publisher. Since 1.0.1 `release.yml` reads no token; the 1.0.1 publish is the first OIDC-only one and validates the trusted publisher (npm requires that within two days of setting it). Owner step once 1.0.1 is published: delete the `NPM_TOKEN` secret and revoke the token (deleting it earlier is safe too, nothing reads it). Nothing here may put a token into the repository, a log or a chat.
+4. **Tags and GitHub Release.** Tag `v<version>` on the release commit; for 1.0.0 after the spec's `v1.0.0`.
 
 ## Release steps (in order)
 
-1. Spec: `1.0.0` released and tagged (spec first).
-2. Repin: `node scripts/check-spec-lock.mjs --write --commit <spec release sha> --from ../xitekit-spec`, then `node scripts/sync-spec.mjs --from ../xitekit-spec`; add contract-map rows for any new decision.
-3. Done in XIT-315: `private` removed, `version` `1.0.0`, README status and compatibility row, `CHANGELOG.md` `## [1.0.0] - 2026-12-09` with spec 1.0.0 (`996c87f`).
-4. Locally: `node scripts/check-release.mjs 1.0.0` (the workflow runs it too), `bash scripts/check-all.sh` (with e2e), `bash scripts/check-peer-range.sh`, `npm pack --dry-run` (read the file list), `npm publish --dry-run` (without `--ignore-scripts` it runs `prepublishOnly`, the same checks the workflow's `check` job runs, and packs; it must pass. A dry run never reaches the registry, so provenance is first exercised by the real publish).
-5. Commit `chore: release 1.0.0 [XIT-NNN]`, push, tag `v1.0.0` (owner).
-6. Pushing the tag starts `release.yml` (first release: with the one-day token in the `npm` environment, see owner decision 3); the `npm` environment's reviewer approves the publish job.
-7. Check: `npm view @xitedev/xitekit@1.0.0 dist.attestations`, `npm audit signatures` in a scratch project, a scratch Vite + Inertia app installs and builds against the registry package.
-8. GitHub Release from the tag with the changelog section.
+For a release that changes the spec pin, the spec is released and tagged first and the package repinned: `node scripts/check-spec-lock.mjs --write --commit <spec release sha> --from ../xitekit-spec`, then `node scripts/sync-spec.mjs --from ../xitekit-spec`; add contract-map rows for any new decision. Then:
+
+1. `version` in `package.json`, the root entries of `package-lock.json`, `src/version.ts` and `tests/registry.test.ts`; a dated `CHANGELOG.md` heading `## [<version>] - YYYY-MM-DD`; a README compatibility row.
+2. Locally: `node scripts/check-release.mjs <version>` (the workflow runs it too), `bash scripts/check-all.sh` (with e2e), `bash scripts/check-peer-range.sh`, `npm pack --dry-run` (read the file list), `npm publish --dry-run` (without `--ignore-scripts` it runs `prepublishOnly`, the same checks the workflow's `check` job runs, and packs; it must pass. A dry run never reaches the registry, so provenance is exercised by the real publish).
+3. Commit `chore: release <version> [XIT-NNN]`, push, tag `v<version>` (owner). The tag's `release.yml` is the one that runs, so a fix to the workflow needs a new version and tag; a fix on the npm side (trusted publisher fields) only needs a rerun of the failed job.
+4. Pushing the tag starts `release.yml`; the `npm` environment's reviewer approves the publish job.
+5. Check: `npm view @xitedev/xitekit@<version> dist.attestations`, `npm audit signatures` in a scratch project, a scratch Vite + Inertia app installs and builds against the registry package.
+6. GitHub Release from the tag with the changelog section.
+
+History: 1.0.0 (XIT-315) removed `private`, pinned spec 1.0.0 (`996c87f`) and was published with the one-day token; 1.0.1 (XIT-325) is the first OIDC-only publish.
 
 ## Publish workflow
 
-`.github/workflows/release.yml` (XIT-310), described in [`docs/ci.md`](ci.md#release-workflow): checks, build and `npm pack` in a job without `id-token`, then a publish job that only publishes that tarball, on a GitHub-hosted runner with OIDC trusted publishing and provenance, `NPM_TOKEN` only as the first-release fallback. The npm package's trusted publisher is set to this repository, this workflow file and the `npm` environment.
+`.github/workflows/release.yml` (XIT-310), described in [`docs/ci.md`](ci.md#release-workflow): checks, build and `npm pack` in a job without `id-token`, then a publish job that only publishes that tarball, on a GitHub-hosted runner with OIDC trusted publishing and provenance, OIDC only (no token since 1.0.1). The npm package's trusted publisher is set to this repository, this workflow file and the `npm` environment.

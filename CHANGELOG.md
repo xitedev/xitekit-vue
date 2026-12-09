@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.1] - 2026-12-09
+
+No renderer change; same spec pin (1.0.0, `996c87f`).
+
+- Published only through npm trusted publishing (OIDC) with provenance: `release.yml` no longer reads an npm token (1.0.0 was published once with a temporary token, before a trusted publisher could be set) (XIT-325).
+- CI jobs run in a digest-pinned container (XIT-320); the release docs no longer suggest "prevent self-review" for the owner-approved `npm` environment (XIT-323).
+
 ## [1.0.0] - 2026-12-09
 
 The first stable release of `@xitedev/xitekit`, pinned to xitekit-spec `1.0.0` (`996c87f`). The package has its own semver, separate from the spec's; the README compatibility table maps them.

@@ -2,11 +2,10 @@ name: release
 
 # Publishes @xitedev/xitekit to npm (docs/ci.md "Release workflow",
 # docs/release.md). Owner decision 2026-12-08: GitHub-hosted runner, npm
-# trusted publishing (OIDC) with provenance. The first 1.0 publish may use a
-# temporary NPM_TOKEN secret while the trusted publisher is not set yet; npm
-# tries OIDC first and falls back to the token. After that publish the owner
-# sets the trusted publisher (xitedev/xitekit-vue, release.yml, environment
-# npm), deletes the secret and revokes the token.
+# trusted publishing (OIDC) with provenance, and nothing else: no npm token
+# reaches this workflow. The npm package's trusted publisher is this
+# repository, release.yml and the environment npm. (1.0.0 was published once
+# with a temporary token, before a trusted publisher could be set.)
 #
 # Runs on a pushed v* tag, or by hand on a tag (Run workflow, "Use workflow
 # from": the tag). package.json `version` must equal the tag without `v`,
@@ -23,9 +22,7 @@ name: release
 #   2026-12-09), tools from the image or scripts/ci-tools.sh; publish runs
 #   no repository code, only `npm publish` of the checked tarball;
 # - the npm environment requires an approving reviewer before publish
-#   (create it before the first release tag, docs/ci.md).
-# After the trusted publisher is set and NPM_TOKEN deleted, drop the
-# NODE_AUTH_TOKEN line below so the file is OIDC-only too.
+#   (create it before a release tag, docs/ci.md).
 
 on:
   push:
@@ -139,6 +136,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           # Node 24 LTS bundles npm 11; trusted publishing needs 11.5.1+.
+          # registry-url as in npm's trusted publishing example; no token.
           node-version: '24'
           registry-url: 'https://registry.npmjs.org'
 
@@ -155,6 +153,7 @@ jobs:
 
       - name: Publish
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           TAG: ${{ github.ref_name }}
-        run: npm publish "./xitedev-xitekit-${TAG#v}.tgz" --provenance --access public --ignore-scripts
+        run: |
+          test "$(npm config get registry)" = https://registry.npmjs.org/
+          npm publish "./xitedev-xitekit-${TAG#v}.tgz" --provenance --access public --ignore-scripts
