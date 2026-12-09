@@ -25,7 +25,7 @@ export const builtinDictionaries: Readonly<Record<string, I18NDictionary>> = Obj
 
 export const builtinLocales: readonly string[] = Object.freeze(Object.keys(builtinDictionaries))
 
-export const FALLBACK_LOCALE = 'en'
+const FALLBACK_LOCALE = 'en'
 
 /**
  * Maps a BCP 47 tag to a dictionary locale: exact match, then the language

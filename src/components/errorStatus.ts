@@ -2,7 +2,7 @@
  * What an HTTP error page shows for a status: the kind (its texts, icon and
  * actions). Status 0 is the renderer's own offline page (no answer at all).
  */
-export type ErrorKind =
+type ErrorKind =
   | 'offline'
   | 'client'
   | 'unauthorized'

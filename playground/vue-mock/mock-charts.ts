@@ -5,7 +5,7 @@
 type JsonObject = Record<string, unknown>
 
 export const CHARTS_PATH = '/mock/charts'
-export const LIVE_CHART_URL = '/_xk/mock/charts/live-requests'
+const LIVE_CHART_URL = '/_xk/mock/charts/live-requests'
 
 function days(count: number, end = Date.UTC(2026, 11, 6)): string[] {
   return Array.from({ length: count }, (_, index) => new Date(end - (count - 1 - index) * 86_400_000).toISOString().slice(0, 10))

@@ -10,7 +10,7 @@ import type { FillValue, FormRef } from './modal'
  * the ref that opened it, sent as `X-Xitekit-Parent` on every call the form
  * makes (load, options, resolve, validate, upload, save).
  */
-export interface FormChildContext {
+interface FormChildContext {
   readonly depth: number
   readonly parent?: string
 }

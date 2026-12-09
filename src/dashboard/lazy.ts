@@ -39,7 +39,7 @@ export interface LoadOptions extends GetJsonOptions {
 }
 
 /** A widget request that hangs gives its slot back after this long (and counts as a network error). */
-export const WIDGET_REQUEST_TIMEOUT_MS = 30_000
+const WIDGET_REQUEST_TIMEOUT_MS = 30_000
 
 /**
  * `getJson` for a lazy widget, inside one of the page's widget request
@@ -125,7 +125,7 @@ export async function loadTableWidget(url: unknown, options: LoadOptions = {}): 
  * a 503 with `Retry-After` on a refresh carries `notBefore` too. `refresh` loads queue
  * behind first loads in the page's widget slots (D110).
  */
-export interface StatPart {
+interface StatPart {
   valueType?: string
   value: unknown
   delta?: unknown

@@ -6,11 +6,11 @@ import type { Field } from '../spec'
  */
 
 /** Hard bound of a value, in items as sent (`stringListValue.maxItems`). */
-export const STRING_LIST_MAX = 1000
+const STRING_LIST_MAX = 1000
 /** Hard bound of an item, in code points after the trim. */
-export const STRING_ITEM_MAX = 255
+const STRING_ITEM_MAX = 255
 
-export type StringListField = Extract<Field, { type: 'tags' | 'text_list' }>
+type StringListField = Extract<Field, { type: 'tags' | 'text_list' }>
 
 export function isStringListField(field: Field): field is StringListField {
   return field.type === 'tags' || field.type === 'text_list'

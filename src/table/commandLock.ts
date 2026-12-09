@@ -11,7 +11,7 @@ import { inject, shallowRef, type InjectionKey, type ShallowRef } from 'vue'
  * `owner` tells the runners apart (two tables may share a command key and
  * a row key): only the owner shows the spinner and releases the lock.
  */
-export interface CommandLock {
+interface CommandLock {
   readonly current: ShallowRef<{ owner: symbol; id: string } | undefined>
 }
 

@@ -20,7 +20,7 @@ function isRecord(value: unknown): value is JsonRecord {
 }
 
 /** Names a field lists in `dependsOn` (strings only). */
-export function dependencies(field: Field): string[] {
+function dependencies(field: Field): string[] {
   const list = (field as { dependsOn?: unknown }).dependsOn
   return Array.isArray(list) ? list.filter((name): name is string => typeof name === 'string' && name !== '') : []
 }
@@ -107,7 +107,7 @@ export function hasUnsendableKey(form: Form): boolean {
   return form.model !== undefined && form.model !== null && !isSafeKey(form.model.key)
 }
 
-export interface ResolvePatch {
+interface ResolvePatch {
   fields: Field[]
   values: JsonRecord
 }

@@ -20,7 +20,7 @@ export interface PaletteSearchResult {
   action: { url: string } | { event: string }
 }
 
-export interface PaletteSearchModule {
+interface PaletteSearchModule {
   id: string
   title: string
   icon?: string

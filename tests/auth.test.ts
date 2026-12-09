@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+/* eslint-disable vue/one-component-per-file -- small test hosts */
 import { router } from '@inertiajs/vue3'
 import { defineComponent, h, ref } from 'vue'
 import { useToast } from '@nuxt/ui/composables/useToast'

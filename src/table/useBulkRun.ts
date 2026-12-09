@@ -9,11 +9,11 @@ import { useCommandLock } from './commandLock'
 import { bulkTarget, readRunProgress, readRunStarted, runTarget, type BulkCommand, type LockedState, type RunProgress } from './protocol'
 
 /** Milliseconds between two progress polls (§3: about every second). */
-export const RUN_POLL_INTERVAL = 1000
+const RUN_POLL_INTERVAL = 1000
 /** Polls before the renderer stops watching a run (about ten minutes). */
-export const RUN_POLL_LIMIT = 600
+const RUN_POLL_LIMIT = 600
 /** Milliseconds between two polls while the run's channel pushes progress (D82). */
-export const RUN_POLL_REALTIME_INTERVAL = 5000
+const RUN_POLL_REALTIME_INTERVAL = 5000
 
 /**
  * Bulk commands (`table.actions`, §3, §8.3.1): `POST {endpoint}/actions/{key}`

@@ -8,7 +8,7 @@
  */
 
 /** `money.schema.json#/$defs/amount`. */
-export const AMOUNT = /^(?!-0(\.0+)?$)-?(0|[1-9][0-9]*)(\.[0-9]+)?$/
+const AMOUNT = /^(?!-0(\.0+)?$)-?(0|[1-9][0-9]*)(\.[0-9]+)?$/
 const CURRENCY = /^[A-Z]{3}$/
 /** What the input may hold while typing. */
 const PARTIAL = /^-?\d*(?:[.,]\d*)?$/

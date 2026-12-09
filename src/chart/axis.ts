@@ -23,7 +23,7 @@ export interface AxisInput {
   margin?: boolean
 }
 
-export interface ValueAxis {
+interface ValueAxis {
   min: number
   max: number
   ticks: number[]

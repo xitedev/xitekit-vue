@@ -8,7 +8,7 @@ import type { Field } from '../spec'
  * URL is not a file the server stored, and `file` / `media_gallery` are the
  * spec's way to attach one.
  */
-export interface EditorToolbarEntry {
+interface EditorToolbarEntry {
   kind: string
   icon: string
   /** Dictionary key of the item's accessible name and tooltip. */
@@ -48,19 +48,19 @@ const ALIASES: Readonly<Record<string, string>> = Object.freeze({
 })
 
 /** The toolbar of a `rich_text` field without `toolbar`. */
-export const DEFAULT_RICH_TEXT_TOOLBAR: readonly string[] = Object.freeze([
+const DEFAULT_RICH_TEXT_TOOLBAR: readonly string[] = Object.freeze([
   'bold', 'italic', 'underline', 'strike', 'link', 'bulletList', 'orderedList', 'blockquote', 'undo', 'redo',
 ])
 
 /** The toolbar of a `markdown` field without `toolbarItems` (its WYSIWYG mode). */
-export const DEFAULT_MARKDOWN_TOOLBAR: readonly (readonly string[])[] = Object.freeze([
+const DEFAULT_MARKDOWN_TOOLBAR: readonly (readonly string[])[] = Object.freeze([
   ['heading', 'bold', 'italic', 'strike'],
   ['hr', 'quote'],
   ['ul', 'ol'],
   ['link', 'code', 'codeblock'],
 ])
 
-export function toolbarEntry(name: string): EditorToolbarEntry | undefined {
+function toolbarEntry(name: string): EditorToolbarEntry | undefined {
   const key = Object.prototype.hasOwnProperty.call(ALIASES, name) ? ALIASES[name] : name
   return Object.prototype.hasOwnProperty.call(ENTRIES, key) ? ENTRIES[key] : undefined
 }
@@ -175,7 +175,7 @@ export const EDITOR_BASE_CLASS = `px-3 py-2 sm:px-3 *:my-3 ${EDITOR_SIZE_CLASS}`
 export const EDITOR_TOOLBAR_CLASS = 'rounded-t-md border-b border-default bg-elevated/50 px-1 py-1'
 
 /** A pixel size from the schema (`minHeight`, `height`), or none. */
-export function pixels(value: unknown): string | undefined {
+function pixels(value: unknown): string | undefined {
   return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? `${value}px` : undefined
 }
 

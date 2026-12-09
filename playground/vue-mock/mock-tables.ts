@@ -52,7 +52,7 @@ export type MockTable = {
 
 export type TableFeatureGates = { search: boolean; sort: boolean; filters: boolean; pagination: boolean }
 
-export const ALL_GATES: TableFeatureGates = { search: true, sort: true, filters: true, pagination: true }
+const ALL_GATES: TableFeatureGates = { search: true, sort: true, filters: true, pagination: true }
 
 export type TableAnswer = { status: 200; data: JsonObject } | { status: 422; body: { errors: Record<string, string[]> } }
 

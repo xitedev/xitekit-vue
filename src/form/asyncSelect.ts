@@ -99,7 +99,7 @@ export function minInput(min: unknown): number {
   return typeof min === 'number' && Number.isInteger(min) && min > 0 && min <= 255 ? min : 0
 }
 
-export type FieldOptionsResult =
+type FieldOptionsResult =
   | { state: 'ready'; items: Option[]; hasMore: boolean; cursor?: string }
   | { state: 'expired'; status: 401 | 419 }
   | { state: 'error'; reason: 'refused' | 'status' | 'network' | 'invalid'; status?: number }
