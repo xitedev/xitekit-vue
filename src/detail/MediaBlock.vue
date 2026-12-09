@@ -1,9 +1,12 @@
 <script setup lang="ts">
+import { MEDIA_REFRESH, onMediaError as reloadPageMedia } from '../mediaRefresh'
 import UIcon from '@nuxt/ui/components/Icon.vue'
-import { computed } from 'vue'
+import { computed, inject } from 'vue'
 import { useXitekitI18n } from '../context'
 import BlockCard from './BlockCard.vue'
 import type { DetailMediaView } from './model'
+
+const onMediaError = inject(MEDIA_REFRESH, reloadPageMedia)
 
 /**
  * Files and images of a record (D77 `media` block). Raster images show as a
@@ -74,6 +77,7 @@ function fileName(item: DetailMediaView): string {
               :alt="item.name"
               loading="lazy"
               class="size-full object-cover"
+              @error="onMediaError"
             >
           </a>
         </li>
