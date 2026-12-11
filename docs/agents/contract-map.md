@@ -143,3 +143,20 @@ One row per spec decision from D35 on: the decision, its schemas and fixture dir
 | D169 | `Origin: null` and a cookieless plain-JSON call | `case-request.schema.json` | access cases (not vendored) | nothing new: every plain-JSON `401` calls `onSessionExpired` (D161) |
 | D170 | `settings.channel` on the page equals the authorized channel | `case-input.schema.json` | access cases (not vendored) | nothing: the bell subscribes to the channel the page names (`src/realtime.ts`, `src/notifications/NotificationsBell.vue`) |
 | D171 | A signed URL lives at most 15 minutes | `case-input.schema.json` | access cases (not vendored) | a failed read-only media image refreshes its payload (a lazy table widget refetches, else a page reload), once per burst and at most every 5 minutes (`src/mediaRefresh.ts`, `tests/media-refresh.test.ts`) |
+| D172 | Remember-device validity, actor binding and revocations | `case-request.schema.json` | access cases (not vendored) | nothing: the cookie is the server's |
+| D173 | Two-factor counts, locks and the challenge document | `case-request.schema.json` | access cases (not vendored) | nothing new: a `429` with `Retry-After` disables the submit and counts down (`src/http.ts`) |
+| D174 | Sign-in page head, robots and twin cookie names | `case.schema.json` | access cases (not vendored) | nothing: the head is applied as D125 says (`src/head.ts`) |
+| D175 | An activity block that becomes unseen | `case-request.schema.json` | access cases (not vendored) | nothing new: a `404` on "load more" drops every entry of the block and says so (`src/detail/ActivityBlock.vue`) |
+| D176 | The media endpoint's refusals pin `no-store` | — | access cases (not vendored) | nothing: caching is the server's |
+| D177 | The two-factor challenge page's title, robots on sign-in redirects | `case.schema.json` | access cases (not vendored) | nothing: the document title follows D125 (`src/head.ts`) |
+| D178 | The login submit limit as a case | `case.schema.json` | access cases (not vendored) | nothing new: a refused sign-in shows the message under `email`; a JSON `429` counts down |
+| D179 | Every refusal cause on every child call | — | access cases (not vendored) | nothing new: a refused child call shows the error, the handle is not reused elsewhere (`src/form/child.ts`) |
+| D180 | A created secret after a replayed create and in a new login session | — | access cases (not vendored) | nothing new: the one-time secret shows only in its dialog |
+| D181 | Money and phone items in a detail fields block | — | access cases (not vendored) | nothing new: a detail value is a cell, `formatted` shown (`src/detail/model.ts`, `tests/detail-blocks.test.ts`) |
+| D182 | Date, datetime and number items in a detail fields block | — | access cases (not vendored) | nothing new: `v` formatted by `cell.format` in the display locale (`src/dashboard/cells.ts`, `tests/detail-blocks.test.ts`) |
+| D183 | The detail header status and meta | — | access cases (not vendored) | nothing new: a status without `color` is neutral; meta items are cells (`src/detail/DetailHeader.vue`) |
+| D184 | Bracketed `include` forms and a masked empty related cell | — | access cases (not vendored) | nothing: the renderer sends no `include` |
+| D185 | A status over a masked column is absent | `case-input.schema.json` | access cases (not vendored) | a header `status` with any key besides `text` and `color` (`masked`) is left out (`src/detail/model.ts`, `tests/detail-blocks.test.ts`) |
+| D186 | The include cap counts only related rows in scope | — | access cases (not vendored) | nothing: the renderer sends no `include` |
+| D187 | A wrong-token reset for a pending email answers like an unknown one | — | access cases (not vendored) | nothing: the reset page shows the server's message |
+| D188 | An Inertia visit with `include` reads nothing | — | access cases (not vendored) | nothing: the renderer sends no `include` and reads no `included` |

@@ -293,6 +293,21 @@ function blockView(block: unknown, cols: number, names: Names): DetailBlockView 
   }
 }
 
+const STATUS_KEYS = new Set(['text', 'color'])
+
+/**
+ * The header badge (D77 item 4). A badge has no masked form (D185): a status
+ * that carries any other key, `masked` above all, is not a conforming badge
+ * and is left out rather than shown as text.
+ */
+function headerStatus(status: unknown): DetailBody['status'] {
+  if (!isRecord(status) || Object.keys(status).some((key) => !STATUS_KEYS.has(key))) {
+    return undefined
+  }
+  const text = plainText(status.text)
+  return text === undefined ? undefined : { text, color: badgeColor(status.color) }
+}
+
 /**
  * The page body: header status and meta, then either the sections (D54) or
  * the blocks (D77). `undefined` when the page breaks a rule the renderer
@@ -311,8 +326,7 @@ export function detailBody(schema: Detail): DetailBody | undefined {
   if (meta === undefined) {
     return undefined
   }
-  const statusText = isRecord(raw.status) ? plainText(raw.status.text) : undefined
-  const status = statusText === undefined ? undefined : { text: statusText, color: badgeColor((raw.status as Record<string, unknown>).color) }
+  const status = headerStatus(raw.status)
   const head = { meta, ...(status === undefined ? {} : { status }) }
   if (hasSections) {
     const sections = detailSections(schema, names)
