@@ -125,8 +125,8 @@ describe('detail values as cells with a format (D181–D185, XIT-401)', () => {
     mounted = await mount(XitekitFieldsBlock, { section: (block as { section: DetailSectionView }).section })
     await flush()
     expect(text('due')).toBe(new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date('2026-05-01T00:00:00Z')))
-    expect(text('updated')).toContain('2026')
-    expect(text('updated')).not.toContain('T05')
+    // The instant shows as a localized date and time (zone-dependent), never the ISO form.
+    expect(text('updated')).toMatch(/^Mar \d{1,2}, 2026, \d{1,2}:\d{2}/)
     expect(text('weight')).toBe('1,234.5')
     expect(text('count')).toBe('12,345')
     expect(text('price')).toBe('$12.50')

@@ -154,7 +154,7 @@ One row per spec decision from D35 on: the decision, its schemas and fixture dir
 | D180 | A created secret after a replayed create and in a new login session | — | access cases (not vendored) | nothing new: the one-time secret shows only in its dialog |
 | D181 | Money and phone items in a detail fields block | — | access cases (not vendored) | nothing new: a detail value is a cell, `formatted` shown (`src/detail/model.ts`, `tests/detail-blocks.test.ts`) |
 | D182 | Date, datetime and number items in a detail fields block | — | access cases (not vendored) | nothing new: `v` formatted by `cell.format` in the display locale (`src/dashboard/cells.ts`, `tests/detail-blocks.test.ts`) |
-| D183 | The detail header status and meta | — | access cases (not vendored) | nothing new: a status without `color` is neutral; meta items are cells (`src/detail/DetailHeader.vue`) |
+| D183 | The detail header status and meta | — | access cases (not vendored) | nothing new: a status without `color` is neutral; meta items are cells (`src/detail/DetailHeader.vue`, `src/detail/DetailValue.vue`) |
 | D184 | Bracketed `include` forms and a masked empty related cell | — | access cases (not vendored) | nothing: the renderer sends no `include` |
 | D185 | A status over a masked column is absent | `case-input.schema.json` | access cases (not vendored) | a header `status` with any key besides `text` and `color` (`masked`) is left out (`src/detail/model.ts`, `tests/detail-blocks.test.ts`) |
 | D186 | The include cap counts only related rows in scope | — | access cases (not vendored) | nothing: the renderer sends no `include` |

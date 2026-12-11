@@ -2,7 +2,7 @@
 
 Vue 3 + Inertia v3 + Nuxt UI v4 renderer for xitekit.
 
-Status: 1.1.0 (xitekit-spec 1.1.0), published on npm as `@xitedev/xitekit`.
+Status: 1.2.2 (xitekit-spec 1.1.0), published on npm as `@xitedev/xitekit`. `main` is pinned to xitekit-spec main after 1.3.0 (`08c126a`, D172–D188, Unreleased).
 
 ## Stack
 
