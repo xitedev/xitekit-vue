@@ -1,8 +1,8 @@
 # Changelog
 
-## [1.2.0] - 2026-12-11
+## [1.2.2] - 2026-12-11
 
-Same spec pin (1.1.0, `83eedf3`). Additive; `navigationItems` takes an optional fourth argument.
+Same spec pin (1.1.0, `83eedf3`). Additive; `navigationItems` takes an optional fourth argument. Tags `v1.2.0` and `v1.2.1` were never published: their trees did not carry the version in `src/version.ts` and `package.json`, and tags cannot be deleted, so the release is 1.2.2.
 
 ### Nested menu groups (XIT-390)
 
