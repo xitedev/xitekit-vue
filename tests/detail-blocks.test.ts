@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, provide, shallowRef } from 'vue'
 import { PAGE_ACTIONS_KEY } from '../src/context.ts'
-import { LAYOUT_HEADING_KEY, XitekitDetailHeader, XitekitFieldsBlock, isEmptyView, type DetailSectionView, type RowCommand } from '../src/index.ts'
+import { LAYOUT_HEADING_KEY, XitekitDetailHeader, XitekitFieldsBlock, detailBody, isEmptyView, type Detail, type DetailSectionView, type RowCommand } from '../src/index.ts'
 import { flush, mount, type Mounted } from './helpers/mount.ts'
 
 let mounted: Mounted | undefined
@@ -85,5 +85,82 @@ describe('detail blocks on their own (XIT-161)', () => {
     expect(isEmptyView({ ...base, masked: true })).toBe(false)
     expect(isEmptyView({ ...base, more: 3 })).toBe(false)
     expect(isEmptyView({ ...base, href: '/x' })).toBe(false)
+  })
+})
+
+describe('detail values as cells with a format (D181–D185, XIT-401)', () => {
+  const page = (extra: Record<string, unknown>): Detail =>
+    ({
+      $v: 1,
+      kind: 'detail',
+      id: 'admin.items.show',
+      endpoint: '/_xk/items/1',
+      model: { key: 1 },
+      breadcrumbs: [{ title: 'Item' }],
+      blocks: [
+        {
+          type: 'fields',
+          id: 'timeline',
+          items: [
+            { name: 'due', label: 'Due', value: { format: 'date', v: '2026-05-01' } },
+            { name: 'due_empty', label: 'Due (none)', value: { v: null } },
+            { name: 'due_masked', label: 'Due (masked)', value: { masked: true, v: '••••' } },
+            { name: 'updated', label: 'Updated', value: { format: 'datetime', v: '2026-03-04T05:06:07Z' } },
+            { name: 'weight', label: 'Weight', value: { format: 'number', v: '1234.5' } },
+            { name: 'count', label: 'Count', value: { format: 'number', v: 12345 } },
+            { name: 'price', label: 'Price', value: { format: 'money', formatted: '$12.50', v: { amount: '12.50', currency: 'USD' } } },
+            { name: 'phone', label: 'Phone', value: { format: 'phone', formatted: '+1 555-010-4567', v: { country: 'US', number: '+15550104567' } } },
+          ],
+        },
+      ],
+      ...extra,
+    }) as unknown as Detail
+
+  const text = (name: string) => mounted!.root.querySelector(`[data-xk-item="${name}"] dd`)?.textContent?.trim()
+
+  it('a fields block formats date, datetime and number from `v` in the locale, and shows money and phone by `formatted`', async () => {
+    const body = detailBody(page({}))!
+    const block = body.blocks![0]!
+    expect(block.type).toBe('fields')
+    mounted = await mount(XitekitFieldsBlock, { section: (block as { section: DetailSectionView }).section })
+    await flush()
+    expect(text('due')).toBe(new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date('2026-05-01T00:00:00Z')))
+    // The instant shows as a localized date and time (zone-dependent), never the ISO form.
+    expect(text('updated')).toMatch(/^Mar \d{1,2}, 2026, \d{1,2}:\d{2}/)
+    expect(text('weight')).toBe('1,234.5')
+    expect(text('count')).toBe('12,345')
+    expect(text('price')).toBe('$12.50')
+    expect(text('phone')).toBe('+1 555-010-4567')
+    expect(mounted.root.querySelector('[data-xk-item="due_empty"] [data-xk="detail-empty"]')?.textContent).toBe('—')
+    expect(mounted.root.querySelector('[data-xk-item="due_masked"] [data-xk-masked]')?.textContent).toBe('Hidden value: ••••')
+  })
+
+  it('the header shows a status without a color as a neutral badge and formatted meta items', async () => {
+    const body = detailBody(
+      page({
+        status: { text: 'Draft' },
+        meta: [
+          { name: 'opened', label: 'Opened', value: { format: 'date', v: '2026-01-02' } },
+          { name: 'list', label: 'List price', value: { format: 'money', formatted: '$9.00', v: { amount: '9.00', currency: 'USD' } } },
+        ],
+      }),
+    )!
+    expect(body.status).toEqual({ text: 'Draft', color: 'neutral' })
+    mounted = await mount(XitekitDetailHeader, { status: body.status, meta: body.meta })
+    await flush()
+    expect(mounted.root.querySelector('[data-xk="detail-status"]')?.textContent?.trim()).toBe('Draft')
+    expect(mounted.root.querySelector('[data-xk="detail-meta"][data-xk-item="opened"] dd')?.textContent?.trim()).toBe('Jan 2, 2026')
+    expect(mounted.root.querySelector('[data-xk="detail-meta"][data-xk-item="list"] dd')?.textContent?.trim()).toBe('$9.00')
+  })
+
+  it.each([
+    ['a masked badge', { text: '••••', masked: true }],
+    ['a badge with the raw value and an extra key', { text: 'Draft', color: 'warning', v: 'draft' }],
+    ['an empty text', { text: '' }],
+    ['null', null],
+  ])('leaves out a header status that is not a conforming badge (D185): %s', (_, status) => {
+    const body = detailBody(page({ status }))!
+    expect(body).toBeDefined()
+    expect(body.status).toBeUndefined()
   })
 })

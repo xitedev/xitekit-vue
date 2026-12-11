@@ -1,5 +1,15 @@
 # Changelog
 
+## [Unreleased]
+
+Pinned to xitekit-spec main after 1.3.0 (`08c126a`, D172–D188). Payload schemas unchanged; only the case DSL and the generated types grew.
+
+### Spec 1.2.0, 1.3.0 and Unreleased: D172–D188 (XIT-401)
+
+- D172–D180, D184, D186–D188 are access cases on the server (remember-device binding, two-factor lock and `Retry-After`, sign-in head and robots, media `no-store`, child handles, created secrets, `include=`). The renderer sends no `include` and reads no `included`, and already handles a `429` with `Retry-After` and a refused sign-in under `email`. No renderer change.
+- D181–D183 (detail `fields` and `meta` items as cells with `format`; header `status` and `meta`): the renderer already formats `v` by `cell.format` in the display locale (date, datetime, number) and shows `formatted` for money and phone; now pinned by tests, with an empty `{v: null}` and a masked item.
+- D185 (no header status over a masked column): a badge has no masked form, so a `status` carrying any key besides `text` and `color` (`masked` above all) is left out instead of shown as text (`src/detail/model.ts`).
+
 ## [1.2.2] - 2026-12-11
 
 Same spec pin (1.1.0, `83eedf3`). Additive; `navigationItems` takes an optional fourth argument. Tags `v1.2.0` and `v1.2.1` were never published: their trees did not carry the version in `src/version.ts` and `package.json`, and tags cannot be deleted, so the release is 1.2.2.

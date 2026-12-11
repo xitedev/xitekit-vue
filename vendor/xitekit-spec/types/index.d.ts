@@ -1,4 +1,4 @@
-/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 1.1.0. Do not edit. */
+/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 1.3.0. Do not edit. */
 
 /**
  * Auth and profile pages (§8.6): an ordinary `kind: "form"` page form with a `preset` (`auth.*` or `profile.*`). This schema is the form schema plus a required `preset`; the preset rules (page mode, no model, `/_xk/auth|profile/*` endpoint, `autocomplete` on password and email inputs) live in form.schema.json and apply to every form that carries a preset.
@@ -712,6 +712,13 @@ export type CaseAuth = {
   [k: string]: unknown | undefined;
 } & {
   login: CaseAuthPage;
+  /**
+   * D178: the backend's login submit limit (D26), as its test adapter configures it: after `maxAttempts` failed logins for one email within `decaySeconds`, every login of that email is refused until the window ends, a correct password included (`429` with `Retry-After` to a JSON client, `303` back to `login.url` with the message under `email` to an Inertia visit). A refused attempt does not count; a correct password clears the count. `check:cases` models it only in a case that declares it; cases without it stay under any limit (or lift it, D106).
+   */
+  loginThrottle?: {
+    maxAttempts: number;
+    decaySeconds: number;
+  };
   challenge: CaseAuthPage1;
   forgot?: CaseAuthPage2;
   register?: CaseAuthRegister;
@@ -1143,6 +1150,10 @@ export type CaseProtocolStep = {
    */
   bodyValues?: {};
   /**
+   * D177: the page's own title on a schema-only `200` page step. Each of `props.xk.head.title`, the title of the last entry of `props.xk.page.breadcrumbs`, of `props.schema.breadcrumbs` (table and detail payloads), of `props.schema.page.breadcrumbs` (forms) and `props.schema.title` that is non-empty after the cleaning of D125 item 2 must equal this value, itself a cleaned title; a page with none of them conforms, since its document title is then the dictionary title. The application name is not compared.
+   */
+  pageTitle?: string;
+  /**
    * D130: the body is the synthetic file of `kind` (`docs/fixtures.md`, D126), byte for byte, as the test adapter stored it from the seed. Only on a `200` step without `body`, `bodyFile` or `schema`.
    */
   file?: {
@@ -1208,9 +1219,26 @@ export type CaseRequestStep = {
    */
   restart?: true;
   /**
-   * D162: in a case with `signOut`, the step names the sign-out step of the current login session and is sent with the cookies as they stood just before it (the signed-out session's), discarding the answer's `Set-Cookie`; it must be refused (never `2xx`). D135, `subject: "auth"` cases only: the runner sends this step with the cookies as they stood just before the sign-in step named here (the step that signed the actor in, who is still signed in on that session), discards the answer's `Set-Cookie` (neither jar changes) and goes on with the current cookies; it fails the step if that snapshot holds no cookie. A visit of the home page with them must be signed out (the redirect to the login page), which shows the session id changed at sign-in (no session fixation).
+   * D162: in a case with `signOut`, the step names the sign-out step of the current login session and is sent with the cookies as they stood just before it (the signed-out session's), discarding the answer's `Set-Cookie`; it must be refused (never `2xx`). D135, `subject: "auth"` cases only: the runner sends this step with the cookies as they stood just before the sign-in step named here (the step that signed the actor in, who is still signed in on that session), discards the answer's `Set-Cookie` (neither jar changes) and goes on with the current cookies; it fails the step if that snapshot holds no cookie. A visit of the home page with them must be signed out (the redirect to the login page), which shows the session id changed at sign-in (no session fixation). D173, also in `auth` cases: on a plain-JSON submit of `auth.challenge.endpoint` after the challenge's cap, the step names an earlier submit on it sent while it lived, below the cap, and is sent with the cookies as they stood just before that submit (a replayed client-side session), discarding the answer's `Set-Cookie` as above; it sends a code that would be valid on a live challenge, and the challenge stays dead.
    */
   jarFrom?: string;
+  /**
+   * D172, `subject: "auth"` cases with `auth.rememberDevice`: this step, a login submit with the running actor's correct password while the actor has two-factor (its own token may be valid or not), is sent with the remember-device cookie issued to the named other actor of `actor.json` (not in `case.json` `actors`) in place of the running actor's for this step only. Just before the step, at the current case time, the runner earns that cookie in a separate cookie jar of the other actor: a JSON `auth.login` with its password, then the challenge with the RFC 6238 code of its `twoFactor.secret` (offset 0) and `remember_device: true`; it fails the step unless that challenge answers 200 with the redirect to `auth.home` and issues the cookie. Then, still before the step, it signs the other actor in once more from a fresh jar holding only that cookie, and fails the step unless its correct password alone skips the challenge (200 with the redirect to `auth.home`), so the token works for its owner when presented and the actor binding is the only cause. Neither sign-in of the other actor is a case step: their answers are not compared or scanned, and their cookies never reach the running actor's jar. Only on a login submit, without `sameAs` or `account`.
+   */
+  deviceOf?: string;
+  /**
+   * D172, `subject: "auth"` email cases with `auth.rememberDevice`: before this step, after its `restart` and before its request, the runner changes the running actor's account through the test adapter by the application's own path for that change, writing the account and token stores as that path does in production: `password` sets the new password `password` as a password change that proved the actor does (the actor's other login sessions may end; remembered devices are revoked); `other-sessions` ends the actor's other login sessions as "log out other sessions" does (remembered devices are revoked). The step is a login submit with `restart` in an email case without mail, after a sign-in without remember-me, for an actor with two-factor (so no login session of the case is the one the change keeps), without `deviceOf` or `sameAs`; it uses the new password from then on, which joins the automatic leak values of the case. The runner keeps the remember-device cookie, as D138 item 3 does. `check:cases` counts the revocation only for a token that skipped the challenge from two new browser sessions just before the change and is still inside its lifetime.
+   */
+  account?: {
+    /**
+     * `password` (a password change) or `other-sessions` ("log out other sessions").
+     */
+    change: "password" | "other-sessions";
+    /**
+     * The new password, with `change: "password"` only.
+     */
+    password?: string;
+  };
   /**
    * D134: the runner alters the substituted signed URL (its grant is in the query) before sending it, working on the raw query text (not percent-decoded; a parameter without `=` has an empty value; parameters are joined with `&`). `values`: the step is sent once per query parameter, with the first character of that parameter's value changed (a digit to the next digit, 9 to 0; a letter to the next letter of the same case, z to a; anything else, or an empty value, to `0`); `truncate`: the last character is dropped; `append`: `&x=1` is added; `repeat`: the step is sent three times per query parameter: with a changed copy of it (changed as for `values`) added at the end, with that copy put before the original, and with an exact copy added at the end. Every request of the step must get the expected answer. One of `tamper`, `queryFrom` and `anonymous` per step, only on a step whose `url` is exactly one placeholder, in a case with `media.signed`.
    */
@@ -1225,7 +1253,7 @@ export type CaseRequestStep = {
   anonymous?: true;
   factor?: CaseFactor;
   /**
-   * D106, `subject: "auth"` cases, and (D156) `subject: "notifications"` cases, where a read of an unknown notification id names an earlier read of another actor's id one twin per read, and the runner compares the two actual answers' status, headers as D159 defines (except `Date` and `Set-Cookie`; `X-Request-Id` and `X-Trace-Id` fresh values of one shape; CSP and CSP Report-Only nonces of the same length read as `'nonce'`), and body bytes; no limits are lifted. In `auth` cases: this step is the unknown-account twin of the earlier step named here, a `POST` submit of `auth.login`, `auth.forgot`, `auth.register` (D107) or `auth.reset` or the Inertia visit that follows one. A twin submit has the same method, URL and headers and a body that differs only in `values.email`; a twin visit opens the same redirect. Both run in the same guest session, which the runner keeps (cookies, CSRF token); the test adapter lifts the D26 submit limits for the case (not a per-account resend limit, which must answer like a success), and a run whose limits cannot be lifted fails. Besides comparing each answer with its expected step, the runner compares the two actual answers with each other after replacing, in the unknown twin's answer, every string exactly equal to its email (for a visit, the email of the submit before it) by the known email, case-sensitively: for submits the status, `Location` and whole body; for visits the status, `component`, `url`, `props.errors`, `props.schema` and `props.xk.notify` without toast `id`s. On pair visits it also checks that `props.errors` is exactly `{email: <catalog text>}` after a login or reset pair and `props.xk.notify` exactly one `success` toast with the `auth.forgot.sent` text after a forgot pair (`auth.register.sent` after an accepted sign-up pair; `{password: <catalog text>}` errors after a refused one). `Set-Cookie` and other headers are not compared. Any difference is an account-enumeration failure.
+   * D106, `subject: "auth"` cases, (D175) `subject: "detail"` cases, where a call of an unknown activity block names an earlier call of a known block of the same record with the same query, both answered `404` (a block that became unseen), compared like D156 twins, and (D156) `subject: "notifications"` cases, where a read of an unknown notification id names an earlier read of another actor's id one twin per read, and the runner compares the two actual answers' status, headers as D159 defines (except `Date` and `Set-Cookie`; `X-Request-Id` and `X-Trace-Id` fresh values of one shape; CSP and CSP Report-Only nonces of the same length read as `'nonce'`), `twinCookieNames` of the `Set-Cookie` lines (D174) and body bytes; no limits are lifted. In `auth` cases: this step is the unknown-account twin of the earlier step named here, a `POST` submit of `auth.login`, `auth.forgot`, `auth.register` (D107) or `auth.reset` or the Inertia visit that follows one. A twin submit has the same method, URL and headers and a body that differs only in `values.email`; a twin visit opens the same redirect. Outside a device pair, both run in the same guest session, which the runner keeps (cookies, CSRF token); the test adapter lifts the D26 submit limits for the case (not a per-account resend limit, which must answer like a success), and a run whose limits cannot be lifted fails. Besides comparing each answer with its expected step, the runner compares the two actual answers with each other after replacing, in the unknown twin's answer, every string exactly equal to its email (for a visit, the email of the submit before it) by the known email, case-sensitively: for submits the status, `Location` and whole body; for visits the status, `component`, `url`, `props.errors`, `props.schema`, `props.xk.head` (D174; absent on both sides counts as equal) and `props.xk.notify` without toast `id`s. For submits and visits alike it also compares `twinCookieNames` of the two answers' `Set-Cookie` lines (D174, vectors `fixtures/cookies/twin-names`): each line's name, followed by `; cleared` when the line clears its cookie, sorted, duplicates kept. On pair visits it also checks that `props.errors` is exactly `{email: <catalog text>}` after a login or reset pair and `props.xk.notify` exactly one `success` toast with the `auth.forgot.sent` text after a forgot pair (`auth.register.sent` after an accepted sign-up pair; `{password: <catalog text>}` errors after a refused one). Other headers and the other `Set-Cookie` attributes and values are not compared. Any difference is an account-enumeration failure. D172, a device pair in an `auth` case with `auth.rememberDevice`: a wrong-password `auth.login` submit of the actor's own email sent while a remember-device token is in the jar (valid, or revoked) names an earlier submit with the same method, URL, headers and body sent before any token was issued, in the session the case had then; neither carries `at`, `restart`, `factor`, `deviceOf`, `account` or `jarFrom`. The runner compares the two answers' status, `Location`, whole body unchanged (no email to replace) and `twinCookieNames` of their `Set-Cookie` lines (D174); the limits are lifted as for any `sameAs` in an `auth` case, for the whole case. D187: in a reset pair the known twin may instead name an email with an unfinished sign-up earlier in the case (any non-empty token).
    */
   sameAs?: string;
   multipart?: CaseMultipart;
@@ -1274,7 +1302,7 @@ export type CaseFactor =
  */
 export type Name17 = string;
 /**
- * Manifest `case.json` of a conformance case (§7, docs/fixtures.md). `scenario` cases run requests per actor against `seed.sql` and `input.json`; `search` cases assert the set of matching ids; `money`, `phone` and `mask` cases are codec vectors; `widgetQuery` cases are the D72 mapping between the page URL and the query of a lazy table widget; `documentTitle` cases are the D125 title chain. `cspStrict` cases are D133 vectors of the strict Content-Security-Policy rule. `cookieStrict` cases are D135 vectors of the strict `Set-Cookie` rule. `cookieRememberDevice` cases are D138 vectors of the remember-device cookie rule.
+ * Manifest `case.json` of a conformance case (§7, docs/fixtures.md). `scenario` cases run requests per actor against `seed.sql` and `input.json`; `search` cases assert the set of matching ids; `money`, `phone` and `mask` cases are codec vectors; `widgetQuery` cases are the D72 mapping between the page URL and the query of a lazy table widget; `documentTitle` cases are the D125 title chain. `cspStrict` cases are D133 vectors of the strict Content-Security-Policy rule. `cookieStrict` cases are D135 vectors of the strict `Set-Cookie` rule. `cookieRememberDevice` cases are D138 vectors of the remember-device cookie rule. `cookieTwinNames` cases are D174 vectors of the cookie names a `sameAs` pair compares.
  */
 export type ConformanceCase =
   | ScenarioCase
@@ -1286,7 +1314,8 @@ export type ConformanceCase =
   | DocumentTitleCase
   | CspStrictCase
   | CookieStrictCase
-  | CookieRememberDeviceCase;
+  | CookieRememberDeviceCase
+  | CookieTwinNamesCase;
 /**
  * Files next to the manifest: `input.json`, `seed.sql`, `actor.json`, `request.json`, and per actor `expected.<actor>.protocol.json` plus optional `expected.<actor>.schema.json` and `expected.<actor>.rows.json`. A `dashboard` subject declares `dashboard` in `input.json`; its expected schema files are `kind: "dashboard"`. An `auth` subject declares `auth` in `input.json` and runs one actor with credentials (D76).
  */
@@ -1752,6 +1781,45 @@ export type CookieRememberDeviceCase = CaseHead & {
         };
       };
       expected: boolean;
+    }[],
+  ];
+};
+/**
+ * D174: vectors of the cookie names a `sameAs` pair compares (`docs/fixtures.md`); `check:vectors` runs `twinCookieNames(input.setCookie, input.now)` and compares the list it returns.
+ */
+export type CookieTwinNamesCase = CaseHead & {
+  kind?: "cookieTwinNames";
+  /**
+   * @minItems 1
+   */
+  vectors: [
+    {
+      note?: string;
+      input: {
+        /**
+         * The `Set-Cookie` header lines of one answer, one cookie each, as the application sent them.
+         */
+        setCookie: string[];
+        now: string;
+      };
+      /**
+       * The names in code-unit order, one per line, each followed by `; cleared` when that line clears its cookie.
+       */
+      expected: string[];
+    },
+    ...{
+      note?: string;
+      input: {
+        /**
+         * The `Set-Cookie` header lines of one answer, one cookie each, as the application sent them.
+         */
+        setCookie: string[];
+        now: string;
+      };
+      /**
+       * The names in code-unit order, one per line, each followed by `; cleared` when that line clears its cookie.
+       */
+      expected: string[];
     }[],
   ];
 };
@@ -5093,7 +5161,33 @@ export interface CaseDetail {
    */
   cursorMinutes?: number;
   /**
-   * D165: further blocks of the page, in page order among themselves (activity blocks and widgets aside). `fields` lists `table` columns (`fields`, text columns without `format`): an item `{name, label: title, value}` per column the actor may see, `value` `{v: raw}` or, for a column masked for the actor, `{masked: true, v: <mask>}` (D113); the block is absent when no item is left. `media` lists the record's rows of `input.media` as `{id, mime, name, url}` (`url` the endpoint with the id) in id order, only to an actor holding `see` and `media.see`, and is absent when the record has none. `component` carries `{component, props}`, `props` mapping each prop to the raw value of its `table` column, a prop absent when the actor may not see the column or gets it masked. A block whose `see` the actor lacks is absent, and the page holds no block the case does not declare.
+   * D183: the header `status` badge (D77 item 4), read from a `table` column (`column`, a text column without `format` or `source`, its values at most 32 characters; D185: it may be `sensitive`): `{text: raw, color: colors[raw]}` (`color` left out when `colors` has no entry for the value). Absent (the key left out) when the actor lacks `see` or the column's `see`, when the actor sees the column masked (D185), and when the value is empty. Only with `blocks`; a blocks case without `status` requires the page without one.
+   */
+  status?: {
+    column: Name;
+    see?: Ability;
+    /**
+     * Color token per raw value.
+     */
+    colors?: {
+      [k: string]: Color | undefined;
+    };
+  };
+  /**
+   * D183: the header `meta` items (D77 item 4): `table` columns listed as in a `fields` block (D165, D181, D182: the same columns, an item per column the actor may see, masked ones masked); `meta` is absent when no item is left. Its names differ from every `fields` block's (item names are unique across the page). Only with `blocks`; a blocks case without `meta` requires the page without one.
+   *
+   * @minItems 1
+   * @maxItems 6
+   */
+  meta?:
+    | [Name]
+    | [Name, Name]
+    | [Name, Name, Name]
+    | [Name, Name, Name, Name]
+    | [Name, Name, Name, Name, Name]
+    | [Name, Name, Name, Name, Name, Name];
+  /**
+   * D165: further blocks of the page, in page order among themselves (activity blocks and widgets aside). `fields` lists `table` columns (`fields`, text columns without `format`; D181: or with `format` `money` or `phone`; D182: or `date`, `datetime` or `number`): an item `{name, label: title, value}` per column the actor may see, `value` `{v: raw}` (a money column `{format: "money", formatted, v: {amount, currency}}`, a phone column `{format: "phone", formatted, v: {country, number}}`; a date, datetime or number column `{format, v}` with the stored `YYYY-MM-DD`, UTC instant, safe integer or decimal string, and an optional `formatted`) or, for a column masked for the actor, `{masked: true, v: <mask>}` (D113); the block is absent when no item is left. `media` lists the record's rows of `input.media` as `{id, mime, name, url}` (`url` the endpoint with the id) in id order, only to an actor holding `see` and `media.see`, and is absent when the record has none. `component` carries `{component, props}`, `props` mapping each prop to the raw value of its `table` column, a prop absent when the actor may not see the column or gets it masked. A block whose `see` the actor lacks is absent, and the page holds no block the case does not declare.
    *
    * @minItems 1
    * @maxItems 8
@@ -21124,7 +21218,8 @@ export interface CaseHead {
     | "documentTitle"
     | "cspStrict"
     | "cookieStrict"
-    | "cookieRememberDevice";
+    | "cookieRememberDevice"
+    | "cookieTwinNames";
   /**
    * Short human title of the case.
    */
