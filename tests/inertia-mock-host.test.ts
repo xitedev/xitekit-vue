@@ -112,7 +112,9 @@ describe('inertia mock host', () => {
   it('uses the app shared-props fixture for non-auth forms', () => {
     const xk = buildPageObject('/form/create')?.props.xk as Record<string, unknown>
     const full = readFixture('shared-props/valid/full.json')
-    expect(xk.menu).toEqual(full.menu)
+    // The playground appends nested groups after the fixture menu (XIT-390).
+    expect((xk.menu as unknown[]).slice(0, (full.menu as unknown[]).length)).toEqual(full.menu)
+    expect((xk.menu as { id: string }[]).map((entry) => entry.id)).toContain('api')
     // The playground adds a build version to the brand (D89).
     expect(xk.layout).toEqual({ ...(full.layout as object), brand: { ...(full.layout as { brand: object }).brand, version: '0.7.0+4c1f18b' } })
     expect(xk.page).toEqual(full.page)
