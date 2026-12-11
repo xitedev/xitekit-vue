@@ -14,6 +14,7 @@ import { computed, onUnmounted, provide, ref, shallowRef, watch } from 'vue'
 import { LAYOUT_HEADING_KEY, PAGE_ACTIONS_KEY, usePageContext, useXitekitI18n } from '../context'
 import type { PageChrome } from '../spec'
 import { layoutFlags, navigationItems } from './chrome'
+import { menuIconNames, useMissingIcons } from './menuIcons'
 import { liveMenuBadges, resetMenuBadges, type MenuBadges } from '../notifications/menuBadges'
 import type { Menu } from '../spec'
 import { createPaletteRegistry, PALETTE_KEY } from './palette'
@@ -34,7 +35,8 @@ const { t } = useXitekitI18n()
 const layout = computed(() => shared.value?.layout)
 const flags = computed(() => layoutFlags(layout.value, shared.value?.locales?.length ?? 0))
 const page = usePage()
-const navigation = computed(() => navigationItems(shared.value?.menu, page.url, liveMenuBadges.value))
+const missingIcons = useMissingIcons(() => menuIconNames(shared.value?.menu))
+const navigation = computed(() => navigationItems(shared.value?.menu, page.url, liveMenuBadges.value, missingIcons.value))
 // D75: a full visit brings a fresh `xk.menu`, a new user another menu; live badges from before are dropped.
 onUnmounted(
   router.on('finish', (event) => {

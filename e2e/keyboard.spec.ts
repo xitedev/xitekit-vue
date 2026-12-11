@@ -59,6 +59,25 @@ test.describe('keyboard and focus', () => {
     await name.fill(original)
     await page.keyboard.press('Escape')
   })
+
+  test('a nested menu group folds from the keyboard and indents past its parent (XIT-390)', async ({ page }) => {
+    await page.goto('/dashboard/overview')
+    const menu = page.locator('[data-xk="menu"]')
+    const parent = menu.getByRole('button', { name: 'API' })
+    const nested = menu.getByRole('button', { name: 'Vendors' })
+    const leaf = menu.getByRole('link', { name: 'Model types' })
+    await expect(nested).toHaveAttribute('aria-expanded', 'true')
+    const x = async (locator: typeof leaf): Promise<number> => (await locator.boundingBox())!.x
+    expect(await x(nested)).toBeGreaterThan(await x(parent))
+    expect(await x(leaf)).toBeGreaterThan(await x(nested))
+    await nested.focus()
+    await page.keyboard.press('Enter')
+    await expect(nested).toHaveAttribute('aria-expanded', 'false')
+    await expect(leaf).toBeHidden()
+    await page.keyboard.press('Space')
+    await expect(nested).toHaveAttribute('aria-expanded', 'true')
+    await expect(leaf).toBeVisible()
+  })
 })
 
 test.describe('right-to-left', () => {

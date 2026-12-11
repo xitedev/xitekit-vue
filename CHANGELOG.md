@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Nested menu groups (XIT-390)
+
+- The sidebar menu shows its hierarchy: group titles are semibold and brighter than links, links below the first level are lighter, a nested group's chevron is smaller and its children sit on their own guide line (under the group's icon, or under its title without one), so a group inside a group no longer reads as one more link. On the open tree only the current page's link keeps the tinted pill; the groups on its trail are tinted and keep the highlight bar on each guide line; in the collapsed rail an active group's icon is tinted (`src/layouts/chrome.ts`).
+- A menu icon Iconify cannot load (no registered set has it, the API is unreachable or refused by the CSP) is swapped for a generic one, a folder for a group and a dashed circle for a link, instead of an empty icon-sized box that pushed a top-level title to where a nested one sits (`src/layouts/menuIcons.ts`). `navigationItems` takes the missing names as an optional fourth argument.
+- The playground menu has groups three levels deep and a group with an unknown icon.
+
 ## [1.1.0] - 2026-12-09
 
 Pinned to xitekit-spec `1.1.0` (`83eedf3`). Additive; no API removed or changed.
