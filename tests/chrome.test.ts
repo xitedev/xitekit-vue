@@ -191,7 +191,7 @@ describe('navigationItems', () => {
 
     it('keeps the pill for the page link only and tints groups on the active trail', () => {
       const [items] = navigationItems(menu, '/vin')
-      expect(find(items!, 'api')).toMatchObject({ active: true, class: 'font-semibold data-active:before:bg-transparent', ui: { linkLeadingIcon: 'text-primary' } })
+      expect(find(items!, 'api')).toMatchObject({ active: true, class: 'font-semibold', ui: { linkLeadingIcon: 'text-primary' } })
       expect(find(items!, 'decoders')!.ui).toMatchObject({ linkLeadingIcon: 'text-primary', linkTrailingIcon: 'size-4' })
       expect(find(items!, 'vin')).toMatchObject({ active: true, class: 'font-normal' })
     })

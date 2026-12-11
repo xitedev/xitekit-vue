@@ -27,7 +27,10 @@ export function menuIconNames(menu: Menu | undefined): string[] {
  * not deliver (unknown name, no network, or a CSP that blocks the API).
  * Nuxt UI draws such an icon as an empty box of icon size, so the title
  * sits where a nested entry's would and the menu levels blur (XIT-390); the
- * menu shows a generic fallback in its place instead.
+ * menu shows a generic fallback in its place instead. Nuxt UI's Vue icon
+ * draws with `@iconify/vue` itself, so this asks the same loader. A failed
+ * name stays marked until the next full page load, as Iconify does not retry
+ * it either; nothing is asked during a server render.
  */
 export function useMissingIcons(names: () => readonly string[]): Readonly<Ref<ReadonlySet<string>>> {
   const missing = shallowRef<ReadonlySet<string>>(new Set())
@@ -39,6 +42,9 @@ export function useMissingIcons(names: () => readonly string[]): Readonly<Ref<Re
   watch(
     names,
     (list) => {
+      if (typeof window === 'undefined') {
+        return
+      }
       for (const name of list) {
         const id = name.replace(/^i-/, '')
         if (asked.has(name) || iconLoaded(id)) {

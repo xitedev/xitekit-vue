@@ -1,5 +1,5 @@
 import { addCollection } from '@iconify/vue'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick, ref } from 'vue'
 import type { Menu } from '../src/index.ts'
 import { menuIconNames, useMissingIcons } from '../src/layouts/menuIcons.ts'
@@ -26,7 +26,20 @@ describe('menuIconNames', () => {
 })
 
 describe('useMissingIcons', () => {
-  afterEach(() => iconify.load.mockReset())
+  beforeEach(() => vi.stubGlobal('window', {}))
+  afterEach(() => {
+    iconify.load.mockReset()
+    vi.unstubAllGlobals()
+  })
+
+  it('asks nothing during a server render', () => {
+    vi.unstubAllGlobals()
+    const scope = effectScope()
+    const missing = scope.run(() => useMissingIcons(() => ['i-mdi-gone']))!
+    expect(iconify.load).not.toHaveBeenCalled()
+    expect(missing.value.size).toBe(0)
+    scope.stop()
+  })
 
   it('marks only the icons Iconify cannot load, and asks for each once', async () => {
     addCollection({ prefix: 'xktest', icons: { here: { body: '<path d="M0 0"/>' } } })

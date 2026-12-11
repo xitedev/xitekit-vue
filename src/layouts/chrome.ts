@@ -178,18 +178,20 @@ export function activeTrail(menu: Menu | undefined, currentUrl: string | undefin
 /**
  * Generic look of the menu tree (XIT-390), on top of `menuUi` in AppLayout:
  * a group title is a heading (bolder, brighter than a link); on the open
- * tree a group on the active trail is tinted but gets no pill, which only the
- * page's own link keeps; its primary text stays, so the rail still marks it.
+ * tree a group on the active trail keeps Nuxt UI's primary text and gets no
+ * pill (an accordion trigger carries no `data-active`), so only the page's own
+ * link has one; in the rail its icon is tinted.
  * Below the first level links are quieter, a group's chevron is smaller and
  * its child list draws its own guide line under the group's icon, or under
  * its title.
  */
 const GROUP_LINK = 'font-semibold text-default'
-const ACTIVE_GROUP_LINK = 'font-semibold data-active:before:bg-transparent'
+const ACTIVE_GROUP_LINK = 'font-semibold'
 // The rail's popover trigger carries no `data-active`, so the icon is tinted here.
 const ACTIVE_GROUP_ICON = 'text-primary'
 const NESTED_LINK = 'font-normal'
 const NESTED_GROUP_UI = { linkTrailingIcon: 'size-4' }
+// Offsets follow `menuUi` in AppLayout: child item `ps-2` + link `px-2.5`, plus half the 1.125rem icon.
 const NESTED_LIST_UNDER_ICON = 'ms-[1.1875rem]'
 const NESTED_LIST_UNDER_TITLE = 'ms-3'
 
