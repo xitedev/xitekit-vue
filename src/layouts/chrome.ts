@@ -175,13 +175,34 @@ export function activeTrail(menu: Menu | undefined, currentUrl: string | undefin
   return new Set(best.trail)
 }
 
-function menuEntryItem(entry: MenuNode, trail: ReadonlySet<string>, live: MenuBadges): NavigationMenuItem {
+/**
+ * Generic look of the menu tree (XIT-390), on top of `menuUi` in AppLayout:
+ * a group title is a heading (bolder, brighter than a link); on the open
+ * tree a group on the active trail is tinted but gets no pill, which only the
+ * page's own link keeps; its primary text stays, so the rail still marks it.
+ * Below the first level links are quieter, a group's chevron is smaller and
+ * its child list draws its own guide line under the group's icon, or under
+ * its title.
+ */
+const GROUP_LINK = 'font-semibold text-default'
+const ACTIVE_GROUP_LINK = 'font-semibold data-active:before:bg-transparent'
+// The rail's popover trigger carries no `data-active`, so the icon is tinted here.
+const ACTIVE_GROUP_ICON = 'text-primary'
+const NESTED_LINK = 'font-normal'
+const NESTED_GROUP_UI = { linkTrailingIcon: 'size-4' }
+const NESTED_LIST_UNDER_ICON = 'ms-[1.1875rem]'
+const NESTED_LIST_UNDER_TITLE = 'ms-3'
+
+/** Shown instead of a menu icon no Iconify collection has (see `useMissingIcons`). */
+export const MENU_ICON_FALLBACK = { group: 'i-lucide-folder', item: 'i-lucide-circle-dashed' } as const
+
+function menuEntryItem(entry: MenuNode, trail: ReadonlySet<string>, live: MenuBadges, missingIcons: ReadonlySet<string>, depth: number): NavigationMenuItem {
   const item: NavigationMenuItem = {
     label: entry.title,
     value: entry.id,
   }
   if (entry.icon) {
-    item.icon = entry.icon
+    item.icon = missingIcons.has(entry.icon) ? MENU_ICON_FALLBACK[entry.type === 'group' ? 'group' : 'item'] : entry.icon
   }
   // D75: a live badge (or `null`) wins over the one the menu was built with.
   const badge = Object.prototype.hasOwnProperty.call(live, entry.id) ? live[entry.id] : entry.badge
@@ -210,13 +231,24 @@ function menuEntryItem(entry: MenuNode, trail: ReadonlySet<string>, live: MenuBa
         item.rel = 'noopener noreferrer'
       }
     }
+    if (depth > 0) {
+      item.class = NESTED_LINK
+    }
   } else {
     item.defaultOpen = trail.has(entry.id) || !(entry.collapsed ?? false)
+    item.class = item.active ? ACTIVE_GROUP_LINK : GROUP_LINK
+    const ui: NonNullable<NavigationMenuItem['ui']> = item.active ? { linkLeadingIcon: ACTIVE_GROUP_ICON } : {}
+    if (depth > 0) {
+      Object.assign(ui, NESTED_GROUP_UI, { childList: item.icon ? NESTED_LIST_UNDER_ICON : NESTED_LIST_UNDER_TITLE })
+    }
+    if (Object.keys(ui).length > 0) {
+      item.ui = ui
+    }
   }
   const children = 'children' in entry ? entry.children : undefined
   if (children && children.length > 0) {
     // Nuxt UI child lists have no separator item: dividers inside a group are dropped.
-    item.children = children.filter((child) => child.type !== 'divider').map((child) => menuEntryItem(child, trail, live))
+    item.children = children.filter((child) => child.type !== 'divider').map((child) => menuEntryItem(child, trail, live, missingIcons, depth + 1))
   }
   return item
 }
@@ -225,9 +257,15 @@ function menuEntryItem(entry: MenuNode, trail: ReadonlySet<string>, live: MenuBa
  * Maps `shared.xk.menu` to UNavigationMenu items. Top-level dividers split
  * the menu into groups (Nuxt UI renders a separator between groups).
  * With `currentUrl`, an entry the server left without `active` is marked
- * active from the URL (see `activeTrail`), and its groups open.
+ * active from the URL (see `activeTrail`), and its groups open. An icon in
+ * `missingIcons` is replaced with `MENU_ICON_FALLBACK`.
  */
-export function navigationItems(menu: Menu | undefined, currentUrl?: string, live: MenuBadges = {}): NavigationMenuItem[][] {
+export function navigationItems(
+  menu: Menu | undefined,
+  currentUrl?: string,
+  live: MenuBadges = {},
+  missingIcons: ReadonlySet<string> = new Set(),
+): NavigationMenuItem[][] {
   const trail = activeTrail(menu, currentUrl)
   const groups: NavigationMenuItem[][] = [[]]
   for (const entry of menu ?? []) {
@@ -237,7 +275,7 @@ export function navigationItems(menu: Menu | undefined, currentUrl?: string, liv
       }
       continue
     }
-    groups[groups.length - 1]!.push(menuEntryItem(entry, trail, live))
+    groups[groups.length - 1]!.push(menuEntryItem(entry, trail, live, missingIcons, 0))
   }
   return groups.filter((group) => group.length > 0)
 }

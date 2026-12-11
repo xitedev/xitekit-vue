@@ -832,6 +832,59 @@ function isAuthSchema(schema: JsonObject): boolean {
   return typeof schema.preset === 'string' && schema.preset.startsWith('auth.')
 }
 
+function menuLink(id: string, title: string): JsonObject {
+  return { type: 'item', id, title, href: `/admin/${id.replaceAll('.', '/')}` }
+}
+
+/**
+ * XIT-390: groups inside groups (three levels) and a group whose icon no
+ * collection has, so the menu shows its hierarchy and the icon fallback.
+ */
+function nestedMenu(): JsonObject[] {
+  return [
+    { type: 'divider', id: 'nested.divider' },
+    {
+      type: 'group',
+      id: 'api',
+      title: 'API',
+      icon: 'i-lucide-key-round',
+      children: [
+        menuLink('api.clients', 'Clients'),
+        menuLink('api.organizations', 'Organizations'),
+        {
+          type: 'group',
+          id: 'api.vendors',
+          title: 'Vendors',
+          children: [
+            menuLink('api.vendors.models', 'Model types'),
+            menuLink('api.vendors.catalogs', 'Catalogs'),
+            {
+              type: 'group',
+              id: 'api.vendors.decoders',
+              title: 'Decoders',
+              children: [menuLink('api.vendors.decoders.vin', 'VIN decodes'), menuLink('api.vendors.decoders.plates', 'Plates')],
+            },
+          ],
+        },
+        {
+          type: 'group',
+          id: 'api.integrations',
+          title: 'Integrations',
+          icon: 'i-lucide-puzzle',
+          children: [menuLink('api.integrations.credentials', 'Credentials'), menuLink('api.integrations.proxies', 'Proxies')],
+        },
+      ],
+    },
+    {
+      type: 'group',
+      id: 'control',
+      title: 'Control',
+      icon: 'i-mdi-unknown-icon',
+      children: [menuLink('control.admins', 'Admins'), menuLink('control.roles', 'Roles'), menuLink('control.permissions', 'Permissions')],
+    },
+  ]
+}
+
 /**
  * `props.xk` for a page. App pages start from shared-props/valid/full.json
  * (menu, layout with topbar, page chrome, notify, user); guest pages from
@@ -851,6 +904,7 @@ export function sharedProps(kind: 'app' | 'guest' | 'auth', locale: string): Jso
     ...base,
     ...(kind === 'app'
       ? {
+          menu: [...(base.menu as JsonObject[]), ...nestedMenu()],
           palette: { search: true },
           // D86, D88, D89: server user menu, Kyiv time with a 24-hour clock, the app version.
           userMenu: [

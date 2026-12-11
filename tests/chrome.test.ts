@@ -27,6 +27,8 @@ import {
   type SharedProps,
   type Toast,
 } from '../src/index.ts'
+import type { NavigationMenuItem } from '@nuxt/ui'
+import { MENU_ICON_FALLBACK } from '../src/layouts/chrome.ts'
 import { fixture } from './helpers/fixtures.ts'
 
 const full = fixture<SharedProps>('shared-props/valid/full.json')
@@ -120,9 +122,10 @@ describe('navigationItems', () => {
           active: false,
           icon: 'i-heroicons-tag',
           defaultOpen: true,
+          class: 'font-semibold text-default',
           children: [
-            { label: 'Items', value: 'catalog.items', badge: { label: '3', color: 'primary', variant: 'soft' }, active: false, to: '/admin/items' },
-            { label: 'Docs', value: 'catalog.docs', active: false, to: 'https://example.com/docs', external: true, target: '_blank', rel: 'noopener noreferrer' },
+            { label: 'Items', value: 'catalog.items', badge: { label: '3', color: 'primary', variant: 'soft' }, active: false, to: '/admin/items', class: 'font-normal' },
+            { label: 'Docs', value: 'catalog.docs', active: false, to: 'https://example.com/docs', external: true, target: '_blank', rel: 'noopener noreferrer', class: 'font-normal' },
           ],
         },
       ],
@@ -138,6 +141,71 @@ describe('navigationItems', () => {
       { type: 'item', id: 'b', title: 'B', href: '/b' },
     ]
     expect(navigationItems(menu).map((group) => group.map((item) => item.label))).toEqual([['A'], ['B']])
+  })
+
+  // XIT-390: group titles read as headings, every level below draws its own guide line.
+  describe('nested groups', () => {
+    const menu: Menu = [
+      {
+        type: 'group',
+        id: 'api',
+        title: 'API',
+        icon: 'i-lucide-key-round',
+        children: [
+          { type: 'item', id: 'clients', title: 'Clients', href: '/clients' },
+          {
+            type: 'group',
+            id: 'vendors',
+            title: 'Vendors',
+            children: [
+              { type: 'item', id: 'models', title: 'Models', href: '/models' },
+              { type: 'group', id: 'decoders', title: 'Decoders', icon: 'i-lucide-puzzle', children: [{ type: 'item', id: 'vin', title: 'VIN', href: '/vin' }] },
+            ],
+          },
+        ],
+      },
+    ]
+    const find = (items: NavigationMenuItem[], id: string): NavigationMenuItem | undefined => {
+      for (const item of items) {
+        const hit = item.value === id ? item : find(item.children ?? [], id)
+        if (hit) {
+          return hit
+        }
+      }
+      return undefined
+    }
+
+    it('styles groups as headings and links below the first level as quieter', () => {
+      const [items] = navigationItems(menu)
+      expect(find(items!, 'api')).toMatchObject({ class: 'font-semibold text-default' })
+      expect(find(items!, 'api')!.ui).toBeUndefined()
+      expect(find(items!, 'clients')).toMatchObject({ class: 'font-normal' })
+      expect(find(items!, 'vin')).toMatchObject({ class: 'font-normal' })
+    })
+
+    it('puts a nested guide line under the icon, or under the title without one', () => {
+      const [items] = navigationItems(menu)
+      expect(find(items!, 'vendors')!.ui).toEqual({ linkTrailingIcon: 'size-4', childList: 'ms-3' })
+      expect(find(items!, 'decoders')!.ui).toEqual({ linkTrailingIcon: 'size-4', childList: 'ms-[1.1875rem]' })
+    })
+
+    it('keeps the pill for the page link only and tints groups on the active trail', () => {
+      const [items] = navigationItems(menu, '/vin')
+      expect(find(items!, 'api')).toMatchObject({ active: true, class: 'font-semibold data-active:before:bg-transparent', ui: { linkLeadingIcon: 'text-primary' } })
+      expect(find(items!, 'decoders')!.ui).toMatchObject({ linkLeadingIcon: 'text-primary', linkTrailingIcon: 'size-4' })
+      expect(find(items!, 'vin')).toMatchObject({ active: true, class: 'font-normal' })
+    })
+
+    it('swaps icons no collection has for a generic one by entry type', () => {
+      const tree: Menu = [
+        { type: 'item', id: 'home', title: 'Home', href: '/', icon: 'i-mdi-gone' },
+        { type: 'group', id: 'g', title: 'G', icon: 'i-mdi-gone', children: [{ type: 'item', id: 'x', title: 'X', href: '/x', icon: 'i-lucide-key-round' }] },
+      ]
+      const [items] = navigationItems(tree, undefined, {}, new Set(['i-mdi-gone']))
+      expect(find(items!, 'home')!.icon).toBe(MENU_ICON_FALLBACK.item)
+      expect(find(items!, 'g')!.icon).toBe(MENU_ICON_FALLBACK.group)
+      expect(find(items!, 'x')!.icon).toBe('i-lucide-key-round')
+    })
   })
 })
 
@@ -156,7 +224,7 @@ describe('unsafe server links', () => {
     expect(navigationItems(menu)).toEqual([
       [
         { label: 'A', value: 'a', active: false },
-        { label: 'G', value: 'g', active: false, defaultOpen: true, children: [{ label: 'B', value: 'b', active: false }] },
+        { label: 'G', value: 'g', active: false, defaultOpen: true, class: 'font-semibold text-default', children: [{ label: 'B', value: 'b', active: false, class: 'font-normal' }] },
       ],
     ])
     const chrome = pageChrome(undefined, { ...guest, page: { breadcrumbs: [{ title: 'X', href }], back: { href } } })
