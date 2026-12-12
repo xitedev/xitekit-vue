@@ -19,6 +19,7 @@ const PRESET_ICONS: Readonly<Record<FormPreset, string>> = {
   'profile.edit': 'i-lucide-save',
   'profile.password': 'i-lucide-key-round',
   'profile.twofactor': 'i-lucide-shield-check',
+  'profile.social': 'i-lucide-link',
 }
 
 /**

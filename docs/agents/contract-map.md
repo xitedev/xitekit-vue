@@ -160,3 +160,30 @@ One row per spec decision from D35 on: the decision, its schemas and fixture dir
 | D186 | The include cap counts only related rows in scope | — | access cases (not vendored) | nothing: the renderer sends no `include` |
 | D187 | A wrong-token reset for a pending email answers like an unknown one | — | access cases (not vendored) | nothing: the reset page shows the server's message |
 | D188 | An Inertia visit with `include` reads nothing | — | access cases (not vendored) | nothing: the renderer sends no `include` and reads no `included` |
+| D189 | A full Inertia visit with `include` reads nothing | — | access cases (not vendored) | nothing: the renderer sends no `include` and reads no `included` |
+| D190 | A document request with `include` reads nothing | — | access cases (not vendored) | nothing: the renderer sends no `include` |
+| D191 | A successful second-factor check clears the failure count | — | access cases (not vendored) | nothing: the count is the server's |
+| D192 | Names in `include` trimmed of Unicode White_Space | — | access cases (not vendored) | nothing: the renderer sends no `include` |
+| D193 | Related rows only for the parents of the page | — | access cases (not vendored) | nothing: the renderer sends no `include` |
+| D194 | A to-one relation in the include case | — | access cases (not vendored) | nothing: the renderer sends no `include` |
+| D195 | A table over the created rows in the created-secret case | — | access cases (not vendored) | nothing new: the one-time secret shows only in its dialog |
+| D196 | The challenge page's head is the login page's | — | access cases (not vendored) | nothing: the document head follows D125 (`src/head.ts`) |
+| D197 | An Inertia submit of a secret form is refused | — | access cases (not vendored) | nothing new: secret forms save by plain JSON |
+| D198 | Percent, time, boolean, email, uuid and id cells | — | access cases (not vendored) | nothing new: percent `v` is in percent units (`style: unit`), time shown as wall clock (`src/dashboard/cells.ts`, `src/dashboard/format.ts`) |
+| D199 | A signed-in visit of a sign-in page | — | access cases (not vendored) | nothing: the redirect is the server's |
+| D200 | The detail page of a created row in the created-secret case | — | access cases (not vendored) | nothing new |
+| D201 | The child's edit save refuses a create handle | — | access cases (not vendored) | nothing new: the handle is not reused elsewhere (`src/form/child.ts`) |
+| D202 | The child's edit ability | — | access cases (not vendored) | nothing: the ability is the server's |
+| D203 | The edit save refuses a peer's and an earlier session's edit handle | — | access cases (not vendored) | nothing: the handle is the server's |
+| D204 | The bodies of the child calls | — | access cases (not vendored) | nothing new (`src/form/child.ts`) |
+| D205 | An edit handle reaches only keys inside the child's own scope | — | access cases (not vendored) | nothing: scope is the server's |
+| D206 | Enum cells | — | access cases (not vendored) | nothing new: a cell's `text` shows before `v` (`src/dashboard/cells.ts`) |
+| D207 | Enum cells in table rows | — | access cases (not vendored) | nothing new: a cell's `text` shows before `v` |
+| D208 | Sorting and filtering a masked column, checked | — | access cases (not vendored) | nothing: the server refuses them |
+| D209 | The global search term skips masked columns, checked | — | access cases (not vendored) | nothing: search is the server's |
+| D210 | Signed URLs in media cells | — | access cases (not vendored) | nothing new: a media URL is shown as sent (D171 refresh, `src/mediaRefresh.ts`) |
+| D211 | Signed URLs in media blocks | — | access cases (not vendored) | nothing new: as D210 |
+| D212 | The header and values in the sections layout | — | access cases (not vendored) | nothing new: header and values are cells (`src/detail/DetailHeader.vue`) |
+| D213 | A keyed load of a secret form | — | access cases (not vendored) | nothing: the load is the server's |
+| D214 | A served `Range` on the media endpoint | — | access cases (not vendored) | nothing: media is loaded by the browser |
+| D215 | Sign-in through an external identity provider | `auth.schema.json`, `form.schema.json` | `fixtures/auth/valid/login-providers.json`, `fixtures/auth/valid/profile-social.json`, `fixtures/auth/valid/profile-social-code-reauth.json`, `fixtures/auth/defs/socialResponse/` | `src/form/FormRenderer.vue`, `src/form/model.ts`, `src/form/social.ts`, `src/form/AuthProviders.vue`, `src/form/ProviderMark.vue`, `src/form/SocialSettings.vue`, `tests/social.test.ts` |

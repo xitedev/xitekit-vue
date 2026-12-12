@@ -2,9 +2,15 @@
 
 ## [Unreleased]
 
-Pinned to xitekit-spec main after 1.3.0 (`08c126a`, D172–D188). Payload schemas unchanged; only the case DSL and the generated types grew.
+Pinned to xitekit-spec main (`190ac35`, D172–D215). D189–D214 changed only the case DSL; D215 adds `providers` on `auth.login`, the `profile.social` preset and `socialResponse` (additive).
 
-### Spec 1.2.0, 1.3.0 and Unreleased: D172–D188 (XIT-401)
+### Sign-in through an external identity provider: D215 (XIT-405)
+
+- `auth.login` `providers`: one button per provider below the form, after an "or" divider, each a plain link with a full document load and `rel="nofollow"` (never an Inertia visit). Built-in inline SVG marks for `google` and `telegram`, a built-in icon or a generic sign-in mark for other ids; no remote image or third-party script. A provider whose `href` is not a `localHref` without query or fragment outside `/_xk/` is left out, as is a malformed or duplicate entry; at most 8 show. A server `icon` is used only when it is in the built-in set (never fetched from the Iconify API on the sign-in page) (`src/form/social.ts`, `src/form/AuthProviders.vue`, `src/form/ProviderMark.vue`).
+- `profile.social`: "Connected accounts", one row per provider with its status, the account's display text and connection date, and one button per offered action; an action that contradicts the status is not shown. Connect and Disconnect post the re-authentication values and `provider` as plain JSON with `X-Xitekit: 1` to `{endpoint}/link|unlink` under `/_xk/profile/`; Disconnect asks first. A `redirect` answer (a `localHref` checked like `href`) is opened with a full document load; `status: "unlinked"` reloads the page; anything else, an absolute redirect or a key beside the known one included, is followed nowhere; a `403` or `409` (the offered actions changed) reloads the page. An `account` that looks like a subject id, a URL or a token is not shown. The buttons stay busy while the page is left or reloaded. Passwords and a re-authentication `code` are cleared after every call; a `422` shows under the field, a `429` counts down (`src/form/SocialSettings.vue`).
+- D189–D214 are access cases and server duties; the renderer already reads the D198 and D206 cell values (percent in percent units, wall-clock time, enum `text` before `v`). No change.
+
+### Spec 1.2.0, 1.3.0: D172–D188 (XIT-401)
 
 - D172–D180, D184, D186–D188 are access cases on the server (remember-device binding, two-factor lock and `Retry-After`, sign-in head and robots, media `no-store`, child handles, created secrets, `include=`). The renderer sends no `include` and reads no `included`, and already handles a `429` with `Retry-After` and a refused sign-in under `email`. No renderer change.
 - D181–D183 (detail `fields` and `meta` items as cells with `format`; header `status` and `meta`): the renderer already formats `v` by `cell.format` in the display locale (date, datetime, number) and shows `formatted` for money and phone; now pinned by tests, with an empty `{v: null}` and a masked item.

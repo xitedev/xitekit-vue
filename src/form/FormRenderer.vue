@@ -12,6 +12,7 @@ import XitekitDialog from '../overlays/XitekitDialog.vue'
 import { pageChrome } from '../layouts/chrome'
 import { isAuthPreset, isFormSchema, type Form } from '../spec'
 import AuthLinks from './AuthLinks.vue'
+import AuthProviders from './AuthProviders.vue'
 import CodeResend from './CodeResend.vue'
 import { rememberNumberForm } from './codeTrail'
 import FormBody from './FormBody.vue'
@@ -19,6 +20,7 @@ import { duplicateInputNames, formTitle, hasWellFormedFields, isCodePage, isNumb
 import { useSchemaForm } from './useSchemaForm'
 import LeaveConfirm from './LeaveConfirm.vue'
 import TwoFactorSettings from './TwoFactorSettings.vue'
+import SocialSettings from './SocialSettings.vue'
 
 /**
  * Page component for `kind: "form"`. `mode: "page"` renders the form in a
@@ -124,6 +126,8 @@ function toggleRecovery(): void {
 }
 // D76 settings: no generic submit; the actions post their own JSON calls.
 const twoFactorSettings = computed(() => props.schema.preset === 'profile.twofactor')
+// D215 settings: no generic submit either.
+const socialSettings = computed(() => props.schema.preset === 'profile.social')
 // After every settings call: passwords, and a one-time code typed for re-authentication.
 function clearTwoFactorInputs(): void {
   form.clearSensitive()
@@ -231,6 +235,7 @@ const cancelHref = computed(() => {
       v-if="codePage"
       :back-href="codeBackHref"
     />
+    <AuthProviders :form="schema" />
     <AuthLinks
       :form="schema"
       class="border-t border-default pt-5"
@@ -285,6 +290,30 @@ const cancelHref = computed(() => {
         @blur="form.blur"
       />
     </TwoFactorSettings>
+    <SocialSettings
+      v-else-if="socialSettings"
+      :schema="form.schema.value"
+      :values="form.values"
+      :wait="form.wait.value"
+      :set-errors="(errors) => (form.errors.value = errors)"
+      :set-alert="(alert) => (form.alert.value = alert)"
+      :clear-sensitive="clearTwoFactorInputs"
+      :throttle="form.throttle"
+    >
+      <FormBody
+        :schema="form.schema.value"
+        :values="form.values"
+        :errors="form.errors.value"
+        :check-step="form.checkStep"
+        :refused="form.refusals.value"
+        :processing="form.processing.value"
+        :wait="form.wait.value"
+        :alert="form.alert.value"
+        :actions="false"
+        @update="form.update"
+        @blur="form.blur"
+      />
+    </SocialSettings>
     <FormBody
       v-else
       :schema="form.schema.value"

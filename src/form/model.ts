@@ -385,6 +385,9 @@ export function isOneTimeCodeInput(form: Pick<Form, 'preset'>, field: Field): bo
   if ((preset === 'auth.twofactor' || preset === 'profile.twofactor') && (field.name === 'code' || field.name === 'recovery_code')) {
     return true
   }
+  if (preset === 'profile.social' && field.name === 'code') {
+    return true
+  }
   return (field as { autocomplete?: unknown }).autocomplete === 'one-time-code' || (preset === 'auth.otp' && field.name === 'code')
 }
 
@@ -688,6 +691,7 @@ const PRESET_TITLES: Record<FormPreset, string> = {
   'profile.edit': 'auth.profile.title',
   'profile.password': 'auth.profile.password',
   'profile.twofactor': 'auth.profile.twofactor',
+  'profile.social': 'auth.profile.social',
 }
 
 /** Form title: `title`, else the preset title from the dictionaries. */
@@ -717,6 +721,8 @@ const PRESET_SUBMITS: Record<FormPreset, string> = {
   'profile.password': 'auth.profile.update_password',
   // No generic submit on this preset (D76): its actions are their own buttons.
   'profile.twofactor': 'ui.action.save',
+  // Nor on this one (D215): link and unlink are their own buttons.
+  'profile.social': 'ui.action.save',
 }
 
 /** Submit label: `submit.label`, else the preset's dictionary label (D15), else `ui.action.save`. */

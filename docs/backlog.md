@@ -12,11 +12,11 @@ Related repositories: [xitekit-spec](https://github.com/xitedev/xitekit-spec), [
 | Last pull request | #77 (`[XIT-228]`); since XIT-230 tasks are committed straight to `main` |
 | Published | `@xitedev/xitekit` 1.0.0 and 1.0.1 on npm (1.0.1 through trusted publishing, XIT-325) |
 
-Done: VUE-1 to VUE-64 (see the task index). The renderer side of every merged decision up to
-D188 is in (D172–D188 are access cases; only D185 brought a hardening, VUE-64); decisions that are access cases or server duties only (D97, D98, D101 to D107, D120, D124,
+Done: VUE-1 to VUE-65 (see the task index). The renderer side of every merged decision up to
+D215 is in (D172–D214 are access cases; only D185 brought a hardening, VUE-64; D215 brought the provider buttons and `profile.social`, VUE-65); decisions that are access cases or server duties only (D97, D98, D101 to D107, D120, D124,
 D126, D128 to D134, D136 to D170) placed no duty on the renderer (D138 brought a hardening, D171 the media reload after a refused file, D163 the `cspNonce` option; the D137 amendment made the channel refusal a schema rule, VUE-56) (`CHANGELOG.md`, `docs/agents/contract-map.md`).
 Earlier repins: XIT-087 (D35–D53) to XIT-119 (D68, breaking), then one task per spec minor up to
-XIT-314 (0.8.0-alpha.24), then the 1.0.0 pin in the release commit (XIT-315), then 1.1.0 (XIT-353), then spec main after 1.3.0 (XIT-401).
+XIT-314 (0.8.0-alpha.24), then the 1.0.0 pin in the release commit (XIT-315), then 1.1.0 (XIT-353), then spec main after 1.3.0 (XIT-401), then spec main `190ac35` with D215 (XIT-405).
 
 Roadmap 1.0, vue items done, among others: CI for the self-hosted runner, manual runs only (VUE-35), repo
 hygiene (VUE-36), peer ranges (VUE-37), document head (VUE-38), theme tokens (VUE-39),
@@ -135,6 +135,7 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-62 | CI jobs isolated in Docker: digest-pinned Playwright image, tools inside the container | P0 | owner rule 2026-12-09 | Done (XIT-320). `check:ci-image` guards it; docs/ci.md "Job container". |
 | VUE-63 | Spec 1.1.0: D168–D171 (signed-out visits, `null` origin and cookieless `401`, notifications channel, 15-minute signed URLs); package 1.1.0 | P1 | spec D168–D171 | Done (XIT-353). Only D171 needed code: a failed read-only media image refreshes its payload (lazy table widget refetch, else page reload), once per burst and at most every 5 minutes (`src/mediaRefresh.ts`). |
 | VUE-64 | Spec main after 1.3.0: D172–D188 (remember-device, two-factor lock, sign-in head, detail-block formats, header status and meta, include=) | P1 | spec D172–D188 | Done (XIT-401). Payload schemas unchanged; renderer already formats detail cells by `cell.format` (now tested); a header `status` that is not a closed badge (`masked`, extra keys) is left out (D185). Version and tag wait for the spec/rs release. |
+| VUE-65 | Spec main D189–D215: sign-in through an external identity provider (provider buttons on `auth.login`, `profile.social` settings) | P1 | spec D215 | Done (XIT-405). Buttons are plain links with a full load and built-in Google/Telegram marks; settings call `{endpoint}/link|unlink` as plain JSON and follow only a local `redirect`. D189–D214 need nothing. |
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 
