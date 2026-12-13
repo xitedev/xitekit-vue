@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import UAlert from '@nuxt/ui/components/Alert.vue'
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import { useXitekitI18n } from '../context'
-import type { Form } from '../spec'
+import { isDevBuild } from '../dev'
+import { isFormSchema, schemaValue, type Form } from '../spec'
 import FormRenderer from './FormRenderer.vue'
 
 /**
@@ -18,7 +19,21 @@ const props = defineProps<{
 }>()
 
 const { t } = useXitekitI18n()
-const matches = computed(() => props.form?.kind === 'form' && props.form.preset === props.preset && props.form.mode === 'page')
+const matches = computed(() => isFormSchema(props.form) && props.form.preset === props.preset && props.form.mode === 'page')
+
+watch(
+  matches,
+  (ok) => {
+    if (!ok && isDevBuild()) {
+      // Development builds only: the application passed the wrong form; nothing is rendered.
+      console.warn(
+        `xitekit: the ${props.preset} block got ${JSON.stringify(String(schemaValue(props.form, 'preset') ?? schemaValue(props.form, 'kind') ?? 'no form'))}; ` +
+          `pass the server's ${props.preset} page form. The block is not rendered.`,
+      )
+    }
+  },
+  { immediate: true },
+)
 </script>
 
 <template>

@@ -49,5 +49,6 @@ defineProps<{ mcp: Form; twoFactor: Form }>()
 </template>
 ```
 
-`XitekitSocialSettings` does the same for `profile.social`. A block given a form of another preset shows an error and nothing that submits. `FormRenderer` renders any form, these presets included, when the preset is not known in advance.
+`XitekitSocialSettings` does the same for `profile.social`. A block given a form of another preset, or a non-page form, shows an error and nothing that submits (development builds also warn).
 
+The page must be an Inertia page of an app with the xitekit plugin installed (`createXitekit`, Nuxt UI and the xitekit CSS), as for any xitekit page: after an action the blocks reload the current URL with an Inertia visit, and a social sign-in leaves through a full navigation. Outside `XitekitPage` the block shows its own card title and the page supplies its own heading, breadcrumbs and back link. `FormRenderer` renders any form, these presets included, but without the preset check: use it only when the preset is not known in advance.
