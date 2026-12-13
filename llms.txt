@@ -4,7 +4,8 @@
 
 ## Start here
 - [AGENTS.md](AGENTS.md): map, commands, rules for coding agents
-- [README.md](README.md): usage for app developers
+- [README.md](README.md): what it is, install, quick start
+- [docs/README.md](docs/README.md): every doc for app developers (guide, security model, Inertia protocol, compatibility)
 - [docs/agents/commands.md](docs/agents/commands.md): exact commands and what failures mean
 
 ## Contract

@@ -1,25 +1,10 @@
-# Inertia compatibility: inertia-laravel-rust 0.1.1
+# Inertia protocol
 
-Status: **pending**. Nothing in this repository has been run against
-`inertia-laravel-rust` 0.1.1 yet, and this repository does not depend on it.
-The renderer is tested against `@inertiajs/vue3` 3.11.0 (the minimum of
-its peer range `^3.11.0`; `scripts/check-peer-range.sh` tests the newest
-in range) and the mock host in
-`playground/vue-mock` only.
+What the renderer expects from an Inertia backend, so a backend can serve xitekit pages unchanged. The renderer is tested against `@inertiajs/vue3` 3.11.0 (the minimum of its peer range `^3.11.0`; `scripts/check-peer-range.sh` tests the newest in range) and the mock host in `playground/vue-mock`, which shows the canonical answers ([`../playground/vue-mock/README.md`](../playground/vue-mock/README.md)). The reference backend is xitekit-rs, whose conformance tests run the spec's access cases.
 
-This page lists what the check will cover, so a backend built on
-`inertia-laravel-rust` can serve xitekit pages unchanged.
+The rules are the spec's decisions (D-numbers, xitekit-spec `docs/decisions.md`); this page says how the renderer reads them. The table below covers D16–D62, and the sections after "Backend checklist" add D35–D68. Later decisions are described with the features in [`guide/rendering.md`](guide/rendering.md) and in `CHANGELOG.md`.
 
 ## What the renderer expects today
-
-Spec: `xitekit-spec` 0.5.0-alpha.5 (`a60d884`), decisions D16–D62 in its
-`docs/decisions.md`. What changed with 0.3.0-alpha.2 is listed in
-"Spec 0.3.0-alpha.2 (D35–D53)" below, with 0.4.0-alpha.0 and
-0.5.0-alpha.0 in "Spec 0.4.0-alpha.0 and 0.5.0-alpha.0 (D54–D57)", and
-with 0.5.0-alpha.1 and 0.5.0-alpha.2 in "Spec 0.5.0-alpha.1 and
-0.5.0-alpha.2 (D58, D59)", with 0.5.0-alpha.3 in "Spec 0.5.0-alpha.3
-(D60)", and with 0.5.0-alpha.4 and 0.5.0-alpha.5 in "Spec 0.5.0-alpha.4
-and 0.5.0-alpha.5 (D61, D62)".
 
 | Topic | Expectation | Where |
 | --- | --- | --- |
@@ -38,10 +23,9 @@ and 0.5.0-alpha.5 (D61, D62)".
 | Row and global actions | Page table: Inertia visit `POST {endpoint}/buttons/{key}` `{rowKey?, return}` (`return` = the current page URL) answers `303` to `return` with a flash toast in `xk.notify`, or with the refusal (422, 409, 429) in `props.errors` under the command key (D39, D40); 403/404 `{message}` stay statuses. Widget table: the same target as a plain-JSON call without `return`, answered with `buttonResponse` (or 204) | `src/table/useTableCommands.ts` |
 | Rate limits on plain-JSON calls | Every call under `/_xk/` may answer 429 with `Retry-After` and `{message}`: the message is shown as escaped text in that call's error state, a `Location` is never followed, and nothing is retried by itself (D50) | `src/http.ts` |
 
-## Page forms: save protocol (decided)
+## Page forms: save protocol
 
-These points were decided by the owner for R1.3a, where spec `8a5f6a1` was
-silent. Since 0.3.0-alpha.0 the spec pins the protocol in D20 (303 back to the
+These points were decided for the renderer before the spec covered them. The spec now pins the protocol in D20 (303 back to the
 form page, errors in the next visit, no password echo), D22 (preset
 endpoints speak Inertia first) and D23 (one string per key in
 `props.errors`); the renderer already behaved that way.
@@ -273,7 +257,7 @@ validation (`src/security/href.ts`, `src/security/attrs.ts`):
   typed value, passwords included. A `masked` field gets no server attrs at
   all: `title`, `aria-*` or `data-*` must not carry its unmasked value into
   the DOM. A `select` or `async_select` uses the narrower D63 list instead
-  (see "Spec 0.5.0-alpha.6 (D63)"). `masked` fails closed everywhere (fields, table cells): any value
+  (see "D63" below). `masked` fails closed everywhere (fields, table cells): any value
   other than `false` or absent (`1`, `"true"`, `null`, invalid per spec)
   counts as masked (`isMasked`), so the field is readonly, never sent and
   gets no attrs, and the cell shows its mask only. A cell of a masked
@@ -428,7 +412,7 @@ router.get(target, {}, { only: ['data'], preserveState: true, preserveScroll: tr
 - **Encoding.** A value that cannot be percent-encoded (a lone UTF-16
   surrogate) refuses the whole URL: nothing is sent.
 
-## Table commands (§2.3, decided for R1.4a)
+## Table commands (§2.3)
 
 `table.buttons.global` and `table.buttons.row` (`command.schema.json`) on
 table pages and dashboard table widgets (`src/table/commands.ts`,
@@ -453,8 +437,8 @@ table pages and dashboard table widgets (`src/table/commands.ts`,
   unique within a scope (D39): a row `archive` and a global `archive` are
   both shown; a repeated key within one scope keeps its first command.
   `confirm: ""` still asks (D43).
-  A `kind: "modal"` command opens its form in a dialog (D59, see "Spec
-  0.5.0-alpha.1 and 0.5.0-alpha.2" below). Not rendered here: bulk
+  A `kind: "modal"` command opens its form in a dialog (D59, see "D58, D59"
+  below). Not rendered here: bulk
   commands (`table.actions` belong to the selection, see
   "Selection, bulk commands, reorder and reveal" below).
 - **Links.** A row `link` goes to the row's `links[key]`, else the command
@@ -656,7 +640,9 @@ dismissed, as the spec states (`notifications.schema.json#/$defs/toast`:
 the toast for 4 s. The spec does not say what an absent `timeout` means; the
 renderer uses the Nuxt UI default (5 s).
 
-## Checks to run
+## Backend checklist
+
+What a backend must get right for the renderer, beyond the table above.
 
 1. **Page object shape.** The initial `<script data-page="app" type="application/json">`
    payload and every `X-Inertia` JSON response carry `component`, `props`,
@@ -703,31 +689,9 @@ renderer uses the Nuxt UI default (5 s).
    `XitekitError` page keeps its HTTP status on both the HTML and the
    `X-Inertia` response.
 
-## How it will be run
+## D35–D53
 
-A later PR adds a job that starts an `inertia-laravel-rust` 0.1.1 example app
-serving the same vendored fixtures the mock host serves, and runs the same
-assertions as `tests/inertia-mock-host.test.ts` against it over HTTP. Until
-then the mock host is the reference, and it shows the **canonical** path:
-
-- a failed save answers `303` back to the same form path; the mock carries
-  the errors in a short-lived cookie (`xk_errors`, 60 s, read once) into
-  `props.errors` of that GET. A real backend uses its session flash;
-- a successful save answers `303` to the next page with a toast in
-  `xk.notify` (cookie `xk_flash`);
-- a rate-limited login (D26, after three `wrong-password` attempts for one
-  email) answers an Inertia visit with the `303` back and the message in
-  `props.errors.email`, a JSON client with `429`, `Retry-After` and
-  `{message}`;
-- the plain-JSON answers (422 / 429 / 200) go to a client without
-  `X-Inertia: true` (a JSON client, D22); the renderer's Inertia visits get
-  them only when asked for: `?protocol=json` on the save URL or the form
-  page, or the header `X-Xk-Protocol: json`. Do not copy that switch as the
-  default.
-
-## Spec 0.3.0-alpha.2 (D35–D53)
-
-What the renderer does for the decisions of 0.3.0-alpha.2 that constrain it.
+What the renderer does for the decisions D35–D53 that constrain it.
 
 - **D35, boolean filters.** The control offers the three states: any (the
   control cleared), yes (`1`) and no (`0`). No two-state switch is used.
@@ -757,8 +721,8 @@ What the renderer does for the decisions of 0.3.0-alpha.2 that constrain it.
 - **D45, `select` values.** A `multiple` select always sends a list (`[]`
   for nothing, also when the value it got was `null` or absent); a single
   value outside the options is kept and sent back until the user picks;
-  options are compared by exact JSON value; `attrs` follow D63 since
-  0.5.0-alpha.6 (below).
+  options are compared by exact JSON value; `attrs` follow D63
+  (below).
 - **D48, invalid filters on Inertia visits.** The page (or the partial
   props) arrives with `props.errors` and without the invalid filter; the
   error area above the table shows the messages and the rows stay. A raw
@@ -778,7 +742,7 @@ What the renderer does for the decisions of 0.3.0-alpha.2 that constrain it.
 - **D53, the error area.** Already decided on the raw answer before
   Inertia's merge (`interceptAbsentErrors`).
 
-## Spec 0.4.0-alpha.0 and 0.5.0-alpha.0 (D54–D57)
+## D54–D57
 
 - **D54, detail pages.** `kind: "detail"` renders with `DetailRenderer`:
   props `schema`, `xk`, `errors` (no `data`). `back` and `breadcrumbs` at
@@ -818,7 +782,7 @@ What the renderer does for the decisions of 0.3.0-alpha.2 that constrain it.
   2^53−1 never gets a command, reveal or selection; table data with such a
   row shows the error state. String keys are sent back as strings.
 
-## Spec 0.5.0-alpha.1 and 0.5.0-alpha.2 (D58, D59)
+## D58, D59
 
 - **D58, dependency values.** An `async_select` with `dependsOn` sends
   `values[<name>]=…` for each name (lists as `values[<name>][]=…`, booleans
@@ -849,7 +813,7 @@ What the renderer does for the decisions of 0.3.0-alpha.2 that constrain it.
     `router.reload()`. Closing without a save refreshes nothing.
   - while the dialog is open the table's other commands are disabled.
 
-## Spec 0.5.0-alpha.3 (D60)
+## D60
 
 - **`tags` and `text_list`** are built in. The value is read as a string
   array (missing, `null` or anything else is `[]`; items that are not
@@ -869,7 +833,7 @@ What the renderer does for the decisions of 0.3.0-alpha.2 that constrain it.
   item for `text_list`, and on the field prefixed with the label for
   `tags`. Neither goes to the form alert.
 
-## Spec 0.5.0-alpha.4 and 0.5.0-alpha.5 (D61, D62)
+## D61, D62
 
 - **D61, `nullable` filters.** The renderer reads no meaning from a
   filter's `nullable` and never adds a "not set" choice: a select shows
@@ -882,7 +846,7 @@ What the renderer does for the decisions of 0.3.0-alpha.2 that constrain it.
   full row otherwise (`cols` is `grid.cols`, 12 by default). Widgets flow
   in order and wrap; narrow screens use one column.
 
-## Spec 0.5.0-alpha.6 (D63)
+## D63
 
 - **D63, `attrs` on `select` and `async_select`.** Bound on the menu's
   trigger button only (the element that holds focus while the menu is
@@ -897,7 +861,7 @@ What the renderer does for the decisions of 0.3.0-alpha.2 that constrain it.
   text. Everything else (`role`, `tabindex`, `inputmode`, ...) is ignored,
   and attributes the renderer sets itself win. A masked field binds none.
 
-## Spec 0.5.0-alpha.7 (D64)
+## D64
 
 - **D64, `delta.label`.** The comparison period of a stat delta (embedded
   or in a lazy answer) is shown as escaped text inside the delta badge,
@@ -908,7 +872,7 @@ What the renderer does for the decisions of 0.3.0-alpha.2 that constrain it.
   embedded stat shows no delta, as for any invalid delta, and a lazy answer
   with one shows the widget's error state, as for any invalid answer.
 
-## Spec 0.5.0-alpha.8 to 0.5.0-alpha.10 (D65, D66, D67)
+## D65, D66, D67
 
 - **D65, layout without `shared.xk.layout`.** A page renders in `guest`,
   an `auth.*` preset form in `auth`; a layout with an unknown `kind`
@@ -938,7 +902,7 @@ What the renderer does for the decisions of 0.3.0-alpha.2 that constrain it.
   `lockVersion` makes the answer invalid (not saved); a loaded modal form
   with one is not shown, and a page form with one never saves.
 
-## Spec 0.6.0-alpha.0 (D68, breaking)
+## D68 (breaking)
 
 - **Numbers.** Figures are safe integers or canonical decimal strings, and
   the renderer does not turn a decimal string into a binary float. Number

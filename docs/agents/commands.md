@@ -15,7 +15,7 @@ Run from the repository root. Node version: `.nvmrc`.
 | `node scripts/sync-spec.mjs --check` | after a repin | the vendored files are not byte for byte the pinned commit: run `node scripts/sync-spec.mjs --from ../xitekit-spec` |
 | `npm run check:licenses` | dependency changes | a dependency licence is outside the allowlist (`scripts/check-licenses.mjs`; MPL-2.0 only for the pinned dev-only axe packages) |
 | `npm run check:scrub` | every change | a private name is in the tree: replace it with "a downstream app" |
-| `npm run check:agents` | docs or file moves | a path named in `AGENTS.md`, `llms.txt` or `docs/agents/` is gone, or `contract-map.md` misses a spec decision (with `--from ../xitekit-spec`) |
+| `npm run check:agents` | docs or file moves | a path named in `AGENTS.md`, `llms.txt` or `docs/agents/` is gone, a relative link in `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `docs/*.md` or `docs/guide/*.md` is broken, `README.md` is over 100 lines (move usage into `docs/guide/`), or `contract-map.md` misses a spec decision (with `--from ../xitekit-spec`) |
 | `npm run build` | before a release | the library build (`dist/`) fails |
 | `bash scripts/check-all.sh --no-e2e` | before a hand-off | everything CI runs, without the browser |
 | `bash scripts/check-all.sh --trailers` | before a push | a commit in `origin/main..HEAD` carries an AI or co-author trailer: reword it before pushing |

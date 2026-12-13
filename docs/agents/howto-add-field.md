@@ -27,5 +27,5 @@ A field type is a contract change: it starts in xitekit-spec, then xitekit-rs bu
    - run `tests/hostile-fixtures.test.ts` and `tests/form-labels.test.ts` (forms and auth fixtures, by directory);
    - `tests/rtl.test.ts` (logical classes only).
 8. Playground: add the field to the all-fields form in `playground/vue-mock/mock-forms.ts` (`/mock/form-all`); run `npm run e2e` (it includes axe).
-9. Docs: the field list in `README.md`, `CHANGELOG.md`, the `docs/backlog.md` row, a row in `docs/agents/contract-map.md` if a new decision came with it.
+9. Docs: the field list in `docs/guide/rendering.md`, `CHANGELOG.md`, the `docs/backlog.md` row, a row in `docs/agents/contract-map.md` if a new decision came with it.
 10. Checks: `docs/agents/commands.md`; security: `docs/agents/security-checklist.md`.

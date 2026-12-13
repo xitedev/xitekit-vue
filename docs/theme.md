@@ -122,3 +122,33 @@ A refused value is left out: the rest of the theme still applies, and developmen
 ## Contrast
 
 The stock colours are Nuxt UI's, and the accessibility checks (axe in e2e) cover them in light and dark mode. With `primaryStops`, the primary colours are computed to pass (see "Gradient primary"). Everything else an app changes is its own to check: text on `background` and on `backgroundElevated` needs at least 4.5:1 (WCAG AA), and an explicit `primary`, `primaryGradient` or `primaryForeground` needs the same.
+
+## Explicit gradient (`primaryGradient`)
+
+`theme` also takes an explicit CSS gradient, which makes the primary colour a gradient for the whole app (the host's own Nuxt UI components included):
+
+```ts
+const xitekit = createXitekit({
+  theme: {
+    primaryGradient: 'linear-gradient(135deg, #7c3aed, #c026d3)',
+    // Optional solid fallback (sets `--ui-primary`, light and dark).
+    primary: '#7c3aed',
+  },
+})
+```
+
+The gradient (`--xk-primary-gradient`) paints the solid primary surfaces Nuxt UI draws with `bg-primary`: solid buttons, badges and alerts, progress bars, checked checkboxes and switches, selected calendar days, the highlight bar of a navigation menu (`highlight`; the default active pill keeps `text-primary`), and stepper and timeline indicators. Text on it uses `primaryForeground` (white by default); a hover brightens it. Everything a gradient cannot paint keeps the solid `--ui-primary`: text, links, borders, focus rings and tints (`bg-primary/10`, soft and subtle variants). `primaryGradientDark` and `primaryDark` set dark mode; each defaults to its light value. Set `primary` to a colour inside the gradient so text and rings match it; it changes `--ui-primary` only, not the `primary-50…950` shades.
+
+Only CSS gradients (`linear-`, `radial-`, `conic-`, `repeating-`) and plain colours are taken, with no `url()`, quotes or anything that could end the style sheet; a refused value is skipped (a development build warns). The rules sit in `@layer components`, so a utility on the element (`bg-none`) still wins, and expect Tailwind without a class `prefix`. The style element (`<style data-xk-theme>`) is added to `<head>` on install in the browser; a server-rendered app puts `themeCss(theme)` in such an element itself, which install then reuses.
+
+## Motion
+
+Short CSS enter animations, with no animation library:
+- Rows that a reload adds to the page rise in (by record key). Nothing animates on first render, on a page, sort or filter change that keeps no row, or when rows only move.
+- The rows dim while a table reload takes longer than a moment.
+- A changed stat value rises in.
+- Field errors and form alerts rise in.
+- The auth form rises in, and the theme switch knob springs.
+- The command palette opens with a scale-in, and its highlighted item slides a hair to the side.
+
+They use Nuxt UI's own keyframes and Tailwind's `motion-safe:` / `motion-reduce:` variants, so `prefers-reduced-motion` turns them off. `createXitekit({ motion: false })` turns these off for everyone. Modals, slideovers, toasts and menus keep Nuxt UI's own transitions, which this option does not change.

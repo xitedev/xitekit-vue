@@ -7,7 +7,7 @@ Publishing, tags, GitHub Releases and reserving the npm name happen only on the 
 - `package.json`: `name`, `description`, `keywords`, `license` (MIT), `repository`, `homepage`, `bugs`, `engines` (Node 22+), `type: module`, `sideEffects: false`.
 - `exports`: `.` (`types` first, then `import` of `dist/index.js`) and `./package.json`. ESM only.
 - `files`: `dist` and `THIRD-PARTY-NOTICES.md`; npm adds `package.json`, `README.md` and `LICENSE`.
-- Peers are `^major` ranges from the tested minimum, `reka-ui` included but tested only at the version `@nuxt/ui` depends on, which hosts leave to `@nuxt/ui` (README, "Peers"); runtime dependencies (`echarts`, `libphonenumber-js`, `uqr`) pinned exactly.
+- Peers are `^major` ranges from the tested minimum, `reka-ui` included but tested only at the version `@nuxt/ui` depends on, which hosts leave to `@nuxt/ui` (`docs/guide/installation.md`, "Peers"); runtime dependencies (`echarts`, `libphonenumber-js`, `uqr`) pinned exactly.
 - `publishConfig`: `access: public`, `provenance: true`. The registry accepts provenance only from a cloud-hosted CI runner (a GitHub-hosted one here), so a plain publish from a laptop or a self-hosted runner fails. That is only a default: a CLI flag (`--provenance=false`) beats `publishConfig`.
 - `prepublishOnly`: lint, typecheck, the full unit suite, `check:spec`, `check:licenses`, `check:scrub`, `check:pack`. `prepare` builds `dist/` before `npm pack` and `npm publish`.
 - `npm run check:pack` (also in `scripts/check-all.sh` and CI): the tarball holds exactly `LICENSE`, `README.md`, `THIRD-PARTY-NOTICES.md`, `dist/index.d.ts`, `dist/index.js` and `package.json`; `dist/index.js` imports only declared peers and dependencies; `dist/index.d.ts` names no repository path; the metadata above is present.
@@ -16,7 +16,7 @@ Publishing, tags, GitHub Releases and reserving the npm name happen only on the 
 ## Owner decisions
 
 1. **Package name.** `@xitedev/xitekit`, in the npm organisation `xitedev`; 1.0.0 published 2026-12-09.
-2. **Version numbering.** Decided: `1.0.0` together with spec `1.0.0`, then the package's own minors and patches, separate from the spec's; the compatibility table in the README maps package to spec versions.
+2. **Version numbering.** Decided: `1.0.0` together with spec `1.0.0`, then the package's own minors and patches, separate from the spec's; the compatibility table in `docs/compatibility.md` maps package to spec versions.
 3. **Publishing path.** Decided (owner, 2026-12-08): npm trusted publishing (OIDC) from `release.yml` on a GitHub-hosted runner (CI here runs on a self-hosted runner, where provenance does not work). Trusted publishing needs npm 11.5.1 or newer: the publish job uses the npm bundled with Node 24 and asserts the version.
    - **First release (1.0.0).** A trusted publisher is set on the settings page of a package that already exists, so the very first publish could not use it: the owner created a granular npm token with read and write on the `@xitedev` scope and a one-day expiry, stored it only as a secret of the protected `npm` environment, ran the workflow once, then set the trusted publisher. Since 1.0.1 `release.yml` reads no token; the 1.0.1 publish is the first OIDC-only one and validates the trusted publisher (npm requires that within two days of setting it). Owner step once 1.0.1 is published: delete the `NPM_TOKEN` secret and revoke the token (deleting it earlier is safe too, nothing reads it). Nothing here may put a token into the repository, a log or a chat.
 4. **Tags and GitHub Release.** Tag `v<version>` on the release commit; for 1.0.0 after the spec's `v1.0.0`.
@@ -25,7 +25,7 @@ Publishing, tags, GitHub Releases and reserving the npm name happen only on the 
 
 For a release that changes the spec pin, the spec is released and tagged first and the package repinned: `node scripts/check-spec-lock.mjs --write --commit <spec release sha> --from ../xitekit-spec`, then `node scripts/sync-spec.mjs --from ../xitekit-spec`; add contract-map rows for any new decision. Then:
 
-1. `version` in `package.json`, the root entries of `package-lock.json`, `src/version.ts` and `tests/registry.test.ts`; a dated `CHANGELOG.md` heading `## [<version>] - YYYY-MM-DD`; a README compatibility row.
+1. `version` in `package.json`, the root entries of `package-lock.json`, `src/version.ts` and `tests/registry.test.ts`; a dated `CHANGELOG.md` heading `## [<version>] - YYYY-MM-DD`; a `docs/compatibility.md` row.
 2. Locally: `node scripts/check-release.mjs <version>` (the workflow runs it too), `bash scripts/check-all.sh` (with e2e), `bash scripts/check-peer-range.sh`, `npm pack --dry-run` (read the file list), `npm publish --dry-run` (without `--ignore-scripts` it runs `prepublishOnly`, the same checks the workflow's `check` job runs, and packs; it must pass. A dry run never reaches the registry, so provenance is exercised by the real publish).
 3. Commit `chore: release <version> [XIT-NNN]`, push, tag `v<version>` (owner). The tag's `release.yml` is the one that runs, so a fix to the workflow needs a new version and tag; a fix on the npm side (trusted publisher fields) only needs a rerun of the failed job.
 4. Pushing the tag starts `release.yml`; the `npm` environment's reviewer approves the publish job.

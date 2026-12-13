@@ -1,6 +1,6 @@
 # Security checklist (xitekit-vue)
 
-Walk the whole diff against this list before every push. It follows the "Security and contract checklist" of `docs/backlog.md` in xitekit-spec, plus the renderer's duties (`xitekit-spec/docs/security.md` §8, "Security model" in `README.md` here).
+Walk the whole diff against this list before every push. It follows the "Security and contract checklist" of `docs/backlog.md` in xitekit-spec, plus the renderer's duties (`xitekit-spec/docs/security.md` §8, `docs/security.md` here).
 
 1. **Contract.** The change follows the pinned spec (`spec.lock`). Behaviour the spec does not define goes to the spec first. A payload the spec refuses fails safe: render less, request nothing, never crash (`tests/hostile-fixtures.test.ts`).
 2. **Links.** Every navigation target goes through `safeLocalHref` / `safeNavHref`, display links through `safeHref`, protocol calls through `safeEndpoint` (`src/security/href.ts`). Computed targets stay `endpoint + "/" + encodeURIComponent(String(key))`. No new open redirect.
