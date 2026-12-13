@@ -30,3 +30,25 @@ Create and Change access open a dialog (name, level with its description, lifeti
 A new token's secret, and the new secret after a raise, show once in a dialog that only its Close button closes, with "Copy this token now" (or the rotated notice), a copy button and the value marked private for session-replay tools. The secret lives only in the component's memory: never in a toast, history state, the URL or storage. The page reloads after the dialog closes. An answer that does not belong to the call (a secret with a lower level, a token with another id or prefix) is not shown; the page reloads. `403`, `404` and `409` mean the page is stale: it reloads.
 
 At `maxLevel: "none"` only Revoke is offered. A state that carries a secret, a long prefix, an unknown action, a duplicate id or a non-`https` address shows an error and no actions.
+
+## Profile blocks on your own page
+
+An application with its own profile page embeds one block instead of the xitekit profile page. The server sends the form as it would for a xitekit page (for example `McpServer::profile_form` in xitekit-rs) and keeps its action routes; the block posts to them, so re-authentication, the level cap, impersonation refusals and the show-once secret stay on the server.
+
+```vue
+<script setup lang="ts">
+import { XitekitMcpSettings, XitekitTwoFactorSettings, type Form } from '@xitedev/xitekit'
+
+defineProps<{ mcp: Form; twoFactor: Form }>()
+</script>
+
+<template>
+  <MyProfileHeader />
+  <XitekitTwoFactorSettings :form="twoFactor" />
+  <XitekitMcpSettings :form="mcp" />
+</template>
+```
+
+`XitekitSocialSettings` does the same for `profile.social`. A block given a form of another preset, or a non-page form, shows an error and nothing that submits (development builds also warn).
+
+The page must be an Inertia page of an app with the xitekit plugin installed (`createXitekit`, Nuxt UI and the xitekit CSS), as for any xitekit page: after an action the blocks reload the current URL with an Inertia visit, and a social sign-in leaves through a full navigation. Outside `XitekitPage` the block shows its own card title and the page supplies its own heading, breadcrumbs and back link. `FormRenderer` renders any form, these presets included, but without the preset check: use it only when the preset is not known in advance.
