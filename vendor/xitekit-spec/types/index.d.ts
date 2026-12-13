@@ -16,6 +16,8 @@ export type Form = FormBody & {
   twoFactor?: TwoFactorState;
   providers?: AuthProviders;
   social?: SocialState;
+  consent?: ConsentState;
+  mcp?: McpState;
 };
 /**
  * Contract generation marker `$v` (D98). It is `1` in every 0.x version and in every 1.x release, including those with breaking changes before 1.0.0 (which `SPEC_VERSION` and the CHANGELOG's breaking mark track). It changes only together with a major `SPEC_VERSION` from 2.0.0 on, and only if that major changes the shape of the payloads that carry `$v`; then the new value gets its own fixture branch. A payload with another value does not validate against this version.
@@ -657,7 +659,7 @@ export type RepeaterField = FieldBase & {
  */
 export type Instant1 = string;
 /**
- * Server-side preset for auth and profile pages (§8.6). It only names the default fields, titles and buttons the server started from; the server may add or replace fields. The wire stays `kind: "form"`. `auth.twofactor` is the sign-in challenge and `profile.twofactor` the two-factor settings of the signed-in actor (D76). `auth.otp` is the one-time-code step of a phone flow: sign-in by code, finishing a phone sign-up (D109). `profile.social` lists the actor's sign-in providers and links or unlinks them (D215).
+ * Server-side preset for auth and profile pages (§8.6). It only names the default fields, titles and buttons the server started from; the server may add or replace fields. The wire stays `kind: "form"`. `auth.twofactor` is the sign-in challenge and `profile.twofactor` the two-factor settings of the signed-in actor (D76). `auth.otp` is the one-time-code step of a phone flow: sign-in by code, finishing a phone sign-up (D109). `profile.social` lists the actor's sign-in providers and links or unlinks them (D215). `auth.consent` is the page where a signed-in actor approves an AI agent's connection to the application's MCP server (D241); `profile.mcp` manages the actor's MCP tokens and connected agents (D242).
  *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "preset".
@@ -676,7 +678,9 @@ export type FormPreset =
   | "profile.edit"
   | "profile.password"
   | "profile.twofactor"
-  | "profile.social";
+  | "profile.social"
+  | "auth.consent"
+  | "profile.mcp";
 /**
  * Navigation-only link that may leave the app (D21): a `localHref`, or an absolute `https://` URL such as an external identity provider's sign-up page. The absolute form has a host of letters, digits, `-` and `.`, an optional port, then an optional path, query and fragment; never `http:`, another scheme (`javascript:`, `data:`, `mailto:`), a protocol-relative `//host`, userinfo (`https://user@host`), a backslash, whitespace or a control character anywhere. It is rendered as a link and never used as a submit, load or redirect target. Used by the auth `links`.
  *
@@ -734,6 +738,34 @@ export type Icon1 = string;
  * UTC RFC 3339 instant with second precision, uppercase T and Z (docs/canonical-json.md).
  */
 export type Instant2 = string;
+/**
+ * A host name in lowercase A-labels (punycode, never Unicode), or a loopback address, with a port only for loopback.
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "mcpHost".
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "mcpHost".
+ */
+export type McpHost = string;
+/**
+ * A host name in lowercase A-labels (punycode, never Unicode), or a loopback address, with a port only for loopback.
+ */
+export type McpHost1 = string;
+/**
+ * The level preselected: the highest the agent asked for, capped by the actor's levels.
+ */
+export type McpLevel = "read" | "write" | "full";
+/**
+ * D241: an MCP access level. `read` reaches read tools, `write` also write tools, `full` also destructive tools (D243). A tool also needs the actor's own permission.
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "mcpLevel".
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "mcpLevel".
+ */
+export type McpLevel1 = "read" | "write" | "full";
 /**
  * This interface was referenced by `CaseInput`'s JSON-Schema
  * via the `definition` "ability".
@@ -931,6 +963,8 @@ export type Form1 = FormBody & {
   twoFactor?: TwoFactorState;
   providers?: AuthProviders;
   social?: SocialState;
+  consent?: ConsentState;
+  mcp?: McpState;
 };
 /**
  * Column, field, filter or attribute name.
@@ -4166,7 +4200,161 @@ export interface SocialProvider {
   actions: [] | ["link" | "unlink"];
 }
 /**
- * Rules for a form with a `preset`: a page without a model, posting to `/_xk/auth/*` or `/_xk/profile/*`. A failed submit by an Inertia visit answers 303 See Other back to the form page, and the next visit carries the errors in `props.errors` (D20); a JSON client gets 422 (`validation-error.schema.json`). Success is a redirect (`auth.schema.json#/$defs/response`), except on `profile.twofactor`, whose actions are plain-JSON calls answered by `auth.schema.json#/$defs/twoFactorResponse` (D76), and on `profile.social`, answered by `auth.schema.json#/$defs/socialResponse` (D215). Every `password` or `email` text input declares `autocomplete`. No field is required by any preset except the re-authentication field of `profile.twofactor` (D76) and `profile.social` (D215): an `auth.login` without the `remember` checkbox conforms (D31). A rate-limited submit answers like a failed one: 303 with the message under `email` on `auth.*` presets (`phone` on a phone form, `code` on a code page, D109) for an Inertia visit, 429 with `Retry-After` and `{message}` for a JSON client (D26, D27). An `auth.*` form identifies the account by `email` or by `phone` (a `type: "phone"` field, D109), never both on `auth.login`, `auth.forgot` or a phone sign-up (an email sign-up may carry a contact phone); a phone sign-up has no password input and a number form no `one-time-code` input; a code page (`auth.otp`, or an `auth.reset` with a `one-time-code` input) carries neither identifier and has a `code` text input with `autocomplete: "one-time-code"`; one-time codes (every `one-time-code` input on `auth.*` and `profile.*` forms, and `code` on `auth.otp`) are never echoed. A field the server adds that no dictionary row labels (docs/dashboard.md, "Field labels") MUST carry `label` (D29).
+ * D241: the authorization request an `auth.consent` page asks the actor to approve. Closed: the OAuth query itself (`state`, `code_challenge`, the full redirect URI, `scope`, `resource`) never travels in props; the server stored it under `request` when it validated it. The actor approves or denies with a plain-JSON `POST {endpoint}` of `{values, request, decision, level}` answered by `auth.schema.json#/$defs/consentResponse`.
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "consentState".
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "consentState".
+ */
+export interface ConsentState {
+  /**
+   * The opaque id of the stored authorization request (at least 128 bits from a CSPRNG, base64url), bound to the actor and the login session, single use, at most 10 minutes.
+   */
+  request: string;
+  client: McpClient;
+  redirectHost: McpHost1;
+  /**
+   * Every redirect URI of the client is a loopback address: the renderer warns that the agent runs on this computer.
+   */
+  loopbackOnly: boolean;
+  /**
+   * Display text naming the signed-in actor, as the user menu shows it.
+   */
+  account: string;
+  /**
+   * The three levels in order; `allowed: false` for a level above the actor's cap.
+   *
+   * @minItems 3
+   * @maxItems 3
+   */
+  levels: never[];
+  requested: McpLevel;
+  /**
+   * The levels whose approval needs the form's re-authentication field (D243 item 6).
+   */
+  reauth: ("write" | "full")[];
+  /**
+   * How many days a connection at each level lasts at most before the actor approves it again.
+   */
+  grantDays: {
+    read: number;
+    write: number;
+    full: number;
+  };
+}
+/**
+ * D241: an AI agent (an OAuth client) as the actor sees it. `name` is display text the server sanitised (no control or bidirectional characters, at most 100 characters), self-asserted by the agent; `clientHost` is the host of the client metadata document URL, or for a registered client the host of its redirect URI (never a self-asserted `client_uri`), in A-labels; `verified` only as D243 item 4 allows, recomputed on every load.
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "mcpClient".
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "mcpClient".
+ */
+export interface McpClient {
+  name: string;
+  clientHost: McpHost;
+  verified: boolean;
+}
+/**
+ * D242: the actor's MCP access on a `profile.mcp` form: personal tokens and connected agents, and what the server offers now (absent, not hidden). Every action is a plain-JSON `POST` with `X-Xitekit: 1` and CSRF: `{endpoint}/tokens` with `{values, name, level, days}`, `{endpoint}/tokens/{id}/level` and `{endpoint}/connections/{id}/level` with `{values, level}`, `{endpoint}/tokens/{id}/revoke` and `{endpoint}/connections/{id}/revoke` with `{}`. Answers: `auth.schema.json#/$defs/mcpResponse`, always `Cache-Control: no-store`.
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "mcpState".
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "mcpState".
+ */
+export interface McpState {
+  /**
+   * The MCP endpoint an agent connects to, absolute https without a query or fragment (the one absolute URL this state carries).
+   */
+  mcpUrl: string;
+  /**
+   * The highest level the actor may hold now; `none` while the actor may hold no MCP access (the page then offers only `revoke`).
+   */
+  maxLevel: "none" | "read" | "write" | "full";
+  /**
+   * @maxItems 100
+   */
+  tokens: McpToken[];
+  /**
+   * @maxItems 100
+   */
+  connections: McpConnection[];
+  limits: {
+    /**
+     * How many personal tokens the actor may hold.
+     */
+    tokens: number;
+    /**
+     * The longest lifetime a new token may have, by level.
+     */
+    maxDays: {
+      read: number;
+      write: number;
+      full: number;
+    };
+  };
+  /**
+   * `create` while the actor may create a token now.
+   */
+  actions: "create"[];
+  /**
+   * How create and a raise re-authenticate: `code` (the form carries a `code` field), `password` (a current-password input) or `signin` (a primary sign-in within the last 5 minutes; no field).
+   */
+  reauth: "code" | "password" | "signin";
+}
+/**
+ * D242: a personal MCP token of the actor. The secret is never part of it: only `prefix`, at most its first 14 characters.
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "mcpToken".
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "mcpToken".
+ */
+export interface McpToken {
+  id: Key;
+  name: string;
+  level: McpLevel1;
+  /**
+   * The fixed prefix and at most the first 4 characters of the secret.
+   */
+  prefix: string;
+  createdAt: Instant1;
+  lastUsedAt?: Instant1;
+  expiresAt: Instant1;
+  /**
+   * What the server offers now: `level` changes the level (to any level up to `maxLevel`), `revoke` ends it.
+   */
+  actions: ("level" | "revoke")[];
+}
+/**
+ * D242: an AI agent the actor connected through OAuth (one grant). No token, code or redirect URI is part of it.
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "mcpConnection".
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "mcpConnection".
+ */
+export interface McpConnection {
+  id: Key;
+  client: McpClient;
+  level: McpLevel1;
+  createdAt: Instant1;
+  lastUsedAt?: Instant1;
+  expiresAt: Instant1;
+  /**
+   * What the server offers now: `level` changes the level (to any level up to `maxLevel`), `revoke` ends it.
+   */
+  actions: ("level" | "revoke")[];
+}
+/**
+ * Rules for a form with a `preset`: a page without a model, posting to `/_xk/auth/*` or `/_xk/profile/*`. A failed submit by an Inertia visit answers 303 See Other back to the form page, and the next visit carries the errors in `props.errors` (D20); a JSON client gets 422 (`validation-error.schema.json`). Success is a redirect (`auth.schema.json#/$defs/response`), except on `profile.twofactor`, whose actions are plain-JSON calls answered by `auth.schema.json#/$defs/twoFactorResponse` (D76), on `profile.social`, answered by `auth.schema.json#/$defs/socialResponse` (D215), on `auth.consent`, answered by `auth.schema.json#/$defs/consentResponse` (D241), and on `profile.mcp`, answered by `auth.schema.json#/$defs/mcpResponse` (D242). Every `password` or `email` text input declares `autocomplete`. No field is required by any preset except the re-authentication field of `profile.twofactor` (D76), `profile.social` (D215) and an `auth.consent` that re-authenticates (D241): an `auth.login` without the `remember` checkbox conforms (D31). A rate-limited submit answers like a failed one: 303 with the message under `email` on `auth.*` presets (`phone` on a phone form, `code` on a code page, D109) for an Inertia visit, 429 with `Retry-After` and `{message}` for a JSON client (D26, D27). An `auth.*` form identifies the account by `email` or by `phone` (a `type: "phone"` field, D109), never both on `auth.login`, `auth.forgot` or a phone sign-up (an email sign-up may carry a contact phone); a phone sign-up has no password input and a number form no `one-time-code` input; a code page (`auth.otp`, or an `auth.reset` with a `one-time-code` input) carries neither identifier and has a `code` text input with `autocomplete: "one-time-code"`; one-time codes (every `one-time-code` input on `auth.*` and `profile.*` forms, and `code` on `auth.otp`) are never echoed. A field the server adds that no dictionary row labels (docs/dashboard.md, "Field labels") MUST carry `label` (D29).
  *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "presetRules".
