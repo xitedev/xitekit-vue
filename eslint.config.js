@@ -38,7 +38,7 @@ export default tseslint.config(
     },
   },
   {
-    // Security model (README): the library never turns server text into
+    // Security model (docs/security.md): the library never turns server text into
     // markup or code, and logs nothing but development warnings.
     files: ['src/**/*.{ts,vue}'],
     rules: {

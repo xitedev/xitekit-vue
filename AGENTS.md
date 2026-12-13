@@ -2,7 +2,7 @@
 
 The Vue 3 renderer of the xitekit contract: an Inertia v3 page component (`Xitekit`) that draws server-built pages (forms, tables, dashboards, detail pages, auth pages) with Nuxt UI 4. The contract is xitekit-spec, vendored under `vendor/xitekit-spec/` and pinned by `spec.lock`. Never edit `vendor/` by hand.
 
-Read this file, then `docs/agents/` for the task at hand. Humans read `README.md`.
+Read this file, then `docs/agents/` for the task at hand. Humans read `README.md` and `docs/README.md`.
 
 ## Map
 
@@ -24,7 +24,8 @@ Read this file, then `docs/agents/` for the task at hand. Humans read `README.md
 | `tests/` | vitest (happy-dom); `tests/helpers/` mounts pages and loads spec fixtures. |
 | `e2e/` | Playwright against `playground/vue-mock` (mock Inertia host, synthetic data). |
 | `scripts/` | Spec sync, licence, scrub, agent-doc and CI scripts. |
-| `docs/` | `backlog.md` (tasks), `inertia-compat.md`, `theme.md`, `a11y.md`, `ci.md`, `release.md` (publishing checklist), `agents/`. |
+| `docs/guide/` | Human guides: installation, rendering (every built-in feature), auth pages, app chrome, icons, realtime. |
+| `docs/` | `README.md` (index), `security.md`, `inertia-compat.md`, `compatibility.md`, `theme.md`, `a11y.md`, `backlog.md` (tasks), `ci.md`, `release.md` (publishing checklist), `agents/`. |
 
 ## Commands
 
@@ -55,6 +56,7 @@ Details and what each failure means: `docs/agents/commands.md`.
 10. The contract wins. A behaviour the spec does not define is a spec question first, not a renderer invention. Repin with `node scripts/check-spec-lock.mjs --write --commit <sha> --from ../xitekit-spec`, then `node scripts/sync-spec.mjs --from ../xitekit-spec`.
 11. Security is part of done: `docs/agents/security-checklist.md`.
 12. Update `CHANGELOG.md` and the `docs/backlog.md` row with every task.
+13. Docs: usage goes into a page under `docs/guide/` (or `docs/theme.md`, `docs/security.md`), never into `README.md`, which stays a short entry point (install, quick start, links; at most 100 lines, `npm run check:agents` checks it). A new release adds its row to `docs/compatibility.md`.
 
 ## Where decisions live
 

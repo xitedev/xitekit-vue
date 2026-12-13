@@ -27,7 +27,7 @@ repeaters and wizards (VUE-43), error pages (VUE-45, VUE-47), publishing prepara
 Waiting on others: the native-speaker review of `uk` (spec Q21, D129); CI turned on with a runner
 (owner, `docs/ci.md`).
 
-Motion for base interactions is done (XIT-140: CSS only, `createXitekit({ motion })`). The command palette is done (XIT-144: menu pages, page commands, recent pages; server search D79, XIT-180). Open: animated number counters. Design references for later full blocks: UI Stacks (uistacks.dev) and more the owner will send. Copy the style, never the code; check a source's licence before borrowing any asset. The README "Not built in yet" list stays open. Re-read `origin/main` and the pinned
+Motion for base interactions is done (XIT-140: CSS only, `createXitekit({ motion })`). The command palette is done (XIT-144: menu pages, page commands, recent pages; server search D79, XIT-180). Open: animated number counters. Design references for later full blocks: UI Stacks (uistacks.dev) and more the owner will send. Copy the style, never the code; check a source's licence before borrowing any asset. The "Not built in yet" list in `docs/guide/rendering.md` stays open. Re-read `origin/main` and the pinned
 `vendor/xitekit-spec` before starting.
 
 ## How to run a task
@@ -140,7 +140,7 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 
-`git+ssh` in a consumer `package-lock.json` (git installs of unreleased builds only) is documented in this README (`Unreleased builds from git`). Not a code task.
+`git+ssh` in a consumer `package-lock.json` (git installs of unreleased builds only) is documented in `docs/guide/installation.md` (`Unreleased builds from git`). Not a code task.
 
 Global `action` commands, 429 handling, `meta.ignored` dictionary keys, and select-edge cases are **not** separate tasks: they are in VUE-1, because they depend on D35+.
 

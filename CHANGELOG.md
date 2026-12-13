@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Docs
+
+- The README is a short entry point (what it is, install, quick start, links). Usage moved to `docs/guide/` (installation, rendering, auth pages, app chrome, icons, realtime), the security model to `docs/security.md`, the gradient and motion options to `docs/theme.md`, the compatibility table to `docs/compatibility.md` (now listing 1.2.2 and 1.3.0), and the scripts, playground and spec sync to `CONTRIBUTING.md`. `docs/README.md` indexes every doc. No code change.
+- `docs/inertia-compat.md` is the current Inertia protocol reference: the stale "pending" status, the alpha version labels and the obsolete run plan are gone; the expectations themselves are unchanged.
+- `npm run check:agents` also keeps `README.md` within 100 lines and checks the relative links of the human docs.
+
 ## [1.3.0] - 2026-12-13
 
 Pinned to xitekit-spec 1.4.0 (`7dfabfd`, D172–D240). D229–D240 are access cases and server duties (CSRF on submits, phone sign-up, the password change, `Range` on signed media); no renderer change. D189–D214 and D216–D227 changed only the case DSL; D215 adds `providers` on `auth.login`, the `profile.social` preset and `socialResponse`; D228 adds the `flow` detail block and the `waterfall` chart kind (all additive).

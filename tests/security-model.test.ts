@@ -11,7 +11,7 @@ import { fixture } from './helpers/fixtures.ts'
 import { flush, mount, type Mounted } from './helpers/mount.ts'
 
 /**
- * The client-side guarantees of the README's "Security model", checked over
+ * The client-side guarantees of docs/security.md, checked over
  * the whole source tree, so a new file cannot quietly break them.
  */
 const SRC = join(__dirname, '..', 'src')

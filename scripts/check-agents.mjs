@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Keeps the agent docs honest (docs/agents/README in AGENTS.md):
 // - every repository path in AGENTS.md, llms.txt and docs/agents/*.md exists;
+// - README.md stays within 100 lines, and relative links in the human docs resolve;
 // - docs/agents/contract-map.md has one row per spec decision from D35 on,
 //   read at the pinned commit (spec.lock) from --from <dir>, XITEKIT_SPEC_DIR,
 //   ../xitekit-spec, or a clone of the public repository.
@@ -8,7 +9,7 @@
 //   node scripts/check-agents.mjs [--from ../xitekit-spec]
 //   node scripts/check-agents.mjs --print-vue D125   the vue files that cite a decision
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import { dirname, join, relative } from 'node:path'
 import { ROOT, argValue, openSpec, readLock } from './lib/spec-source.mjs'
 
 const ROOTS = ['src/', 'docs/', 'scripts/', 'tests/', 'e2e/', 'playground/', 'vendor/', '.github/']
@@ -44,6 +45,20 @@ for (const doc of DOCS) {
   for (const [, link] of text.matchAll(/\]\(([^)#\s]+)\)/g)) {
     if (/^[a-z]+:/i.test(link)) continue
     if (!existsSync(join(ROOT, link))) problems.push(`${doc}: link ${link} does not exist`)
+  }
+}
+
+// The human docs: README stays a short entry point, and relative links resolve from each file.
+const README_MAX_LINES = 100
+const readmeLines = readFileSync(join(ROOT, 'README.md'), 'utf8').trimEnd().split('\n').length
+if (readmeLines > README_MAX_LINES) problems.push(`README.md: ${readmeLines} lines (at most ${README_MAX_LINES}; usage goes into docs/guide/)`)
+const markdownIn = (dir) => readdirSync(join(ROOT, dir)).filter((f) => f.endsWith('.md')).map((f) => join(dir, f))
+const HUMAN_DOCS = ['README.md', 'CONTRIBUTING.md', 'SECURITY.md', ...markdownIn('docs'), ...markdownIn('docs/guide'), 'playground/vue-mock/README.md']
+for (const doc of HUMAN_DOCS) {
+  const text = readFileSync(join(ROOT, doc), 'utf8').replace(/^\s*(```|~~~)[\s\S]*?^\s*\1/gm, '').replace(/`[^`\n]*`/g, '')
+  for (const [, link] of text.matchAll(/\]\(([^)#\s]+)(?:#[^)\s]*)?\)/g)) {
+    if (/^[a-z]+:/i.test(link)) continue
+    if (!existsSync(join(ROOT, dirname(doc), link))) problems.push(`${doc}: link ${link} does not exist`)
   }
 }
 

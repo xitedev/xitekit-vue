@@ -32,7 +32,7 @@ The host also answers `POST /_xk/locale` (cookie `xk_locale`), `POST /_xk/auth/l
 - success: `303` to `/dashboard/overview` after an auth step (login → dashboard), else to `page.redirectAfterSave` or the form page, with a toast in `xk.notify` (cookie `xk_flash`).
 - rate limit (D26) on `POST /_xk/auth/login`: the password `wrong-password` fails the login (`auth.failed` under `email`); after 3 failures for one email the next submits for 60 seconds are throttled. An Inertia visit gets the `303` back with the message under `email` (D27, no `Retry-After`), a JSON client `429` with `Retry-After` (whole seconds, at least 1) and `{message}`. The message is synthetic text from the mock, and no answer echoes the password.
 
-The tolerated plain-JSON answers (422 `validation-error`, 429 `{message}`, or 200 with the auth `response` / `saveResponse` fixtures) are served to a client without `X-Inertia: true` (a JSON client, D22), and to the renderer's Inertia visits on request: open a page with `?protocol=json` (e.g. `/auth/login?protocol=json`), or send the header `X-Xk-Protocol: json`.
+The tolerated plain-JSON answers (422 `validation-error`, 429 `{message}`, or 200 with the auth `response` / `saveResponse` fixtures) are served to a client without `X-Inertia: true` (a JSON client, D22), and to the renderer's Inertia visits on request: open a page with `?protocol=json` (e.g. `/auth/login?protocol=json`), or send the header `X-Xk-Protocol: json`. That switch exists to test the fallback; a real backend must not make it the default.
 
 ```bash
 npm run dev:playground

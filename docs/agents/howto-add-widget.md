@@ -21,4 +21,4 @@ Widgets live on dashboards and detail pages (`dashboard.schema.json`; lazy answe
 5. Detail pages reuse widgets through blocks: `src/detail/DetailBlocks.vue`.
 6. Tests: `tests/dashboard.test.ts`, a focused file (`tests/stat-refresh.test.ts` is a good model), hostile dashboard fixtures in `tests/hostile-fixtures.test.ts`.
 7. Playground: the dashboard mocks in `playground/vue-mock/` (`/dashboard/overview`, `/mock/charts`); `npm run e2e`.
-8. Docs: `README.md`, `CHANGELOG.md`, `docs/backlog.md`, `docs/agents/contract-map.md`.
+8. Docs: `docs/guide/rendering.md`, `CHANGELOG.md`, `docs/backlog.md`, `docs/agents/contract-map.md`.

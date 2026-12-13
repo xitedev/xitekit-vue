@@ -20,4 +20,4 @@ Filters are part of the table contract (`filter.schema.json`, `table-data.schema
 4. Lazy table widgets keep their state under a namespace (D72): `src/dashboard/history.ts`.
 5. Tests: `tests/table.test.ts` (URL in and out, chips, reset), `tests/table-protocol.test.ts` (typed `meta.filters`), `tests/widget-history.test.ts` for widgets; hostile table fixtures run in `tests/hostile-fixtures.test.ts`.
 6. Playground: a table in `playground/vue-mock/mock-tables.ts`; `npm run e2e` (`e2e/table.spec.ts`).
-7. Docs: `README.md`, `CHANGELOG.md`, `docs/backlog.md`, `docs/agents/contract-map.md`.
+7. Docs: `docs/guide/rendering.md`, `CHANGELOG.md`, `docs/backlog.md`, `docs/agents/contract-map.md`.

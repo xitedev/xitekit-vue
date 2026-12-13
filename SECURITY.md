@@ -18,7 +18,7 @@ We aim to acknowledge a report within 5 working days and to give an assessment a
 
 ## Scope
 
-The renderer is one layer of defence; authorization stays on the server (see "Security model" in [README.md](README.md)). We treat these as vulnerabilities in this package:
+The renderer is one layer of defence; authorization stays on the server (see [docs/security.md](docs/security.md)). We treat these as vulnerabilities in this package:
 
 - the renderer showing, keeping or sending data it should not: a masked, revealed or secret value leaking into the DOM, the URL, history, storage, logs or another request;
 - script execution from server-provided text, attributes, links or icons (XSS), including through `attrs`, inline markup or URLs;
