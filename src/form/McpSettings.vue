@@ -178,13 +178,45 @@ function submitDialog(): void {
     return
   }
   const values = needsReauth.value ? saveRequest(props.schema, props.values, {}).values : {}
+  if (busy.value !== undefined || !checkDialog(values)) {
+    return
+  }
   if (open.kind === 'create') {
-    void call({ kind: 'create' }, { values, name: name.value, level: level.value, days: Number(days.value) })
+    void call({ kind: 'create', level: level.value }, { values, name: name.value, level: level.value, days: Number(days.value) })
   } else if (open.list === 'tokens') {
     void call({ kind: 'token-level', id: open.item.id, from: open.item.level, to: level.value }, { values, level: level.value })
   } else {
-    void call({ kind: 'connection-level', id: open.item.id }, { values, level: level.value })
+    void call({ kind: 'connection-level', id: open.item.id, to: level.value }, { values, level: level.value })
   }
+}
+
+// What the server would refuse anyway is checked first: an empty password must not count toward the throttle.
+function checkDialog(values: Record<string, unknown>): boolean {
+  const current = view.value
+  if (current === undefined || dialog.value === undefined) {
+    return false
+  }
+  const own: Record<string, string> = {}
+  if (dialog.value.kind === 'create') {
+    if (name.value.trim() === '') {
+      own.name = t('ui.form.required')
+    }
+    const typed = Number(days.value)
+    if (!Number.isInteger(typed) || typed < 1 || typed > current.limits.maxDays[level.value]) {
+      own.days = `1–${current.limits.maxDays[level.value]}`
+    }
+  }
+  const missing: NormalizedErrors = {}
+  if (reauthField.value) {
+    for (const field of props.schema.fields) {
+      if ((field.name === 'code' || (field as { autocomplete?: unknown }).autocomplete === 'current-password') && values[field.name] === '') {
+        missing[field.name] = [t('ui.form.required')]
+      }
+    }
+  }
+  fieldErrors.value = own
+  props.setErrors(missing)
+  return Object.keys(own).length === 0 && Object.keys(missing).length === 0
 }
 
 // Inside an open dialog the message shows there; otherwise as a toast.
@@ -197,7 +229,13 @@ function fail(message: string): void {
 }
 
 async function call(target: McpCall, body: Record<string, unknown>, label?: string): Promise<void> {
-  if (busy.value !== undefined || props.wait > 0) {
+  if (busy.value !== undefined) {
+    return
+  }
+  // The re-authentication throttle holds back create and raises; revoke and lowering stay available.
+  const reauthenticates = target.kind === 'create' || (target.kind === 'token-level' && levelAbove(target.to, target.from)) || (target.kind === 'connection-level' && needsReauth.value)
+  if (reauthenticates && props.wait > 0) {
+    fail(t('ui.form.retry_in', { seconds: props.wait }))
     return
   }
   const url = mcpTarget(props.schema.endpoint, target)
@@ -231,8 +269,11 @@ async function call(target: McpCall, body: Record<string, unknown>, label?: stri
       }
       fieldErrors.value = own
       props.setErrors(rest)
-      if (Object.keys(errors).length === 0 || (own.level !== undefined && dialog.value === undefined)) {
-        fail(own.level ?? t('ui.state.error'))
+      // A message under a key no shown input carries (`request`, or a password on a call without the field).
+      const shown = reauthField.value ? new Set(props.schema.fields.map((field) => field.name)) : new Set<string>()
+      const unshown = Object.entries(rest).find(([key]) => !shown.has(key))?.[1]?.[0]
+      if (Object.keys(errors).length === 0 || (own.level !== undefined && dialog.value === undefined) || unshown !== undefined) {
+        fail(unshown ?? own.level ?? t('ui.state.error'))
       }
       return
     }
@@ -274,6 +315,13 @@ async function call(target: McpCall, body: Record<string, unknown>, label?: stri
     if (!leaving) {
       busy.value = undefined
     }
+  }
+}
+
+function onEnter(event: KeyboardEvent): void {
+  if (event.target instanceof HTMLInputElement && !event.isComposing) {
+    event.preventDefault()
+    submitDialog()
   }
 }
 
@@ -519,12 +567,13 @@ const levelColor = (id: McpLevel) => (id === 'full' ? 'error' : id === 'write' ?
       v-model:open="dialogOpen"
       :title="dialogTitle"
     >
-      <form
+      <!-- Not a <form>: the slot holds the re-authentication FormBody, itself a form. -->
+      <div
         v-if="dialog"
         class="space-y-4"
         data-xk="mcp-dialog"
         :data-xk-dialog="dialog.kind"
-        @submit.prevent="submitDialog"
+        @keydown.enter="onEnter"
       >
         <UFormField
           v-if="dialog.kind === 'create'"
@@ -593,15 +642,15 @@ const levelColor = (id: McpLevel) => (id === 'full' ? 'error' : id === 'write' ?
             @click="closeDialog"
           />
           <UButton
-            type="submit"
             :icon="dialog.kind === 'create' ? 'i-lucide-plus' : 'i-lucide-sliders-horizontal'"
             :label="wait > 0 ? t('ui.form.retry_in', { seconds: wait }) : submitLabel"
             :loading="busy !== undefined"
             :aria-disabled="wait > 0 || undefined"
             data-xk="mcp-dialog-submit"
+            @click="submitDialog"
           />
         </div>
-      </form>
+      </div>
     </XitekitDialog>
 
     <CommandConfirm

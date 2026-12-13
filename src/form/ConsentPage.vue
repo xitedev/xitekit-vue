@@ -49,6 +49,21 @@ watch(
 )
 
 const needsReauth = computed(() => view.value?.reauth.includes(level.value) === true)
+// A password typed for a level that no longer needs it does not stay in memory.
+watch(needsReauth, (needed) => {
+  if (!needed) {
+    props.clearSensitive()
+  }
+})
+// Not allowed any more (new props for the same request): back to the preselected level.
+watch(
+  () => view.value?.levels,
+  (levels) => {
+    if (levels !== undefined && !levels.some((item) => item.id === level.value && item.allowed)) {
+      level.value = view.value?.requested ?? 'read'
+    }
+  },
+)
 const fieldNames = computed(() => props.schema.fields.map((field) => field.name))
 /** Field names the slot hides: every field while the chosen level needs no re-authentication. */
 const hidden = computed(() => (needsReauth.value ? [] : fieldNames.value))
@@ -82,7 +97,8 @@ function choose(value: unknown): void {
 
 async function decide(decision: 'approve' | 'deny'): Promise<void> {
   const consent = view.value
-  if (consent === undefined || busy.value !== undefined || props.wait > 0) {
+  // The re-authentication throttle holds back Allow only: Deny carries no re-authentication.
+  if (consent === undefined || busy.value !== undefined || (decision === 'approve' && props.wait > 0)) {
     return
   }
   const url = consentTarget(props.schema.endpoint)
@@ -91,7 +107,11 @@ async function decide(decision: 'approve' | 'deny'): Promise<void> {
     props.setAlert({ color: 'error', title: t('ui.state.error') })
     return
   }
-  const chosen = consent.levels.find((item) => item.id === level.value && item.allowed)?.id ?? 'read'
+  const chosen = consent.levels.find((item) => item.id === level.value && item.allowed)?.id
+  if (chosen === undefined) {
+    props.setAlert({ color: 'error', title: t('ui.state.error') })
+    return
+  }
   // Re-authentication values travel only with an approval that needs them.
   const values = decision === 'approve' && consent.reauth.includes(chosen) ? saveRequest(props.schema, props.values, {}).values : {}
   busy.value = decision
@@ -132,8 +152,10 @@ async function decide(decision: 'approve' | 'deny'): Promise<void> {
     }
     const redirect = readConsentAnswer(answer.body, consent.redirectHost)
     if (redirect === undefined) {
-      // Not the agent's https or loopback address, or not the host shown: go nowhere.
-      props.setAlert({ color: 'error', title: t('ui.state.error') })
+      // Not the agent's https or loopback address, or not the host shown: go nowhere. The request
+      // is spent either way, so the buttons stay busy: the agent has to start again.
+      leaving = true
+      props.setAlert({ color: 'error', title: t('ui.state.error'), description: t('auth.consent.expired') })
       return
     }
     leaving = true
@@ -156,6 +178,12 @@ async function decide(decision: 'approve' | 'deny'): Promise<void> {
     :data-xk-verified="view.client.verified ? 'true' : 'false'"
   >
     <div class="space-y-2">
+      <p
+        class="text-lg font-semibold break-words text-highlighted"
+        data-xk="consent-client-name"
+      >
+        {{ view.client.name }}
+      </p>
       <div class="flex flex-wrap items-center gap-2">
         <UBadge
           :color="view.client.verified ? 'success' : 'warning'"

@@ -79,6 +79,7 @@ describe('auth.consent state', () => {
       'consent-unicode-host',
       'consent-without-reauth',
       'consent-without-state',
+      'consent-profile-endpoint',
     ]) {
       expect(consentView(fixture<Form>(`auth/invalid/${name}.json`)), name).toBeUndefined()
     }
@@ -121,6 +122,9 @@ describe('auth.consent redirect', () => {
     }
     expect(consentRedirect('http://localhost:8080/cb', '127.0.0.1:8080')).toBeUndefined()
     expect(consentRedirect('http://[::1]:8080/cb', '[::1]:8080')).toBe('http://[::1]:8080/cb')
+    expect(consentRedirect('http://127.0.0.1:80/cb', '127.0.0.1:80')).toBe('http://127.0.0.1:80/cb')
+    expect(consentRedirect('https://1.2.3.4/cb', '1.2.3.4')).toBeUndefined()
+    expect(consentRedirect('https://a..b/cb', 'a..b')).toBeUndefined()
   })
 })
 
@@ -233,8 +237,8 @@ describe('auth.consent page', () => {
     const fetch = vi.fn<(url: string) => Promise<Response>>(async () => answer({ redirect: 'https://agent.example.com/cb' }))
     vi.stubGlobal('fetch', fetch)
     mounted = await mount(XitekitPage, { schema: { ...consent, endpoint: '/_xk/profile/consent' } as Form, xk, errors: {} }, createXitekit(), '/oauth/authorize/consent')
-    click(mounted.root, '[data-xk-action="approve"]')
-    await flush(10)
+    expect(mounted.root.querySelector('[data-xk="consent-invalid"]')).not.toBeNull()
+    expect(mounted.root.querySelector('[data-xk-action]')).toBeNull()
     expect(fetch.mock.calls.filter((call) => String(call[0]).includes('consent'))).toHaveLength(0)
   })
 
@@ -250,6 +254,49 @@ describe('auth.consent page', () => {
     expect(body(calls(fetch, '/_xk/auth/')[0])).toMatchObject({ values: { code: '123456' }, level: 'full' })
     expect(mounted.root.querySelector<HTMLInputElement>('input[name="code"]')!.value).toBe('')
     expect(mounted.root.textContent).toContain('The code is wrong.')
+  })
+
+  it('fails closed in any mode but page, with no generic Allow submit', async () => {
+    for (const schema of [{ ...consent, mode: 'modal' }, { ...profile, mode: 'modal' }] as Form[]) {
+      mounted = await mount(XitekitPage, { schema, xk, errors: {} }, createXitekit(), '/x')
+      expect(mounted.root.querySelector('[data-xk="form-invalid"]'), schema.preset).not.toBeNull()
+      expect(document.body.querySelector('[data-xk="submit"]'), schema.preset).toBeNull()
+      mounted.unmount()
+      mounted = undefined
+    }
+  })
+
+  it('shows the client name in the body whatever the title', async () => {
+    mounted = await mount(XitekitPage, { schema: { ...consent, title: 'Authorize' } as Form, xk, errors: {} }, createXitekit(), '/oauth/authorize/consent')
+    expect(mounted.root.querySelector('[data-xk="consent-client-name"]')?.textContent).toContain('Acme Assistant')
+  })
+
+  it('keeps the buttons busy after a refused redirect: the request is spent', async () => {
+    const fetch = vi.fn(async () => answer({ redirect: 'https://evil.example/cb?code=x' }))
+    vi.stubGlobal('fetch', fetch)
+    vi.spyOn(window.location, 'replace').mockImplementation(() => undefined)
+    mounted = await mount(XitekitPage, { schema: consent, xk, errors: {} }, createXitekit(), '/oauth/authorize/consent')
+    click(mounted.root, '[data-xk-action="approve"]')
+    await flush(10)
+    click(mounted.root, '[data-xk-action="approve"]')
+    click(mounted.root, '[data-xk-action="deny"]')
+    await flush(10)
+    expect(calls(fetch, '/_xk/auth/')).toHaveLength(1)
+  })
+
+  it('still lets the actor deny while Allow waits out a 429', async () => {
+    const fetch = vi.fn(async () => new Response(JSON.stringify({ message: 'Too many attempts.' }), { status: 429, headers: { 'Content-Type': 'application/json', 'Retry-After': '30' } }))
+    vi.stubGlobal('fetch', fetch)
+    mounted = await mount(XitekitPage, { schema: consent, xk, errors: {} }, createXitekit(), '/oauth/authorize/consent')
+    click(mounted.root, '[data-xk-action="approve"]')
+    await flush(10)
+    click(mounted.root, '[data-xk-action="approve"]')
+    await flush(10)
+    expect(calls(fetch, '/_xk/auth/')).toHaveLength(1)
+    click(mounted.root, '[data-xk-action="deny"]')
+    await flush(10)
+    expect(calls(fetch, '/_xk/auth/')).toHaveLength(2)
+    expect(body(calls(fetch, '/_xk/auth/')[1])).toMatchObject({ decision: 'deny', values: {} })
   })
 
   it('never prefills a password the server echoed', async () => {
@@ -282,6 +329,7 @@ describe('profile.mcp state', () => {
       'profile-mcp-url-http',
       'profile-mcp-url-query',
       'profile-mcp-without-state',
+      'profile-mcp-auth-endpoint',
     ]) {
       expect(mcpView(fixture<Form>(`auth/invalid/${name}.json`)), name).toBeUndefined()
     }
@@ -298,17 +346,17 @@ describe('profile.mcp state', () => {
   })
 
   it('computes targets only under /_xk/profile/', () => {
-    expect(mcpTarget('/_xk/profile/mcp', { kind: 'create' })).toBe('/_xk/profile/mcp/tokens')
+    expect(mcpTarget('/_xk/profile/mcp', { kind: 'create', level: 'read' })).toBe('/_xk/profile/mcp/tokens')
     expect(mcpTarget('/_xk/profile/mcp', { kind: 'token-level', id: 7, from: 'read', to: 'write' })).toBe('/_xk/profile/mcp/tokens/7/level')
     expect(mcpTarget('/_xk/profile/mcp', { kind: 'revoke', list: 'connections', id: 'a b' })).toBe('/_xk/profile/mcp/connections/a%20b/revoke')
-    expect(mcpTarget('/_xk/auth/mcp', { kind: 'create' })).toBeUndefined()
-    expect(mcpTarget('https://evil.example/_xk/profile/mcp', { kind: 'create' })).toBeUndefined()
+    expect(mcpTarget('/_xk/auth/mcp', { kind: 'create', level: 'read' })).toBeUndefined()
+    expect(mcpTarget('https://evil.example/_xk/profile/mcp', { kind: 'create', level: 'read' })).toBeUndefined()
     expect(mcpTarget('/_xk/profile/mcp', { kind: 'revoke', list: 'tokens', id: '..' })).toBeUndefined()
   })
 })
 
 describe('profile.mcp answers', () => {
-  const create: McpCall = { kind: 'create' }
+  const create: McpCall = { kind: 'create', level: 'read' }
   const raise: McpCall = { kind: 'token-level', id: 7, from: 'read', to: 'write' }
   const lower: McpCall = { kind: 'token-level', id: 7, from: 'write', to: 'read' }
 
@@ -319,8 +367,10 @@ describe('profile.mcp answers', () => {
     expect(readMcpAnswer(created, { kind: 'revoke', list: 'tokens', id: 7 })).toBeUndefined()
     expect(readMcpAnswer(fixture('auth/defs/mcpResponse/valid/lowered.json'), lower)?.type).toBe('token')
     expect(readMcpAnswer(fixture('auth/defs/mcpResponse/valid/lowered.json'), raise)).toBeUndefined()
-    expect(readMcpAnswer(fixture('auth/defs/mcpResponse/valid/connection.json'), { kind: 'connection-level', id: 3 })?.type).toBe('connection')
-    expect(readMcpAnswer(fixture('auth/defs/mcpResponse/valid/connection.json'), { kind: 'connection-level', id: 4 })).toBeUndefined()
+    expect(readMcpAnswer(fixture('auth/defs/mcpResponse/valid/connection.json'), { kind: 'connection-level', id: 3, to: 'write' })?.type).toBe('connection')
+    expect(readMcpAnswer(fixture('auth/defs/mcpResponse/valid/connection.json'), { kind: 'connection-level', id: 4, to: 'write' })).toBeUndefined()
+    expect(readMcpAnswer(fixture('auth/defs/mcpResponse/valid/connection.json'), { kind: 'connection-level', id: 3, to: 'read' })).toBeUndefined()
+    expect(readMcpAnswer(created, { kind: 'create', level: 'full' })).toBeUndefined()
     expect(readMcpAnswer(fixture('auth/defs/mcpResponse/valid/revoked.json'), { kind: 'revoke', list: 'tokens', id: 7 })).toEqual({ type: 'revoked' })
   })
 
@@ -333,7 +383,7 @@ describe('profile.mcp answers', () => {
 
   it('refuses every invalid answer fixture', () => {
     for (const name of ['connection-secret', 'secret-alone', 'secret-other-prefix', 'secret-without-fixed-part', 'short-secret', 'status-other']) {
-      for (const call of [create, raise, lower, { kind: 'connection-level', id: 3 } as McpCall, { kind: 'revoke', list: 'tokens', id: 7 } as McpCall]) {
+      for (const call of [create, raise, lower, { kind: 'connection-level', id: 3, to: 'write' } as McpCall, { kind: 'revoke', list: 'tokens', id: 7 } as McpCall]) {
         expect(readMcpAnswer(fixture(`auth/defs/mcpResponse/invalid/${name}.json`), call), name).toBeUndefined()
       }
     }
@@ -380,7 +430,7 @@ describe('profile.mcp page', () => {
     await flush(10)
     type(document.body, '[data-xk="mcp-name"] input, input[name="name"]', 'Reports script')
     type(document.body, 'input[name="current_password"]', 'typed-secret')
-    document.body.querySelector<HTMLFormElement>('[data-xk="mcp-dialog"]')!.requestSubmit()
+    click(document.body, '[data-xk="mcp-dialog-submit"]')
     await flush(10)
     const sent = calls(fetch, '/_xk/profile/mcp/')
     expect(sent[0]![0]).toBe('/_xk/profile/mcp/tokens')
@@ -408,7 +458,7 @@ describe('profile.mcp page', () => {
     click(page.root, '[data-xk="mcp-connection"] [data-xk-action="level"]')
     await flush(10)
     expect(document.body.querySelector('input[name="current_password"]')).toBeNull()
-    document.body.querySelector<HTMLFormElement>('[data-xk="mcp-dialog"]')!.requestSubmit()
+    click(document.body, '[data-xk="mcp-dialog-submit"]')
     await flush(10)
     const sent = calls(fetch, '/_xk/profile/mcp/')
     expect(sent[0]![0]).toBe('/_xk/profile/mcp/connections/3/level')
@@ -426,7 +476,7 @@ describe('profile.mcp page', () => {
     click(page.root, '[data-xk="mcp-token"] [data-xk-action="level"]')
     await flush(10)
     type(document.body, 'input[name="current_password"]', 'typed-secret')
-    document.body.querySelector<HTMLFormElement>('[data-xk="mcp-dialog"]')!.requestSubmit()
+    click(document.body, '[data-xk="mcp-dialog-submit"]')
     await flush(10)
     expect(body(calls(fetch, '/_xk/profile/mcp/')[0])).toEqual({ values: { current_password: 'typed-secret' }, level: 'write' })
     expect(document.body.querySelector('[data-xk="secret-value"]')?.textContent).toBe(SECRET)
@@ -439,7 +489,7 @@ describe('profile.mcp page', () => {
     const page = await open()
     click(page.root, '[data-xk="mcp-connection"] [data-xk-action="level"]')
     await flush(10)
-    document.body.querySelector<HTMLFormElement>('[data-xk="mcp-dialog"]')!.requestSubmit()
+    click(document.body, '[data-xk="mcp-dialog-submit"]')
     await flush(10)
     expect(document.body.textContent).not.toContain(SECRET)
   })
@@ -474,22 +524,67 @@ describe('profile.mcp page', () => {
     const page = await open()
     click(page.root, '[data-xk-action="create"]')
     await flush(10)
+    type(document.body, 'input[name="name"]', 'Reports script')
     type(document.body, 'input[name="current_password"]', 'typed-secret')
-    document.body.querySelector<HTMLFormElement>('[data-xk="mcp-dialog"]')!.requestSubmit()
+    click(document.body, '[data-xk="mcp-dialog-submit"]')
     await flush(10)
     expect(document.body.textContent).toContain('Name is taken.')
     expect(document.body.textContent).toContain('The password is wrong.')
     expect(document.body.querySelector<HTMLInputElement>('input[name="current_password"]')!.value).toBe('')
   })
 
-  it('calls nothing outside /_xk/profile/', async () => {
-    const fetch = vi.fn<(url: string) => Promise<Response>>(async () => answer({ status: 'revoked' }))
+  it('checks the create dialog before posting: blank name, days out of range, empty password', async () => {
+    const fetch = vi.fn(async () => answer({}))
     vi.stubGlobal('fetch', fetch)
-    const page = await open({ ...profile, endpoint: '/_xk/auth/mcp' } as Form)
+    const page = await open()
+    click(page.root, '[data-xk-action="create"]')
+    await flush(10)
+    type(document.body, 'input[name="days"]', '400')
+    click(document.body, '[data-xk="mcp-dialog-submit"]')
+    await flush(10)
+    expect(calls(fetch, '/_xk/profile/')).toHaveLength(0)
+    expect(document.body.textContent).toContain(en['ui.form.required'])
+    expect(document.body.textContent).toContain('1–365')
+  })
+
+  it('keeps revoke available while create waits out a 429', async () => {
+    const fetch = vi.fn(async (url: string) =>
+      url.endsWith('/revoke') ? answer({ status: 'revoked' }) : new Response(JSON.stringify({ message: 'Too many attempts.' }), { status: 429, headers: { 'Content-Type': 'application/json', 'Retry-After': '30' } }),
+    )
+    vi.stubGlobal('fetch', fetch)
+    vi.spyOn(router, 'visit').mockImplementation(() => undefined)
+    const page = await open()
+    click(page.root, '[data-xk-action="create"]')
+    await flush(10)
+    type(document.body, 'input[name="name"]', 'Script')
+    type(document.body, 'input[name="current_password"]', 'typed-secret')
+    click(document.body, '[data-xk="mcp-dialog-submit"]')
+    await flush(10)
+    click(document.body, '[data-xk="mcp-dialog"] button:not([data-xk])')
+    await flush(10)
     click(page.root, '[data-xk="mcp-token"] [data-xk-action="revoke"]')
     await flush(10)
     click(document.body, '[data-xk="command-confirm-ok"]')
     await flush(10)
+    expect(calls(fetch, '/_xk/profile/').map((call) => call[0])).toEqual(['/_xk/profile/mcp/tokens', '/_xk/profile/mcp/tokens/7/revoke'])
+  })
+
+  it('shows a message under a key no input carries', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => answer({ message: 'Invalid.', errors: { current_password: ['Confirm it is you.'] } }, 422)))
+    const page = await open()
+    click(page.root, '[data-xk="mcp-connection"] [data-xk-action="level"]')
+    await flush(10)
+    click(document.body, '[data-xk="mcp-dialog-submit"]')
+    await flush(10)
+    expect(document.body.querySelector('[data-xk="mcp-dialog-alert"]')?.textContent).toContain('Confirm it is you.')
+  })
+
+  it('calls nothing outside /_xk/profile/', async () => {
+    const fetch = vi.fn<(url: string) => Promise<Response>>(async () => answer({ status: 'revoked' }))
+    vi.stubGlobal('fetch', fetch)
+    const page = await open({ ...profile, endpoint: '/_xk/auth/mcp' } as Form)
+    expect(page.root.querySelector('[data-xk="mcp-invalid"]')).not.toBeNull()
+    expect(page.root.querySelector('[data-xk-action]')).toBeNull()
     expect(fetch.mock.calls.filter((call) => String(call[0]).includes('/mcp'))).toHaveLength(0)
   })
 })

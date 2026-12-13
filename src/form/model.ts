@@ -94,6 +94,10 @@ function unknownFormDiscriminator(form: { fields: readonly unknown[]; submit?: u
  * form can be shown.
  */
 export function formProblem(form: Form, knownType: (type: string) => boolean): string | undefined {
+  // D241, D242: these presets are pages only; another mode would fall back to a generic submit.
+  if ((form.preset === 'auth.consent' || form.preset === 'profile.mcp') && form.mode !== 'page') {
+    return 'preset-mode'
+  }
   return unknownFormDiscriminator(form, knownType) ?? nestedFormProblem(form)
 }
 
@@ -732,7 +736,7 @@ const PRESET_SUBMITS: Record<FormPreset, string> = {
   // Nor on this one (D215): link and unlink are their own buttons.
   'profile.social': 'ui.action.save',
   // Nor on these (D241, D242): approve, deny and the token actions are their own buttons.
-  'auth.consent': 'auth.consent.approve',
+  'auth.consent': 'ui.action.save',
   'profile.mcp': 'ui.action.save',
 }
 

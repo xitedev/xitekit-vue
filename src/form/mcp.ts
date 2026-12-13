@@ -152,7 +152,7 @@ function list<T extends { id: string | number }>(value: unknown, read: (item: un
  * partial list of credentials.
  */
 export function mcpView(form: Form): McpView | undefined {
-  if (form.preset !== 'profile.mcp') {
+  if (form.preset !== 'profile.mcp' || mcpTarget(form.endpoint, { kind: 'create', level: 'read' }) === undefined) {
     return undefined
   }
   const state: unknown = (form as { mcp?: unknown }).mcp
@@ -218,9 +218,9 @@ export function defaultDays(view: Pick<McpView, 'limits'>, level: McpLevel): num
 }
 
 export type McpCall =
-  | { kind: 'create' }
+  | { kind: 'create'; level: McpLevel }
   | { kind: 'token-level'; id: string | number; from: McpLevel; to: McpLevel }
-  | { kind: 'connection-level'; id: string | number }
+  | { kind: 'connection-level'; id: string | number; to: McpLevel }
   | { kind: 'revoke'; list: 'tokens' | 'connections'; id: string | number }
 
 /** The URL of a call: computed from the form's endpoint, only under `/_xk/profile/`. */
@@ -266,7 +266,7 @@ export function readMcpAnswer(body: unknown, call: McpCall): McpAnswer | undefin
     if (token === undefined || typeof secret !== 'string' || !SECRET.test(secret) || !secret.startsWith(token.prefix)) {
       return undefined
     }
-    if (call.kind === 'create' || (raise && sameId(token.id) && token.level === call.to)) {
+    if ((call.kind === 'create' && token.level === call.level) || (raise && sameId(token.id) && token.level === call.to)) {
       return { type: 'secret', token, secret }
     }
     return undefined
@@ -278,7 +278,9 @@ export function readMcpAnswer(body: unknown, call: McpCall): McpAnswer | undefin
   }
   if (keys === 'connection') {
     const connection = mcpConnection(body.connection)
-    return connection !== undefined && call.kind === 'connection-level' && sameId(connection.id) ? { type: 'connection', connection } : undefined
+    return connection !== undefined && call.kind === 'connection-level' && sameId(connection.id) && connection.level === call.to
+      ? { type: 'connection', connection }
+      : undefined
   }
   if (keys === 'status') {
     return body.status === 'revoked' && call.kind === 'revoke' ? { type: 'revoked' } : undefined

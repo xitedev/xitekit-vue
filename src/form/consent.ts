@@ -51,10 +51,10 @@ export function displayText(value: unknown, max: number): string | undefined {
  */
 export function hasReauthField(form: Form, kind: 'code' | 'password' | 'any'): boolean {
   return (form.fields ?? []).some((field) => {
-    if (field.type !== 'text' || field.visible === false) {
+    const input = field as { inputType?: unknown; autocomplete?: unknown }
+    if (field.type !== 'text' || field.visible === false || input.inputType === 'hidden') {
       return false
     }
-    const input = field as { inputType?: unknown; autocomplete?: unknown }
     const code = field.name === 'code'
     const password = input.inputType === 'password' && input.autocomplete === 'current-password'
     return kind === 'code' ? code : kind === 'password' ? password : code || password
@@ -117,7 +117,7 @@ export interface ConsentView {
  * OAuth parameter in props included): the page then offers no decision.
  */
 export function consentView(form: Form): ConsentView | undefined {
-  if (form.preset !== 'auth.consent') {
+  if (form.preset !== 'auth.consent' || consentTarget(form.endpoint) === undefined) {
     return undefined
   }
   const state: unknown = (form as { consent?: unknown }).consent
@@ -192,7 +192,7 @@ const CONSENT_REDIRECT =
  * be the `redirectHost` the page showed the actor. Anything else is refused.
  */
 export function consentRedirect(value: unknown, redirectHost: string): string | undefined {
-  if (typeof value !== 'string' || value.length > 4096 || !CONSENT_REDIRECT.test(value)) {
+  if (!isMcpHost(redirectHost) || typeof value !== 'string' || value.length > 4096 || !CONSENT_REDIRECT.test(value)) {
     return undefined
   }
   let url: URL
@@ -208,7 +208,8 @@ export function consentRedirect(value: unknown, redirectHost: string): string | 
     return url.port === '' && url.hostname !== '' && !isLoopbackHost(url.host) && url.host === redirectHost ? value : undefined
   }
   if (url.protocol === 'http:') {
-    return isLoopbackHost(url.host) && url.host === redirectHost ? value : undefined
+    // `URL.host` drops the default port 80; the shown host may carry it.
+    return isLoopbackHost(url.host) && (url.host === redirectHost || `${url.host}:80` === redirectHost) ? value : undefined
   }
   return undefined
 }
