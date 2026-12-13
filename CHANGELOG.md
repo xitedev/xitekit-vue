@@ -2,7 +2,9 @@
 
 ## [Unreleased]
 
-Pinned to xitekit-spec main (`6c1bb00`, D172–D228). D189–D214 and D216–D227 changed only the case DSL; D215 adds `providers` on `auth.login`, the `profile.social` preset and `socialResponse`; D228 adds the `flow` detail block and the `waterfall` chart kind (all additive).
+## [1.3.0] - 2026-12-13
+
+Pinned to xitekit-spec 1.4.0 (`7dfabfd`, D172–D240). D229–D240 are access cases and server duties (CSRF on submits, phone sign-up, the password change, `Range` on signed media); no renderer change. D189–D214 and D216–D227 changed only the case DSL; D215 adds `providers` on `auth.login`, the `profile.social` preset and `socialResponse`; D228 adds the `flow` detail block and the `waterfall` chart kind (all additive).
 
 ### Flow detail block and waterfall chart: D228 (XIT-492)
 

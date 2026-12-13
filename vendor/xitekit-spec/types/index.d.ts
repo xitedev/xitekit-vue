@@ -1,4 +1,4 @@
-/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 1.3.0. Do not edit. */
+/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 1.4.0. Do not edit. */
 
 /**
  * Auth and profile pages (§8.6): an ordinary `kind: "form"` page form with a `preset` (`auth.*` or `profile.*`). This schema is the form schema plus a required `preset`; the preset rules (page mode, no model, `/_xk/auth|profile/*` endpoint, `autocomplete` on password and email inputs) live in form.schema.json and apply to every form that carries a preset.
@@ -772,11 +772,12 @@ export type CaseAuth = {
     maxAttempts: number;
     decaySeconds: number;
   };
-  challenge: CaseAuthPage1;
-  forgot?: CaseAuthPage2;
+  password?: CaseAuthPage1;
+  challenge: CaseAuthPage2;
+  forgot?: CaseAuthPage3;
   register?: CaseAuthRegister;
   reset?: CaseAuthReset;
-  settings?: CaseAuthPage3;
+  settings?: CaseAuthPage4;
   /**
    * D138: the app offers remember-device on the challenge (D76 item 5). A valid TOTP code with `remember_device: true` sets the cookie `cookie` (expected `rememberDevice: "issued"`), a recovery code or a code without it sets none; a correct password with a token issued under the current credentials and not revoked (password reset, `disable`, `recovery-codes`) skips only the challenge. `maxDays` is the lifetime the test configuration sets, 30 at most. Not in phone cases.
    */
@@ -802,8 +803,8 @@ export type CaseAuth = {
    * D111: how the case's accounts are named. `email` (the default) or `phone` (D109): a phone case sends `values.phone` (`phone.schema.json`) in place of `values.email` on login, forgot and register, declares `codeLogin`, `code` and `codes`, and the actor carries a `phone`.
    */
   identifier?: "email" | "phone";
-  codeLogin?: CaseAuthPage4;
-  code?: CaseAuthPage5;
+  codeLogin?: CaseAuthPage5;
+  code?: CaseAuthPage6;
   codes?: CaseAuthCodes;
 };
 /**
@@ -1339,7 +1340,7 @@ export type CaseRequestStep = {
   sameAs?: string;
   multipart?: CaseMultipart;
   /**
-   * D225: the runner sends this step with the session's cookies but without a valid CSRF token, as a cross-site forgery would: `Sec-Fetch-Site: cross-site`, no `Origin`, and either no token at all (`absent`) or the token `xitekit-wrong-csrf-token` in both `X-XSRF-TOKEN` and `X-CSRF-TOKEN` (`wrong`). The runner takes the answer's cookies as on any step; the server keeps the login session, which the same request with its token proves later. The step has only `id`, `method`, `url`, `body` and `csrf`; signed in, and on the login, it follows a step of the running actor's own session (another guest submit may be the first step: a guest without any cookie is refused alike). The next step that is not a `csrf` step is the same request with its token, served. Only on a plain-JSON `POST` under `/_xk/` of `access/security-headers` while signed in, on the `auth.login.endpoint` submit of `access/two-factor-challenge` before the first sign-in and its `auth.challenge.endpoint` submit while the challenge is open, (D226) on the `auth.register.endpoint` and `auth.reset.endpoint` submits of `access/sign-up-link`, and (D227) on the `auth.forgot.endpoint` submit of `access/account-enumeration` and the `auth.forgot.endpoint` and `auth.codeLogin.endpoint` submits of `access/phone-enumeration`; the expected answer is `419` without a body pin (empty or exactly `{message}`).
+   * D225: the runner sends this step with the session's cookies but without a valid CSRF token, as a cross-site forgery would: `Sec-Fetch-Site: cross-site`, no `Origin`, and either no token at all (`absent`) or the token `xitekit-wrong-csrf-token` in both `X-XSRF-TOKEN` and `X-CSRF-TOKEN` (`wrong`). The runner takes the answer's cookies as on any step; the server keeps the login session, which the same request with its token proves later. The step has only `id`, `method`, `url`, `body` and `csrf`; signed in, and on the login, it follows a step of the running actor's own session (another guest submit may be the first step: a guest without any cookie is refused alike). The next step that is not a `csrf` step is the same request with its token, served, or (D229, in `access/form-readonly`) refused by the save ability with `403` for an actor who may not save; a forged sign-out (D230) is the exception below. Only on a plain-JSON `POST` under `/_xk/` of `access/security-headers` while signed in, on the `auth.login.endpoint` submit of `access/two-factor-challenge` before the first sign-in and its `auth.challenge.endpoint` submit while the challenge is open, (D226) on the `auth.register.endpoint` and `auth.reset.endpoint` submits of `access/sign-up-link`, and (D227) on the `auth.forgot.endpoint` submit of `access/account-enumeration` and the `auth.forgot.endpoint`, `auth.codeLogin.endpoint`, (D231) `auth.code.endpoint` and (D232) `auth.reset.endpoint` submits of `access/phone-enumeration` (the code submits right after the actor's own code request, the code login's or the forgot submit's; their control sends a wrong code on purpose and is refused with `422`, past the token, which does not prove the pending code was kept); (D229) on the form save `PUT` of `access/form-readonly`, a case signed in throughout; (D230) on the sign-out of `access/security-headers` (a `POST` to exactly `signOut.endpoint` without a body, sent as an Inertia request, while signed in, answered without `Clear-Site-Data`; its control is a later step of the same login session served while its `jarFrom` twin after the real sign-out is refused, and the real sign-out with its token answering `303`); the expected answer is `419` without a body pin (empty or exactly `{message}`).
    */
   csrf?: "absent" | "wrong";
 };
@@ -4537,16 +4538,23 @@ export interface CaseAuthPage {
   endpoint: Endpoint2;
 }
 /**
- * The `auth.twofactor` page and its endpoint.
+ * D236: the `profile.password` page and its endpoint. A password change is an actor change (docs/security.md §1): an Inertia submit of exactly `current_password`, `password` and `password_confirmation` by a signed-in actor; with the current password and a new one confirmed it answers `303` to `url`, keeps the actor signed in, and the first page visit after it pins `bodyValues {"/clearHistory": true, "/encryptHistory": true}`; any other submit answers `303` to `url` and changes nothing. Later logins check the new password. Modelled in email cases without `rememberDevice` and recorded mail.
  */
 export interface CaseAuthPage1 {
   url: LocalHref3;
   endpoint: Endpoint2;
 }
 /**
- * D106: the `auth.forgot` page and its endpoint. Every accepted request, for a known or an unknown email, answers the same: `200` `auth.schema.json#/$defs/response` `{redirect: forgot.url, message: auth.forgot.sent}` to a JSON client; `303` to `forgot.url` to an Inertia visit, whose next visit carries the message as one `success` toast in `xk.notify`.
+ * The `auth.twofactor` page and its endpoint.
  */
 export interface CaseAuthPage2 {
+  url: LocalHref3;
+  endpoint: Endpoint2;
+}
+/**
+ * D106: the `auth.forgot` page and its endpoint. Every accepted request, for a known or an unknown email, answers the same: `200` `auth.schema.json#/$defs/response` `{redirect: forgot.url, message: auth.forgot.sent}` to a JSON client; `303` to `forgot.url` to an Inertia visit, whose next visit carries the message as one `success` toast in `xk.notify`.
+ */
+export interface CaseAuthPage3 {
   url: LocalHref3;
   endpoint: Endpoint2;
 }
@@ -4573,7 +4581,7 @@ export interface CaseAuthReset {
 /**
  * The `profile.twofactor` page and its form endpoint; its actions are `{endpoint}/enable`, `/confirm`, `/recovery-codes` and `/disable`.
  */
-export interface CaseAuthPage3 {
+export interface CaseAuthPage4 {
   url: LocalHref3;
   endpoint: Endpoint2;
 }
@@ -4587,14 +4595,14 @@ export interface CaseTwoFactorThrottle {
 /**
  * D111: the sign-in-by-code number form (D109 item 2) and its own endpoint. Every accepted submit answers `200` `auth.schema.json#/$defs/response` `{redirect: code.url, message: auth.otp.sent}` to a JSON client, or `303` to `code.url` with one `success` toast.
  */
-export interface CaseAuthPage4 {
+export interface CaseAuthPage5 {
   url: LocalHref3;
   endpoint: Endpoint2;
 }
 /**
  * D111: the `auth.otp` code page and its endpoint (D109).
  */
-export interface CaseAuthPage5 {
+export interface CaseAuthPage6 {
   url: LocalHref3;
   endpoint: Endpoint2;
 }
@@ -21281,7 +21289,7 @@ export interface CaseCommand {
  * This interface was referenced by `CaseInput`'s JSON-Schema
  * via the `definition` "authPage".
  */
-export interface CaseAuthPage6 {
+export interface CaseAuthPage7 {
   url: LocalHref3;
   endpoint: Endpoint2;
 }
