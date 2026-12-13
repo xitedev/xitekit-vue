@@ -200,3 +200,15 @@ One row per spec decision from D35 on: the decision, its schemas and fixture dir
 | D226 | CSRF on the challenge, sign-up and reset submits | — | access cases (not vendored) | nothing: an access case on the server; the renderer submits as before |
 | D227 | CSRF on the forgot and code request submits | — | access cases (not vendored) | nothing: an access case on the server; the renderer submits as before |
 | D228 | Flow detail block and waterfall chart | `detail.schema.json`, `dashboard.schema.json` | `fixtures/detail/valid/blocks-flow.json`, `fixtures/detail/invalid/flow-*.json`, `fixtures/dashboard/defs/chart/{valid,invalid}/waterfall*.json`, `fixtures/dashboard/defs/chartWidgetResponse/{valid,invalid}/waterfall*.json` | `src/detail/flow.ts`, `src/detail/FlowBlock.vue`, `src/detail/model.ts`, `src/chart/model.ts`, `src/chart/options.ts`, `src/chart/ChartWidget.vue`, `tests/detail-flow.test.ts` |
+| D229 | CSRF on a readonly form save | — | access cases (not vendored) | nothing: an access case on the server; no renderer change |
+| D230 | CSRF on sign-out | — | access cases (not vendored) | nothing: an access case on the server; no renderer change |
+| D231 | CSRF on the phone code submit | — | access cases (not vendored) | nothing: an access case on the server; no renderer change |
+| D232 | CSRF on the code reset submit | — | access cases (not vendored) | nothing: an access case on the server; no renderer change |
+| D233 | Code pages visited before a request redirect | — | access cases (not vendored) | nothing: an access case on the server; no renderer change |
+| D234 | A wrong code after a phone sign-up answers alike | — | access cases (not vendored) | nothing: an access case on the server; no renderer change |
+| D235 | A repeated phone sign-up answers like the first | — | access cases (not vendored) | nothing: an access case on the server; no renderer change |
+| D236 | A password change is an actor change (clearHistory) | — | access cases (not vendored) | nothing: an access case on the server; the server sends clearHistory and the renderer follows Inertia |
+| D237 | Range on the signed URLs of cells and blocks | — | access cases (not vendored) | nothing: an access case on the server; no renderer change |
+| D238 | Range on spliced, peer and expired signed URLs of cells and blocks | — | access cases (not vendored) | nothing: an access case on the server; no renderer change |
+| D239 | Shaped ranges on another session's and expired signed URLs | — | access cases (not vendored) | nothing: an access case on the server; no renderer change |
+| D240 | Ranges after a sign-out and an access change | — | access cases (not vendored) | nothing: an access case on the server; no renderer change |
