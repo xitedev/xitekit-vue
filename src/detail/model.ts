@@ -4,6 +4,7 @@ import { gridCols, isIdentifier, widgetSpan, widgetView, type WidgetView } from 
 import { chartView, isEmptyChart } from '../chart/model'
 import { safeLocalHref } from '../security/href'
 import { readActivityMore, type ActivityMore } from './activity'
+import { flowView, type FlowView } from './flow'
 import type { Cell, Column, Detail } from '../spec'
 
 /**
@@ -200,6 +201,7 @@ export type DetailBlockView =
   | (BlockBase & { type: 'widget'; widget: WidgetView; title?: string })
   | (HeadedBlock & { type: 'media'; items: DetailMediaView[] })
   | (HeadedBlock & { type: 'activity'; items: DetailActivityView[]; href?: string; more?: ActivityMore })
+  | (BlockBase & { type: 'flow'; flow: FlowView })
   | (HeadedBlock & { type: 'component'; component: string; props: Record<string, unknown>; block: Record<string, unknown> })
 
 export interface DetailBody {
@@ -284,6 +286,11 @@ function blockView(block: unknown, cols: number, names: Names): DetailBlockView 
       // D99: older entries load in place only with a valid `url` and `cursor` together.
       const more = readActivityMore(block)
       return items.length > 0 ? { ...head, type: 'activity', items, ...(href === undefined ? {} : { href }), ...(more === undefined ? {} : { more }) } : null
+    }
+    case 'flow': {
+      // D228: a block that breaks a rule of the graph is not drawn.
+      const flow = flowView(block)
+      return flow === undefined ? null : { type: 'flow', id, span, flow }
     }
     case 'component':
       return plainText(block.component) === undefined ? null : { ...head, type: 'component', component: block.component as string, props: jsonCopy(block.props), block: jsonCopy(block) }

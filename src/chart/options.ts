@@ -3,7 +3,7 @@ import type { GridComponentOption, LegendComponentOption, RadarComponentOption, 
 import type { ComposeOption } from 'echarts/core'
 import { fitAxis, formatDecimals, tickLabels, type AxisInput } from './axis'
 import { axisLabel, formatFigure, formatPlain, fractionDigits, fullLabel } from './format'
-import { CATEGORY_KINDS, PART_KINDS, showsLegend, type CategorySeries, type ChartData, type ChartSpec, type Figure, type ScatterSeries } from './model'
+import { CATEGORY_KINDS, PART_KINDS, showsLegend, sumFigures, type CategorySeries, type ChartData, type ChartSpec, type Figure, type ScatterSeries } from './model'
 import { seriesColor, type ChartTheme } from './theme'
 
 export type ChartOption = ComposeOption<
@@ -30,6 +30,8 @@ export interface ChartOptionContext {
   /** Translated stand-in names for unnamed scatter axes (`ui.chart.x` / `ui.chart.y`). */
   /** Tooltip names of scatter values without `xLabel`/`yLabel` (D83); default `x`/`y`. */
   axisNames?: { x: string; y: string }
+  /** The waterfall's name of a running sum and a total bar (`ui.chart.total`, D228); default `Total`. */
+  totalName?: string
 }
 
 // Shapes, dashes and fill patterns tell series apart without color (D78).
@@ -279,6 +281,145 @@ function categoryTooltip(spec: ChartSpec, data: { labels: string[]; series: Cate
   return tooltipBox(label === undefined ? undefined : fullLabel(label, spec.xType, spec.xUnit, context.locale), rows)
 }
 
+/** One waterfall step (D228): where its bar starts and ends, and what it is. */
+export interface WaterfallStep {
+  label: string
+  value: Figure
+  /** The running sum after this step. */
+  sum: Figure
+  kind: 'increase' | 'decrease' | 'total'
+  start: number
+  end: number
+}
+
+/** The steps of a waterfall: each change from where the previous ended, a total from zero to the running sum. */
+export function waterfallSteps(data: Extract<ChartData, { group: 'category' }>): WaterfallStep[] {
+  const values = data.series[0]?.values ?? []
+  const totals = new Set(data.totals ?? [])
+  const changes: Figure[] = []
+  let running: Figure = 0
+  return data.labels.map((label, index) => {
+    const value = values[index] as Figure
+    const before = Number(running)
+    if (totals.has(index)) {
+      return { label, value, sum: running, kind: 'total' as const, start: 0, end: Number(value) }
+    }
+    changes.push(value)
+    running = sumFigures(changes)
+    return { label, value, sum: running, kind: String(value).startsWith('-') ? ('decrease' as const) : ('increase' as const), start: before, end: Number(running) }
+  })
+}
+
+/** A change with a `+` when it rises; a fall keeps the locale's minus; a total as it is. */
+function signedFigure(step: WaterfallStep, format: ChartSpec['format'], locale: string): string {
+  const text = formatFigure(step.value, format, locale)
+  return step.kind === 'increase' ? `+${text}` : text
+}
+
+/**
+ * A waterfall (D228) as four stacked bar series: a transparent base and a
+ * visible piece on each side of zero, so a bar that crosses zero still draws
+ * from its start to its end. Increases, decreases and totals differ by color,
+ * a total's fill pattern and a signed direct label; the tooltip shows the
+ * change and the running sum.
+ */
+function waterfallOption(spec: ChartSpec, data: Extract<ChartData, { group: 'category' }>, context: ChartOptionContext): ChartOption {
+  const { locale, theme } = context
+  const steps = waterfallSteps(data)
+  const one = data.series[0]
+  const color = (step: WaterfallStep) =>
+    step.kind === 'total' ? (one?.color === undefined ? theme.tokens.primary! : seriesColor(one.color, 0, theme)) : step.kind === 'increase' ? theme.tokens.success! : theme.tokens.error!
+  const totalDecal = { symbol: 'rect', dashArrayX: [1, 0], dashArrayY: [2, 5], rotation: Math.PI / 4, color: theme.decal }
+  const pieces = steps.map((step) => {
+    const low = Math.min(step.start, step.end)
+    const high = Math.max(step.start, step.end)
+    return {
+      posBase: low >= 0 ? low : 0,
+      negBase: high <= 0 ? high : 0,
+      pos: low >= 0 ? high - low : Math.max(high, 0),
+      neg: high <= 0 ? low - high : Math.min(low, 0),
+    }
+  })
+  const dense = steps.length > (context.narrow ? 12 : 30)
+  const label = (step: WaterfallStep, side: 'pos' | 'neg', size: number) => {
+    // The signed label sits at the bar's end, on the piece that reaches it.
+    const ends = side === 'pos' ? step.end > 0 || (step.end === 0 && step.start > 0) : step.end < 0 || (step.end === 0 && step.start < 0)
+    if (dense || size === 0 || !ends) {
+      return { show: false }
+    }
+    // The end is the top of the piece when the step rises (or a total is positive), else its bottom.
+    const up = step.end > step.start || (step.end === step.start && side === 'pos')
+    return { show: true, position: up ? ('top' as const) : ('bottom' as const), color: theme.text, fontSize: 11, formatter: () => signedFigure(step, spec.format, locale) }
+  }
+  const visible = (side: 'pos' | 'neg'): BarSeriesOption => ({
+    type: 'bar',
+    id: `${one?.key ?? 'waterfall'}-${side}`,
+    name: one?.label ?? '',
+    stack: 'waterfall',
+    barMaxWidth: 48,
+    data: steps.map((step, index) => {
+      const size = pieces[index]![side]
+      return {
+        value: size,
+        itemStyle: { color: color(step), ...(step.kind === 'total' ? { decal: totalDecal } : {}) },
+        label: label(step, side, size),
+      }
+    }),
+  })
+  const base = (side: 'posBase' | 'negBase'): BarSeriesOption => ({
+    type: 'bar',
+    id: `waterfall-${side}`,
+    stack: 'waterfall',
+    silent: true,
+    barMaxWidth: 48,
+    itemStyle: { color: 'transparent' },
+    emphasis: { disabled: true },
+    data: pieces.map((piece) => piece[side]),
+  })
+  const common = axisCommon(context)
+  const extents = steps.flatMap((step) => [step.start, step.end])
+  const totalName = context.totalName ?? 'Total'
+  return {
+    grid: { left: 8, right: 16, top: 24, bottom: 8 + (spec.xLabel === undefined ? 0 : 20), outerBoundsMode: 'same', outerBoundsContain: 'axisLabel' },
+    xAxis: {
+      type: 'category',
+      data: steps.map((step) => step.label),
+      boundaryGap: true,
+      ...common,
+      splitLine: { show: false },
+      ...(spec.xLabel === undefined ? {} : { name: spec.xLabel, nameLocation: 'middle' as const, nameGap: 30 }),
+    },
+    yAxis: {
+      type: 'value',
+      ...common,
+      axisLine: { show: false },
+      ...valueAxisFit({ values: [0, ...extents], mode: 'zero', margin: true, decimals: formatDecimals(spec.format, locale) }, spec.format, context),
+      ...(spec.yLabel === undefined ? {} : { name: spec.yLabel, nameLocation: 'middle' as const, nameGap: 48 }),
+    },
+    legend: { show: false },
+    tooltip: {
+      ...baseTooltip(context),
+      trigger: 'axis',
+      axisPointer: { type: 'shadow', shadowStyle: { color: theme.hover } },
+      formatter: (params: unknown) => {
+        const step = steps[asList(params)[0]?.dataIndex ?? -1]
+        if (step === undefined) {
+          return ''
+        }
+        const rows =
+          step.kind === 'total'
+            ? [{ color: color(step), name: totalName, value: formatFigure(step.value, spec.format, locale) }]
+            : [
+                { color: color(step), name: one?.label ?? '', value: signedFigure(step, spec.format, locale) },
+                { color: theme.tokens.neutral, name: totalName, value: formatFigure(step.sum, spec.format, locale) },
+              ]
+        return tooltipBox(step.label, rows)
+      },
+    },
+    series: [base('posBase'), base('negBase'), visible('pos'), visible('neg')],
+  }
+}
+
 function radarOption(spec: ChartSpec, data: Extract<ChartData, { group: 'category' }>, context: ChartOptionContext): ChartOption {
   const { theme, locale } = context
   return {
@@ -512,6 +653,9 @@ export function chartOption(spec: ChartSpec, data: ChartData, context: ChartOpti
   }
   if (spec.kind === 'radar') {
     return { ...base, ...radarOption(spec, data, context) }
+  }
+  if (spec.kind === 'waterfall') {
+    return { ...base, ...waterfallOption(spec, data, context) }
   }
   if (PART_KINDS.has(spec.kind)) {
     return { ...base, ...partOption(spec, data, context) }

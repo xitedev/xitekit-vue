@@ -11,7 +11,7 @@ import { validRefreshMs } from './refresh'
  * not drawn; the widget shows its error state.
  */
 
-export const CHART_KINDS = ['line', 'area', 'bar', 'bar_horizontal', 'radar', 'pie', 'donut', 'funnel', 'scatter', 'gauge'] as const
+export const CHART_KINDS = ['line', 'area', 'bar', 'bar_horizontal', 'radar', 'pie', 'donut', 'funnel', 'scatter', 'gauge', 'waterfall'] as const
 export type ChartKind = (typeof CHART_KINDS)[number]
 export type ChartXType = 'category' | 'date' | 'datetime'
 export type ChartXUnit = 'hour' | 'day' | 'week' | 'month' | 'quarter' | 'year'
@@ -41,7 +41,8 @@ export interface ScatterSeries {
 }
 
 export type ChartData =
-  | { group: 'category'; labels: string[]; series: CategorySeries[] }
+  /** `totals` only on a waterfall (D228): ascending label indexes drawn from zero to the running sum. */
+  | { group: 'category'; labels: string[]; series: CategorySeries[]; totals?: number[] }
   | { group: 'scatter'; series: ScatterSeries[] }
   | { group: 'gauge'; value: Figure; min: Figure; max: Figure }
 
@@ -73,7 +74,7 @@ export type ChartView =
 export const CATEGORY_KINDS: ReadonlySet<ChartKind> = new Set(['line', 'area', 'bar', 'bar_horizontal', 'radar'])
 export const PART_KINDS: ReadonlySet<ChartKind> = new Set(['pie', 'donut', 'funnel'])
 const STACKABLE: ReadonlySet<ChartKind> = new Set(['line', 'area', 'bar', 'bar_horizontal'])
-const AXIS_TITLES: ReadonlySet<ChartKind> = new Set(['line', 'area', 'bar', 'bar_horizontal', 'scatter'])
+const AXIS_TITLES: ReadonlySet<ChartKind> = new Set(['line', 'area', 'bar', 'bar_horizontal', 'scatter', 'waterfall'])
 const X_UNITS: readonly ChartXUnit[] = ['hour', 'day', 'week', 'month', 'quarter', 'year']
 const COLOR = /^[a-z][a-z0-9-]*$/
 const CURRENCY = /^[A-Z]{3}$/
@@ -83,6 +84,7 @@ const MAX_LABELS = 1000
 const MAX_SERIES = 20
 const MAX_POINTS = 1000
 const MAX_PART_LABELS = 50
+const MAX_WATERFALL_LABELS = 100
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -126,6 +128,29 @@ function compareMagnitude(aInt: string, aFrac: string, bInt: string, bFrac: stri
   const a = aFrac.padEnd(width, '0')
   const b = bFrac.padEnd(width, '0')
   return a === b ? 0 : a < b ? -1 : 1
+}
+
+/** A figure as an integer scaled by `10^scale`, for exact sums. */
+function scaled(figure: Figure): { units: bigint; scale: number } {
+  const [whole, fraction] = split(figure)
+  const negative = whole.startsWith('-')
+  const units = BigInt(whole.replace('-', '') + fraction)
+  return { units: negative ? -units : units, scale: fraction.length }
+}
+
+/** Exact sum of figures (D228 waterfall totals), as a canonical decimal string (no trailing fractional zeros). */
+export function sumFigures(figures: readonly Figure[]): Figure {
+  const parts = figures.map(scaled)
+  const scale = Math.max(0, ...parts.map((part) => part.scale))
+  const total = parts.reduce((sum, part) => sum + part.units * 10n ** BigInt(scale - part.scale), 0n)
+  if (scale === 0) {
+    return total.toString()
+  }
+  const negative = total < 0n
+  const digits = (negative ? -total : total).toString().padStart(scale + 1, '0')
+  const fraction = digits.slice(-scale).replace(/0+$/, '')
+  const whole = digits.slice(0, -scale)
+  return whole === '0' && fraction === '' ? '0' : `${negative ? '-' : ''}${whole}${fraction === '' ? '' : `.${fraction}`}`
 }
 
 function isNegative(figure: Figure): boolean {
@@ -324,6 +349,10 @@ export function readChartData(value: unknown, spec: Pick<ChartSpec, 'kind' | 'xT
   if (value.value !== undefined || value.min !== undefined || value.max !== undefined || !Array.isArray(value.series) || value.series.length > MAX_SERIES) {
     return undefined
   }
+  // `totals` belongs to a waterfall only (D228).
+  if (value.totals !== undefined && kind !== 'waterfall') {
+    return undefined
+  }
   const keys = new Set<string>()
   if (kind === 'scatter') {
     if (value.labels !== undefined) {
@@ -374,6 +403,10 @@ export function readChartData(value: unknown, spec: Pick<ChartSpec, 'kind' | 'xT
   if (kind === 'radar' && series.length > 0 && list.length < 3) {
     return undefined
   }
+  if (kind === 'waterfall') {
+    const totals = readWaterfall(value.totals, list, series)
+    return totals === undefined ? undefined : { group: 'category', labels: list, series, ...(totals.length > 0 ? { totals } : {}) }
+  }
   if (xType === 'date' || xType === 'datetime') {
     const valid = xType === 'date' ? isDateLabel : isInstantLabel
     for (let index = 0; index < list.length; index++) {
@@ -384,6 +417,46 @@ export function readChartData(value: unknown, spec: Pick<ChartSpec, 'kind' | 'xT
     }
   }
   return { group: 'category', labels: list, series }
+}
+
+/**
+ * A waterfall's data (D228): one series of changes without gaps, at most 100
+ * labels, `totals` ascending unique label indexes whose value equals the sum
+ * of the changes before it, compared exactly. The totals, or undefined when
+ * the data breaks a rule.
+ */
+function readWaterfall(raw: unknown, labels: string[], series: CategorySeries[]): number[] | undefined {
+  if (series.length !== 1 || labels.length > MAX_WATERFALL_LABELS) {
+    return undefined
+  }
+  const values = series[0]!.values
+  if (values.some((value) => value === null)) {
+    return undefined
+  }
+  if (raw === undefined) {
+    return []
+  }
+  if (!Array.isArray(raw) || raw.length > labels.length) {
+    return undefined
+  }
+  const totals: number[] = []
+  for (const index of raw) {
+    if (typeof index !== 'number' || !Number.isInteger(index) || index < 0 || index >= labels.length || (totals.length > 0 && index <= totals.at(-1)!)) {
+      return undefined
+    }
+    totals.push(index)
+  }
+  const isTotal = new Set(totals)
+  const changes: Figure[] = []
+  for (let index = 0; index < values.length; index++) {
+    const value = values[index] as Figure
+    if (!isTotal.has(index)) {
+      changes.push(value)
+    } else if (compareFigures(value, sumFigures(changes)) !== 0) {
+      return undefined
+    }
+  }
+  return totals
 }
 
 /** No data (D78): no series, every value null, no points, or a part-of-whole total of 0. */

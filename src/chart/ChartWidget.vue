@@ -304,7 +304,7 @@ function draw(): void {
     chart.clear()
     drawnSpec = specKey
   }
-  chart.setOption(chartOption(spec.value, data.value, { locale: locale.value, theme: theme.value, still: !animate || reducedMotion, narrow: narrow.value, axisNames: axisNames.value }), {
+  chart.setOption(chartOption(spec.value, data.value, { locale: locale.value, theme: theme.value, still: !animate || reducedMotion, narrow: narrow.value, axisNames: axisNames.value, totalName: t('ui.chart.total') }), {
     replaceMerge: ['series'],
   })
 }
@@ -383,6 +383,14 @@ const table = computed<TableView | undefined>(() => {
     return {
       head: ['', chartSpec.xLabel ?? t('ui.chart.x'), chartSpec.yLabel ?? t('ui.chart.y')],
       rows: current.series.flatMap((one) => one.points.map((point) => [one.label, formatPlain(point.x, locale.value), figure(point.y)])),
+    }
+  }
+  if (chartSpec.kind === 'waterfall') {
+    // D228: each label with its value, totals marked.
+    const totals = new Set(current.totals ?? [])
+    return {
+      head: [chartSpec.xLabel ?? t('ui.chart.label'), ...current.series.map((one) => one.label)],
+      rows: current.labels.map((label, index) => [totals.has(index) ? `${label} (${t('ui.chart.total')})` : label, ...current.series.map((one) => figure(one.values[index]))]),
     }
   }
   return {

@@ -10,13 +10,14 @@ import { resolveBlockComponent } from '../registry'
 import ActivityBlock from './ActivityBlock.vue'
 import BlockCard from './BlockCard.vue'
 import FieldsBlock from './FieldsBlock.vue'
+import FlowBlock from './FlowBlock.vue'
 import MediaBlock from './MediaBlock.vue'
 import type { DetailBlockView, FieldsReveal } from './model'
 
 /**
  * The blocks of a record page (D77) in order on a grid of `cols` columns,
  * one block per row on phones: fields, stat and table widgets (with every
- * dashboard rule), media, activity and app blocks. An app block whose
+ * dashboard rule), media, activity, flow (D228) and app blocks. An app block whose
  * component is not registered (`defineRegistry({ blockComponents })`) is
  * left out whole, heading and grid cell included.
  */
@@ -92,6 +93,11 @@ const entries = computed(() =>
         :more="block.more"
         :title="block.title"
         :description="block.description"
+      />
+      <FlowBlock
+        v-else-if="block.type === 'flow'"
+        :id="block.id"
+        :flow="block.flow"
       />
       <BlockCard
         v-else

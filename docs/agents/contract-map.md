@@ -187,3 +187,16 @@ One row per spec decision from D35 on: the decision, its schemas and fixture dir
 | D213 | A keyed load of a secret form | — | access cases (not vendored) | nothing: the load is the server's |
 | D214 | A served `Range` on the media endpoint | — | access cases (not vendored) | nothing: media is loaded by the browser |
 | D215 | Sign-in through an external identity provider | `auth.schema.json`, `form.schema.json` | `fixtures/auth/valid/login-providers.json`, `fixtures/auth/valid/profile-social.json`, `fixtures/auth/valid/profile-social-code-reauth.json`, `fixtures/auth/defs/socialResponse/` | `src/form/FormRenderer.vue`, `src/form/model.ts`, `src/form/social.ts`, `src/form/AuthProviders.vue`, `src/form/ProviderMark.vue`, `src/form/SocialSettings.vue`, `tests/social.test.ts` |
+| D216 | A `Range` past the end of a media file | — | access cases (not vendored) | nothing: media is loaded by the browser |
+| D217 | A served `Range` on a signed media URL | — | access cases (not vendored) | nothing: media is loaded by the browser |
+| D218 | A reversed `Range` and one running past the end | — | access cases (not vendored) | nothing: media is loaded by the browser |
+| D219 | The same on a signed URL | — | access cases (not vendored) | nothing: media is loaded by the browser |
+| D220 | Suffix, open-ended and multi-range requests and `If-Range` on media | — | access cases (not vendored) | nothing: media is loaded by the browser |
+| D221 | The same on a signed media URL | — | access cases (not vendored) | nothing: media is loaded by the browser |
+| D222 | An Inertia sign-up in the mail case | — | access cases (not vendored) | nothing: the server checks it |
+| D223 | A child's resolve and validate read their key through the child scope | — | access cases (not vendored) | nothing: the server checks it |
+| D224 | A child's generate reads its key through the child scope | — | access cases (not vendored) | nothing: the server checks it |
+| D225 | CSRF enforced in the access cases | — | access cases (not vendored) | nothing: an access case on the server; the renderer submits as before |
+| D226 | CSRF on the challenge, sign-up and reset submits | — | access cases (not vendored) | nothing: an access case on the server; the renderer submits as before |
+| D227 | CSRF on the forgot and code request submits | — | access cases (not vendored) | nothing: an access case on the server; the renderer submits as before |
+| D228 | Flow detail block and waterfall chart | `detail.schema.json`, `dashboard.schema.json` | `fixtures/detail/valid/blocks-flow.json`, `fixtures/detail/invalid/flow-*.json`, `fixtures/dashboard/defs/chart/{valid,invalid}/waterfall*.json`, `fixtures/dashboard/defs/chartWidgetResponse/{valid,invalid}/waterfall*.json` | `src/detail/flow.ts`, `src/detail/FlowBlock.vue`, `src/detail/model.ts`, `src/chart/model.ts`, `src/chart/options.ts`, `src/chart/ChartWidget.vue`, `tests/detail-flow.test.ts` |

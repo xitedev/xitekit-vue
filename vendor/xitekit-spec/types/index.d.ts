@@ -1116,18 +1116,19 @@ export type CaseProtocolStep = {
    */
   id: string;
   /**
-   * Expected HTTP status. A step with none of `body`, `bodyFile`, `schema`, `file` and `document` expects no body: 204, 302 and 303 empty, 400, 401, 403 and 404 empty or exactly `{message}`, 429 exactly `{message}` (`docs/fixtures.md`).
+   * Expected HTTP status. A step with none of `body`, `bodyFile`, `schema`, `file` and `document` expects no body: 204, 302 and 303 empty, 400, 401, 403 and 404 empty or exactly `{message}`, 419 (only on a D225 `csrf` step) empty or exactly `{message}`, 429 exactly `{message}` (`docs/fixtures.md`).
    */
-  status?: 200 | 201 | 204 | 302 | 303 | 400 | 401 | 403 | 404 | 405 | 409 | 413 | 415 | 422 | 429;
+  status?:
+    200 | 201 | 204 | 302 | 303 | 400 | 401 | 403 | 404 | 405 | 409 | 413 | 415 | 419 | 422 | 429;
   /**
-   * D133: instead of `status`, the answer's status is any of these. Only on an `OPTIONS` step, which then pins no body. D163: also `[200, 403]` on a credentialed `POST` from a foreign `Origin` in `access/security-headers`, again without a body: the server may answer as usual or refuse the origin (a refusal by `Origin` is a bare `403`). D199: also `[200, 302, 303]` on a signed-in Inertia visit of a sign-in page in an `auth` case, without a body: the app may show the page or send the actor home. D214: also `[200, 206]` on a served `Range` `GET` of the media endpoint, with `file.range` and without `Content-Range` in `headers`: 200 is the whole file with no `Content-Range` (the Range ignored), 206 is bytes `start` to `end` with `Content-Range: bytes <start>-<end>/<size>`, size being the synthetic file's.
+   * D133: instead of `status`, the answer's status is any of these. Only on an `OPTIONS` step, which then pins no body. D163: also `[200, 403]` on a credentialed `POST` from a foreign `Origin` in `access/security-headers`, again without a body: the server may answer as usual or refuse the origin (a refusal by `Origin` is a bare `403`). D199: also `[200, 302, 303]` on a signed-in Inertia visit of a sign-in page in an `auth` case, without a body: the app may show the page or send the actor home. D214: also `[200, 206]` on a served `Range` `GET` of the media endpoint, with `file.range` and without `Content-Range` in `headers`: 200 is the whole file with no `Content-Range` (the Range ignored), 206 is bytes `start` to `end` with `Content-Range: bytes <start>-<end>/<size>`, size being the synthetic file's. D216: also `[200, 416]` on a served `Range` `GET` that starts at or past the end of the file, with that `file.range`: 200 is the whole file with no `Content-Range` (the Range ignored), 416 has no body, `Cache-Control: no-store` and `Content-Range: bytes * /<size>`, and of the step's `headers` only those two and a pinned-absent `Access-Control-Allow-Origin` apply to it. D218: a reversed `file.range` (`start` after `end`) is invalid and takes `[200, 416]` too; an `end` at or past the size with a `start` inside the file takes `[200, 206]`, 206 being bytes `start` to the last byte.
    *
    * @minItems 2
    */
   statusIn?: [
-    200 | 204 | 302 | 303 | 206 | 400 | 403 | 404 | 405,
-    200 | 204 | 302 | 303 | 206 | 400 | 403 | 404 | 405,
-    ...(200 | 204 | 302 | 303 | 206 | 400 | 403 | 404 | 405)[],
+    200 | 204 | 302 | 303 | 206 | 400 | 416 | 403 | 404 | 405,
+    200 | 204 | 302 | 303 | 206 | 400 | 416 | 403 | 404 | 405,
+    ...(200 | 204 | 302 | 303 | 206 | 400 | 416 | 403 | 404 | 405)[],
   ];
   location?: LocalHref11;
   /**
@@ -1217,7 +1218,7 @@ export type CaseProtocolStep = {
    */
   pageTitle?: string;
   /**
-   * D130: the body is the synthetic file of `kind` (`docs/fixtures.md`, D126), byte for byte, as the test adapter stored it from the seed. Only on a `200` step without `body`, `bodyFile` or `schema`; D214: with `range`, only on a step with `statusIn` `[200, 206]`, and the body is the whole file on 200 or that part of it on 206.
+   * D130: the body is the synthetic file of `kind` (`docs/fixtures.md`, D126), byte for byte, as the test adapter stored it from the seed. Only on a `200` step without `body`, `bodyFile` or `schema`; D214: with `range`, only on a step with `statusIn` `[200, 206]`, and the body is the whole file on 200 or that part of it on 206; D216: or `[200, 416]` for a range that starts past the end of the file (200 the whole file, 416 no body).
    */
   file?: {
     /**
@@ -1225,7 +1226,7 @@ export type CaseProtocolStep = {
      */
     kind: "text" | "png" | "svg-script" | "html";
     /**
-     * D214: the byte range the step's `Range` header asks for: a 206 body is bytes `start` to `end` (both included, counted from 0) of the synthetic file, a 200 body the whole file.
+     * D214: the byte range the step's `Range` header asks for: a 206 body is bytes `start` to `end` (both included, counted from 0) of the synthetic file, a 200 body the whole file. D216: a `start` at or past the file's size is unsatisfiable: the step has `statusIn` `[200, 416]`. D218: so is a `start` after `end` (invalid); an `end` at or past the size ends the part at the file's last byte.
      */
     range?: {
       /**
@@ -1324,7 +1325,7 @@ export type CaseRequestStep = {
    */
   queryFrom?: string;
   /**
-   * D134: the runner sends this step without any cookie (a URL that leaked from a log, history or proxy), and the login session stays as it was for the next steps. Only on a step whose `url` is exactly one placeholder, in a case with `media.signed`. D164: also on a media step of a `subject: "media"` case, which then answers the same bare `404` as an unknown id. D169: also on exactly one plain-JSON `POST` under `/_xk/` of `access/security-headers`, which answers a bare `401`. An `anonymous` step carries no CSRF token either.
+   * D134: the runner sends this step without any cookie (a URL that leaked from a log, history or proxy), and the login session stays as it was for the next steps. Only on a step whose `url` is exactly one placeholder, in a case with `media.signed`. D164: also on a media step of a `subject: "media"` case, which then answers the same bare `404` as an unknown id. D169: also on exactly one plain-JSON `POST` under `/_xk/` of `access/security-headers`, which answers a bare `401`. An `anonymous` step carries no CSRF token either (a token without a cookie is D225's `csrf`).
    */
   anonymous?: true;
   factor?: CaseFactor;
@@ -1337,6 +1338,10 @@ export type CaseRequestStep = {
    */
   sameAs?: string;
   multipart?: CaseMultipart;
+  /**
+   * D225: the runner sends this step with the session's cookies but without a valid CSRF token, as a cross-site forgery would: `Sec-Fetch-Site: cross-site`, no `Origin`, and either no token at all (`absent`) or the token `xitekit-wrong-csrf-token` in both `X-XSRF-TOKEN` and `X-CSRF-TOKEN` (`wrong`). The runner takes the answer's cookies as on any step; the server keeps the login session, which the same request with its token proves later. The step has only `id`, `method`, `url`, `body` and `csrf`; signed in, and on the login, it follows a step of the running actor's own session (another guest submit may be the first step: a guest without any cookie is refused alike). The next step that is not a `csrf` step is the same request with its token, served. Only on a plain-JSON `POST` under `/_xk/` of `access/security-headers` while signed in, on the `auth.login.endpoint` submit of `access/two-factor-challenge` before the first sign-in and its `auth.challenge.endpoint` submit while the challenge is open, (D226) on the `auth.register.endpoint` and `auth.reset.endpoint` submits of `access/sign-up-link`, and (D227) on the `auth.forgot.endpoint` submit of `access/account-enumeration` and the `auth.forgot.endpoint` and `auth.codeLogin.endpoint` submits of `access/phone-enumeration`; the expected answer is `419` without a body pin (empty or exactly `{message}`).
+   */
+  csrf?: "absent" | "wrong";
 };
 /**
  * Column, field, filter or attribute name.
@@ -2514,7 +2519,7 @@ export type DashboardChart = {
   yMax?: SafeInteger | Decimal;
 };
 /**
- * D78: the ten base chart types. Category charts (`line`, `area`, `bar`, `bar_horizontal`, `radar`) plot `series[].values` against `labels`; part-of-whole charts (`pie`, `donut`, `funnel`) plot one series against `labels`; `scatter` plots `series[].points`; `gauge` shows one `value` between `min` and `max`.
+ * D78: the ten base chart types, and `waterfall` (D228). Category charts (`line`, `area`, `bar`, `bar_horizontal`, `radar`) plot `series[].values` against `labels`; part-of-whole charts (`pie`, `donut`, `funnel`) plot one series against `labels`; `scatter` plots `series[].points`; `gauge` shows one `value` between `min` and `max`. `waterfall` (D228) plots one series of changes against `labels`, each bar starting where the previous ended; the labels at `totals` are bars from zero showing the running sum.
  *
  * This interface was referenced by `Dashboard`'s JSON-Schema
  * via the `definition` "chartKind".
@@ -2529,7 +2534,8 @@ export type ChartKind =
   | "donut"
   | "funnel"
   | "scatter"
-  | "gauge";
+  | "gauge"
+  | "waterfall";
 /**
  * D78: the data of a chart, embedded as the widget's `data` or answered by `GET {url}`: values only, no markup, no formatting code. Either the series group (`series`, at most 20, and `labels`, at most 1000 unique plain-text labels, or ascending dates or instants per `xType`; `labels` required once a series has `values`) or the gauge group (`value`, `min`, `max`), never both. `series: []` (or no plotted value) means no data. Per-kind rules (which group, equal lengths, signs, one series for part-of-whole charts, radar at least 3 labels, scatter points only, gauge `min` <= `value` <= `max` with `min` < `max`), unique series keys and labels, and date and instant labels are checked by `check:schema` (`chartProblems`).
  *
@@ -2784,6 +2790,12 @@ export type ChartData = {
    * via the `definition` "chartNumber".
    */
   max?: SafeInteger | Decimal;
+  /**
+   * D228: on a `waterfall` only, the indexes of the labels that show the running total instead of a change: ascending, unique, below the number of labels; the value at each equals the sum of the non-total values before it, compared exactly (`check:schema`).
+   *
+   * @maxItems 100
+   */
+  totals?: number[];
 };
 /**
  * D119: a short list of labelled rows (latest orders, top sellers, tasks). Flat: no nested lists, no row commands, no selection. Lazy with `url` (answer `#/$defs/listWidgetResponse`), live with `refreshMs` like a lazy stat (D110).
@@ -3173,6 +3185,12 @@ export type ChartData1 = {
    * via the `definition` "chartNumber".
    */
   max?: SafeInteger | Decimal;
+  /**
+   * D228: on a `waterfall` only, the indexes of the labels that show the running total instead of a change: ascending, unique, below the number of labels; the value at each equals the sum of the non-total values before it, compared exactly (`check:schema`).
+   *
+   * @maxItems 100
+   */
+  totals?: number[];
 };
 /**
  * Stable id of a table, form, menu entry or command, e.g. `admin.items.edit-form`.
@@ -3248,7 +3266,7 @@ export type Cell1 = {
   props?: {};
 };
 /**
- * D77: one block, discriminated by `type`. `fields`, `media`, `activity` and `component` are detail blocks; `stat`, `table` and `chart` (D78) are the dashboard widgets unchanged (D14, D17, D55, D56, D72, D78). Any other `type` is invalid.
+ * D77: one block, discriminated by `type`. `fields`, `media`, `activity`, `component` and `flow` (D228) are detail blocks; `stat`, `table` and `chart` (D78) are the dashboard widgets unchanged (D14, D17, D55, D56, D72, D78). Any other `type` is invalid.
  *
  * This interface was referenced by `Detail`'s JSON-Schema
  * via the `definition` "block".
@@ -3260,7 +3278,8 @@ export type DetailBlock =
   | DashboardChart
   | DetailMediaBlock
   | DetailActivityBlock
-  | DetailComponentBlock;
+  | DetailComponentBlock
+  | DetailFlowBlock;
 /**
  * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
  */
@@ -22662,6 +22681,383 @@ export interface DetailComponentBlock {
    * JSON props for the component; never markup, never rendered as HTML. Filtered for the actor like every value: nothing hidden from or masked for the actor, no secret, handle or token (`docs/security.md` §4), every number a safe integer and fractions as decimal strings (D68).
    */
   props?: {};
+}
+/**
+ * D228: a graph of steps (a decision path, a pipeline, a workflow): nodes in optional lanes, joined by directed edges, laid out by the renderer. Text only: titles, labels and values are server-formatted plain text rendered escaped, never markup, code or CSS; colors are tokens. Filtered for the actor like every value: no node, value, drawer row or edge about something hidden from or masked for the actor, no secret, handle or token (`docs/security.md` §4). Node ids and lane ids unique in the block, `lane` names a lane (every node has one once `lanes` is sent), edges join two different nodes of the block, at most one edge per ordered pair, at most 1000 drawer rows in the block (`check:schema`).
+ *
+ * This interface was referenced by `Detail`'s JSON-Schema
+ * via the `definition` "flowBlock".
+ */
+export interface DetailFlowBlock {
+  type: "flow";
+  id: Identifier;
+  /**
+   * Server-localized title, required: it is the graph's accessible name.
+   */
+  title: PlainText;
+  description?: PlainText;
+  /**
+   * Columns of the grid the block covers, at most `grid.cols` (`check:schema`).
+   */
+  span?: number;
+  /**
+   * Main direction of the layout: `right` (default, lanes as rows) or `down` (lanes as columns).
+   */
+  direction?: "right" | "down";
+  /**
+   * Plot height: `sm`, `md` (default) or `lg`; the renderer maps them to its sizes.
+   */
+  height?: "sm" | "md" | "lg";
+  /**
+   * Swimlanes in display order.
+   *
+   * @minItems 1
+   * @maxItems 20
+   */
+  lanes?:
+    | [DetailFlowLane]
+    | [DetailFlowLane, DetailFlowLane]
+    | [DetailFlowLane, DetailFlowLane, DetailFlowLane]
+    | [DetailFlowLane, DetailFlowLane, DetailFlowLane, DetailFlowLane]
+    | [DetailFlowLane, DetailFlowLane, DetailFlowLane, DetailFlowLane, DetailFlowLane]
+    | [
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+      ]
+    | [
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+      ]
+    | [
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+      ]
+    | [
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+      ]
+    | [
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+      ]
+    | [
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+      ]
+    | [
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+      ]
+    | [
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+      ]
+    | [
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+      ]
+    | [
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+      ]
+    | [
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+      ]
+    | [
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+      ]
+    | [
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+      ]
+    | [
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+      ]
+    | [
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+        DetailFlowLane,
+      ];
+  /**
+   * @minItems 1
+   * @maxItems 200
+   */
+  nodes: [DetailFlowNode, ...DetailFlowNode[]];
+  /**
+   * @maxItems 400
+   */
+  edges?: DetailFlowEdge[];
+}
+/**
+ * This interface was referenced by `Detail`'s JSON-Schema
+ * via the `definition` "flowLane".
+ */
+export interface DetailFlowLane {
+  id: Identifier;
+  title: PlainText;
+}
+/**
+ * D228: one step. At most one of `href` (a same-origin page link) and `drawer` (rows shown in a side panel on activation).
+ *
+ * This interface was referenced by `Detail`'s JSON-Schema
+ * via the `definition` "flowNode".
+ */
+export interface DetailFlowNode {
+  id: Identifier;
+  lane?: Identifier;
+  title: PlainText;
+  icon?: Icon;
+  /**
+   * @maxItems 4
+   */
+  badges?: [] | [Badge] | [Badge, Badge] | [Badge, Badge, Badge] | [Badge, Badge, Badge, Badge];
+  /**
+   * @maxItems 8
+   */
+  values?:
+    | []
+    | [DetailFlowValue]
+    | [DetailFlowValue, DetailFlowValue]
+    | [DetailFlowValue, DetailFlowValue, DetailFlowValue]
+    | [DetailFlowValue, DetailFlowValue, DetailFlowValue, DetailFlowValue]
+    | [DetailFlowValue, DetailFlowValue, DetailFlowValue, DetailFlowValue, DetailFlowValue]
+    | [
+        DetailFlowValue,
+        DetailFlowValue,
+        DetailFlowValue,
+        DetailFlowValue,
+        DetailFlowValue,
+        DetailFlowValue,
+      ]
+    | [
+        DetailFlowValue,
+        DetailFlowValue,
+        DetailFlowValue,
+        DetailFlowValue,
+        DetailFlowValue,
+        DetailFlowValue,
+        DetailFlowValue,
+      ]
+    | [
+        DetailFlowValue,
+        DetailFlowValue,
+        DetailFlowValue,
+        DetailFlowValue,
+        DetailFlowValue,
+        DetailFlowValue,
+        DetailFlowValue,
+        DetailFlowValue,
+      ];
+  /**
+   * D228: the diff state against a compared graph: `normal` (default), `changed`, `added` or `removed`; shown by more than color (`ui.flow.state.*`).
+   */
+  state?: "normal" | "changed" | "added" | "removed";
+  href?: LocalHref;
+  drawer?: DetailFlowDrawer;
+}
+/**
+ * D228: one labelled value, server-formatted text.
+ *
+ * This interface was referenced by `Detail`'s JSON-Schema
+ * via the `definition` "flowValue".
+ */
+export interface DetailFlowValue {
+  label: PlainText;
+  text: PlainText;
+}
+/**
+ * D228: the details of a node, text only.
+ *
+ * This interface was referenced by `Detail`'s JSON-Schema
+ * via the `definition` "flowDrawer".
+ */
+export interface DetailFlowDrawer {
+  title?: PlainText;
+  /**
+   * @minItems 1
+   * @maxItems 50
+   */
+  rows: [DetailFlowValue, ...DetailFlowValue[]];
+}
+/**
+ * This interface was referenced by `Detail`'s JSON-Schema
+ * via the `definition` "flowEdge".
+ */
+export interface DetailFlowEdge {
+  from: Identifier;
+  to: Identifier;
+  label?: PlainText;
+  /**
+   * D228: the diff state against a compared graph: `normal` (default), `changed`, `added` or `removed`; shown by more than color (`ui.flow.state.*`).
+   */
+  state?: "normal" | "changed" | "added" | "removed";
 }
 /**
  * D99: answer of `GET {url}?cursor=` of an activity block: the next older entries (0 to 100, same rules as the block's `items`) and the cursor after them, `null` when there are no more.
