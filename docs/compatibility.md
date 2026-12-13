@@ -13,6 +13,25 @@ Each release of `@xitedev/xitekit` renders one version of the xitekit contract: 
 
 1.2.0 and 1.2.1 were tagged but never published (`CHANGELOG.md`, 1.2.2).
 
-Backends: xitekit-rs lists each of its releases with the spec version it conforms to (its README, "Conformance"); a backend on spec 1.N works with a renderer on spec 1.N or later within 1.x. xitekit-php is deferred.
-
 A release adds its row here (`docs/release.md`). The peer ranges and how they are tested: [`guide/installation.md`](guide/installation.md), "Peers".
+
+No GitHub Release exists for the tag `v1.2.0`: the release runs of `v1.2.0` and `v1.2.1` failed, and npm got 1.2.2 (its release is on GitHub). The tag stays; a GitHub Release for it is an owner step.
+
+Backends: xitekit-rs lists each of its releases with the spec version it conforms to (its `docs/compatibility.md`); a backend on spec 1.N works with a renderer on spec 1.N or later within 1.x. xitekit-php is in development (its `spec.lock` pins spec 1.4.0) and has no release yet.
+
+## Packages by spec version
+
+As of 2026-12-13. Sources: this table, xitekit-rs `docs/compatibility.md`, xitekit-php `spec.lock`.
+
+| xitekit-spec | xitekit-rs | `@xitedev/xitekit` | xitekit-php |
+| --- | --- | --- | --- |
+| 1.0.0 | 1.0.0, 1.1.0 | 1.0.0, 1.0.1 | — |
+| 1.1.0 | 1.2.0 | 1.1.0, 1.2.2 | — |
+| 1.2.0 | 1.3.0 | — | — |
+| 1.3.0 | 1.4.0 | — | — |
+| 1.4.0 | 1.5.0 | 1.3.0 | in development (`spec.lock` 1.4.0, commit `80edcd7`) |
+| 1.5.0 | 1.6.0, 1.6.1 | 1.4.0 | — |
+
+## Version policy
+
+`@xitedev/xitekit` versions by Semantic Versioning and by the spec it speaks (the table above), not by laravel-rust; xitekit-php does the same. Only xitekit-rs ties its minor to laravel-rust (1.0 with laravel-rust 0.2, 1.1 to 1.6 with 0.3; its `docs/compatibility.md`, "Version policy").

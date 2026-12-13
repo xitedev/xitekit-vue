@@ -2,7 +2,7 @@
 
 The Vue 3 renderer of [xitekit](https://github.com/xitedev/xitekit-spec): it draws the forms, tables, dashboards, detail and auth pages a server builds as JSON, with Inertia v3 and Nuxt UI 4.
 
-[![npm](https://img.shields.io/npm/v/@xitedev/xitekit)](https://www.npmjs.com/package/@xitedev/xitekit) · stable 1.x · which spec version each release speaks: [`docs/compatibility.md`](docs/compatibility.md)
+[![npm](https://img.shields.io/npm/v/@xitedev/xitekit)](https://www.npmjs.com/package/@xitedev/xitekit) · stable 1.x · which spec version each release speaks, the version policy and the matching xitekit-rs and xitekit-php releases: [`docs/compatibility.md`](docs/compatibility.md)
 
 xitekit has three parts: the contract ([xitekit-spec](https://github.com/xitedev/xitekit-spec)), a backend that builds pages ([xitekit-rs](https://github.com/xitedev/xitekit-rs)), and this renderer. The server decides what each user sees and checks every call; the renderer draws what it is sent and never trusts it ([security model](docs/security.md)).
 

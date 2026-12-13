@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Docs (XIT-545): `docs/compatibility.md` gains a table of the xitekit packages by spec version and the version policy, says xitekit-php is in development (no longer "deferred") and notes that the tag `v1.2.0` has no GitHub Release.
+
 ## [1.4.0] - 2026-12-13
 
 Pinned to xitekit-spec 1.5.0 (`8e54b0c`, D241–D243, additive; XIT-525). XIT-515 is a server and case-runner rule.
@@ -49,7 +51,7 @@ Pinned to xitekit-spec 1.4.0 (`7dfabfd`, D172–D240). D229–D240 are access ca
 
 ## [1.2.2] - 2026-12-11
 
-Same spec pin (1.1.0, `83eedf3`). Additive; `navigationItems` takes an optional fourth argument. Tags `v1.2.0` and `v1.2.1` were never published: their trees did not carry the version in `src/version.ts` and `package.json`, and tags cannot be deleted, so the release is 1.2.2.
+Same spec pin (1.1.0, `83eedf3`). Additive; `navigationItems` takes an optional fourth argument. Tags `v1.2.0` and `v1.2.1` were never published: their trees did not carry the version in `src/version.ts` and `package.json`, and tags cannot be deleted, so the release is 1.2.2. The tag `v1.2.0` has no GitHub Release (its release run and that of `v1.2.1` failed); 1.2.2 has one.
 
 ### Nested menu groups (XIT-390)
 
