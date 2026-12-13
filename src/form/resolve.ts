@@ -115,7 +115,8 @@ interface ResolvePatch {
 /**
  * A `resolveResponse`: `{fields, values}` (closed); every field a record with
  * a string `name` and `type`, and no `country: null` phone value for a
- * patched phone field without `nonGeographic` (D114).
+ * patched phone field without `nonGeographic`, nested ones included (D114),
+ * and no kept media `{id}` outside a file field's `existing` (D69 item 7).
  */
 export function readResolveResponse(body: unknown): ResolvePatch | undefined {
   if (!isRecord(body) || !Array.isArray(body.fields) || !isRecord(body.values)) {
@@ -167,6 +168,7 @@ function refusesUnknownMedia(field: JsonRecord, value: unknown): boolean {
   if (field.type !== 'file' && field.type !== 'media_gallery') {
     return false
   }
+  // Top-level fields only, as the spec's check (`uploadValueProblems`); nested media are the field's.
   const existing = new Set((Array.isArray(field.existing) ? field.existing : []).map((media) => String(isRecord(media) ? media.id : undefined)))
   return [value].flat().some((item) => isRecord(item) && item.id !== undefined && !existing.has(String(item.id)))
 }
