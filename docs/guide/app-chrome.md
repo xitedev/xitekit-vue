@@ -26,6 +26,10 @@ A server that sends `xk.userMenu` (D86) replaces these links with its own entrie
 - **Version (D89).** `layout.brand.version` shows small next to the brand, in the app layout only.
 - **Document head (D125).** `xk.head` sets the tab title (`head.title`, else the last breadcrumb, the page title, the preset or dashboard title; joined with `head.appName` or the brand title by `titleTemplate`, default `{title} · {app}`) and the `meta[data-xk-head]` tags: description, theme colour (one tag for the forced theme), robots, and Open Graph on public `guest` pages with `robots: index`. `app` and `auth` pages are always `noindex, nofollow`. It is applied after every full visit, host pages included; partial reloads and JSON loads change nothing. Render the same tags server-side with `data-xk-head` and the root title as `<title data-xk-default="App name">`. Do not set titles with Inertia `<Head>` on apps that send `head`.
 
+## Idle-session warning
+
+With `xk.session` `{idleSeconds, warnSeconds}` (D244) and a signed-in user, the app layout warns before the server's idle timeout signs the user out. It first asks the server how much time is left (`GET /_xk/session`, which never extends the session), so activity in another tab counts; the warning opens only when fewer than `warnSeconds` (default 120) remain. "Stay signed in" posts `POST /_xk/session`, the only call that extends the session; "Sign out" signs out; Escape means stay. A `401`, `419` or zero time left takes the session-expiry path (`onSessionExpired`). Move both calls with `createXitekit({ endpoints: { session } })` (same-origin only). The notifications poll never counts as activity.
+
 ## Accessibility helpers
 
 - Every layout starts with a "Skip to content" link (visible on focus) that moves focus past the header and menu.

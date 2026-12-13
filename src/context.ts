@@ -14,6 +14,8 @@ export interface XitekitEndpoints {
   notifications: string
   /** Palette server search (D79): `GET {palette}?q=&module=&cursor=`, only when `xk.palette.search`. */
   palette: string
+  /** Idle-session status and keep-alive (D244): `GET {session}`, `POST {session}`, only when `xk.session` is sent. */
+  session: string
 }
 
 export interface ResolvedXitekitOptions {

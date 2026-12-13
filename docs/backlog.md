@@ -8,7 +8,7 @@ Related repositories: [xitekit-spec](https://github.com/xitedev/xitekit-spec), [
 
 | Pin | Value |
 | --- | --- |
-| Pinned spec | `1.5.0` at `8e54b0cfaa037f3a14e529709f0601ed2d32b9c8` (`spec.lock`, D35–D243) |
+| Pinned spec | `1.6.0` at `b098b060db129b3aa5fff7e6466c17de3d699c88` (`spec.lock`, D35–D244) |
 | Last pull request | #77 (`[XIT-228]`); since XIT-230 tasks are committed straight to `main` |
 | Published | `@xitedev/xitekit` 1.0.0 to 1.3.0 on npm (trusted publishing since 1.0.1, XIT-325); 1.4.0 (spec 1.5.0, XIT-525) is in `main`, its tag is the owner's |
 
@@ -16,7 +16,7 @@ Done: VUE-1 to VUE-65 (see the task index). The renderer side of every merged de
 D240 is in (D172–D214 and D216–D227, D229–D240 are access cases; only D185 brought a hardening, VUE-64; D215 brought the provider buttons and `profile.social`, VUE-65); decisions that are access cases or server duties only (D97, D98, D101 to D107, D120, D124,
 D126, D128 to D134, D136 to D170) placed no duty on the renderer (D138 brought a hardening, D171 the media reload after a refused file, D163 the `cspNonce` option; the D137 amendment made the channel refusal a schema rule, VUE-56) (`CHANGELOG.md`, `docs/agents/contract-map.md`).
 Earlier repins: XIT-087 (D35–D53) to XIT-119 (D68, breaking), then one task per spec minor up to
-XIT-314 (0.8.0-alpha.24), then the 1.0.0 pin in the release commit (XIT-315), then 1.1.0 (XIT-353), then spec main after 1.3.0 (XIT-401), then spec main `190ac35` with D215 (XIT-405), then spec main `6c1bb00` with D228 (XIT-492), then spec 1.4.0 `7dfabfd` (XIT-510), then spec main `097c17b` with D241–D243 (XIT-523), then spec 1.5.0 `8e54b0c` (XIT-525).
+XIT-314 (0.8.0-alpha.24), then the 1.0.0 pin in the release commit (XIT-315), then 1.1.0 (XIT-353), then spec main after 1.3.0 (XIT-401), then spec main `190ac35` with D215 (XIT-405), then spec main `6c1bb00` with D228 (XIT-492), then spec 1.4.0 `7dfabfd` (XIT-510), then spec main `097c17b` with D241–D243 (XIT-523), then spec 1.5.0 `8e54b0c` (XIT-525), then spec 1.6.0 `b098b06` with D244 (XIT-550).
 
 Roadmap 1.0, vue items done, among others: CI for the self-hosted runner, manual runs only (VUE-35), repo
 hygiene (VUE-36), peer ranges (VUE-37), document head (VUE-38), theme tokens (VUE-39),
@@ -138,6 +138,7 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-65 | Spec main D189–D215: sign-in through an external identity provider (provider buttons on `auth.login`, `profile.social` settings) | P1 | spec D215 | Done (XIT-405). Buttons are plain links with a full load and built-in Google/Telegram marks; settings call `{endpoint}/link|unlink` as plain JSON and follow only a local `redirect`. D189–D214 need nothing. |
 | VUE-66 | Spec main D216–D228: `flow` detail block (laid-out graph, drawer, list view) and `waterfall` chart kind | P1 | spec D228 | Done (XIT-492). Own layered layout (no graph library), positioned nodes over inline SVG edges, scroll inside the box, no pan/zoom; drawer = Nuxt UI slideover returning focus; waterfall = stacked bars with transparent bases, exact total check. D216–D227 need nothing. |
 | VUE-67 | Spec main D241–D243: MCP consent page (`auth.consent`) and MCP access in the profile (`profile.mcp`) | P1 | spec D241–D243 | Done (XIT-523). Consent posts the stored request id and opens only an https or loopback `redirect` on the shown host with `location.replace`; tokens and connections with create/level/revoke dialogs; a secret shows once from memory (create, raise), never from state. A state with unknown keys fails closed. D243 is server-only. |
+| VUE-68 | Spec 1.6.0 D244: idle-session warning (`xk.session`, `/_xk/session` status and keep-alive) | P1 | spec D244 | Done (XIT-550). The warning opens only after the passive status call confirms the time left; only "Stay signed in" posts the keep-alive; `alertdialog`, focus on stay, Escape = stay, outside clicks ignored; 401/419/0 expire, 404 stops, 429 honours Retry-After. |
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 
