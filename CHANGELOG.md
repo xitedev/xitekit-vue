@@ -11,6 +11,10 @@ Pinned to xitekit-spec main `097c17b` (1.4.0 plus D241–D243, additive).
 - `SecretDialog` takes an optional `notice` in place of `ui.secret.notice`. One-time `code` inputs on both new presets are cleared after every call.
 - D243 (the MCP server security profile) is server-only.
 
+### Profile blocks for custom pages (XIT-517)
+
+- `XitekitMcpSettings`, `XitekitTwoFactorSettings` and `XitekitSocialSettings` are exported: one `profile.mcp`, `profile.twofactor` or `profile.social` block (prop `form`, the server's form unchanged; optional `errors`) for an application's own profile page. The block renders and posts exactly as on a xitekit page, so the server keeps every guard. A form of another preset, or not a page form, fails closed: an error alert (`data-xk-reason="preset-mismatch"`) and nothing that submits (`src/form/ProfilePresetBlock.vue`).
+
 ### Docs
 
 - The README is a short entry point (what it is, install, quick start, links). Usage moved to `docs/guide/` (installation, rendering, auth pages, app chrome, icons, realtime), the security model to `docs/security.md`, the gradient and motion options to `docs/theme.md`, the compatibility table to `docs/compatibility.md` (now listing 1.2.2 and 1.3.0), and the scripts, playground and spec sync to `CONTRIBUTING.md`. `docs/README.md` indexes every doc. No code change.
