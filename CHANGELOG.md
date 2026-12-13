@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-13
+
 Pinned to xitekit-spec 1.6.0 (`b098b06`, D244, additive; XIT-550).
 
 ### Idle-session warning: D244 (XIT-550)
