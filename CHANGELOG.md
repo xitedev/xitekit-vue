@@ -2,7 +2,11 @@
 
 ## [Unreleased]
 
-Pinned to xitekit-spec main `097c17b` (1.4.0 plus D241–D243, additive).
+## [1.4.0] - 2026-12-13
+
+Pinned to xitekit-spec 1.5.0 (`8e54b0c`, D241–D243, additive; XIT-525). XIT-515 is a server and case-runner rule.
+
+- Resolve patches (XIT-516): a patch is refused when a phone value without `nonGeographic` carries `country: null` inside a group or repeater (D114, before only at the top level), or when a `file` or `media_gallery` value keeps an `{id}` that is none of the field's `existing` (D69 item 7).
 
 ### MCP consent and access pages: D241–D243 (XIT-523)
 

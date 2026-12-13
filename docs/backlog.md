@@ -8,15 +8,15 @@ Related repositories: [xitekit-spec](https://github.com/xitedev/xitekit-spec), [
 
 | Pin | Value |
 | --- | --- |
-| Pinned spec | `1.4.0` at `7dfabfd245732f15d0b252cb7e922e272822ee22` (`spec.lock`, D35–D240) |
+| Pinned spec | `1.5.0` at `8e54b0cfaa037f3a14e529709f0601ed2d32b9c8` (`spec.lock`, D35–D243) |
 | Last pull request | #77 (`[XIT-228]`); since XIT-230 tasks are committed straight to `main` |
-| Published | `@xitedev/xitekit` 1.0.0 to 1.2.2 on npm (trusted publishing since 1.0.1, XIT-325); 1.3.0 (spec 1.4.0, XIT-510) is in `main`, its tag is the owner's |
+| Published | `@xitedev/xitekit` 1.0.0 to 1.3.0 on npm (trusted publishing since 1.0.1, XIT-325); 1.4.0 (spec 1.5.0, XIT-525) is in `main`, its tag is the owner's |
 
 Done: VUE-1 to VUE-65 (see the task index). The renderer side of every merged decision up to
 D240 is in (D172–D214 and D216–D227, D229–D240 are access cases; only D185 brought a hardening, VUE-64; D215 brought the provider buttons and `profile.social`, VUE-65); decisions that are access cases or server duties only (D97, D98, D101 to D107, D120, D124,
 D126, D128 to D134, D136 to D170) placed no duty on the renderer (D138 brought a hardening, D171 the media reload after a refused file, D163 the `cspNonce` option; the D137 amendment made the channel refusal a schema rule, VUE-56) (`CHANGELOG.md`, `docs/agents/contract-map.md`).
 Earlier repins: XIT-087 (D35–D53) to XIT-119 (D68, breaking), then one task per spec minor up to
-XIT-314 (0.8.0-alpha.24), then the 1.0.0 pin in the release commit (XIT-315), then 1.1.0 (XIT-353), then spec main after 1.3.0 (XIT-401), then spec main `190ac35` with D215 (XIT-405), then spec main `6c1bb00` with D228 (XIT-492), then spec 1.4.0 `7dfabfd` (XIT-510), then spec main `097c17b` with D241–D243 (XIT-523).
+XIT-314 (0.8.0-alpha.24), then the 1.0.0 pin in the release commit (XIT-315), then 1.1.0 (XIT-353), then spec main after 1.3.0 (XIT-401), then spec main `190ac35` with D215 (XIT-405), then spec main `6c1bb00` with D228 (XIT-492), then spec 1.4.0 `7dfabfd` (XIT-510), then spec main `097c17b` with D241–D243 (XIT-523), then spec 1.5.0 `8e54b0c` (XIT-525).
 
 Roadmap 1.0, vue items done, among others: CI for the self-hosted runner, manual runs only (VUE-35), repo
 hygiene (VUE-36), peer ranges (VUE-37), document head (VUE-38), theme tokens (VUE-39),
