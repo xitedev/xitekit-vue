@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+Pinned to xitekit-spec main `097c17b` (1.4.0 plus D241–D243, additive).
+
+### MCP consent and access pages: D241–D243 (XIT-523)
+
+- `auth.consent`: the page where a signed-in actor approves an AI agent's MCP connection, in the auth layout. It shows the agent's name, host and a verified or unverified badge (never verified with a loopback redirect), the account, the host the answer goes to in large type, a loopback warning, the "started it yourself" line, a level radio (`read`, `write`, `full`; a level above the cap disabled) with the lifetime, and the re-authentication field only while the chosen level needs it. Allow and Deny post `{values, request, decision, level}` as plain JSON to the form's endpoint under `/_xk/auth/` (values only with an approval that needs them). The `{redirect}` answer is opened with `location.replace` only when it is `https` on the default port or loopback `http`, without userinfo or fragment, on exactly the shown host; anything else goes nowhere. A `409` shows `auth.consent.expired` and reloads. A state with an unknown key, a Unicode or malformed host, a short request id, a disallowed `requested` level or a re-authenticating level without its field shows an error and no buttons (`src/form/consent.ts`, `src/form/ConsentPage.vue`).
+- `profile.mcp`: "How to connect" with the server address, personal tokens and connected apps with level badges, dates and one button per offered action; Create token and Change access dialogs (name, level with its description, lifetime within `limits.maxDays`; the re-authentication field inside the dialog for a create or a raise only); Revoke asks first. A secret from a create or a raise shows once in the secret dialog with `auth.profile.mcp.secret_once` (`.secret_rotated` after a raise), from component memory only, and the page reloads after it closes; an answer that does not match its call (a secret with a lower level, another id or prefix) is not shown. `403`, `404` and `409` reload. At `maxLevel: "none"` only Revoke; without the re-authentication field no create and no raise. A state with a secret, a long prefix, an unknown action or key, a duplicate id or a non-`https` address shows an error (`src/form/mcp.ts`, `src/form/McpSettings.vue`).
+- `SecretDialog` takes an optional `notice` in place of `ui.secret.notice`. One-time `code` inputs on both new presets are cleared after every call.
+- D243 (the MCP server security profile) is server-only.
+
 ### Docs
 
 - The README is a short entry point (what it is, install, quick start, links). Usage moved to `docs/guide/` (installation, rendering, auth pages, app chrome, icons, realtime), the security model to `docs/security.md`, the gradient and motion options to `docs/theme.md`, the compatibility table to `docs/compatibility.md` (now listing 1.2.2 and 1.3.0), and the scripts, playground and spec sync to `CONTRIBUTING.md`. `docs/README.md` indexes every doc. No code change.

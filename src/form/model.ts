@@ -1,3 +1,4 @@
+import { consentView } from './consent'
 import { keyValueValue } from './keyValue'
 import { fileItems, fileValue, initialFileValue, isFileField } from './upload'
 import { isStringListField, stringList } from './stringList'
@@ -93,6 +94,10 @@ function unknownFormDiscriminator(form: { fields: readonly unknown[]; submit?: u
  * form can be shown.
  */
 export function formProblem(form: Form, knownType: (type: string) => boolean): string | undefined {
+  // D241, D242: these presets are pages only; another mode would fall back to a generic submit.
+  if ((form.preset === 'auth.consent' || form.preset === 'profile.mcp') && form.mode !== 'page') {
+    return 'preset-mode'
+  }
   return unknownFormDiscriminator(form, knownType) ?? nestedFormProblem(form)
 }
 
@@ -385,7 +390,7 @@ export function isOneTimeCodeInput(form: Pick<Form, 'preset'>, field: Field): bo
   if ((preset === 'auth.twofactor' || preset === 'profile.twofactor') && (field.name === 'code' || field.name === 'recovery_code')) {
     return true
   }
-  if (preset === 'profile.social' && field.name === 'code') {
+  if ((preset === 'profile.social' || preset === 'profile.mcp' || preset === 'auth.consent') && field.name === 'code') {
     return true
   }
   return (field as { autocomplete?: unknown }).autocomplete === 'one-time-code' || (preset === 'auth.otp' && field.name === 'code')
@@ -692,12 +697,19 @@ const PRESET_TITLES: Record<FormPreset, string> = {
   'profile.password': 'auth.profile.password',
   'profile.twofactor': 'auth.profile.twofactor',
   'profile.social': 'auth.profile.social',
+  // Names the client: `formTitle` fills `{client}` from the consent state (D241).
+  'auth.consent': 'auth.consent.title',
+  'profile.mcp': 'auth.profile.mcp',
 }
 
 /** Form title: `title`, else the preset title from the dictionaries. */
 export function formTitle(form: Form, t: Translator): string | undefined {
   if (form.title) {
     return form.title
+  }
+  if (form.preset === 'auth.consent') {
+    const consent = consentView(form)
+    return consent === undefined ? undefined : t.t('auth.consent.title', { client: consent.client.name })
   }
   const key = presetTitleKey(form.preset)
   return key ? t.t(key) : undefined
@@ -723,6 +735,9 @@ const PRESET_SUBMITS: Record<FormPreset, string> = {
   'profile.twofactor': 'ui.action.save',
   // Nor on this one (D215): link and unlink are their own buttons.
   'profile.social': 'ui.action.save',
+  // Nor on these (D241, D242): approve, deny and the token actions are their own buttons.
+  'auth.consent': 'ui.action.save',
+  'profile.mcp': 'ui.action.save',
 }
 
 /** Submit label: `submit.label`, else the preset's dictionary label (D15), else `ui.action.save`. */

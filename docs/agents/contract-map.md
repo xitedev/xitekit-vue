@@ -212,3 +212,6 @@ One row per spec decision from D35 on: the decision, its schemas and fixture dir
 | D238 | Range on spliced, peer and expired signed URLs of cells and blocks | — | access cases (not vendored) | nothing: an access case on the server; no renderer change |
 | D239 | Shaped ranges on another session's and expired signed URLs | — | access cases (not vendored) | nothing: an access case on the server; no renderer change |
 | D240 | Ranges after a sign-out and an access change | — | access cases (not vendored) | nothing: an access case on the server; no renderer change |
+| D241 | MCP consent page (`auth.consent`) | `form.schema.json`, `auth.schema.json` | `fixtures/auth/valid/consent*.json`, `fixtures/auth/defs/consentResponse/` | `src/form/consent.ts`, `src/form/ConsentPage.vue`, `src/form/FormRenderer.vue`, `src/form/model.ts`, `tests/mcp.test.ts` |
+| D242 | MCP access in the profile (`profile.mcp`) | `form.schema.json`, `auth.schema.json` | `fixtures/auth/valid/profile-mcp*.json`, `fixtures/auth/defs/mcpResponse/` | `src/form/mcp.ts`, `src/form/McpSettings.vue`, `src/form/SecretDialog.vue`, `src/form/FormRenderer.vue`, `tests/mcp.test.ts` |
+| D243 | MCP server security profile (`docs/security.md` §10) | — | — | nothing beyond D241 and D242: server rules (levels, tokens, OAuth, throttles, transport) |

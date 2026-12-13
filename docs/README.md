@@ -5,6 +5,7 @@
 - [Installation and setup](guide/installation.md): stack, install, peers, git builds, Vite and CSS setup, registering your own page kinds
 - [What the renderer renders](guide/rendering.md): the Inertia props, page kinds and layouts, every built-in feature, and what is not built yet
 - [Auth pages and colour mode](guide/auth-pages.md): the split sign-in layout, its brand panel, your own auth layout
+- [MCP consent and access pages](guide/mcp-pages.md): the agent consent page and MCP tokens in the profile
 - [App chrome](guide/app-chrome.md): user menu, page tabs, confirmations, time zone, version, document head, accessibility helpers, command palette
 - [Icons](guide/icons.md): the bundled Lucide subset, default icons, server icons offline
 - [Realtime](guide/realtime.md): pushing run progress and notifications instead of polling

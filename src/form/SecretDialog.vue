@@ -15,6 +15,8 @@ import type { CreatedSecret } from './model'
  */
 const props = defineProps<{
   secret?: CreatedSecret
+  /** The warning above the value; `ui.secret.notice` by default (D242: `auth.profile.mcp.secret_once`). */
+  notice?: string
 }>()
 
 const emit = defineEmits<{
@@ -82,7 +84,7 @@ async function copy(): Promise<void> {
         color="warning"
         variant="subtle"
         icon="i-lucide-triangle-alert"
-        :title="t('ui.secret.notice')"
+        :title="notice ?? t('ui.secret.notice')"
       />
       <div class="flex items-start gap-2 rounded-md border border-default bg-elevated/50 p-3">
         <code
