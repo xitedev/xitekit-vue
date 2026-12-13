@@ -169,6 +169,7 @@ export function createXitekit(options: XitekitOptions = {}): Xitekit {
       logout: hostEndpoint('logout', options.endpoints?.logout ?? '/_xk/auth/logout'),
       notifications: hostEndpoint('notifications', options.endpoints?.notifications ?? '/_xk/notifications'),
       palette: hostEndpoint('palette', options.endpoints?.palette ?? '/_xk/palette'),
+      session: hostEndpoint('session', options.endpoints?.session ?? '/_xk/session'),
     }),
     messages: Object.freeze({ ...options.messages }),
     onClientEvent: options.onClientEvent ?? dispatchClientEvent,

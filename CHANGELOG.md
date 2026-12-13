@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+Pinned to xitekit-spec 1.6.0 (`b098b06`, D244, additive; XIT-550).
+
+### Idle-session warning: D244 (XIT-550)
+
+- With `xk.session` `{idleSeconds, warnSeconds}` and a signed-in user, the app layout watches the idle session. Before warning it asks the server (`GET /_xk/session`, passive) for the time left, so activity in another tab or the server's own clock decides; the warning opens only when the answer is within `warnSeconds` (default 120). The warning is an `alertdialog` with the countdown, focus on "Stay signed in", Escape meaning stay, and a click outside doing nothing; a polite live region announces it at the start, at 60 s and at 10 s. "Stay signed in" posts `POST /_xk/session` (the only call that extends the session) and checks again a few seconds later; "Sign out" signs out. A `401`, `419` or `remaining: 0` goes to the session-expiry path; a `404` stops the watch; a `429` waits for `Retry-After`. Inertia visits restart the count; the notifications poll does not (`src/layouts/idleSession.ts`, `src/layouts/parts/SessionTimeout.vue`).
+- `createXitekit({ endpoints: { session } })` moves the status and keep-alive calls (same-origin only).
+
+### Docs
+
 - Docs (XIT-545): `docs/compatibility.md` gains a table of the xitekit packages by spec version and the version policy, says xitekit-php is in development (no longer "deferred") and notes that the tag `v1.2.0` has no GitHub Release.
 
 ## [1.4.0] - 2026-12-13

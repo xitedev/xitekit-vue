@@ -2,6 +2,7 @@
 import UDashboardGroup from '@nuxt/ui/components/DashboardGroup.vue'
 import OfflineNotice from './parts/OfflineNotice.vue'
 import SkipLink from './parts/SkipLink.vue'
+import SessionTimeout from './parts/SessionTimeout.vue'
 import UDashboardNavbar from '@nuxt/ui/components/DashboardNavbar.vue'
 import UDashboardPanel from '@nuxt/ui/components/DashboardPanel.vue'
 import UDashboardSidebar from '@nuxt/ui/components/DashboardSidebar.vue'
@@ -120,6 +121,11 @@ provide(PALETTE_KEY, createPaletteRegistry())
   >
     <SkipLink />
     <OfflineNotice />
+    <SessionTimeout
+      v-if="shared?.session && shared?.user"
+      :settings="shared.session"
+      :actor="String(shared.user.id)"
+    />
     <div
       class="sr-only"
       role="status"

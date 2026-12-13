@@ -1,4 +1,4 @@
-/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 1.5.0. Do not edit. */
+/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 1.6.0. Do not edit. */
 
 /**
  * Auth and profile pages (§8.6): an ordinary `kind: "form"` page form with a `preset` (`auth.*` or `profile.*`). This schema is the form schema plus a required `preset`; the preset rules (page mode, no model, `/_xk/auth|profile/*` endpoint, `autocomplete` on password and email inputs) live in form.schema.json and apply to every form that carries a preset.
@@ -23574,6 +23574,7 @@ export interface SharedProps {
   user?: SharedUser | null;
   palette?: PaletteSettings;
   datetime?: DatetimeSettings;
+  session?: SessionSettings;
 }
 /**
  * D86: a user dropdown link: an Inertia visit of the same-origin `href`. No external links, no POST (sign-out stays the renderer's own control), no children.
@@ -23648,6 +23649,16 @@ export interface DatetimeSettings {
   timeZone?: string;
   hourCycle?: "h23" | "h12";
   dateStyle?: "short" | "medium" | "long";
+}
+/**
+ * D244: `xk.session`, sent only on `app` layout pages of a signed-in actor whose session the server ends after `idleSeconds` without activity (D161). The renderer warns `warnSeconds` (default 120) before the end and offers to stay signed in through `POST /_xk/session`; without `xk.session` it never warns nor calls the endpoint.
+ *
+ * This interface was referenced by `SharedProps`'s JSON-Schema
+ * via the `definition` "sessionSettings".
+ */
+export interface SessionSettings {
+  idleSeconds: number;
+  warnSeconds?: number;
 }
 /**
  * `POST /_xk/locale` → 204 with cookie/session; core middleware applies the stored locale on every request (§8.11).
@@ -23944,6 +23955,15 @@ export interface DatetimeSettings1 {
   timeZone?: string;
   hourCycle?: "h23" | "h12";
   dateStyle?: "short" | "medium" | "long";
+}
+/**
+ * D244: the answer of `GET /_xk/session` (never extends the session) and `POST /_xk/session` (keep-alive, extends it): whole seconds until the caller's own session ends if nothing extends it.
+ *
+ * This interface was referenced by `SharedProps`'s JSON-Schema
+ * via the `definition` "sessionStatus".
+ */
+export interface SessionStatus {
+  remaining: number;
 }
 /**
  * Inertia error bag of the page, `{}` when there are no errors. Always flat: a xitekit page never uses a named error bag, renderers do not send `X-Inertia-Error-Bag`, and a server ignores it and never nests `errors` under a bag name (D51). After a failed submit of a page-mode form the server answers 303 See Other to the form page, and this visit carries the errors (docs/decisions.md, D20); a rate-limited Inertia submit is answered the same way, with the message under one key (`email` on `auth.*` presets; D26, D27). Keys are the dotted paths of `validation-error.schema.json`. After a row or global `action` command refused for a reason the user must read (a 422, 409 or 429), the server answers the Inertia visit 303 to the table page and this visit carries the message under the command `key` (D40); the renderer shows it in the table's error area. An Inertia visit of a table page (full or partial) that carries an invalid filter value is answered 200 with that filter dropped and its message here under the Q7 key (`filter.x`, `filter.x.from`, `filter.x.to`), for this response only (D48). Each value is ONE non-empty message string, the Inertia convention (D23): when a key has several messages, the server joins them with a single space (`" "`) before sending; the client never joins or splits. This differs on purpose from the 422 body (`validation-error.schema.json`), which keeps a list of messages per key. A message never quotes a submitted password, and there is no `old` or `values` prop: re-sent input travels only in the form's `values`, never for password inputs.
