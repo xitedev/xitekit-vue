@@ -1,4 +1,4 @@
-/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 1.4.0. Do not edit. */
+/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 1.5.0. Do not edit. */
 
 /**
  * Auth and profile pages (§8.6): an ordinary `kind: "form"` page form with a `preset` (`auth.*` or `profile.*`). This schema is the form schema plus a required `preset`; the preset rules (page mode, no model, `/_xk/auth|profile/*` endpoint, `autocomplete` on password and email inputs) live in form.schema.json and apply to every form that carries a preset.
@@ -21333,6 +21333,12 @@ export interface CaseColumn {
     | "checkbox"
     | "drag_handle"
     | "component";
+  /**
+   * `stack` (D90): the child columns, each built like a column; their names key the cells, sort, filters and search. A child's `see` gates it alone; the stack's own `see` gates every child (XIT-515).
+   *
+   * @minItems 1
+   */
+  columns?: [CaseColumn, ...CaseColumn[]];
   title?: string;
   source?: Path1;
   currency?: Name13;

@@ -115,7 +115,8 @@ interface ResolvePatch {
 /**
  * A `resolveResponse`: `{fields, values}` (closed); every field a record with
  * a string `name` and `type`, and no `country: null` phone value for a
- * patched phone field without `nonGeographic` (D114).
+ * patched phone field without `nonGeographic`, nested ones included (D114),
+ * and no kept media `{id}` outside a file field's `existing` (D69 item 7).
  */
 export function readResolveResponse(body: unknown): ResolvePatch | undefined {
   if (!isRecord(body) || !Array.isArray(body.fields) || !isRecord(body.values)) {
@@ -126,7 +127,10 @@ export function readResolveResponse(body: unknown): ResolvePatch | undefined {
     return undefined
   }
   const values = body.values
-  if (fields.some((field) => refusesNullCountry(field, values[field.name as string]))) {
+  if (refusesNullCountry(fields, values)) {
+    return undefined
+  }
+  if (fields.some((field) => refusesUnknownMedia(field, values[field.name as string]))) {
     return undefined
   }
   return { fields: fields as Field[], values }
@@ -134,14 +138,39 @@ export function readResolveResponse(body: unknown): ResolvePatch | undefined {
 
 /**
  * D114: a patch never carries `country: null` for a patched phone field
- * that does not opt in (lists flattened, as the spec's check does). A value
- * patched without its field is left to the field, which does not show it.
+ * that does not opt in (lists flattened, as the spec's check does), at the
+ * top level or inside a group or repeater (XIT-516). A value patched without
+ * its field is left to the field, which does not show it.
  */
-function refusesNullCountry(field: JsonRecord, value: unknown): boolean {
-  if (field.type !== 'phone' || field.nonGeographic === true) {
+function refusesNullCountry(fields: readonly unknown[], values: JsonRecord): boolean {
+  return fields.some((field) => {
+    if (!isRecord(field) || typeof field.name !== 'string' || !Object.prototype.hasOwnProperty.call(values, field.name)) {
+      return false
+    }
+    const value = values[field.name]
+    if (field.type === 'phone') {
+      return field.nonGeographic !== true && [value].flat().some((item) => isRecord(item) && item.country === null)
+    }
+    if ((field.type === 'group' || field.type === 'repeater') && Array.isArray(field.fields)) {
+      const rows = field.type === 'repeater' ? (Array.isArray(value) ? value : []) : [value]
+      return rows.some((row) => isRecord(row) && refusesNullCountry(field.fields as unknown[], row))
+    }
+    return false
+  })
+}
+
+/**
+ * D69 item 7 (XIT-516): every kept `{id}` a patch sends for a `file` or
+ * `media_gallery` field names one of the field's `existing`, compared as the
+ * server resolves keys (`7` and `"7"` are the same media).
+ */
+function refusesUnknownMedia(field: JsonRecord, value: unknown): boolean {
+  if (field.type !== 'file' && field.type !== 'media_gallery') {
     return false
   }
-  return [value].flat().some((item) => isRecord(item) && item.country === null)
+  // Top-level fields only, as the spec's check (`uploadValueProblems`); nested media are the field's.
+  const existing = new Set((Array.isArray(field.existing) ? field.existing : []).map((media) => String(isRecord(media) ? media.id : undefined)))
+  return [value].flat().some((item) => isRecord(item) && item.id !== undefined && !existing.has(String(item.id)))
 }
 
 /**

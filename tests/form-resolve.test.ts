@@ -286,4 +286,33 @@ describe('resolve patches with non-geographic values (D114)', () => {
     expect(readResolveResponse({ fields: [{ name: 'mobile', type: 'phone', nonGeographic: true }], values: { mobile: value } })).toBeDefined()
     expect(readResolveResponse({ fields: [], values: { mobile: value } })).toBeDefined()
   })
+
+  it('looks inside groups and repeaters, at any depth (XIT-516)', () => {
+    const nested = (phone: Record<string, unknown>) => ({
+      fields: [{ name: 'contact', type: 'group', fields: [{ name: 'people', type: 'repeater', fields: [{ name: 'mobile', type: 'phone', ...phone }] }] }],
+      values: { contact: { people: [{ mobile: { number: '+380501234567', country: 'UA' } }, { mobile: value }] } },
+    })
+    expect(readResolveResponse(nested({}))).toBeUndefined()
+    expect(readResolveResponse(nested({ nonGeographic: true }))).toBeDefined()
+  })
+})
+
+describe('resolve patches with kept media (D69 item 7, XIT-516)', () => {
+  const existing = [{ id: 7, url: '/media/7' }, { id: '8', url: '/media/8' }]
+  const patch = (type: string, value: unknown, extra: Record<string, unknown> = {}) => ({ fields: [{ name: 'files', type, existing, ...extra }], values: { files: value } })
+  const token = 'a'.repeat(32)
+
+  it('accepts ids of existing (keys compared as text), new uploads, null and media patched without their field', () => {
+    expect(readResolveResponse(patch('file', { id: '7' }))).toBeDefined()
+    expect(readResolveResponse(patch('file', { token }))).toBeDefined()
+    expect(readResolveResponse(patch('file', null))).toBeDefined()
+    expect(readResolveResponse(patch('media_gallery', [{ id: 8 }, { id: 7 }, { token }]))).toBeDefined()
+    expect(readResolveResponse({ fields: [], values: { files: { id: 9 } } })).toBeDefined()
+  })
+
+  it('refuses an id that is none of existing', () => {
+    expect(readResolveResponse(patch('media_gallery', [{ id: 7 }, { id: 9 }]))).toBeUndefined()
+    expect(readResolveResponse(patch('file', { id: null }))).toBeUndefined()
+    expect(readResolveResponse({ fields: [{ name: 'files', type: 'file' }], values: { files: { id: 7 } } })).toBeUndefined()
+  })
 })
