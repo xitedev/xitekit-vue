@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Unscoped npm alias `xitekit` lives in `stub/` and is published from `release.yml` (`publish-stub`) when its version is bumped and is not already on npm (XIT-546).
+
 ## [1.5.0] - 2026-12-13
 
 Pinned to xitekit-spec 1.6.0 (`b098b06`, D244, additive; XIT-550).

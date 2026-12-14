@@ -24,6 +24,7 @@ Read this file, then `docs/agents/` for the task at hand. Humans read `README.md
 | `tests/` | vitest (happy-dom); `tests/helpers/` mounts pages and loads spec fixtures. |
 | `e2e/` | Playwright against `playground/vue-mock` (mock Inertia host, synthetic data). |
 | `scripts/` | Spec sync, licence, scrub, agent-doc and CI scripts. |
+| `stub/` | Unscoped npm alias `xitekit`: re-exports `@xitedev/xitekit`; published by `release.yml` `publish-stub`. |
 | `docs/guide/` | Human guides: installation, rendering (every built-in feature), auth pages, app chrome, icons, realtime. |
 | `docs/` | `README.md` (index), `security.md`, `inertia-compat.md`, `compatibility.md`, `theme.md`, `a11y.md`, `backlog.md` (tasks), `ci.md`, `release.md` (publishing checklist), `agents/`. |
 

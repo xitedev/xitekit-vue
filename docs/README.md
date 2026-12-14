@@ -18,6 +18,10 @@
 - [Compatibility](compatibility.md): package, spec and peer versions
 - [Accessibility](a11y.md): checks, keyboard matrix, right to left
 
+## npm alias
+
+The unscoped package [`xitekit`](https://www.npmjs.com/package/xitekit) is an alias that re-exports [`@xitedev/xitekit`](https://www.npmjs.com/package/@xitedev/xitekit). Install `@xitedev/xitekit`. The alias lives in [`../stub/`](../stub/) and is published from `release.yml` (`publish-stub`) when `stub/package.json` version is bumped and is not already on npm.
+
 ## Maintaining
 
 - [`../CONTRIBUTING.md`](../CONTRIBUTING.md): setup, checks, scripts, the playground, spec sync

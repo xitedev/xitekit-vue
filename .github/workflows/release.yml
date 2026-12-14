@@ -7,6 +7,13 @@ name: release
 # repository, release.yml and the environment npm. (1.0.0 was published once
 # with a temporary token, before a trusted publisher could be set.)
 #
+# After a successful publish, publish-stub may publish the unscoped alias
+# `xitekit` from stub/ the same way (OIDC, environment npm, no token). It
+# compares stub/package.json version with `npm view xitekit version` and
+# skips with a notice when that version is already on npm, so an unchanged
+# stub does not fail the @xitedev/xitekit release. The alias package's
+# trusted publisher is the same repository, this workflow and npm.
+#
 # Runs on a pushed v* tag, or by hand on a tag (Run workflow, "Use workflow
 # from": the tag). package.json `version` must equal the tag without `v`,
 # spec.lock must pin a released spec (no prerelease), the CHANGELOG heading
@@ -14,13 +21,16 @@ name: release
 #
 # Safety:
 # - the check job installs, checks, builds and packs without id-token; the
-#   publish job (the only one that can mint the OIDC token) has no checkout,
-#   no npm ci and no build: it publishes the exact tarball check packed;
+#   publish job has no checkout, no npm ci and no build: it publishes the
+#   exact tarball check packed; publish-stub is the other OIDC job: it
+#   checks out the repo (sparse-checkout stub) and publishes from stub/,
+#   never the root package (name guard);
 # - third-party actions pinned to full commit SHAs; no persisted git
 #   credentials;
 # - the check job runs in a container pinned by digest (owner rule
 #   2026-12-09), tools from the image or scripts/ci-tools.sh; publish runs
 #   no repository code, only `npm publish` of the checked tarball;
+#   publish-stub publishes from stub/ after a package-name guard;
 # - the npm environment requires an approving reviewer before publish
 #   (create it before a release tag, docs/ci.md).
 
@@ -157,3 +167,43 @@ jobs:
         run: |
           test "$(npm config get registry)" = https://registry.npmjs.org/
           npm publish "./xitedev-xitekit-${TAG#v}.tgz" --provenance --access public --ignore-scripts
+
+  publish-stub:
+    name: publish-stub
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write # OIDC for trusted publishing and provenance
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: stub
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          # Node 24 LTS bundles npm 11; trusted publishing needs 11.5.1+.
+          # registry-url as in npm's trusted publishing example; no token.
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: npm supports trusted publishing
+        run: |
+          node -e 'const [a, b, c] = process.argv[1].split(".").map(Number); process.exit(a > 11 || (a === 11 && (b > 5 || (b === 5 && c >= 1))) ? 0 : 1)' "$(npm -v)"
+
+      - name: Publish stub if the version is new
+        working-directory: stub
+        run: |
+          set -euo pipefail
+          test "$(npm config get registry)" = https://registry.npmjs.org/
+          test "$(node -p 'require("./package.json").name')" = 'xitekit'
+          local_version="$(node -p 'require("./package.json").version')"
+          published_version="$(npm view xitekit version)"
+          if [ "$local_version" = "$published_version" ]; then
+            echo "Notice: xitekit@$local_version already on npm; skipping publish-stub"
+            exit 0
+          fi
+          npm publish --provenance --access public --ignore-scripts

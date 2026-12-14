@@ -12,7 +12,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { ROOT, argValue, openSpec, readLock } from './lib/spec-source.mjs'
 
-const ROOTS = ['src/', 'docs/', 'scripts/', 'tests/', 'e2e/', 'playground/', 'vendor/', '.github/']
+const ROOTS = ['src/', 'docs/', 'scripts/', 'tests/', 'e2e/', 'playground/', 'vendor/', 'stub/', '.github/']
 const ROOT_FILES = ['AGENTS.md', 'README.md', 'CHANGELOG.md', 'CONTRIBUTING.md', 'SECURITY.md', 'LICENSE', 'llms.txt', 'package.json']
 const DOCS = ['AGENTS.md', 'llms.txt', ...readdirSync(join(ROOT, 'docs', 'agents')).filter((f) => f.endsWith('.md')).map((f) => `docs/agents/${f}`)]
 

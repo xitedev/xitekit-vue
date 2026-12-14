@@ -37,3 +37,5 @@ History: 1.0.0 (XIT-315) removed `private`, pinned spec 1.0.0 (`996c87f`) and wa
 ## Publish workflow
 
 `.github/workflows/release.yml` (XIT-310), described in [`docs/ci.md`](ci.md#release-workflow): checks, build and `npm pack` in a job without `id-token`, then a publish job that only publishes that tarball, on a GitHub-hosted runner with OIDC trusted publishing and provenance, OIDC only (no token since 1.0.1). The npm package's trusted publisher is set to this repository, this workflow file and the `npm` environment.
+
+The unscoped alias `xitekit` lives in `stub/` and re-exports `@xitedev/xitekit`. Bump `stub/package.json` version when the alias itself should ship; `publish-stub` then publishes it after `@xitedev/xitekit`. Approve `publish-stub` on every tagged release (same `npm` environment as `publish`). If the stub version already matches `npm view xitekit version`, the job skips the npm publish with a notice and succeeds. The alias package's trusted publisher is the same repository, `release.yml` and environment `npm`.

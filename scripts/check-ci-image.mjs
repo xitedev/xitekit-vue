@@ -1,7 +1,8 @@
 // Every job that runs repository code runs inside a container whose image is
 // pinned by digest, and the Playwright image matches @playwright/test
-// (docs/ci.md "Job container"). The release `publish` job is the exception:
-// it runs no repository code, only `npm publish` of the checked tarball.
+// (docs/ci.md "Job container"). The release `publish` and `publish-stub` jobs
+// are the exception: GitHub-hosted Node 24, OIDC trusted publishing, no
+// container (`publish` has no checkout; `publish-stub` publishes stub/ only).
 // The job set is fixed here, so a new job (or one this reader cannot parse)
 // fails until it is listed.
 //
@@ -10,8 +11,8 @@ import { readFileSync } from 'node:fs'
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
 const playwright = JSON.parse(read('package.json')).devDependencies['@playwright/test']
-const expected = { 'ci.yml': ['ci', 'e2e', 'gitleaks'], 'release.yml': ['check', 'publish'] }
-const exempt = new Set(['release.yml:publish'])
+const expected = { 'ci.yml': ['ci', 'e2e', 'gitleaks'], 'release.yml': ['check', 'publish', 'publish-stub'] }
+const exempt = new Set(['release.yml:publish', 'release.yml:publish-stub'])
 const problems = []
 
 for (const [file, names] of Object.entries(expected)) {

@@ -1,0 +1,41 @@
+{
+  "name": "xitekit",
+  "version": "0.1.0",
+  "description": "Alias for @xitedev/xitekit. Install @xitedev/xitekit instead.",
+  "homepage": "https://github.com/xitedev/xitekit-vue#readme",
+  "bugs": {
+    "url": "https://github.com/xitedev/xitekit-vue/issues"
+  },
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xitedev/xitekit-vue.git",
+    "directory": "stub"
+  },
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "main": "./index.js",
+  "module": "./index.js",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "import": "./index.js",
+      "default": "./index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "dependencies": {
+    "@xitedev/xitekit": "^1.4.0"
+  }
+}
