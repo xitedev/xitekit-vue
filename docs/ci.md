@@ -1,6 +1,6 @@
 # CI
 
-`.github/workflows/ci.yml` runs on the xitedev self-hosted runner, **only when a maintainer starts it** (`workflow_dispatch`, owner decision 2026-12-07): there are no push or pull request triggers, so routine work does not start CI runs. Day-to-day checks run locally with `scripts/check-all.sh`, which runs the same checks in the same order. CI mirrors that script; it is not the only place the checks live.
+`.github/workflows/ci.yml` runs on the xitedev self-hosted runner on every push to `main`, on pull requests into `main` from branches of this repository, and by hand (`workflow_dispatch`); owner decision 2026-12-15. Day-to-day checks still run locally with `scripts/check-all.sh`, which runs the same checks in the same order. CI mirrors that script; it is not the only place the checks live.
 
 | Job | What it runs |
 |---|---|
@@ -50,7 +50,7 @@ The runner host needs only the Actions runner and Docker (Linux x64); every tool
 A self-hosted runner executes the code of whatever triggers a job, so these hold:
 
 1. **Ephemeral runners.** Register with `--ephemeral` (or JIT config): one job per clean VM, nothing kept between jobs.
-2. **No fork code.** The only trigger is `workflow_dispatch`, which needs write access to the repository, so code from a fork or a pull request never runs here unless a maintainer has merged it. Anyone with write access can dispatch any branch of this repository, so write access is the trust boundary. If a pull request trigger is ever added, it must skip forks (`github.event.pull_request.head.repo.full_name == github.repository`) and require approval for outside collaborators.
+2. **No fork code.** Pushes to `main` need write access; on pull requests every job carries the fork guard (`github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository`), so the jobs of a pull request from a fork are skipped and never reach the runner. Anyone with write access can push a branch and open a pull request, so write access is the trust boundary. The organisation should also require approval for workflows from outside collaborators.
 3. **No elevated triggers or secrets.** No `pull_request_target`, no `workflow_run`. The token is `contents: read`, checkout runs with `persist-credentials: false`, and the workflow uses no secrets.
 4. **Isolation.** A runner group limited to the `xitedev/xitekit-*` repositories. The runner user is in the `docker` group, which job containers need and which is root-equivalent on the host, so the host is a dedicated, ephemeral VM for these jobs and nothing else. Job containers get no `docker.sock`, the host keeps no credentials or keys on disk, and egress is limited to the hosts above.
 5. **Pinned actions.** Third-party actions are pinned to full commit SHAs (the tag in a comment). Organisation settings allow only these actions.

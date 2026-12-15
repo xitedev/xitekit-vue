@@ -20,7 +20,7 @@ bash scripts/check-all.sh            # npm ci, lint, spec lock, typechecks, vite
 bash scripts/check-all.sh --no-e2e   # without the browser tests
 ```
 
-While you work, the narrower commands are enough: `npm run lint`, `npm run typecheck` and `npx vitest related <files> --run`. CI runs only when a maintainer starts it; see [docs/ci.md](docs/ci.md).
+While you work, the narrower commands are enough: `npm run lint`, `npm run typecheck` and `npx vitest related <files> --run`. CI runs on pushes to `main` and on pull requests from branches of this repository; see [docs/ci.md](docs/ci.md).
 
 ## Scripts
 

@@ -3,13 +3,13 @@ name: CI
 # Runs on the xitedev self-hosted runner (docs/ci.md). Override the labels
 # with the repository variable XK_RUNS_ON (a JSON array of labels).
 #
-# Manual only (owner decision 2026-12-07): no push or pull_request
-# triggers. A maintainer starts a run from the Actions tab when a release
-# or a larger change needs one; day-to-day checks run locally with
-# scripts/check-all.sh.
+# Runs on every push to main, on pull requests into main from branches of
+# this repository, and by hand (owner decision 2026-12-15). Day-to-day
+# checks still run locally with scripts/check-all.sh before a push.
 #
 # Safety on a public repo (docs/ci.md "Threat model"):
-# - only workflow_dispatch, which needs write access to the repository;
+# - fork pull requests never reach the runner: every job carries the fork
+#   guard (head repository == this repository) and is skipped for them;
 # - no secrets, read-only token, no persisted git credentials;
 # - third-party actions pinned to full commit SHAs;
 # - every job runs in a container pinned by digest (owner rule 2026-12-09):
@@ -17,6 +17,10 @@ name: CI
 #   scripts/ci-tools.sh (pinned, sha256-checked); nothing from the host.
 
 on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -29,6 +33,8 @@ concurrency:
 jobs:
   ci:
     name: ci
+    # Fork guard: pull requests from forks never run on the self-hosted runner.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ${{ fromJSON(vars.XK_RUNS_ON || '["self-hosted","linux","x64"]') }}
     container:
       # Pinned by digest; the tag must match @playwright/test (check-ci-image.mjs).
@@ -94,6 +100,8 @@ jobs:
 
   e2e:
     name: e2e
+    # Fork guard: pull requests from forks never run on the self-hosted runner.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ${{ fromJSON(vars.XK_RUNS_ON || '["self-hosted","linux","x64"]') }}
     container:
       # Pinned by digest; the tag must match @playwright/test (check-ci-image.mjs).
@@ -133,6 +141,8 @@ jobs:
 
   gitleaks:
     name: gitleaks
+    # Fork guard: pull requests from forks never run on the self-hosted runner.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ${{ fromJSON(vars.XK_RUNS_ON || '["self-hosted","linux","x64"]') }}
     container:
       # Pinned by digest; the tag must match @playwright/test (check-ci-image.mjs).

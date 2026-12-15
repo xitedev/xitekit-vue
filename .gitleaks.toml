@@ -22,3 +22,33 @@ paths = [
 ]
 regexTarget = "secret"
 regexes = ['''^Synthetic-Pass-7781$''']
+
+# The vendored spec's auth, access and case fixtures (D91, D106, D107, D111, D138, D155, D158,
+# D242), copied from the spec's own allowlist (XIT-552): made-up actor passwords, synthetic
+# base32 TOTP keys ("Hello!...", "TestSecret...", "This is a synthetic ...",
+# "abcdefghijklmnopqrst"), a synthetic reset token and the made-up personal MCP tokens
+# (`xkmcp_pat_`, an alphabet run after "Ab12" or "Zz99"). Same AND rule: a vendored fixture of
+# those groups, and a secret that is exactly one of these shapes.
+[[allowlists]]
+description = "Synthetic actor passwords, TOTP keys and tokens in vendored spec fixtures"
+condition = "AND"
+paths = ['''^vendor/xitekit-spec/fixtures/(access|auth|case-actors|case-request)/''']
+regexTarget = "secret"
+regexes = [
+  '''^Synthetic-(Pass|Wrong|Other|Fresh)-[0-9]{4}$''',
+  '''^Synthetic-Mismatch-1$''',
+  '''^(Join|Other)-Pass-[0-9]{4}$''',
+  '''^(JBSWY3DPEHPK3PXP|KRSXG5CTMVRXEZLU)+(KRSX(G5C)?|JBSWY3DPEHPK3PX[A-H]|A)?$''',
+  '''^KRUGS4ZANFZSAYJAON4W45DIMV2GSYZA$''',
+  '''^MFRGGZDFMZTWQ2LKNNWG23TPOBYXE43U$''',
+  '''^rt-7c1d9e4a2b8f6035$''',
+  '''^xkmcp_pat_(Ab12|Zz99)x9Fq3LmN0pQrS7tUvWyZ2aBcDeFgHiJkLm(NoPqRsTuV)?$''',
+]
+
+# This repository's MCP renderer test reuses the D242 fixture token.
+[[allowlists]]
+description = "Synthetic D242 MCP token in the renderer test"
+condition = "AND"
+paths = ['''^tests/mcp\.test\.ts$''']
+regexTarget = "secret"
+regexes = ['''^xkmcp_pat_Ab12x9Fq3LmN0pQrS7tUvWyZ2aBcDeFgHiJkLmNoPqRsTuV$''']

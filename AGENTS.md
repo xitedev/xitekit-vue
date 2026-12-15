@@ -52,7 +52,7 @@ Details and what each failure means: `docs/agents/commands.md`.
 5. Git identity only inside the repository (`git config user.name xitedev-cyber`), never `--global`.
 6. No secrets in code, logs, fixtures or messages. Do not weaken gitleaks, CSP rules or the security tests.
 7. Public repository: no private application, company, host or person names (say "a downstream app"). Fixtures and examples use synthetic data (`example.test`).
-8. Do not start GitHub workflows; CI runs only when a maintainer starts it.
+8. Do not start GitHub workflows by hand; CI runs on pushes to `main` and on pull requests.
 9. Change the lockfile by hand only (pin, `resolved`, `integrity`), then verify with `npm ci`.
 10. The contract wins. A behaviour the spec does not define is a spec question first, not a renderer invention. Repin with `node scripts/check-spec-lock.mjs --write --commit <sha> --from ../xitekit-spec`, then `node scripts/sync-spec.mjs --from ../xitekit-spec`.
 11. Security is part of done: `docs/agents/security-checklist.md`.
