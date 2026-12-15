@@ -26,7 +26,7 @@ docker run --rm --init --shm-size=1g -v "$PWD":/work -w /work <image from ci.yml
 
 ## Job container
 
-Owner rule 2026-12-09: every job that runs repository code runs isolated in Docker, nothing from the host. Each job of `ci.yml` and the release `check` job set `container:` to the official Playwright image `mcr.microsoft.com/playwright:v<@playwright/test version>-noble`, **pinned by digest**, with `--init --shm-size=1g`. The image carries Node, npm, git, curl, tar, sha256sum, Chromium and its system libraries (`PLAYWRIGHT_BROWSERS_PATH=/ms-playwright`, so e2e downloads no browser). `actions/setup-node` installs the `.nvmrc` Node inside the container (into `RUNNER_TOOL_CACHE` under `/tmp/xk`, not the host's tool cache); `scripts/ci-tools.sh` installs the pinned ripgrep release (sha256-checked) into the container's `/usr/local/bin` and refuses to run outside a container; gitleaks comes the same way from `check-all.sh --gitleaks`. Each job marks its workspace as a git `safe.directory` (the container user is root, the checkout belongs to the runner).
+Owner rule 2026-12-09: every job that runs repository code runs isolated in Docker, nothing from the host. Each job of `ci.yml` and the release `check` job set `container:` to the official Playwright image `mcr.microsoft.com/playwright:v<@playwright/test version>-noble`, **pinned by digest**, with `--init --shm-size=1g`. The image carries Node, npm, git, curl, tar, sha256sum, Chromium and its system libraries (`PLAYWRIGHT_BROWSERS_PATH=/ms-playwright`, so e2e downloads no browser). `scripts/ci-node.sh` installs the `.nvmrc` Node (pinned nodejs.org release, sha256-checked) into the container's `/usr/local` (`actions/setup-node` is not used in `ci.yml`: on a self-hosted runner it always installs into the host-mounted tool cache `/__w/_tool`); `scripts/ci-tools.sh` installs the pinned ripgrep release (sha256-checked) into the container's `/usr/local/bin` and refuses to run outside a container; gitleaks comes the same way from `check-all.sh --gitleaks`. Each job marks its workspace as a git `safe.directory` (the container user is root, the checkout belongs to the runner).
 
 `scripts/check-ci-image.mjs` (`npm run check:ci-image`, in `check-all.sh` and both workflows) knows the job set of both workflows (a new job fails it until it is listed) and fails when a job other than release `publish` and `publish-stub` has no container, an image is not pinned by `@sha256:`, or an image is not the Playwright image of the `@playwright/test` version. It does not look at `services:` or `docker://` steps; the workflows have none. A Playwright bump therefore changes the image tag and digest in the same commit: read the new digest with `docker buildx imagetools inspect mcr.microsoft.com/playwright:v<version>-noble` (the index digest). The runners are linux x64; `scripts/ci-tools.sh` refuses other architectures.
 
@@ -43,7 +43,7 @@ Jobs use `runs-on: ["self-hosted","linux","x64"]` unless the repository variable
 The runner host needs only the Actions runner and Docker (Linux x64); every tool comes from the job container. In the `ci` job a missing tool fails the `Tools in the container` step with `tool X missing on runner`.
 
 - Ephemeral (threat model item 1) is required by the container model too: job containers run as root, so the workspace, `/github/home` and the tool cache they write on the host belong to root, and a reused host would trip over them.
-- Egress: mcr.microsoft.com and `*.data.mcr.microsoft.com` (the image), registry.npmjs.org, github.com, objects.githubusercontent.com and release-assets.githubusercontent.com (actions, gitleaks and ripgrep releases), nodejs.org (`setup-node`).
+- Egress: mcr.microsoft.com and `*.data.mcr.microsoft.com` (the image), registry.npmjs.org, github.com, objects.githubusercontent.com and release-assets.githubusercontent.com (actions, gitleaks and ripgrep releases), nodejs.org (`scripts/ci-node.sh`; `setup-node` in the release workflow).
 
 ## Host state
 
@@ -51,7 +51,7 @@ Every job of `ci.yml` runs in its container; nothing is shared with the host or 
 except what the GitHub runner itself bind-mounts into every job container: the work directory
 (`/__w`, with the checkout, `_temp`, `_actions` and the tool cache `_tool`), the job's
 `HOME` (`/github/home`) and `/var/run/docker.sock`. The workflows keep their own state off
-those mounts: `GIT_CONFIG_GLOBAL`, `XDG_CACHE_HOME`, `NPM_CONFIG_CACHE` and `RUNNER_TOOL_CACHE` (where `setup-node` installs the `.nvmrc` Node; a step fails when `node` comes from a host mount) point into the container's `/tmp/xk`, so
+those mounts: `GIT_CONFIG_GLOBAL`, `XDG_CACHE_HOME` and `NPM_CONFIG_CACHE`, and Node comes from `scripts/ci-node.sh` inside the container, not from `actions/setup-node` (which ignores an overridden `RUNNER_TOOL_CACHE` and installs into the host's `/__w/_tool`) point into the container's `/tmp`, so
 `git config --global` (the `safe.directory` step), caches and tools vanish with the
 container. The checkout is cleaned (`git clean -ffdx`) by `actions/checkout` at the start of
 every job. The Docker socket mount is added by the runner and cannot be removed from a

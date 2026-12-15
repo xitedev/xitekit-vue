@@ -37,7 +37,6 @@ env:
   GIT_CONFIG_GLOBAL: /tmp/xk-gitconfig
   XDG_CACHE_HOME: /tmp/xk/cache
   NPM_CONFIG_CACHE: /tmp/xk/npm
-  RUNNER_TOOL_CACHE: /tmp/xk/toolcache
 
 jobs:
   ci:
@@ -58,17 +57,9 @@ jobs:
       - name: Workspace is the container's
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-
-      - name: Node is the container's
-        run: |
-          # setup-node installs into RUNNER_TOOL_CACHE (container /tmp above), never the
-          # host-mounted /__w/_tool.
-          case "$(command -v node)" in /__w/*|/github/*) echo "node from a host mount: $(command -v node)" >&2; exit 1 ;; esac
-          node --version
+      # The .nvmrc Node inside the container (setup-node would use the host's tool cache).
+      - name: Node
+        run: bash scripts/ci-node.sh
 
       - name: Tools in the container
         run: |
@@ -132,17 +123,9 @@ jobs:
       - name: Workspace is the container's
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-
-      - name: Node is the container's
-        run: |
-          # setup-node installs into RUNNER_TOOL_CACHE (container /tmp above), never the
-          # host-mounted /__w/_tool.
-          case "$(command -v node)" in /__w/*|/github/*) echo "node from a host mount: $(command -v node)" >&2; exit 1 ;; esac
-          node --version
+      # The .nvmrc Node inside the container (setup-node would use the host's tool cache).
+      - name: Node
+        run: bash scripts/ci-node.sh
 
       - name: Install
         run: npm ci
