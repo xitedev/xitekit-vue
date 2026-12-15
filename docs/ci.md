@@ -26,7 +26,7 @@ docker run --rm --init --shm-size=1g -v "$PWD":/work -w /work <image from ci.yml
 
 ## Job container
 
-Owner rule 2026-12-09: every job that runs repository code runs isolated in Docker, nothing from the host. Each job of `ci.yml` and the release `check` job set `container:` to the official Playwright image `mcr.microsoft.com/playwright:v<@playwright/test version>-noble`, **pinned by digest**, with `--init --shm-size=1g`. The image carries Node, npm, git, curl, tar, sha256sum, Chromium and its system libraries (`PLAYWRIGHT_BROWSERS_PATH=/ms-playwright`, so e2e downloads no browser). `actions/setup-node` installs the `.nvmrc` Node inside the container; `scripts/ci-tools.sh` installs the pinned ripgrep release (sha256-checked) into the container's `/usr/local/bin` and refuses to run outside a container; gitleaks comes the same way from `check-all.sh --gitleaks`. Each job marks its workspace as a git `safe.directory` (the container user is root, the checkout belongs to the runner).
+Owner rule 2026-12-09: every job that runs repository code runs isolated in Docker, nothing from the host. Each job of `ci.yml` and the release `check` job set `container:` to the official Playwright image `mcr.microsoft.com/playwright:v<@playwright/test version>-noble`, **pinned by digest**, with `--init --shm-size=1g`. The image carries Node, npm, git, curl, tar, sha256sum, Chromium and its system libraries (`PLAYWRIGHT_BROWSERS_PATH=/ms-playwright`, so e2e downloads no browser). `actions/setup-node` installs the `.nvmrc` Node inside the container (into `RUNNER_TOOL_CACHE` under `/tmp/xk`, not the host's tool cache); `scripts/ci-tools.sh` installs the pinned ripgrep release (sha256-checked) into the container's `/usr/local/bin` and refuses to run outside a container; gitleaks comes the same way from `check-all.sh --gitleaks`. Each job marks its workspace as a git `safe.directory` (the container user is root, the checkout belongs to the runner).
 
 `scripts/check-ci-image.mjs` (`npm run check:ci-image`, in `check-all.sh` and both workflows) knows the job set of both workflows (a new job fails it until it is listed) and fails when a job other than release `publish` and `publish-stub` has no container, an image is not pinned by `@sha256:`, or an image is not the Playwright image of the `@playwright/test` version. It does not look at `services:` or `docker://` steps; the workflows have none. A Playwright bump therefore changes the image tag and digest in the same commit: read the new digest with `docker buildx imagetools inspect mcr.microsoft.com/playwright:v<version>-noble` (the index digest). The runners are linux x64; `scripts/ci-tools.sh` refuses other architectures.
 
@@ -45,6 +45,20 @@ The runner host needs only the Actions runner and Docker (Linux x64); every tool
 - Ephemeral (threat model item 1) is required by the container model too: job containers run as root, so the workspace, `/github/home` and the tool cache they write on the host belong to root, and a reused host would trip over them.
 - Egress: mcr.microsoft.com and `*.data.mcr.microsoft.com` (the image), registry.npmjs.org, github.com, objects.githubusercontent.com and release-assets.githubusercontent.com (actions, gitleaks and ripgrep releases), nodejs.org (`setup-node`).
 
+## Host state
+
+Every job of `ci.yml` runs in its container; nothing is shared with the host or between jobs
+except what the GitHub runner itself bind-mounts into every job container: the work directory
+(`/__w`, with the checkout, `_temp`, `_actions` and the tool cache `_tool`), the job's
+`HOME` (`/github/home`) and `/var/run/docker.sock`. The workflows keep their own state off
+those mounts: `GIT_CONFIG_GLOBAL`, `XDG_CACHE_HOME`, `NPM_CONFIG_CACHE` and `RUNNER_TOOL_CACHE` (where `setup-node` installs the `.nvmrc` Node; a step fails when `node` comes from a host mount) point into the container's `/tmp/xk`, so
+`git config --global` (the `safe.directory` step), caches and tools vanish with the
+container. The checkout is cleaned (`git clean -ffdx`) by `actions/checkout` at the start of
+every job. The Docker socket mount is added by the runner and cannot be removed from a
+workflow; no job uses it (none runs `docker`), so the runner host should drop it (runner
+container hooks, a Docker socket proxy, rootless Docker) or be one throwaway VM per job. That
+is a runner setting, not a workflow one.
+
 ## Threat model (public repository, self-hosted runner)
 
 A self-hosted runner executes the code of whatever triggers a job, so these hold:
@@ -52,7 +66,7 @@ A self-hosted runner executes the code of whatever triggers a job, so these hold
 1. **Ephemeral runners.** Register with `--ephemeral` (or JIT config): one job per clean VM, nothing kept between jobs.
 2. **No fork code.** Pushes to `main` need write access; on pull requests every job carries the fork guard (`github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository`), so the jobs of a pull request from a fork are skipped and never reach the runner. Anyone with write access can push a branch and open a pull request, so write access is the trust boundary. The organisation should also require approval for workflows from outside collaborators.
 3. **No elevated triggers or secrets.** No `pull_request_target`, no `workflow_run`. The token is `contents: read`, checkout runs with `persist-credentials: false`, and the workflow uses no secrets.
-4. **Isolation.** A runner group limited to the `xitedev/xitekit-*` repositories. The runner user is in the `docker` group, which job containers need and which is root-equivalent on the host, so the host is a dedicated, ephemeral VM for these jobs and nothing else. Job containers get no `docker.sock`, the host keeps no credentials or keys on disk, and egress is limited to the hosts above.
+4. **Isolation.** A runner group limited to the `xitedev/xitekit-*` repositories. The runner user is in the `docker` group, which job containers need and which is root-equivalent on the host, so the host is a dedicated, ephemeral VM for these jobs and nothing else. The runner mounts `docker.sock` into every job container; no job uses it, and the host should drop it ("Host state"); the host keeps no credentials or keys on disk, and egress is limited to the hosts above.
 5. **Pinned actions.** Third-party actions are pinned to full commit SHAs (the tag in a comment). Organisation settings allow only these actions.
 6. **Bounded jobs.** Every job has `timeout-minutes`; a new run on the same ref cancels the previous one (`concurrency`).
 

@@ -30,6 +30,15 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# Container-local state only (docs/ci.md, "Host state"): the runner bind-mounts the job's HOME
+# (/github/home) and its tool cache from the host, so git config, caches and tools are kept in
+# the container's own /tmp and vanish with it.
+env:
+  GIT_CONFIG_GLOBAL: /tmp/xk-gitconfig
+  XDG_CACHE_HOME: /tmp/xk/cache
+  NPM_CONFIG_CACHE: /tmp/xk/npm
+  RUNNER_TOOL_CACHE: /tmp/xk/toolcache
+
 jobs:
   ci:
     name: ci
@@ -53,6 +62,13 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+
+      - name: Node is the container's
+        run: |
+          # setup-node installs into RUNNER_TOOL_CACHE (container /tmp above), never the
+          # host-mounted /__w/_tool.
+          case "$(command -v node)" in /__w/*|/github/*) echo "node from a host mount: $(command -v node)" >&2; exit 1 ;; esac
+          node --version
 
       - name: Tools in the container
         run: |
@@ -120,6 +136,13 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+
+      - name: Node is the container's
+        run: |
+          # setup-node installs into RUNNER_TOOL_CACHE (container /tmp above), never the
+          # host-mounted /__w/_tool.
+          case "$(command -v node)" in /__w/*|/github/*) echo "node from a host mount: $(command -v node)" >&2; exit 1 ;; esac
+          node --version
 
       - name: Install
         run: npm ci
