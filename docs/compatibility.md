@@ -38,4 +38,4 @@ As of 2026-12-19. Sources: this table, xitekit-rs `docs/compatibility.md`, xitek
 
 ## Version policy
 
-`@xitedev/xitekit` versions by Semantic Versioning and by the spec it speaks (the table above), not by laravel-rust; xitekit-php does the same. Only xitekit-rs ties its minor to laravel-rust (1.0 with laravel-rust 0.2, 1.1 to 1.6 with 0.3; its `docs/compatibility.md`, "Version policy").
+`@xitedev/xitekit` versions by Semantic Versioning and by the spec it speaks (the table above), not by laravel-rust; xitekit-php does the same. Only xitekit-rs ties its minor to laravel-rust (1.0 with laravel-rust 0.2, 1.1 to 1.6 with 0.3, 1.7 with 0.4; its `docs/compatibility.md`, "Version policy").
