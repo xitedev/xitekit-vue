@@ -29,7 +29,11 @@ import { fillOnCreate, type FillValue, type ModalRequest } from '../form/modal'
 import { globalCommands, rowCommands, tableCommands } from './commands'
 import { usePaletteCommands } from '../layouts/palette'
 import { readIgnored } from './ignored'
-import { isNarrowed, maskedNames, type FilterInput, type TableControls, type TableQuery } from './query'
+import { isNarrowed, maskedNames, queryPairs, type FilterInput, type TableControls, type TableQuery } from './query'
+import { readExport } from './tableExport'
+import TableExportButton from './TableExportButton.vue'
+import TableViewsMenu from './TableViewsMenu.vue'
+import { queryFromViewState, readViews, viewStateOf, type ViewPair } from './views'
 import { bulkCommands, isRevealable, isSelectableRow, keyId, revealedText, type BulkCommand } from './protocol'
 import RowCommands from './RowCommands.vue'
 import SelectionBar from './SelectionBar.vue'
@@ -104,6 +108,12 @@ const props = defineProps<{
   pageActions?: boolean
   /** How actions travel: Inertia visits for a page table (the default), plain JSON for a widget (D40). */
   transport?: CommandTransport
+  /** The owner offers the export control when the schema carries `export` (a page table, D245). */
+  exportable?: boolean
+  /** The owner offers the saved views menu when the schema carries `views` (a page table, D246). */
+  views?: boolean
+  /** The owner's URL holds no key of the table: the default view, if any, is applied once (D246 item 6). */
+  applyDefaultView?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -1029,10 +1039,43 @@ function changePerPage(value: unknown): void {
 }
 
 // ---- states ---------------------------------------------------------------
-const hasFilterBar = computed(() => props.controls.search || props.controls.filters.length > 0 || bulkButtonShown.value)
+const hasFilterBar = computed(
+  () => props.controls.search || props.controls.filters.length > 0 || bulkButtonShown.value || exportControl.value !== undefined || viewsControl.value !== undefined,
+)
 /** Anything above the table inside the card (the table then needs no top padding of its own). */
 const hasToolbar = computed(() => hasFilterBar.value || (toolbarCommands.value.length > 0 && !commandsInPageNav.value))
 const empty = computed(() => (isNarrowed(shownQuery.value) ? t('ui.state.no_results') : t('ui.state.empty')))
+
+// ---- export (D245) and saved views (D246) ---------------------------------
+const exportControl = computed(() => (props.exportable === true ? readExport(props.table) : undefined))
+const viewsControl = computed(() => (props.views === true ? readViews(props.table) : undefined))
+
+/**
+ * Export and save take the query the table shows (the owner's base), not a
+ * search draft that was typed but not sent: the file and the view hold what
+ * the server has answered for.
+ */
+function currentPairs(): [string, string][] {
+  return queryPairs(shownQuery.value, props.controls)
+}
+
+function currentViewState(): ViewPair[] {
+  return viewStateOf(shownQuery.value, props.controls)
+}
+
+/** A view is applied as the table's usual request: its state as a query on page 1 (D246 item 6). */
+function applyView(state: readonly ViewPair[]): void {
+  clearTimeout(searchTimer)
+  typedWhilePending = false
+  emitChange(queryFromViewState(state, props.controls))
+}
+
+onMounted(() => {
+  const state = viewsControl.value?.defaultState
+  if (props.applyDefaultView === true && state !== undefined) {
+    applyView(state)
+  }
+})
 
 // ---- meta.ignored -----------------------------------------------------------
 /**
@@ -1114,7 +1157,7 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
         :class="['space-y-3 px-4', toolbarCommands.length > 0 && !commandsInPageNav ? undefined : 'pt-4']"
       >
         <div
-          v-if="controls.search || controls.filters.length > 0 || bulkButtonShown"
+          v-if="controls.search || controls.filters.length > 0 || bulkButtonShown || exportControl || viewsControl"
           ref="toolbarEl"
           class="flex flex-wrap items-center gap-2"
         >
@@ -1205,6 +1248,22 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
               />
             </template>
           </UButton>
+          <TableViewsMenu
+            v-if="viewsControl"
+            :endpoint="table.endpoint"
+            :control="viewsControl"
+            :state="currentViewState"
+            :disabled="busy"
+            @apply="applyView"
+          />
+          <TableExportButton
+            v-if="exportControl"
+            :endpoint="table.endpoint"
+            :control="exportControl"
+            :fallback-name="table.id"
+            :pairs="currentPairs"
+            :disabled="busy"
+          />
         </div>
         <TableFilters
           v-if="controls.filters.length > 0 || searchChips.length > 0"

@@ -44,6 +44,23 @@ const SCREENS: Screen[] = [
     },
   },
   {
+    name: 'table-views',
+    url: '/table/full',
+    open: async (page) => {
+      await page.locator('[data-xk="table-views"]').click()
+      await expect(page.locator('[data-xk="table-views-menu"]')).toBeVisible()
+    },
+  },
+  {
+    name: 'table-view-save',
+    url: '/table/full',
+    open: async (page) => {
+      await page.locator('[data-xk="table-views"]').click()
+      await page.locator('[data-xk="table-views-save"]').click()
+      await expect(page.locator('[data-xk="table-view-form"] input[name="name"]')).toBeVisible()
+    },
+  },
+  {
     name: 'palette',
     url: '/dashboard/overview',
     open: async (page) => {

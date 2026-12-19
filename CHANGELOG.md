@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+Pinned to xitekit-spec 1.7.0 (`9018021`, D245–D247, additive; XIT-559).
+
+### Table export and saved views: D245, D246 (XIT-559)
+
+- **Export (D245).** A table page whose schema carries `export` gets an Export button with an icon in its toolbar: one button for one format, a CSV / Excel (XLSX) menu for two. The file is fetched with `fetch` (`getFile`: same-origin with credentials, `X-Xitekit: 1`, `redirect: "error"`, `cache: "no-store"`), never opened as a plain link, with the table's current query minus `page` and `perPage`. Only a `200` of the requested media type is saved, under the `Content-Disposition` name (`filename*` first; path separators, reserved characters, controls and bidi/format characters removed, at most 120 code points, the extension forced to the format), through a revoked object URL. A `422` shows its messages (`too_many`), a `429` its message, `403` and `401`/`419` the usual toasts and session hook. Without `export` there is no control at all (`src/table/tableExport.ts`, `src/table/useTableExport.ts`, `src/table/TableExportButton.vue`).
+- **Saved views (D246).** A table page whose schema carries `views` gets a Views menu next to the search: the actor's views (`GET {endpoint}/views` each time it opens, `no-store`), apply, save the current state (name and "open by default"), rename, mark or unmark as default, delete with a confirmation. Applying turns the view's state into the table's usual request on page 1, so the server checks every pair and the D44 notice shows dropped ones; a save sends the current query pairs without `page` (masked and hidden columns are never in them) and shows the pairs the server dropped in a toast. Name errors stay in the dialog; a `404` (a view gone) is the not-found toast; the save button is off at `max`. The default view (`views.defaultState`) is applied once with the usual replace visit when the URL the page opened with holds no table key. Nothing goes to web storage; names are escaped text (`src/table/views.ts`, `src/table/TableViewsMenu.vue`).
+- `postJson` takes `method: "DELETE"` (sent without a body) and `getJson`/`postJson` a `cache` option.
+- D247 is server-only (NULLS last, the key tie-breaker, `foldAccents`).
+- Playground: `/table/full` offers export (CSV with the formula guard, a placeholder XLSX, `maxRows` 50 so the unfiltered export shows the `422`, every 5th export a `429`) and views (in memory, live `defaultState`).
+- Not built in: widget views (D246 allows them for lazy widgets with `features.history`; the rs server offers page tables only) and an "export selected" choice (`selection=1`, no dictionary key yet).
+
 - Unscoped npm alias `xitekit` lives in `stub/` and is published from `release.yml` (`publish-stub`) when its version is bumped and is not already on npm (XIT-546).
 
 ## [1.5.0] - 2026-12-13

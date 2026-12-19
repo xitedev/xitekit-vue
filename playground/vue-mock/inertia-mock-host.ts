@@ -24,6 +24,7 @@ import {
   type TableFeatureGates,
 } from './mock-tables'
 import { handleTableExtras, selectionView, withSelectionMeta } from './mock-bulk'
+import { handleExportViews, withLiveViews } from './mock-export-views'
 
 /**
  * Mock Inertia host for the playground. Pages come from the spec fixtures
@@ -405,7 +406,7 @@ export function tableRoutes(): MockTable[] {
     {
       path: '/table/full',
       fixture: 'table/valid/full.json',
-      schema: withActiveFilter(withBulkCommands(withGlobalAction(withOpenLink(readFixture('table/valid/full.json'))))),
+      schema: withExportAndViews(withActiveFilter(withBulkCommands(withGlobalAction(withOpenLink(readFixture('table/valid/full.json')))))),
       items: fullItems(),
       options: { brand_id: BRANDS },
     },
@@ -452,6 +453,11 @@ function reorderTable(schema: JsonObject): JsonObject {
  * fixture's `archive` action. The fixture's `edit` (`kind: "modal"`)
  * opens `admin.items.edit-form` (`handleModalForm`).
  */
+/** `/table/full` also offers export (D245) and saved views (D246): `mock-export-views.ts`. */
+function withExportAndViews(schema: JsonObject): JsonObject {
+  return { ...schema, export: { formats: ['csv', 'xlsx'], maxRows: 50, filename: 'Items' }, views: { max: 5 } }
+}
+
 /** `/table/full` also gets the spec's boolean filter fixture (`active`: every third row is inactive). */
 function withActiveFilter(schema: JsonObject): JsonObject {
   return { ...schema, filters: [...((schema.filters as unknown[] | undefined) ?? []), readFixture('filter/valid/boolean.json')] }
@@ -469,7 +475,7 @@ function withOpenLink(schema: JsonObject): JsonObject {
   return { ...schema, buttons: { ...buttons, row: [open, ...(buttons.row ?? [])] } }
 }
 
-const tables = tableRoutes()
+const tables = tableRoutes().map(withLiveViews)
 
 /** D92: the `menu-items` widget of `dashboard/valid/lazy-table-reorder.json`, reorderable in memory. */
 const MENU_WIDGET_URL = '/_xk/dashboard/admin.sales/widgets/menu-items'
@@ -747,8 +753,12 @@ export function handleDetail(
   return undefined
 }
 
-/** Selection, bulk runs, reorder and reveal of the table pages (`mock-bulk.ts`). */
+/** Selection, bulk runs, reorder and reveal (`mock-bulk.ts`), export and views (`mock-export-views.ts`) of the table pages. */
 function tableExtras(method: string, url: string, body: unknown): MockResponse | undefined {
+  const exported = handleExportViews(tables, method, url, pathOf(url), body)
+  if (exported !== undefined) {
+    return { status: exported.status, headers: exported.headers, body: exported.body }
+  }
   const answer = handleTableExtras([...tables, menu], method, pathOf(url), body)
   if (answer === undefined) {
     return undefined
