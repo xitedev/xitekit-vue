@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-19
+
 Pinned to xitekit-spec 1.7.0 (`9018021`, D245–D247, additive; XIT-559).
 
 ### Table export and saved views: D245, D246 (XIT-559)
