@@ -597,6 +597,15 @@ function isTableParam(rawName: string): boolean {
   return TABLE_PARAMS.has(base)
 }
 
+/** Whether a page URL's query holds any table parameter (`page`, `sort`, `filter[x]`, ...). */
+export function hasTableParams(pageUrl: unknown): boolean {
+  if (typeof pageUrl !== 'string') {
+    return false
+  }
+  const search = (pageUrl.split('#')[0] ?? '').split(/\?(.*)/s)[1] ?? ''
+  return search.split('&').some((part) => part !== '' && isTableParam(part.split('=')[0] ?? ''))
+}
+
 /**
  * The URL of a table page visit: the current page path, the page's own
  * non-table query parameters (kept as they are), then the table parameters.

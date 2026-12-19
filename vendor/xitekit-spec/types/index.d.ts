@@ -1,4 +1,4 @@
-/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 1.6.0. Do not edit. */
+/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 1.7.0. Do not edit. */
 
 /**
  * Auth and profile pages (§8.6): an ordinary `kind: "form"` page form with a `preset` (`auth.*` or `profile.*`). This schema is the form schema plus a required `preset`; the preset rules (page mode, no model, `/_xk/auth|profile/*` endpoint, `autocomplete` on password and email inputs) live in form.schema.json and apply to every form that carries a preset.
@@ -384,6 +384,10 @@ export type SearchSpec = {
   normalize?: {
     [k: string]: "digits" | "alnum_upper" | undefined;
   };
+  /**
+   * D247: `true` also folds accents of Latin letters on both sides (`é` matches `e`, `Ö` matches `o`): each character is decomposed (NFD), combining marks (General_Category Mn) that follow a Latin base letter are removed, and the rest is recomposed (NFC), after the case folding of Q9. Marks after a non-Latin base are kept, so Cyrillic `й Й ї Ї ё Ё ў Ў` never fold to `и`, `і`, `е` or `у`, and letters without a canonical decomposition (`ø`, `ł`, `đ`, `ß`, `æ`) stay as they are. Default `false`: accents count, as Q9 says. Applies to every LIKE and `=` the SearchSpec runs, never to normalizer output (`digits`, `alnum_upper`) or `keyExact`; vectors `fixtures/search/fold/*`.
+   */
+  foldAccents?: boolean;
   /**
    * Per-field match strategy for hybrid tokens. `like` (default) is `%term%`; `prefix` is `term%`; `full_text` uses the engine full-text index on mysql, mariadb and pgsql and falls back to `like` on sqlite. Keys must be declared fields.
    */
@@ -1140,6 +1144,13 @@ export type SortExpression = string;
  */
 export type PerPageOptions = [number, ...number[]];
 /**
+ * File formats offered, in the order the renderer lists them.
+ *
+ * @minItems 1
+ * @maxItems 2
+ */
+export type Formats = ["csv" | "xlsx"] | ["csv" | "xlsx", "csv" | "xlsx"];
+/**
  * This interface was referenced by `CaseProtocol`'s JSON-Schema
  * via the `definition` "step".
  */
@@ -1275,11 +1286,65 @@ export type CaseProtocolStep = {
     };
   };
   /**
-   * D126: values this actor's answer issues, kept for later steps of the same actor (`{{name}}` in `case-request`); the answer to an `as` step issues them to the other actor and keeps them for the running actor's later steps (D151): a JSON pointer into the body (`/token`), or `header:<Name>` (exactly one such header; a missing or repeated one fails the step). The value must exist and be a string or a safe integer; one used in a header must be visible ASCII. A missing value fails the step. A body pointer needs a pinned `body` or `bodyFile` (where it resolves to a string or safe integer listed in `ignore`) or a `schema`. The runner treats every captured value as a leak value in the running actor's later answers.
+   * D245: the body is a table export file, parsed by the runner and compared cell by cell with `rows` (the header row first). `csv`: the body starts with the UTF-8 BOM, every record (the last included) ends with CRLF, fields are split by the table's `export.delimiter` (`,` by default) and unquoted as RFC 4180 says; each cell is the field's text. `xlsx`: a ZIP package with exactly one worksheet; the rows of that sheet, each cell `{s}` for a string cell (shared or inline string), `{n}` for a number cell with its value as a decimal string (compared exactly as a decimal), `null` for an empty or absent cell up to the row's last non-empty one; `_xHHHH_` escapes are decoded; a formula (`<f>`), a formula-string cell (`t="str"`), a `definedName`, an external link part, a hyperlink relationship with `TargetMode="External"`, a data validation or conditional format, or a part that is not XML anywhere in the package fails the step. Only on a `200` step without `body`, `bodyFile`, `schema`, `file` or `document`. The leak scan reads the decoded CSV text and the text of every XML part of the XLSX package, document properties included.
+   */
+  export?: {
+    /**
+     * The file format the runner parses the answer as (D245 item 5).
+     */
+    format: "csv" | "xlsx";
+    /**
+     * Every row of the file in order, the header row first; CSV cells are the decoded field strings, XLSX cells are `{s}` (a shared or inline string), `{n}` (a number, plain decimal) or `null` (an empty cell).
+     *
+     * @minItems 1
+     */
+    rows: [
+      (
+        | string
+        | null
+        | {
+            /**
+             * An XLSX string cell: the text the runner reads from the shared or inline string.
+             */
+            s: string;
+          }
+        | {
+            /**
+             * The number as a plain decimal string (`-12.5`, `1200`), compared by value.
+             */
+            n: string;
+          }
+      )[],
+      ...(
+        | string
+        | null
+        | {
+            /**
+             * An XLSX string cell: the text the runner reads from the shared or inline string.
+             */
+            s: string;
+          }
+        | {
+            /**
+             * The number as a plain decimal string (`-12.5`, `1200`), compared by value.
+             */
+            n: string;
+          }
+      )[][],
+    ];
+  };
+  /**
+   * D126: values this actor's answer issues, kept for later steps of the same actor (`{{name}}` in `case-request`); the answer to an `as` step issues them to the other actor and keeps them for the running actor's later steps (D151): a JSON pointer into the body (`/token`), or `header:<Name>` (exactly one such header; a missing or repeated one fails the step). The value must exist and be a string or a safe integer; one used in a header must be visible ASCII. A missing value fails the step. A body pointer needs a pinned `body` or `bodyFile` (where it resolves to a string or safe integer listed in `ignore`) or a `schema`. The runner treats every captured value as a leak value in the running actor's later answers, but those `reissue` names.
    */
   capture?: {
     [k: string]: string | undefined;
   };
+  /**
+   * D246: names of this step's `capture` that hold the id of a record the running actor owns and the server answers again on its later steps (a saved view's `/view/id`): they fill placeholders like any capture but are no leak values of the running actor's later answers. Only on a step the running actor sends (no `as`).
+   *
+   * @minItems 1
+   */
+  reissue?: [string, ...string[]];
 };
 /**
  * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
@@ -1422,7 +1487,7 @@ export type CaseFactor =
  */
 export type Name18 = string;
 /**
- * Manifest `case.json` of a conformance case (§7, docs/fixtures.md). `scenario` cases run requests per actor against `seed.sql` and `input.json`; `search` cases assert the set of matching ids; `money`, `phone` and `mask` cases are codec vectors; `widgetQuery` cases are the D72 mapping between the page URL and the query of a lazy table widget; `documentTitle` cases are the D125 title chain. `cspStrict` cases are D133 vectors of the strict Content-Security-Policy rule. `cookieStrict` cases are D135 vectors of the strict `Set-Cookie` rule. `cookieRememberDevice` cases are D138 vectors of the remember-device cookie rule. `cookieTwinNames` cases are D174 vectors of the cookie names a `sameAs` pair compares.
+ * Manifest `case.json` of a conformance case (§7, docs/fixtures.md). `scenario` cases run requests per actor against `seed.sql` and `input.json`; `search` cases assert the set of matching ids; `money`, `phone` and `mask` cases are codec vectors; `widgetQuery` cases are the D72 mapping between the page URL and the query of a lazy table widget; `documentTitle` cases are the D125 title chain. `cspStrict` cases are D133 vectors of the strict Content-Security-Policy rule. `cookieStrict` cases are D135 vectors of the strict `Set-Cookie` rule. `cookieRememberDevice` cases are D138 vectors of the remember-device cookie rule. `cookieTwinNames` cases are D174 vectors of the cookie names a `sameAs` pair compares. `exportCell` and `exportFilename` cases are D245 vectors of the CSV formula guard and the export file name. `sort` cases are D247 vectors of NULL placement and the key tie-breaker, run on SQLite.
  */
 export type ConformanceCase =
   | ScenarioCase
@@ -1435,7 +1500,10 @@ export type ConformanceCase =
   | CspStrictCase
   | CookieStrictCase
   | CookieRememberDeviceCase
-  | CookieTwinNamesCase;
+  | CookieTwinNamesCase
+  | ExportCellCase
+  | ExportFilenameCase
+  | SortCase;
 /**
  * Files next to the manifest: `input.json`, `seed.sql`, `actor.json`, `request.json`, and per actor `expected.<actor>.protocol.json` plus optional `expected.<actor>.schema.json` and `expected.<actor>.rows.json`. A `dashboard` subject declares `dashboard` in `input.json`; its expected schema files are `kind: "dashboard"`. An `auth` subject declares `auth` in `input.json` and runs one actor with credentials (D76).
  */
@@ -1585,6 +1653,10 @@ export type SearchSpec1 = {
   normalize?: {
     [k: string]: "digits" | "alnum_upper" | undefined;
   };
+  /**
+   * D247: `true` also folds accents of Latin letters on both sides (`é` matches `e`, `Ö` matches `o`): each character is decomposed (NFD), combining marks (General_Category Mn) that follow a Latin base letter are removed, and the rest is recomposed (NFC), after the case folding of Q9. Marks after a non-Latin base are kept, so Cyrillic `й Й ї Ї ё Ё ў Ў` never fold to `и`, `і`, `е` or `у`, and letters without a canonical decomposition (`ø`, `ł`, `đ`, `ß`, `æ`) stay as they are. Default `false`: accents count, as Q9 says. Applies to every LIKE and `=` the SearchSpec runs, never to normalizer output (`digits`, `alnum_upper`) or `keyExact`; vectors `fixtures/search/fold/*`.
+   */
+  foldAccents?: boolean;
   /**
    * Per-field match strategy for hybrid tokens. `like` (default) is `%term%`; `prefix` is `term%`; `full_text` uses the engine full-text index on mysql, mariadb and pgsql and falls back to `like` on sqlite. Keys must be declared fields.
    */
@@ -1944,6 +2016,184 @@ export type CookieTwinNamesCase = CaseHead & {
   ];
 };
 /**
+ * D245 item 7: vectors of one CSV cell; `check:vectors` applies the formula guard and the RFC 4180 quoting and compares.
+ */
+export type ExportCellCase = CaseHead & {
+  kind?: "exportCell";
+  /**
+   * @minItems 1
+   */
+  vectors: [
+    {
+      note?: string;
+      input: {
+        /**
+         * The text the cell would hold (`formatted`, else `v` as text), or a JSON number or boolean `v`.
+         */
+        value: string | number | boolean | null;
+        /**
+         * The cell belongs to a number or money column, so a value that is a D19 decimal is written unguarded.
+         */
+        number?: boolean;
+        delimiter?: "," | ";";
+      };
+      /**
+       * The field exactly as written between delimiters (quoted when needed).
+       */
+      expected: string;
+    },
+    ...{
+      note?: string;
+      input: {
+        /**
+         * The text the cell would hold (`formatted`, else `v` as text), or a JSON number or boolean `v`.
+         */
+        value: string | number | boolean | null;
+        /**
+         * The cell belongs to a number or money column, so a value that is a D19 decimal is written unguarded.
+         */
+        number?: boolean;
+        delimiter?: "," | ";";
+      };
+      /**
+       * The field exactly as written between delimiters (quoted when needed).
+       */
+      expected: string;
+    }[],
+  ];
+};
+/**
+ * D245 item 4: vectors of the export file name; `check:vectors` builds the `Content-Disposition` value and compares.
+ */
+export type ExportFilenameCase = CaseHead & {
+  kind?: "exportFilename";
+  /**
+   * @minItems 1
+   */
+  vectors: [
+    {
+      note?: string;
+      input: {
+        /**
+         * `export.filename`, else the table id; any text, since the vectors show the cleaning.
+         */
+        base: string;
+        date: Date1;
+        format: "csv" | "xlsx";
+      };
+      /**
+       * The `Content-Disposition` header value.
+       */
+      expected: string;
+    },
+    ...{
+      note?: string;
+      input: {
+        /**
+         * `export.filename`, else the table id; any text, since the vectors show the cleaning.
+         */
+        base: string;
+        date: Date1;
+        format: "csv" | "xlsx";
+      };
+      /**
+       * The `Content-Disposition` header value.
+       */
+      expected: string;
+    }[],
+  ];
+};
+/**
+ * Calendar date without time.
+ *
+ * This interface was referenced by `Common`'s JSON-Schema
+ * via the `definition` "date".
+ */
+export type Date1 = string;
+/**
+ * D247: vectors of NULL placement and the key tie-breaker; `check:vectors` loads the rows into SQLite, orders them with the emulation of D247 item 1 and the key as the last key, and compares the pages.
+ */
+export type SortCase = CaseHead & {
+  kind?: "sort";
+  /**
+   * @minItems 1
+   */
+  vectors: [
+    {
+      note?: string;
+      input: {
+        /**
+         * Rows `{key, value}`: an integer key and a text, integer or null value, in insertion order.
+         *
+         * @minItems 1
+         * @maxItems 50
+         */
+        rows: [
+          {
+            key: number;
+            value: string | number | null;
+          },
+          ...{
+            key: number;
+            value: string | number | null;
+          }[],
+        ];
+        /**
+         * `value` or `-value`.
+         */
+        sort: "value" | "-value";
+        /**
+         * The column's `sortNulls` (default `last`).
+         */
+        nulls?: "last" | "first";
+        perPage: number;
+      };
+      /**
+       * The keys of every page, in order.
+       *
+       * @minItems 1
+       */
+      expected: [number[], ...number[][]];
+    },
+    ...{
+      note?: string;
+      input: {
+        /**
+         * Rows `{key, value}`: an integer key and a text, integer or null value, in insertion order.
+         *
+         * @minItems 1
+         * @maxItems 50
+         */
+        rows: [
+          {
+            key: number;
+            value: string | number | null;
+          },
+          ...{
+            key: number;
+            value: string | number | null;
+          }[],
+        ];
+        /**
+         * `value` or `-value`.
+         */
+        sort: "value" | "-value";
+        /**
+         * The column's `sortNulls` (default `last`).
+         */
+        nulls?: "last" | "first";
+        perPage: number;
+      };
+      /**
+       * The keys of every page, in order.
+       *
+       * @minItems 1
+       */
+      expected: [number[], ...number[][]];
+    }[],
+  ];
+};
+/**
  * Table column (§2.2 v1.1). Ten primitives: `text`, `badge`, `relation`, `media`, `link`, `stack`, `actions`, `checkbox`, `drag_handle`, `component`. `text` takes a `format` from the registry; any column takes composable `decorations`. Legacy class names (IdColumn, MoneyColumn, ...) are server-side presets that expand to these primitives (docs/columns.md). There is no `html` type. A column the actor may not see is absent; a masked column stays with `masked: true` and is never sortable, filterable or searchable (§6a.2-3).
  */
 export type Column =
@@ -2115,13 +2365,6 @@ export type ComponentColumn = ColumnBase & {
   component: ComponentName;
   props?: {};
 };
-/**
- * Calendar date without time.
- *
- * This interface was referenced by `Common`'s JSON-Schema
- * via the `definition` "date".
- */
-export type Date1 = string;
 /**
  * A string, a boolean or a safe integer (D68); a fractional value is a decimal string.
  *
@@ -2383,6 +2626,12 @@ export type FilterValue2 =
   | [(string | boolean) | SafeInteger, ...((string | boolean) | SafeInteger)[]]
   | FilterRange;
 /**
+ * The state of the actor's default view, already reduced to the pairs the actor may use now. Sent only when the actor has a default view and at least one pair remains. A renderer applies it once, with a history `replace`, when the page URL (or, for a widget, its namespace) holds no key of the table; never when it holds one.
+ *
+ * @maxItems 100
+ */
+export type TableViewState = never[][];
+/**
  * One `sort=` key: a column sort key, `-` prefix for descending.
  *
  * This interface was referenced by `Table`'s JSON-Schema
@@ -2408,6 +2657,36 @@ export type ReorderRequest =
        */
       keys: [Key, Key, ...Key[]];
     };
+/**
+ * D246: the query pairs a saved view restores, as a decoded query string yields them (`URLSearchParams` order, duplicates kept for list filters), with bare keys only (D72 item 2): `filter[...]` (any bracket suffix), `search`, `search[...]`, `strict`, `sort` and `perPage`. Never `page`, a selection, a token (D66), a locked value, a handle or a namespaced key. At most 100 pairs, a value of at most 1000 code points without control characters, and 4096 bytes of UTF-8 in all keys and values together (`check:schema`). Applied as an ordinary query: the server checks every pair as it checks the address (D36 to D42, D48, D208, D209).
+ *
+ * @maxItems 100
+ *
+ * This interface was referenced by `Table`'s JSON-Schema
+ * via the `definition` "viewState".
+ */
+export type TableViewState1 = never[][];
+/**
+ * D246: the pairs a client asks a view to keep, usually the current page query of the table. Any key is accepted on the wire; the server keeps only the pairs `#/$defs/viewState` allows and the actor may use now, and lists every other pair in `meta.ignored` of the answer (never a `422` for a key). More than 100 pairs, more than 4096 bytes of UTF-8 in all keys and values together, or a control character in a filter value (D41 item 4, after the blank test and trim of D37) is a `422` under `state`.
+ *
+ * This interface was referenced by `Table`'s JSON-Schema
+ * via the `definition` "viewStateInput".
+ */
+export type TableViewStateInput = never[][];
+/**
+ * D246: an opaque id issued by the server (at least 96 random bits or a MACed reference), never a sequence number. Bound to the actor, the tenant and the table: any other id, another actor's, another tenant's or another table's answers the same bare `404`.
+ *
+ * This interface was referenced by `Table`'s JSON-Schema
+ * via the `definition` "viewId".
+ */
+export type TableViewId = string;
+/**
+ * D246: plain text, 1 to 60 code points after the server trims Unicode White_Space, no control character, unique among the actor's views of the table (compared after the trim, exactly). Shown escaped.
+ *
+ * This interface was referenced by `Table`'s JSON-Schema
+ * via the `definition` "viewName".
+ */
+export type TableViewName = string;
 /**
  * One cell. `v` is the raw value (scalar, money, phone, or null), already masked when the column is masked. `text` is server-formatted display text; `formatted` is the server display string for client formats (always present for money). A masked cell (`masked: true`) is `{v: mask}` plus at most `class`, `color` and `icon`; every key that could carry or rebuild the raw value (`formatted`, `text`, `href`, `tooltip`, `popover`, `copy`, `filter`, `highlight`, `items`, `media`, `props`, `id`, ...) is rejected (§6a.3).
  *
@@ -20840,6 +21119,34 @@ export interface CaseTable {
   perPage?: number;
   perPageOptions?: PerPageOptions;
   selectable?: boolean;
+  /**
+   * D245: the table's export (`table.schema.json#/$defs/export`). `ability` is the export ability an actor needs (never implied by `see`) for `export` to be in its table schema and for `GET {endpoint}/export` to serve a file. The file is named `<filename or table id>-<clock date, UTC>.<format>`.
+   */
+  export?: {
+    formats: Formats;
+    /**
+     * Most rows one export may hold (default 10000). A result with more rows is refused with `422` under `export` (`ui.table.export.too_many`), never cut.
+     */
+    maxRows?: number;
+    /**
+     * CSV field separator (default `,`). `;` suits spreadsheets whose locale uses a decimal comma.
+     */
+    delimiter?: "," | ";";
+    /**
+     * Base of the file name, without extension or date. The server appends `-YYYY-MM-DD` (UTC) and the extension; without it the base is the table `id`. Plain text, 1 to 80 code points, no control character, none of `/ \\ : * ? " < > |`, not starting with `.`.
+     */
+    filename?: string;
+    ability: Ability;
+  };
+  /**
+   * D246: saved views of the table (`table.schema.json#/$defs/views`): every actor who gets the table keeps up to `max` views (default 20) of its own.
+   */
+  views?: {
+    /**
+     * Most views one actor keeps for this table (default 20). Saving one more is a `422` under `name` (`ui.table.views.limit`).
+     */
+    max?: number;
+  };
   commands?: CaseCommand[];
   /**
    * Row reordering (`drag_handle`, moveUp, moveDown): the integer `column` that holds the order and the `ability` checked on every reorder call. Calls are authorized per model and scope (§8.3.2).
@@ -21344,6 +21651,10 @@ export interface CaseColumn {
   currency?: Name13;
   format?: TextFormat;
   sortable?: boolean;
+  /**
+   * D247: where rows whose sort value is NULL go, in both directions (default `last`): `sort=x` and `sort=-x` both list them after every row with a value unless the column declares `first`. A server declaration; never on the wire.
+   */
+  sortNulls?: "last" | "first";
   filterable?: boolean;
   searchable?: boolean;
   see?: Ability9;
@@ -22015,7 +22326,10 @@ export interface CaseHead {
     | "cspStrict"
     | "cookieStrict"
     | "cookieRememberDevice"
-    | "cookieTwinNames";
+    | "cookieTwinNames"
+    | "exportCell"
+    | "exportFilename"
+    | "sort";
   /**
    * Short human title of the case.
    */
@@ -22321,6 +22635,8 @@ export interface Table {
     | [Name, Name, Name, Name, Name, Name, Name, Name]
     | [Name, Name, Name, Name, Name, Name, Name, Name, Name]
     | [Name, Name, Name, Name, Name, Name, Name, Name, Name, Name];
+  export?: TableExport;
+  views?: TableViews;
   breadcrumbs?: Breadcrumb[];
   i18n?: string;
 }
@@ -22337,6 +22653,101 @@ export interface TablePagination {
    */
   perPageOptions?: [number, ...number[]];
   mode?: "numbered" | "simple";
+}
+/**
+ * D245: the table offers `GET {endpoint}/export?format=…` with the table's own query (`filter[...]`, `search`, `search[...]`, `strict`, `sort`; `page` and `perPage` are ignored) and an optional `selection=1`. Sent only to an actor who holds the table's export ability, which is not `see` and is off by default; without `export` there is no export control and the endpoint answers `404`. The file holds exactly the rows, columns and masks the actor's table would show, never a hidden or `sensitive` value in clear, never more than `maxRows` rows (a larger result is a `422` under `export` before any byte of the file), with formula injection neutralised (CSV: a `'` before a text cell that starts with `=`, `+`, `-`, `@`, U+0009 or U+000D after optional spaces; XLSX: text only as string cells, never formulas).
+ *
+ * This interface was referenced by `Table`'s JSON-Schema
+ * via the `definition` "export".
+ */
+export interface TableExport {
+  formats: Formats;
+  /**
+   * Most rows one export may hold (default 10000). A result with more rows is refused with `422` under `export` (`ui.table.export.too_many`), never cut.
+   */
+  maxRows?: number;
+  /**
+   * CSV field separator (default `,`). `;` suits spreadsheets whose locale uses a decimal comma.
+   */
+  delimiter?: "," | ";";
+  /**
+   * Base of the file name, without extension or date. The server appends `-YYYY-MM-DD` (UTC) and the extension; without it the base is the table `id`. Plain text, 1 to 80 code points, no control character, none of `/ \\ : * ? " < > |`, not starting with `.`.
+   */
+  filename?: string;
+}
+/**
+ * D246: the actor may save the table's state as named personal views (`GET`, `POST {endpoint}/views`, `GET`, `PUT`, `DELETE {endpoint}/views/{id}`); without `views` the endpoints answer `404`. A page table, or a lazy dashboard table widget with `features.history` (D72); never an embedded widget.
+ *
+ * This interface was referenced by `Table`'s JSON-Schema
+ * via the `definition` "views".
+ */
+export interface TableViews {
+  /**
+   * Most views one actor keeps for this table (default 20). Saving one more is a `422` under `name` (`ui.table.views.limit`).
+   */
+  max?: number;
+  defaultState?: TableViewState;
+}
+/**
+ * D246: one saved view as the server answers it. `state` is reduced to the pairs the actor may use now (pairs that became invalid stay out of every answer).
+ *
+ * This interface was referenced by `Table`'s JSON-Schema
+ * via the `definition` "view".
+ */
+export interface TableView {
+  id: TableViewId;
+  name: TableViewName;
+  default: boolean;
+  state: TableViewState1;
+}
+/**
+ * D246: `GET {endpoint}/views` answers the actor's own views of this table, oldest first, with `Cache-Control: no-store`.
+ *
+ * This interface was referenced by `Table`'s JSON-Schema
+ * via the `definition` "viewList".
+ */
+export interface TableViewList {
+  /**
+   * @maxItems 50
+   */
+  items: TableView[];
+}
+/**
+ * D246: body of `POST {endpoint}/views`. `default: true` makes it the actor's default view and clears the mark on the previous one.
+ *
+ * This interface was referenced by `Table`'s JSON-Schema
+ * via the `definition` "viewSaveRequest".
+ */
+export interface TableViewSaveRequest {
+  name: string;
+  state: TableViewStateInput;
+  default?: boolean;
+}
+/**
+ * D246: body of `PUT {endpoint}/views/{id}`; a key left out keeps its value. `default: false` clears the mark.
+ *
+ * This interface was referenced by `Table`'s JSON-Schema
+ * via the `definition` "viewUpdateRequest".
+ */
+export interface TableViewUpdateRequest {
+  name?: string;
+  state?: TableViewStateInput;
+  default?: boolean;
+}
+/**
+ * D246: answer of a successful `POST` (`201`) or `PUT` (`200`) of a view, with `Cache-Control: no-store`. The server stores only the pairs valid for the actor now; `meta.ignored` lists the ones it dropped, with the reasons of a table query (`table-data.schema.json#/$defs/ignored`; `page` is `not_allowed`, any other key a view never keeps `unknown`), in the order sent. Absent when none was dropped.
+ *
+ * This interface was referenced by `Table`'s JSON-Schema
+ * via the `definition` "viewSaveResponse".
+ */
+export interface TableViewSaveResponse {
+  view: TableView;
+  meta?: {
+    /**
+     * @minItems 1
+     */
+    ignored: [IgnoredParam, ...IgnoredParam[]];
+  };
 }
 /**
  * Rows and meta of the embedded table, as for a table page.

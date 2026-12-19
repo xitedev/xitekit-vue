@@ -112,6 +112,8 @@ export interface GetJsonOptions {
   headers?: Readonly<Record<string, string>>
   /** `fetch` to use; the global one by default. */
   fetch?: typeof fetch
+  /** `no-store` for answers that must never come from or go into a browser cache (saved views, D246). */
+  cache?: RequestCache
 }
 
 /**
@@ -134,6 +136,7 @@ export async function getJson(target: string, options: GetJsonOptions = {}): Pro
       redirect: 'error',
       headers: xitekitHeaders(options.headers),
       signal: options.signal,
+      ...(options.cache === undefined ? {} : { cache: options.cache }),
     })
   } catch (error) {
     if (options.signal?.aborted) {
@@ -158,8 +161,8 @@ export async function getJson(target: string, options: GetJsonOptions = {}): Pro
 }
 
 interface PostJsonOptions extends GetJsonOptions {
-  /** `POST` by default; a modal form saves an existing record with `PUT` (or its `submit.method`, D59). */
-  method?: 'POST' | 'PUT'
+  /** `POST` by default; a modal form saves an existing record with `PUT` (or its `submit.method`, D59); a saved view is removed with `DELETE` (D246, sent without a body). */
+  method?: 'POST' | 'PUT' | 'DELETE'
   /** More statuses whose body is read (a reorder shows the `{message}` of a 400, 403 or 404, D92, D93). */
   readStatuses?: readonly number[]
 }
@@ -182,9 +185,10 @@ export async function postJson(target: string, body: unknown, options: PostJsonO
       method: options.method ?? 'POST',
       credentials: 'same-origin',
       redirect: 'error',
-      headers: xitekitHeaders({ ...options.headers, 'Content-Type': 'application/json' }),
-      body: JSON.stringify(body),
+      headers: options.method === 'DELETE' ? xitekitHeaders(options.headers) : xitekitHeaders({ ...options.headers, 'Content-Type': 'application/json' }),
+      ...(options.method === 'DELETE' ? {} : { body: JSON.stringify(body) }),
       signal: options.signal,
+      ...(options.cache === undefined ? {} : { cache: options.cache }),
     })
   } catch (error) {
     if (options.signal?.aborted) {
@@ -218,5 +222,31 @@ export async function postJson(target: string, body: unknown, options: PostJsonO
     return answerOf(response, JSON.parse(text) as unknown, true)
   } catch {
     return answerOf(response, undefined, false)
+  }
+}
+
+/**
+ * A file download the renderer makes itself (a table export, D245): a `GET`
+ * like `getJson` (same-origin with credentials, `X-Xitekit: 1`, no redirect
+ * followed) with `cache: "no-store"` and the given `Accept`. Answers the raw
+ * `Response` (the caller reads the file or the error body), or `"network"`
+ * when no answer arrived. `target` must already be checked by the caller.
+ */
+export async function getFile(target: string, accept: string, options: Pick<GetJsonOptions, 'fetch' | 'signal'> = {}): Promise<Response | 'network'> {
+  const request = options.fetch ?? fetch
+  try {
+    return await request(target, {
+      method: 'GET',
+      credentials: 'same-origin',
+      redirect: 'error',
+      cache: 'no-store',
+      headers: xitekitHeaders({ Accept: accept }),
+      signal: options.signal,
+    })
+  } catch (error) {
+    if (options.signal?.aborted) {
+      throw error
+    }
+    return 'network'
   }
 }

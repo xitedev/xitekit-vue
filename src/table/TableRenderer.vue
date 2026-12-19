@@ -10,7 +10,7 @@ import { isTableData, isTableSchema } from '../dashboard/model'
 import { normalizeErrors } from '../spec'
 import { interceptAbsentErrors } from './absentErrors'
 import type { Table } from '../spec'
-import { ALL_FEATURES, emptyQuery, queryFromMeta, queryPairs, tableControls, tableVisitTarget, type TableQuery } from './query'
+import { ALL_FEATURES, emptyQuery, hasTableParams, queryFromMeta, queryPairs, tableControls, tableVisitTarget, type TableQuery } from './query'
 import TableView from './TableView.vue'
 
 /**
@@ -70,6 +70,13 @@ const serverQuery = computed<TableQuery>(() => (controls.value ? queryFromMeta(t
 const pending = shallowRef<TableQuery>()
 /** What the controls build on: the pending query, else the server's state. */
 const query = computed<TableQuery>(() => pending.value ?? serverQuery.value)
+/**
+ * D246 item 6: the default view is applied once, only while the page URL
+ * holds no table key; any table change (the default view's own visit
+ * included) ends that chance, so a remount of the view never applies it again.
+ */
+const defaultViewPending = ref(!hasTableParams(page.url))
+const applyDefaultView = computed(() => defaultViewPending.value && !hasTableParams(page.url))
 const title = computed(() => (typeof table.value?.title === 'string' && table.value.title !== '' ? table.value.title : undefined))
 
 const loading = ref(false)
@@ -192,6 +199,7 @@ function send(target: string, next: TableQuery): void {
 }
 
 function change(next: TableQuery): void {
+  defaultViewPending.value = false
   if (!controls.value) {
     return
   }
@@ -289,6 +297,9 @@ const state = computed(() => (!table.value || !tableData.value ? 'error' : loadi
           selection
           reorder
           page-actions
+          exportable
+          views
+          :apply-default-view="applyDefaultView"
           @change="change"
           @refresh="refresh"
         />

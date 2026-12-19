@@ -170,3 +170,52 @@ test.describe('table toolbar on a phone', () => {
     await expect(bulk).toHaveCount(0)
   })
 })
+
+test.describe('table export and saved views on /table/full (D245, D246)', () => {
+  test('export: over maxRows is a toast; a narrowed CSV downloads with the server name and the formula guard', async ({ page }) => {
+    await page.goto('/table/full')
+    await page.locator('[data-xk="table-export"]').click()
+    await page.getByRole('menuitem', { name: 'CSV' }).click()
+    await expect(toasts(page).filter({ hasText: 'more than 50 rows' })).toBeVisible()
+    await page.goto('/table/full?filter[active]=0')
+    await expect(page.locator('[data-xk="table-range"]')).toContainText('of 19')
+    const request = page.waitForRequest((r) => r.url().includes('/export?'))
+    const download = page.waitForEvent('download')
+    await page.locator('[data-xk="table-export"]').click()
+    await page.getByRole('menuitem', { name: 'CSV' }).click()
+    const sent = await request
+    expect(sent.headers()['x-xitekit']).toBe('1')
+    expect(new URL(sent.url()).search).toBe('?format=csv&filter[active]=0')
+    const file = await download
+    expect(file.suggestedFilename()).toMatch(/^Items-\d{4}-\d{2}-\d{2}\.csv$/)
+  })
+
+  test('views: save, apply after a change, default on a bare URL, delete', async ({ page }) => {
+    await page.goto('/table/full?sort=-price_amount')
+    await page.locator('[data-xk="table-views"]').click()
+    await page.locator('[data-xk="table-views-save"]').click()
+    await page.locator('[data-xk="table-view-form"] input[name="name"]').fill('By price')
+    await page.locator('[data-xk="table-view-default"]').click()
+    await page.locator('[data-xk="table-view-submit"]').click()
+    await expect(toasts(page).filter({ hasText: 'View saved' })).toBeVisible()
+
+    await page.goto('/table/full')
+    await expect(page).toHaveURL(/sort=-price_amount/)
+
+    await page.goto('/table/full?search=Gamma')
+    await page.locator('[data-xk="table-views"]').click()
+    const url = await reloadingData(page, () => page.locator('[data-xk="table-view-apply"]', { hasText: 'By price' }).click())
+    expect(url.searchParams.get('sort')).toBe('-price_amount')
+    expect(url.searchParams.get('search')).toBeNull()
+
+    await page.locator('[data-xk="table-views"]').click()
+    await page.locator('[data-xk="table-view-menu"]').first().click()
+    await page.getByRole('menuitem', { name: 'Delete' }).click()
+    const dialog = page.getByRole('alertdialog').or(page.getByRole('dialog'))
+    await expect(dialog).toContainText('Delete the view “By price”?')
+    await page.waitForTimeout(400)
+    await dialog.getByRole('button', { name: 'Delete' }).click()
+    await page.locator('[data-xk="table-views"]').click()
+    await expect(page.locator('[data-xk="table-views-empty"]')).toBeVisible()
+  })
+})

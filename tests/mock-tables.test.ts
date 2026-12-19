@@ -57,8 +57,10 @@ describe('mock table pages', () => {
       expect(page.component).toBe(PAGE_COMPONENT)
       const expected = route.fixture === 'page/valid/table.json' ? readFixture<{ props: { schema: unknown } }>('page/valid/table.json').props.schema : readFixture(route.fixture)
       if (route.path === '/table/full') {
-        // The fixture plus the synthetic row link command `open`, the global action fixture (D39), two synthetic bulk commands and the boolean filter fixture.
-        const { buttons, actions, filters, ...rest } = page.props.schema as { buttons: { global: unknown[]; row: unknown[] }; actions: { key: string }[]; filters: unknown[] }
+        // The fixture plus the synthetic row link command `open`, the global action fixture (D39), two synthetic bulk commands, the boolean filter fixture, export (D245) and views (D246).
+        const { buttons, actions, filters, export: exported, views, ...rest } = page.props.schema as { buttons: { global: unknown[]; row: unknown[] }; actions: { key: string }[]; filters: unknown[]; export: unknown; views: unknown }
+        expect(exported).toEqual({ formats: ['csv', 'xlsx'], maxRows: 50, filename: 'Items' })
+        expect(views).toEqual({ max: 5 })
         const fixtureButtons = (expected as { buttons: { global: unknown[]; row: unknown[] } }).buttons
         expect(rest).toEqual(Object.fromEntries(Object.entries(expected as object).filter(([key]) => key !== 'buttons' && key !== 'actions' && key !== 'filters')))
         expect(filters).toEqual([...(expected as { filters: unknown[] }).filters, readFixture('filter/valid/boolean.json')])

@@ -16,6 +16,8 @@ xitekit pages may serve untrusted users, such as a client cabinet. The renderer 
   - A child form's `parent` handle (D73) is sent only as the `X-Xitekit-Parent` header to that child form's own endpoints, never in a URL or body, and is never stored. Masked, `sensitive` and password fields never travel as `fill` or options `dependsOn` values.
   - A created secret (D74) is shown once as text, kept only in that dialog's memory, marked for session-replay tools to skip, and gone when the dialog closes. A lost save answer is never resent automatically.
   - Unsaved form values stay in memory only; the leave guard stores nothing.
+  - Saved table views (D246) live on the server: the list is fetched with `cache: "no-store"` each time the menu opens and kept in memory only. A save sends the table's current query pairs, which never hold a masked or hidden column, and never `page`.
+  - A table export (D245) is fetched with `X-Xitekit: 1` and `no-store`, never opened as a plain link; only an answer of the requested media type is saved, under a cleaned name with the extension of the requested format, through an object URL revoked shortly after the click; a download still on its way when the table goes away is aborted, and after a `429` the control waits for `Retry-After`.
   - Cookies are only read (`XSRF-TOKEN`).
   - The library logs only development warnings about invalid payloads.
 - **An expired session stops.** A 401 or 419 from a JSON call, a 401 from a page-form save (outside the sign-in presets, where 401 means wrong credentials), a failed locale switch and the notifications poll all go to `onSessionExpired`. The notifications poll stops, and no call is retried with the old session. On a page-form save, a 419 reloads the page props for a fresh CSRF token and keeps the typed values, passwords excepted.
@@ -29,5 +31,6 @@ xitekit pages may serve untrusted users, such as a client cabinet. The renderer 
 - Answer `401` / `419` on an expired session.
 - Bind every child-form handle (D73) to the actor, the session, the parent and the child form; check it on every child call, answer `Cache-Control: no-store`, and never log the `X-Xitekit-Parent` header. A key a child returns is still checked by the parent's own save.
 - Send a created secret only in a JSON save answer (`saveResponse.secret`, D74), never in props, flashes or toasts.
+- Send `export` (D245) only to actors with the export ability, and mask `sensitive` columns in every file; answer every export and views call with `Cache-Control: no-store`, and bind views to the actor, tenant and table with one bare `404` for any other id (D246).
 - Keep secrets out of URLs. Table search and filter values, and modal `fill[...]`, travel in GET queries by the spec, so they end up in server logs and history. Do not offer filters on secret values.
 - Send the usual security headers: a strict `Content-Security-Policy`, `Referrer-Policy: strict-origin-when-cross-origin` or stricter, `X-Frame-Options` / `frame-ancestors`, and `Secure` / `HttpOnly` / `SameSite` session cookies.
