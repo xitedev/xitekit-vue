@@ -4,6 +4,7 @@ Each release of `@xitedev/xitekit` renders one version of the xitekit contract: 
 
 | `@xitedev/xitekit` | xitekit-spec | Vue | Inertia | Nuxt UI |
 | --- | --- | --- | --- | --- |
+| 1.6.0 | 1.7.0 | `^3.5.47` | `^3.11.0` | `^4.13.1` (reka-ui `^2.11.0`) |
 | 1.5.0 | 1.6.0 | `^3.5.47` | `^3.11.0` | `^4.13.1` (reka-ui `^2.11.0`) |
 | 1.4.0 | 1.5.0 | `^3.5.47` | `^3.11.0` | `^4.13.1` (reka-ui `^2.11.0`) |
 | 1.3.0 | 1.4.0 | `^3.5.47` | `^3.11.0` | `^4.13.1` (reka-ui `^2.11.0`) |
@@ -22,7 +23,7 @@ Backends: xitekit-rs lists each of its releases with the spec version it conform
 
 ## Packages by spec version
 
-As of 2026-12-13. Sources: this table, xitekit-rs `docs/compatibility.md`, xitekit-php `spec.lock`.
+As of 2026-12-19. Sources: this table, xitekit-rs `docs/compatibility.md`, xitekit-php `spec.lock`.
 
 | xitekit-spec | xitekit-rs | `@xitedev/xitekit` | xitekit-php |
 | --- | --- | --- | --- |
@@ -32,8 +33,9 @@ As of 2026-12-13. Sources: this table, xitekit-rs `docs/compatibility.md`, xitek
 | 1.3.0 | 1.4.0 | — | — |
 | 1.4.0 | 1.5.0 | 1.3.0 | in development (`spec.lock` 1.4.0, commit `80edcd7`) |
 | 1.5.0 | 1.6.0, 1.6.1 | 1.4.0 | — |
-| 1.6.0 | 1.6.2 | 1.5.0 | — |
+| 1.6.0 | 1.6.2, 1.6.3, 1.7.0 | 1.5.0 | — |
+| 1.7.0 | 1.7.1 | 1.6.0 | — |
 
 ## Version policy
 
-`@xitedev/xitekit` versions by Semantic Versioning and by the spec it speaks (the table above), not by laravel-rust; xitekit-php does the same. Only xitekit-rs ties its minor to laravel-rust (1.0 with laravel-rust 0.2, 1.1 to 1.6 with 0.3; its `docs/compatibility.md`, "Version policy").
+`@xitedev/xitekit` versions by Semantic Versioning and by the spec it speaks (the table above), not by laravel-rust; xitekit-php does the same. Only xitekit-rs ties its minor to laravel-rust (1.0 with laravel-rust 0.2, 1.1 to 1.6 with 0.3, 1.7 with 0.4; its `docs/compatibility.md`, "Version policy").
