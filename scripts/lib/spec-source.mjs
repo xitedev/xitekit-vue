@@ -41,6 +41,7 @@ export const VENDOR_PATHS = [
   'fixtures/common/defs/parentHandle',
   'fixtures/dashboard',
   'fixtures/detail',
+  'fixtures/dev-docs/page',
   'fixtures/envelope',
   'fixtures/field',
   'fixtures/filter',

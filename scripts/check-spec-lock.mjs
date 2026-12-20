@@ -7,7 +7,7 @@
 //   ... --from ../xitekit-spec                  read from a local checkout instead of cloning
 //
 // After re-pinning, run `npm run sync:spec` to refresh vendor/xitekit-spec.
-import { writeFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import {
   LOCK_PATH,
   SPEC_REPO_URL,
@@ -51,6 +51,11 @@ try {
   const schemaSha256 = hashSchemaBundle(spec)
   if (version !== lock.version) {
     mismatches.push(`version: lock=${lock.version} spec=${version}`)
+  }
+  // D248: a backend's doctor reads the renderer's spec version from the installed package.
+  const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
+  if (pkg.xitekit?.spec !== lock.version) {
+    mismatches.push(`package.json xitekit.spec: ${pkg.xitekit?.spec} lock=${lock.version}`)
   }
   if (spec.commit !== lock.commit) {
     mismatches.push(`commit: lock=${lock.commit} spec=${spec.commit}`)

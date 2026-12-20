@@ -15,7 +15,7 @@ const ROOT = process.cwd()
 const problems = []
 const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
 
-for (const file of ['dist/index.js', 'dist/index.d.ts']) {
+for (const file of ['dist/index.js', 'dist/index.d.ts', 'docs.json']) {
   if (!existsSync(join(ROOT, file))) {
     console.error(`check:pack: ${file} is missing; run \`npm run build\` first`)
     process.exit(1)
@@ -32,7 +32,7 @@ if (start === -1) {
 }
 const packed = JSON.parse(output.slice(start))
 const files = packed[0].files.map((file) => file.path).sort()
-const expected = ['LICENSE', 'README.md', 'THIRD-PARTY-NOTICES.md', 'dist/index.d.ts', 'dist/index.js', 'package.json']
+const expected = ['LICENSE', 'README.md', 'THIRD-PARTY-NOTICES.md', 'dist/index.d.ts', 'dist/index.js', 'docs.json', 'package.json']
 if (JSON.stringify(files) !== JSON.stringify(expected)) {
   problems.push(`tarball files: ${files.join(', ')}; expected ${expected.join(', ')}`)
 }
@@ -62,6 +62,18 @@ for (const id of new Set(imports(types))) {
   if (id.startsWith('.') || id.startsWith('/') || !allowed.has(packageOf(id))) {
     problems.push(`dist/index.d.ts refers to ${id}`)
   }
+}
+
+// D248: the docs index and spec version a backend's development MCP server reads.
+const docs = JSON.parse(readFileSync(join(ROOT, 'docs.json'), 'utf8'))
+if (docs.source !== 'renderer' || docs.version !== pkg.version || !Array.isArray(docs.pages) || docs.pages.length === 0) {
+  problems.push('docs.json must be the renderer docs index of this version (npm run build)')
+}
+if (docs.pages?.some((page) => !page.page.startsWith('renderer/'))) {
+  problems.push('docs.json page ids must start with renderer/')
+}
+if (typeof pkg.xitekit?.spec !== 'string') {
+  problems.push('package.json has no "xitekit": { "spec": … }')
 }
 
 const entry = pkg.exports?.['.']
