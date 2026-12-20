@@ -23,8 +23,12 @@
   },
   "files": [
     "dist",
+    "docs.json",
     "THIRD-PARTY-NOTICES.md"
   ],
+  "xitekit": {
+    "spec": "1.8.0"
+  },
   "sideEffects": false,
   "main": "./dist/index.js",
   "module": "./dist/index.js",
@@ -54,8 +58,8 @@
     "typecheck:playground": "vue-tsc --noEmit -p playground/vue-mock/tsconfig.json",
     "test": "vitest run",
     "e2e": "playwright test -c e2e/playwright.config.ts",
-    "build": "vite build",
-    "prepare": "vite build",
+    "build": "vite build && node scripts/build-docs.mjs",
+    "prepare": "vite build && node scripts/build-docs.mjs",
     "prepublishOnly": "npm run lint && npm run typecheck && npm test && npm run check:spec && npm run check:licenses && npm run check:scrub && npm run check:pack",
     "dev:playground": "npm run dev -w @xitedev/xitekit-playground-vue-mock",
     "check:spec": "node scripts/check-spec-lock.mjs",

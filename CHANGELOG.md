@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+Pinned to xitekit-spec 1.8.0 (`98aede8`, D248, additive; XIT-566).
+
+### Added
+
+- Docs index for the development MCP server (D248, XIT-566). `npm run build` writes `docs.json` at the package root: every page under `docs/` as a `docsIndex` with `source: "renderer"`, ids `renderer/<path>`, split into sections as the spec's `devDocsPage` vectors say (`scripts/lib/dev-docs.mjs`, `scripts/build-docs.mjs`). `package.json` carries the spec version as `"xitekit": { "spec": "1.8.0" }`. A backend's `xitekit:mcp` server reads both from the installed package: `search-docs` and `read-doc` cover the renderer's docs, and `doctor` reports `spec.version-mismatch` when the versions differ. `check:spec` checks that `xitekit.spec` equals `spec.lock`, `check:pack` that `docs.json` ships with the package version. No renderer change.
+
 ### Fixed
 
 - `scripts/check-peer-range.sh` works again with peers newer than the lockfile (XIT-561). Since `@inertiajs/core` 3.12.0 the `npm install --no-save` of the newest peers left the exact pins in `package.json` and `playground/vue-mock/package.json` behind, so npm kept the old copies beside the new ones and `npm ls` failed (`ELSPROBLEMS`, two `@inertiajs/core` versions). The script now resolves the newest version in each peer range, rewrites those pins in its scratch copy (root and workspaces; reka-ui, which no manifest lists, goes into the root devDependencies) and installs from them. It checks that reka-ui is the version the newest `@nuxt/ui` depends on and that `@nuxt/ui` is the chosen version, and prints the `npm ls` problems instead of ending the run silently.
