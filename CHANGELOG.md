@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- `scripts/check-peer-range.sh` works again with peers newer than the lockfile (XIT-561). Since `@inertiajs/core` 3.12.0 the `npm install --no-save` of the newest peers left the exact pins in `package.json` and `playground/vue-mock/package.json` behind, so npm kept the old copies beside the new ones and `npm ls` failed (`ELSPROBLEMS`, two `@inertiajs/core` versions). The script now resolves the newest version in each peer range, rewrites those pins in its scratch copy (root and workspaces; reka-ui, which no manifest lists, goes into the root devDependencies) and installs from them. It checks that reka-ui is the version the newest `@nuxt/ui` depends on and that `@nuxt/ui` is the chosen version, and prints the `npm ls` problems instead of ending the run silently.
+
 ## [1.6.0] - 2026-12-19
 
 Pinned to xitekit-spec 1.7.0 (`9018021`, D245–D247, additive; XIT-559).
