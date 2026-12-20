@@ -6,6 +6,24 @@ import { basename, join, relative, sep } from 'node:path'
 
 const PAGE_ID = /^[a-z0-9][a-z0-9._-]*(\/[a-z0-9][a-z0-9._-]*)*$/
 
+// Maintainers' notes, not docs for an application's agent.
+const EXCLUDED = new Set(['backlog', 'ci', 'release'])
+
+const codePoints = (text) => [...text].length
+
+/** The `docsIndex` limits of `dev-mcp.schema.json` one page breaks, if any. */
+function pageProblem(page) {
+  if (!PAGE_ID.test(page.page) || page.page.length > 200) return 'its id does not match the page pattern'
+  if (codePoints(page.title) < 1 || codePoints(page.title) > 200) return 'its title is empty or over 200 code points'
+  for (const section of page.sections) {
+    if (codePoints(section.heading) < 1 || codePoints(section.heading) > 200) {
+      return `heading "${section.heading.slice(0, 40)}" is empty or over 200 code points`
+    }
+    if (codePoints(section.text) > 200000) return `section "${section.heading}" is over 200000 code points`
+  }
+  return null
+}
+
 /** One page of the docs index from one Markdown file. */
 export function devDocsPage(page, markdown, fallbackTitle) {
   const lines = markdown.replace(/\r\n?/g, '\n').split('\n')
@@ -68,13 +86,15 @@ async function markdownFiles(dir) {
 export async function buildDocsIndex(dir, version) {
   const files = (await markdownFiles(dir)).sort()
   const pages = []
+  const seen = new Set()
   for (const file of files) {
     const id = relative(dir, file).slice(0, -'.md'.length).split(sep).join('/').toLowerCase()
-    const page = `renderer/${id}`
-    if (!PAGE_ID.test(page) || page.length > 200) {
-      throw new Error(`docs page id ${page} does not match the docsIndex page pattern`)
-    }
-    pages.push(devDocsPage(page, await readFile(file, 'utf8'), basename(file, '.md')))
+    if (EXCLUDED.has(id)) continue
+    const page = devDocsPage(`renderer/${id}`, await readFile(file, 'utf8'), basename(file, '.md'))
+    const problem = seen.has(page.page) ? 'another file has the same id' : pageProblem(page)
+    if (problem) throw new Error(`docs page ${page.page}: ${problem}`)
+    seen.add(page.page)
+    pages.push(page)
   }
   return { source: 'renderer', version, pages }
 }

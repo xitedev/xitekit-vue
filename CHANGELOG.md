@@ -6,7 +6,7 @@ Pinned to xitekit-spec 1.8.0 (`98aede8`, D248, additive; XIT-566).
 
 ### Added
 
-- Docs index for the development MCP server (D248, XIT-566). `npm run build` writes `docs.json` at the package root: every page under `docs/` as a `docsIndex` with `source: "renderer"`, ids `renderer/<path>`, split into sections as the spec's `devDocsPage` vectors say (`scripts/lib/dev-docs.mjs`, `scripts/build-docs.mjs`). `package.json` carries the spec version as `"xitekit": { "spec": "1.8.0" }`. A backend's `xitekit:mcp` server reads both from the installed package: `search-docs` and `read-doc` cover the renderer's docs, and `doctor` reports `spec.version-mismatch` when the versions differ. `check:spec` checks that `xitekit.spec` equals `spec.lock`, `check:pack` that `docs.json` ships with the package version. No renderer change.
+- Docs index for the development MCP server (D248, XIT-566). `npm run build` writes `docs.json` at the package root: every page under `docs/` except the maintainers' notes (`backlog`, `ci`, `release`) as a `docsIndex` with `source: "renderer"`, ids `renderer/<path>`, split into sections as the spec's `devDocsPage` vectors say (`scripts/lib/dev-docs.mjs`, `scripts/build-docs.mjs`). `package.json` carries the spec version as `"xitekit": { "spec": "1.8.0" }`. A backend's `xitekit:mcp` server reads both from the installed package: `search-docs` and `read-doc` cover the renderer's docs, and `doctor` reports `spec.version-mismatch` when the versions differ. `check:spec` checks that `xitekit.spec` equals `spec.lock`, `check:pack` that `docs.json` ships with the package version; `prepublishOnly` rebuilds it. No renderer change.
 
 ### Fixed
 

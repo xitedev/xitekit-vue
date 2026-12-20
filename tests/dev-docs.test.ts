@@ -40,6 +40,7 @@ describe('docs.json', () => {
     expect(index.version).toBe(pkg.version)
     const ids = index.pages.map((page) => page.page)
     expect(ids).toContain('renderer/guide/installation')
+    expect(ids).not.toContain('renderer/backlog')
     expect(new Set(ids).size).toBe(ids.length)
     for (const page of index.pages) {
       expect(page.page).toMatch(/^renderer\/[a-z0-9][a-z0-9._-]*(\/[a-z0-9][a-z0-9._-]*)*$/)

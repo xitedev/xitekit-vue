@@ -17,4 +17,4 @@ playground/**/components.d.ts
 .vite
 test-results
 playwright-report
-docs.json
+/docs.json
