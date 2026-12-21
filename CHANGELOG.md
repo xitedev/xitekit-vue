@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-21
+
 Pinned to xitekit-spec 1.9.0 (`952394d`, D248, D249, additive; XIT-566, XIT-574).
 
 ### Added

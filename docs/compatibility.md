@@ -4,6 +4,7 @@ Each release of `@xitedev/xitekit` renders one version of the xitekit contract: 
 
 | `@xitedev/xitekit` | xitekit-spec | Vue | Inertia | Nuxt UI |
 | --- | --- | --- | --- | --- |
+| 1.7.0 | 1.9.0 | `^3.5.47` | `^3.11.0` | `^4.13.1` (reka-ui `^2.11.0`) |
 | 1.6.0 | 1.7.0 | `^3.5.47` | `^3.11.0` | `^4.13.1` (reka-ui `^2.11.0`) |
 | 1.5.0 | 1.6.0 | `^3.5.47` | `^3.11.0` | `^4.13.1` (reka-ui `^2.11.0`) |
 | 1.4.0 | 1.5.0 | `^3.5.47` | `^3.11.0` | `^4.13.1` (reka-ui `^2.11.0`) |
@@ -19,11 +20,11 @@ A release adds its row here (`docs/release.md`). The peer ranges and how they ar
 
 No GitHub Release exists for the tag `v1.2.0`: the release runs of `v1.2.0` and `v1.2.1` failed, and npm got 1.2.2 (its release is on GitHub). The tag stays; a GitHub Release for it is an owner step.
 
-Backends: xitekit-rs lists each of its releases with the spec version it conforms to (its `docs/compatibility.md`); a backend on spec 1.N works with a renderer on spec 1.N or later within 1.x. xitekit-php is in development (its `spec.lock` pins spec 1.4.0) and has no release yet.
+Backends: xitekit-rs lists each of its releases with the spec version it conforms to (its `docs/compatibility.md`); a backend on spec 1.N works with a renderer on spec 1.N or later within 1.x. xitekit-php lists its releases with their spec versions in its README, "Conformance".
 
 ## Packages by spec version
 
-As of 2026-12-19. Sources: this table, xitekit-rs `docs/compatibility.md`, xitekit-php `spec.lock`.
+As of 2026-12-21. Sources: this table, xitekit-rs `docs/compatibility.md`, xitekit-php `spec.lock`.
 
 | xitekit-spec | xitekit-rs | `@xitedev/xitekit` | xitekit-php |
 | --- | --- | --- | --- |
@@ -31,10 +32,12 @@ As of 2026-12-19. Sources: this table, xitekit-rs `docs/compatibility.md`, xitek
 | 1.1.0 | 1.2.0 | 1.1.0, 1.2.2 | — |
 | 1.2.0 | 1.3.0 | — | — |
 | 1.3.0 | 1.4.0 | — | — |
-| 1.4.0 | 1.5.0 | 1.3.0 | in development (`spec.lock` 1.4.0, commit `80edcd7`) |
+| 1.4.0 | 1.5.0 | 1.3.0 | — |
 | 1.5.0 | 1.6.0, 1.6.1 | 1.4.0 | — |
-| 1.6.0 | 1.6.2, 1.6.3, 1.7.0 | 1.5.0 | — |
-| 1.7.0 | 1.7.1 | 1.6.0 | — |
+| 1.6.0 | 1.6.2, 1.6.3, 1.7.0 | 1.5.0 | 1.0.0, 1.0.1 |
+| 1.7.0 | 1.7.1 | 1.6.0 | 1.1.0, 1.2.0 |
+| 1.8.0 | — | — | — |
+| 1.9.0 | 1.7.2 | 1.7.0 | 1.3.0 |
 
 ## Version policy
 
