@@ -9,6 +9,7 @@ import UnsupportedWidget from '../dashboard/UnsupportedWidget.vue'
 import { resolveBlockComponent } from '../registry'
 import ActivityBlock from './ActivityBlock.vue'
 import BlockCard from './BlockCard.vue'
+import ChangesBlock from './ChangesBlock.vue'
 import FieldsBlock from './FieldsBlock.vue'
 import FlowBlock from './FlowBlock.vue'
 import MediaBlock from './MediaBlock.vue'
@@ -17,7 +18,7 @@ import type { DetailBlockView, FieldsReveal } from './model'
 /**
  * The blocks of a record page (D77) in order on a grid of `cols` columns,
  * one block per row on phones: fields, stat and table widgets (with every
- * dashboard rule), media, activity, flow (D228) and app blocks. An app block whose
+ * dashboard rule), media, activity, changes (D249), flow (D228) and app blocks. An app block whose
  * component is not registered (`defineRegistry({ blockComponents })`) is
  * left out whole, heading and grid cell included.
  */
@@ -91,6 +92,13 @@ const entries = computed(() =>
         :items="block.items"
         :href="block.href"
         :more="block.more"
+        :title="block.title"
+        :description="block.description"
+      />
+      <ChangesBlock
+        v-else-if="block.type === 'changes'"
+        :event="block.event"
+        :items="block.items"
         :title="block.title"
         :description="block.description"
       />

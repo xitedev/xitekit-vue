@@ -1,4 +1,4 @@
-/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 1.8.0. Do not edit. */
+/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 1.9.0. Do not edit. */
 
 /**
  * Auth and profile pages (§8.6): an ordinary `kind: "form"` page form with a `preset` (`auth.*` or `profile.*`). This schema is the form schema plus a required `preset`; the preset rules (page mode, no model, `/_xk/auth|profile/*` endpoint, `autocomplete` on password and email inputs) live in form.schema.json and apply to every form that carries a preset.
@@ -771,7 +771,7 @@ export type McpLevel = "read" | "write" | "full";
  */
 export type McpLevel1 = "read" | "write" | "full";
 /**
- * This interface was referenced by `CaseInput`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "ability".
  */
 export type Ability = string;
@@ -788,13 +788,57 @@ export type E164 = string;
  */
 export type CountryCode = string;
 /**
+ * Language-neutral DSL `input.json` of a conformance case (§7): the resource, its row scope, and the table, form, dashboard, sign-in flow, notifications inbox and/or palette search as a backend would declare them, including server-only rules (abilities, masks, per-row policies) that never reach the client. Abilities are plain strings matched against `actor.json` abilities.
+ */
+export type CaseInput = {
+  [k: string]: unknown | undefined;
+} & {
+  $v: SchemaVersion1;
+  auth?: CaseAuth;
+  dashboard?: CaseDashboard;
+  detail?: CaseDetail;
+  engine?: CaseEngineIndex;
+  form?: CaseForm;
+  media?: CaseMedia;
+  notifications?: CaseNotifications;
+  palette?: CasePalette;
+  /**
+   * D132: the backend's broadcast auth endpoint (D82 item 1; Laravel `/broadcasting/auth`), outside `/_xk/`. A step `POST <auth>` with `{socket_id, channel_name}` subscribes to a private channel: `private-xk.run.{runId}` answers `200 {auth}` (`/auth` ignored) only to the actor and login session that started the run, else `403`. `notifications` names the notifications channel (D137).
+   */
+  realtime?: {
+    auth: string;
+    /**
+     * D137: the name of an actor's notifications channel (`settings.channel`, D82 item 3) with `{id}` standing for the actor's `id`, as the backend names it (for example `private-xk.notifications.{id}`). Only in a case with `notifications`: a step `POST <auth>` with that name for the signed-in actor answers `200 {auth}` (`/auth` ignored, `no-store`); the name of another actor of the case, or any other name (another id or id form, a suffix, a `presence-` or public form), a bare `403`. Not in the `private-xk.run.` namespace (D132).
+     */
+    notifications?: string;
+  };
+  resource?: CaseResource;
+  scope?: CaseScope2;
+  /**
+   * D162: the host's sign-out route, for cases outside subject `auth` (whose sign-in the test adapter does). A step `POST {endpoint}` sent as an Inertia visit signs the actor out; it answers `303` to `redirect` with `Clear-Site-Data` naming `"cache"`. Until the next `restart` only steps with the signed-out session's cookies (`jarFrom` naming the sign-out step), which are refused, and Inertia visits of `redirect` as a guest, which carry `clearHistory: true`, follow.
+   */
+  signOut?: {
+    /**
+     * Sign-out route, a same-origin path without query.
+     */
+    endpoint: string;
+    /**
+     * Where sign-out sends the visitor (the sign-in page), a same-origin path.
+     */
+    redirect: string;
+  };
+  idleSession?: CaseIdleSession;
+  table?: CaseTable;
+  changeLog?: CaseChangeLog;
+};
+/**
  * Contract generation marker `$v` (D98). It is `1` in every 0.x version and in every 1.x release, including those with breaking changes before 1.0.0 (which `SPEC_VERSION` and the CHANGELOG's breaking mark track). It changes only together with a major `SPEC_VERSION` from 2.0.0 on, and only if that major changes the shape of the payloads that carry `$v`; then the new value gets its own fixture branch. A payload with another value does not validate against this version.
  */
 export type SchemaVersion1 = 1;
 /**
  * Sign-in flow with the TOTP two-factor challenge (D76) as a backend declares it, for `subject: "auth"` cases. `check:cases` replays the steps against this declaration, the actor's credentials (`actor.json` `password`, `twoFactor`) and the step times (`clock` plus `at`) and checks that every expected answer is the one D76 requires: the challenge opens only after a correct password and signs in only after a valid code; a code is valid for the steps `t-1`, `t` and `t+1` and only after the last accepted step, a recovery code once; a challenge dies after `lifetimeSeconds`, after `maxAttempts` failed codes, and when the credentials change (a password reset); the per-actor throttle refuses every second-factor check after `throttle.maxFailures` failures within `throttle.windowSeconds`, across challenges; a password reset and a remember-me cookie never sign the actor in; the `settings` actions are plain-JSON only, re-authenticated, refused with `403` when not offered now, and a session that must enroll is confined to them (D76 item 7). Storage and policy stay the backend's: a runner provisions the declared credentials through the backend's test adapter.
  *
- * This interface was referenced by `CaseInput`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "auth".
  */
 export type CaseAuth = {
@@ -864,7 +908,7 @@ export type LocalHref5 = string;
  */
 export type Endpoint3 = string;
 /**
- * This interface was referenced by `CaseInput`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "dashboardWidget".
  */
 export type CaseDashboardWidget = CaseStatWidget | CaseTableWidget | CaseChartWidget;
@@ -875,7 +919,7 @@ export type Ability1 = string;
 /**
  * `count`: number of rows, a JSON integer. `sum`: exact decimal sum of `column` as money `{amount, currency}` at the canonical scale of `currency`. Both run inside the actor scope (`#/$defs/scope`) and over the rows matching every `where` condition.
  *
- * This interface was referenced by `CaseInput`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "aggregate".
  */
 export type CaseAggregate =
@@ -991,7 +1035,7 @@ export type Ability4 = string;
  */
 export type Name2 = string;
 /**
- * This interface was referenced by `CaseInput`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "form".
  */
 export type CaseForm = {
@@ -1151,6 +1195,10 @@ export type PerPageOptions = [number, ...number[]];
  */
 export type Formats = ["csv" | "xlsx"] | ["csv" | "xlsx", "csv" | "xlsx"];
 /**
+ * Column, field, filter or attribute name.
+ */
+export type Name15 = string;
+/**
  * This interface was referenced by `CaseProtocol`'s JSON-Schema
  * via the `definition` "step".
  */
@@ -1189,7 +1237,7 @@ export type CaseProtocolStep = {
      * D143: the exact path of the target: `/<media table>/<id>/<name>` of the media the signed URL names.
      */
     path: string;
-    expiresParam: Name15;
+    expiresParam: Name16;
     /**
      * D143: the longest lifetime accepted: the smaller of `media.signed.redirect.maxSeconds` and the seconds left of the D134 URL at the step's case time.
      */
@@ -1353,7 +1401,7 @@ export type LocalHref11 = string;
 /**
  * Column, field, filter or attribute name.
  */
-export type Name15 = string;
+export type Name16 = string;
 /**
  * This interface was referenced by `CaseRequest`'s JSON-Schema
  * via the `definition` "step".
@@ -1389,8 +1437,8 @@ export type CaseRequestStep = {
    * Seconds after the case `clock` at which the step runs; the server clock stands still in between. Never smaller than the previous step's `at`; absent means the previous step's time (0 on the first step). Outside `subject: "auth"` only in cases with `media.signed` (D134), `detail.cursorMinutes`, `palette.cursorMinutes` or `idleSession` (D161).
    */
   at?: number;
-  as?: Name16;
-  becomes?: Name17;
+  as?: Name17;
+  becomes?: Name18;
   /**
    * Before this step the runner ends the browser session: it drops every cookie without `Expires` or `Max-Age` and keeps the persistent ones (a remember-me or remember-device cookie). Tests that no persistent cookie signs an actor in who never passed the second factor (D76 item 2). D126: outside `subject: "auth"` the runner drops every cookie (persistent ones too), leaves the old server session alive (not logged out), and signs the same actor in again through its test adapter, so the next steps run in a new login session of the same actor (tests binding to the login session: upload tokens, handles, cursors). Captured values survive a restart.
    */
@@ -1446,11 +1494,11 @@ export type CaseRequestStep = {
 /**
  * Column, field, filter or attribute name.
  */
-export type Name16 = string;
+export type Name17 = string;
 /**
  * Column, field, filter or attribute name.
  */
-export type Name17 = string;
+export type Name18 = string;
 /**
  * What the second-factor value of the step body is (`values.code`, or `values.recovery_code`), so `check:cases` can verify it against the actor's `twoFactor` and the step time: `totp` with `offset` is the RFC 6238 code (HMAC-SHA1, 6 digits, 30-second steps) of the step `floor(time / 30) + offset`; `recovery` is the actor's recovery code at `index`; `wrong` is a code that is none of these. Runners send the body as written and ignore this key, except a `totp` with `uri` (D155), whose `TOTP` marker they replace with the code of the captured secret.
  */
@@ -1464,7 +1512,7 @@ export type CaseFactor =
        * Offset in 30-second steps from the step time, -10 to 10.
        */
       offset: number;
-      uri?: Name18;
+      uri?: Name19;
     }
   | {
       /**
@@ -1485,9 +1533,9 @@ export type CaseFactor =
 /**
  * Column, field, filter or attribute name.
  */
-export type Name18 = string;
+export type Name19 = string;
 /**
- * Manifest `case.json` of a conformance case (§7, docs/fixtures.md). `scenario` cases run requests per actor against `seed.sql` and `input.json`; `search` cases assert the set of matching ids; `money`, `phone` and `mask` cases are codec vectors; `widgetQuery` cases are the D72 mapping between the page URL and the query of a lazy table widget; `documentTitle` cases are the D125 title chain. `cspStrict` cases are D133 vectors of the strict Content-Security-Policy rule. `cookieStrict` cases are D135 vectors of the strict `Set-Cookie` rule. `cookieRememberDevice` cases are D138 vectors of the remember-device cookie rule. `cookieTwinNames` cases are D174 vectors of the cookie names a `sameAs` pair compares. `exportCell` and `exportFilename` cases are D245 vectors of the CSV formula guard and the export file name. `sort` cases are D247 vectors of NULL placement and the key tie-breaker, run on SQLite. `devSchema`, `devDocsPage` and `devDocsSearch` cases are D248 vectors of the development MCP server's redaction, docs index and docs search.
+ * Manifest `case.json` of a conformance case (§7, docs/fixtures.md). `scenario` cases run requests per actor against `seed.sql` and `input.json`; `search` cases assert the set of matching ids; `money`, `phone` and `mask` cases are codec vectors; `widgetQuery` cases are the D72 mapping between the page URL and the query of a lazy table widget; `documentTitle` cases are the D125 title chain. `cspStrict` cases are D133 vectors of the strict Content-Security-Policy rule. `cookieStrict` cases are D135 vectors of the strict `Set-Cookie` rule. `cookieRememberDevice` cases are D138 vectors of the remember-device cookie rule. `cookieTwinNames` cases are D174 vectors of the cookie names a `sameAs` pair compares. `exportCell` and `exportFilename` cases are D245 vectors of the CSV formula guard and the export file name. `sort` cases are D247 vectors of NULL placement and the key tie-breaker, run on SQLite. `devSchema`, `devDocsPage` and `devDocsSearch` cases are D248 vectors of the development MCP server's redaction, docs index and docs search. `changeLogSecret` cases are D249 vectors of the attribute names that are secret by name.
  */
 export type ConformanceCase =
   | ScenarioCase
@@ -1506,9 +1554,10 @@ export type ConformanceCase =
   | SortCase
   | DevSchemaCase
   | DevDocsPageCase
-  | DevDocsSearchCase;
+  | DevDocsSearchCase
+  | ChangeLogSecretCase;
 /**
- * Files next to the manifest: `input.json`, `seed.sql`, `actor.json`, `request.json`, and per actor `expected.<actor>.protocol.json` plus optional `expected.<actor>.schema.json` and `expected.<actor>.rows.json`. A `dashboard` subject declares `dashboard` in `input.json`; its expected schema files are `kind: "dashboard"`. An `auth` subject declares `auth` in `input.json` and runs one actor with credentials (D76).
+ * Files next to the manifest: `input.json`, `seed.sql`, `actor.json`, `request.json`, and per actor `expected.<actor>.protocol.json` plus optional `expected.<actor>.schema.json` and `expected.<actor>.rows.json`. A `dashboard` subject declares `dashboard` in `input.json`; its expected schema files are `kind: "dashboard"`. An `auth` subject declares `auth` in `input.json` and runs one actor with credentials (D76). A `changeLog` subject declares `changeLog` in `input.json` (D249).
  */
 export type ScenarioCase = CaseHead & {
   kind?: "scenario";
@@ -1516,7 +1565,15 @@ export type ScenarioCase = CaseHead & {
    * What `input.json` declares and which oracle `check:cases` applies (`docs/fixtures.md`).
    */
   subject:
-    "table" | "form" | "dashboard" | "auth" | "notifications" | "palette" | "detail" | "media";
+    | "table"
+    | "form"
+    | "dashboard"
+    | "auth"
+    | "notifications"
+    | "palette"
+    | "detail"
+    | "media"
+    | "changeLog";
   /**
    * Actors the case runs, by their names in `actor.json`, in order; each has `expected.<actor>.protocol.json`.
    *
@@ -1576,7 +1633,7 @@ export type SearchCase = CaseHead & {
   seed: RelativeFile;
   input: RelativeFile;
   actors?: RelativeFile;
-  actor?: Name19;
+  actor?: Name20;
   spec: SearchSpec1;
   /**
    * The table request URL with its search query.
@@ -1598,7 +1655,7 @@ export type RelativeFile = string;
 /**
  * Column, field, filter or attribute name.
  */
-export type Name19 = string;
+export type Name20 = string;
 /**
  * Search declaration of a table or async select (§8.14). The built-in driver is plain SQL in the same SELECT as scope and filters, and the matching rules below (tokens, LIKE, escaping, case) are its rules; with `driver: "engine"` (D124) matching and rank are the engine's while term cleaning stays the server's; the driver never bypasses scope or masks. Masked columns must not appear in any list here; hidden columns drop out of every list for the actor that cannot see them. There is no `contains` mode. Matching is case-insensitive for every letter: Unicode default case mapping, locale-independent (LOWER on both sides, not ASCII-only; see docs/decisions.md for the SQLite, PostgreSQL and MySQL requirements). A term is never a 422: each control character (U+0000–U+001F, U+007F–U+009F) is first replaced with a space; servers SHOULD bound a term's length (255 characters recommended, longer is cut; D41). Terms are trimmed of Unicode White_Space, split into tokens on runs of White_Space (U+0009–U+000D, U+0020, U+0085, U+00A0, U+1680, U+2000–U+200A, U+2028, U+2029, U+202F, U+205F, U+3000; not U+FEFF), and measured in Unicode code points. `search=` uses `fields`, `exact` and `relations`; each `search[key]=` runs the same pipeline on that one key (LIKE for a field or relation field, `=` for an `exact` key) and is joined with AND. Every LIKE, in every mode, is `LIKE ? ESCAPE '\'`. Outside strict mode `%`, `_` and `\` in a term are escaped and literal. With `enabled: false` every `search=`, `search[key]=` and `strict=` is ignored with reason `disabled`.
  */
@@ -2854,6 +2911,89 @@ export type Matches =
         excerpt: string;
       },
     ];
+/**
+ * D249 item 3: vectors of `changeLogSecret`, whether an attribute name is secret by name alone; `check:vectors` runs the function and compares.
+ */
+export type ChangeLogSecretCase = CaseHead & {
+  kind?: "changeLogSecret";
+  /**
+   * @minItems 1
+   */
+  vectors: [
+    {
+      note?: string;
+      input: {
+        /**
+         * An attribute name as a model declares it (snake_case or camelCase).
+         */
+        name: string;
+      };
+      /**
+       * `true` when the name is secret.
+       */
+      expected: boolean;
+    },
+    ...{
+      note?: string;
+      input: {
+        /**
+         * An attribute name as a model declares it (snake_case or camelCase).
+         */
+        name: string;
+      };
+      /**
+       * `true` when the name is secret.
+       */
+      expected: boolean;
+    }[],
+  ];
+};
+/**
+ * D249 item 2: one stored change-log entry, a row of the `activity_log` table in the spatie laravel-activitylog v5 layout, as JSON with the column names as keys (a storage format, not a wire payload: D248's redaction table leaves it out). `event` and `description` are the event; `subject_type` is the model's morph name; `attribute_changes` holds what changed, never a secret value (item 3); `properties.xitekit` is xitekit's own member and every other member of `properties` belongs to the application. Every backend writes entries a peer backend reads.
+ */
+export type ChangeLogEntry = {
+  id: SafeInteger;
+  /**
+   * The spatie log name; `default` unless the application names another.
+   */
+  log_name: string;
+  /**
+   * The event name, as spatie writes it for model events.
+   */
+  description: "created" | "updated" | "deleted";
+  subject_type: Name21;
+  /**
+   * The record key.
+   */
+  subject_id: SafeInteger | string;
+  event: "created" | "updated" | "deleted";
+  /**
+   * The acting user's morph name, or `null` without a user (console, system).
+   */
+  causer_type: Name | null;
+  causer_id: SafeInteger | string | null;
+  attribute_changes: ChangeLogAttributeChanges;
+  /**
+   * Spatie's properties; xitekit writes and reads only `xitekit`.
+   */
+  properties: {
+    xitekit: ChangeLogProperties;
+  };
+  batch_uuid?: string | null;
+  created_at: Instant1;
+  updated_at?: Instant1 | null;
+};
+/**
+ * Column, field, filter or attribute name.
+ */
+export type Name21 = string;
+/**
+ * D249 item 5: where the write came from, set by the server only.
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "origin".
+ */
+export type ChangeLogOrigin = "ui" | "api" | "mcp" | "console" | "queue" | "system";
 /**
  * Table column (§2.2 v1.1). Ten primitives: `text`, `badge`, `relation`, `media`, `link`, `stack`, `actions`, `checkbox`, `drag_handle`, `component`. `text` takes a `format` from the registry; any column takes composable `decorations`. Legacy class names (IdColumn, MoneyColumn, ...) are server-side presets that expand to these primitives (docs/columns.md). There is no `html` type. A column the actor may not see is absent; a masked column stays with `masked: true` and is never sortable, filterable or searchable (§6a.2-3).
  */
@@ -4241,7 +4381,7 @@ export type Cell1 = {
   props?: {};
 };
 /**
- * D77: one block, discriminated by `type`. `fields`, `media`, `activity`, `component` and `flow` (D228) are detail blocks; `stat`, `table` and `chart` (D78) are the dashboard widgets unchanged (D14, D17, D55, D56, D72, D78). Any other `type` is invalid.
+ * D77: one block, discriminated by `type`. `fields`, `media`, `activity`, `component`, `flow` (D228) and `changes` (D249) are detail blocks; `stat`, `table` and `chart` (D78) are the dashboard widgets unchanged (D14, D17, D55, D56, D72, D78). Any other `type` is invalid.
  *
  * This interface was referenced by `Detail`'s JSON-Schema
  * via the `definition` "block".
@@ -4254,7 +4394,8 @@ export type DetailBlock =
   | DetailMediaBlock
   | DetailActivityBlock
   | DetailComponentBlock
-  | DetailFlowBlock;
+  | DetailFlowBlock
+  | DetailChangesBlock;
 /**
  * Same-origin navigation target of an action: a redirect after a save, an auth step or a row command, a command `href`, a client action `url`, a row link, the Inertia page `url`. An app-relative path that starts with a single `/`, then an optional query and fragment; never a scheme (`https:`, `javascript:`, `data:`, `mailto:`), an absolute or protocol-relative URL (`//host`, `/\host`, `\\host`), a backslash, whitespace or a control character anywhere. Path segments are `pchar` (RFC 3986) and are never empty, `.` or `..`; a percent-escape in the path may not encode `.`, `/` or `\` (`%2e`, `%2f`, `%5c`), so neither a single percent-decoding nor URL-parser normalization can leave the app (a doubly encoded `%252f` stays valid; consumers decode once). Since D68 also breadcrumbs, back links, the layout brand `href`, stat card `href` and menu items without `external: true`. Display links that show data (cells, media, avatars, the brand logo, external menu items) keep `#/$defs/href`; protocol calls use `#/$defs/endpoint`.
  */
@@ -4263,6 +4404,30 @@ export type LocalHref14 = string;
  * Same-origin absolute path under `/_xk/` for a lazily loaded widget (or a detail activity page, D99), without query or fragment. Segment-wise (`common.schema.json#/$defs/endpoint`): no `.` or `..` segment, no empty segment (`//`), no `%` at all (so no `%2e`, `%2f` or `%5c`), no `\`, no whitespace or control characters; the first segment is exactly `_xk` and the next one starts with `a-z` or `0-9`. A URL parser therefore cannot resolve it outside `/_xk/`. Transport: docs/dashboard.md, lazy widget transport. `GET` answers 200 with `#/$defs/tableWidgetResponse` (table widget), `#/$defs/statWidgetResponse` (lazy stat, D56), `#/$defs/chartWidgetResponse` (lazy chart, D78), `#/$defs/listWidgetResponse` or `#/$defs/progressWidgetResponse` (D119), or 403/404 with an empty body or `common.schema.json#/$defs/errorBody`.
  */
 export type WidgetUrl4 = Endpoint;
+/**
+ * D249 item 10: the fields one change-log entry changed, for the actor (fields the actor may not see are absent, masked ones carry no value). `created` items have no `old`, `deleted` items no `new`. Items follow the field declaration order; names are unique within the block (`check:schema`). Send it only to renderers pinned on 1.9.0 or later.
+ *
+ * This interface was referenced by `Detail`'s JSON-Schema
+ * via the `definition` "changesBlock".
+ */
+export type DetailChangesBlock = {
+  type: "changes";
+  id: Identifier;
+  /**
+   * Server-localized block title, not empty; without it the block has no heading.
+   */
+  title?: PlainText;
+  description?: PlainText;
+  /**
+   * Columns of the grid the block covers, at most `grid.cols` (`check:schema`).
+   */
+  span?: number;
+  event: "created" | "updated" | "deleted";
+  /**
+   * @maxItems 200
+   */
+  items: DetailChangesItem[];
+};
 /**
  * The Markdown asked for, or, when it is longer than 200000 code points, its outline: each section's index, heading and depth, to read one at a time.
  *
@@ -4703,6 +4868,7 @@ export interface XitekitSpec {
   "case-protocol"?: CaseProtocol;
   "case-request"?: CaseRequest;
   case?: ConformanceCase;
+  "change-log"?: ChangeLogEntry;
   column?: Column;
   command?: Command;
   common?: Common;
@@ -5640,47 +5806,6 @@ export interface NonGeographicPhone {
   country: null;
 }
 /**
- * Language-neutral DSL `input.json` of a conformance case (§7): the resource, its row scope, and the table, form, dashboard, sign-in flow, notifications inbox and/or palette search as a backend would declare them, including server-only rules (abilities, masks, per-row policies) that never reach the client. Abilities are plain strings matched against `actor.json` abilities.
- */
-export interface CaseInput {
-  $v: SchemaVersion1;
-  auth?: CaseAuth;
-  dashboard?: CaseDashboard;
-  detail?: CaseDetail;
-  engine?: CaseEngineIndex;
-  form?: CaseForm;
-  media?: CaseMedia;
-  notifications?: CaseNotifications;
-  palette?: CasePalette;
-  /**
-   * D132: the backend's broadcast auth endpoint (D82 item 1; Laravel `/broadcasting/auth`), outside `/_xk/`. A step `POST <auth>` with `{socket_id, channel_name}` subscribes to a private channel: `private-xk.run.{runId}` answers `200 {auth}` (`/auth` ignored) only to the actor and login session that started the run, else `403`. `notifications` names the notifications channel (D137).
-   */
-  realtime?: {
-    auth: string;
-    /**
-     * D137: the name of an actor's notifications channel (`settings.channel`, D82 item 3) with `{id}` standing for the actor's `id`, as the backend names it (for example `private-xk.notifications.{id}`). Only in a case with `notifications`: a step `POST <auth>` with that name for the signed-in actor answers `200 {auth}` (`/auth` ignored, `no-store`); the name of another actor of the case, or any other name (another id or id form, a suffix, a `presence-` or public form), a bare `403`. Not in the `private-xk.run.` namespace (D132).
-     */
-    notifications?: string;
-  };
-  resource: CaseResource;
-  scope?: CaseScope2;
-  /**
-   * D162: the host's sign-out route, for cases outside subject `auth` (whose sign-in the test adapter does). A step `POST {endpoint}` sent as an Inertia visit signs the actor out; it answers `303` to `redirect` with `Clear-Site-Data` naming `"cache"`. Until the next `restart` only steps with the signed-out session's cookies (`jarFrom` naming the sign-out step), which are refused, and Inertia visits of `redirect` as a guest, which carry `clearHistory: true`, follow.
-   */
-  signOut?: {
-    /**
-     * Sign-out route, a same-origin path without query.
-     */
-    endpoint: string;
-    /**
-     * Where sign-out sends the visitor (the sign-in page), a same-origin path.
-     */
-    redirect: string;
-  };
-  idleSession?: CaseIdleSession;
-  table?: CaseTable;
-}
-/**
  * The `auth.login` page and its endpoint. A successful login answers the redirect to `challenge.url` while the actor has two-factor (D76 item 2).
  */
 export interface CaseAuthPage {
@@ -5776,7 +5901,7 @@ export interface CaseAuthCodes {
 /**
  * Dashboard page (docs/dashboard.md) as a backend would declare it. `url` is the page URL; a runner compares the page payload (`props.schema` of the Xitekit page, D16) with `expected.<actor>.schema.json`. Widgets keep their order; a widget whose `see` ability the actor lacks is absent from the payload.
  *
- * This interface was referenced by `CaseInput`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "dashboard".
  */
 export interface CaseDashboard {
@@ -6003,7 +6128,7 @@ export interface DashboardGrid {
 /**
  * Stat computed by the server from `value` over the resource rows inside the actor scope. With `url` it is lazy (D56): the page sends no value and a JSON `GET {url}` answers `{value}`, `403` without `see`, `400` without `X-Xitekit`, re-checked on every request including refreshes (`refreshMs`, D110).
  *
- * This interface was referenced by `CaseInput`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "statWidget".
  */
 export interface CaseStatWidget {
@@ -6019,7 +6144,7 @@ export interface CaseStatWidget {
 /**
  * Row condition: column equals one of the values.
  *
- * This interface was referenced by `CaseInput`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "condition".
  */
 export interface CaseCondition {
@@ -6032,7 +6157,7 @@ export interface CaseCondition {
 /**
  * Lazy table widget serving the case `table`, under its own `tableId` and `endpoint`: a widget table never reuses the id of a full-page table (D17), so selection state is never shared. `GET {url}` answers 200 with `dashboard.schema.json#/$defs/tableWidgetResponse`, 403 for an actor without `see`, 404 for an unknown widget, 400 without the `X-Xitekit: 1` header.
  *
- * This interface was referenced by `CaseInput`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "tableWidget".
  */
 export interface CaseTableWidget {
@@ -6070,7 +6195,7 @@ export interface TableWidgetFeatures {
 /**
  * D78 lazy chart (XIT-251 b): one series counting the scoped resource rows per value of `groupBy.column`, labels in `groupBy.values` order. The page sends the widget without data; a JSON `GET {url}` answers `{labels, series: [{key, label, values}]}` inside the actor scope, `403` without `see`, `400` without `X-Xitekit`, on every request including refreshes (`refreshMs`).
  *
- * This interface was referenced by `CaseInput`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "chartWidget".
  */
 export interface CaseChartWidget {
@@ -6346,7 +6471,7 @@ export interface BulkRunProgress {
 /**
  * D77, D99 detail page of `resource` with an activity block (XIT-251 a), table widgets (D144), other blocks (D165), or several of them. The page `url` and `endpoint` hold `{key}`. Activity entries come from `activity.table` (columns `id`, `<foreignKey>`, `at`, `text`, `field`), newest first (`at`, then `id`, descending); an entry whose `field` names a `table` column the actor does not get or gets masked is absent (D77 item 6). The page answers the newest `pageSize` visible entries, with `url` and `cursor` only when older ones exist; a JSON `GET {activity.url}?cursor=` with the page's cursor answers the next `pageSize`; a cursor from another record or not issued answers `{items: [], cursor: null}`; a record outside the scope `404`; `400` without `X-Xitekit` first (D99); then a bare `403` to an actor without the page `ability`, before the record, and a bare `404` for a block the actor may not `see` or an unknown block, after the record check (D157).
  *
- * This interface was referenced by `CaseInput`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "detail".
  */
 export interface CaseDetail {
@@ -13314,7 +13439,7 @@ export interface CaseDetail {
       ];
 }
 /**
- * This interface was referenced by `CaseInput`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "detailActivity".
  */
 export interface DetailActivity {
@@ -13329,7 +13454,7 @@ export interface DetailActivity {
 /**
  * D140: the search engine index of a table whose `search.driver` is `engine` (D124). The test adapter builds the index from `seed.sql` through the backend's own indexer, then writes for each `stale` row the document that indexer would produce for it, without touching the database, replacing the document with the same key or adding one. A stale row models an index that has not caught up: a key missing from the seed is a deleted row, other values a row that has changed since (other scope values: a row that moved between scopes). The backend must answer from SQL after a scoped engine query (D124 items 2 and 3).
  *
- * This interface was referenced by `CaseInput`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "engine".
  */
 export interface CaseEngineIndex {
@@ -14012,7 +14137,7 @@ export interface CaseEngineIndex {
       ];
 }
 /**
- * This interface was referenced by `CaseInput`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "formField".
  */
 export interface CaseFormField {
@@ -14139,7 +14264,7 @@ export interface CaseFormField {
 /**
  * Sensitive value: masked with `mask` unless the actor holds `unmask`; `reveal` allows `POST reveal` for masked actors.
  *
- * This interface was referenced by `CaseInput`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "sensitive".
  */
 export interface CaseSensitive {
@@ -14169,7 +14294,7 @@ export interface CaseScope {
 /**
  * Rate limit of a form submit or a command call, so a runner can reach it against the frozen `clock` (D26, D47). The endpoint accepts at most `maxAttempts` calls per actor within `decaySeconds`; every call counts, whatever its answer, and Inertia and JSON calls share the count. The next call is refused: an Inertia visit with 303 (no `Retry-After`) and the message in `props.errors` of the next visit under `key`, a JSON client with 429, `Retry-After` and `{message}`. With the clock frozen, `Retry-After` is exactly `decaySeconds`.
  *
- * This interface was referenced by `CaseInput`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "throttle".
  */
 export interface CaseThrottle {
@@ -14183,7 +14308,7 @@ export interface CaseThrottle {
 /**
  * D130 (`subject: "media"`): stored files of the case resource, served by `GET <url>` with `{id}` the media id, outside `/_xk/` (an `<img>` or a download link cannot send `X-Xitekit`). The seed `table` has the columns `id`, `<foreignKey>` (the record key), `name` (an ASCII file name without `"` or `\`), `mime` and `kind` (the synthetic file the test adapter stores, D126). A media is served only when its record is inside the actor's scope and the actor holds `see`; every other id, unknown ones included, is the same bare `404`. D134: with `signed` the case is a form case (`subject: "form"`): the form load lists the record's media in the `existing` of `field` (a `file` or `media_gallery` field) as `{id, name, mime, url}` in id order, with no value for that field (D69 item 7) and `Cache-Control: no-store`, and `url` is a signed URL of at most `ttlMinutes` minutes, bound to the media and the login session, that serves the file like the endpoint above plus `Referrer-Policy: no-referrer`; the test adapter issues it with the server's own signer as a local path outside `/_xk/` whose path names the media and whose query carries the grant. D165: without `signed`, a `subject: "table"` case with a `media` column and a `subject: "detail"` case with a `media` block read the same rows: each media cell and block item is `{id, mime, name, url}` with `url` the endpoint above, only for actors holding `see` and the column's or block's own `see`.
  *
- * This interface was referenced by `CaseInput`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "media".
  */
 export interface CaseMedia {
@@ -14220,7 +14345,7 @@ export interface CaseMedia {
 /**
  * D104: the notifications inbox of `GET /_xk/notifications` (§8.9) as a backend would declare it. Rows of `table` whose `owner` column equals the actor's `id` are the actor's notifications, newest first (`createdAt` descending, then `key` descending), all on page 1 (a case keeps 20 or fewer per actor). Each item is `{id: String(key), title, message (omitted when NULL), url, read: readAt IS NOT NULL, createdAt}`; `unreadCount` counts the actor's unread rows; `hasMore` is `false`. `POST /_xk/notifications/{id}/read` marks the actor's own row read (`204`) and answers `404` for any other id; `POST /_xk/notifications/read-all` marks only the actor's own rows (`204`). `badges`, when present, make every answer carry `menuBadges` (D75).
  *
- * This interface was referenced by `CaseInput`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "notifications".
  */
 export interface CaseNotifications {
@@ -16601,7 +16726,7 @@ export interface CaseNotifications {
 /**
  * D105: the server search of the command palette (`GET /_xk/palette`, D79) as a backend would declare it, over the case resource. An actor without `ability` gets `403`. A term is `q` trimmed of Unicode White_Space first (the N3 and D37 set, not U+FEFF; D41 order); a missing `q`, or a trimmed term shorter than `minLength` code points (default 2), longer than 200 or with a control character, answers `{modules: []}`. Each module the actor holds `see` for lists the rows of the case resource inside the actor's scope where any `search` column the actor may match contains the term anywhere (case-insensitive for ASCII letters; `%` and `_` are plain characters, never wildcards), ordered by key ascending, each `{id: String(key), title: <title column>, subtitle: <subtitle column, omitted when NULL>, action: {url: <url with {key} replaced by the URL-encoded key>}}`; a module without results is omitted. A `search` column with `unmask` is matched only for actors holding that ability (a masked value is never an oracle). D148: a module page holds the first `pageSize` results (default 50, the most D79 allows); a module with more carries an opaque `cursor` (ignored, and captured for a later step). `module=<id>&cursor={{name}}` with a cursor this actor captured, for the same module and the same `q`, answers that module's next page, re-scoped (the scope and masks apply again, so the page is the next slice of the actor's own results) with its own cursor while more remain; any other `module` or `cursor` request (another usable `q`, another or hidden module, a captured cursor with a character appended, a cursor never issued, one half of the pair) answers `{modules: []}`. A `q` differing from the cursor's only in case or white space is not used. A palette case does not `restart`: a cursor is bound to the actor, not the login session.
  *
- * This interface was referenced by `CaseInput`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "palette".
  */
 export interface CasePalette {
@@ -21702,7 +21827,7 @@ export interface CasePalette {
   cursorMinutes?: number;
 }
 /**
- * This interface was referenced by `CaseInput`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "resource".
  */
 export interface CaseResource {
@@ -21718,7 +21843,7 @@ export interface CaseResource {
 /**
  * `belongs_to`: `<base>.<foreignKey> = <table>.<ownerKey>`. `has_many`: `<table>.<foreignKey> = <base>.<key>`.
  *
- * This interface was referenced by `CaseInput`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "relation".
  */
 export interface CaseRelation {
@@ -21751,7 +21876,7 @@ export interface CaseScope1 {
 /**
  * Row scope applied to every read and write. Actors holding `bypass` see every row; everyone else sees rows where each `where` column equals the actor attribute.
  *
- * This interface was referenced by `CaseInput`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "scope".
  */
 export interface CaseScope2 {
@@ -21773,7 +21898,7 @@ export interface CaseScope2 {
 /**
  * D161: the idle lifetime of a login session as the test adapter configures it on the server. A session ends once `minutes` have passed since its last request that extends it: its sign-in (the adapter's at the case `clock`, or a `restart`) and every request but a `GET` of the `url` of a lazy widget declared with `refreshMs` (stat, chart, list or progress; D78, D110, D119), which never extends it; the case pins stats and charts. The server enforces the end itself, not only through the cookie's expiry: the runner keeps and sends the session cookie whatever its `Expires` or `Max-Age` says and ignores a line that clears it. Once ended, a page visit redirects (`302` or `303`) to `login`, and a plain-JSON call under `/_xk/` answers `401` (no body or exactly `{message}`); the session stays ended until a `restart`. `check:cases` refuses a step within 60 seconds of an end. Only in `access/idle-session` (`subject: "dashboard"`), whose steps are page visits of the dashboard and loads of its lazy widgets. In a case without it the adapter keeps every login session alive across the case's gaps.
  *
- * This interface was referenced by `CaseInput`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "idleSession".
  */
 export interface CaseIdleSession {
@@ -21784,7 +21909,7 @@ export interface CaseIdleSession {
   login: LocalHref10;
 }
 /**
- * This interface was referenced by `CaseInput`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "table".
  */
 export interface CaseTable {
@@ -22307,7 +22432,7 @@ export interface CaseTable {
       ];
 }
 /**
- * This interface was referenced by `CaseInput`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "column".
  */
 export interface CaseColumn {
@@ -22405,7 +22530,7 @@ export interface CaseColumn {
   };
 }
 /**
- * This interface was referenced by `CaseInput`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "filter".
  */
 export interface CaseFilter {
@@ -22450,7 +22575,7 @@ export interface TableSort {
 /**
  * Command with its server policy. `ability` is checked on every call; `rows` must hold for each affected row (per-row policy, §8.3.2); `effect` is the update applied to each allowed row.
  *
- * This interface was referenced by `CaseInput`'s JSON-Schema
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "command".
  */
 export interface CaseCommand {
@@ -22474,7 +22599,121 @@ export interface CaseCommand {
   throttle?: CaseThrottle;
 }
 /**
- * This interface was referenced by `CaseInput`'s JSON-Schema
+ * D249: the change log of `subject: "changeLog"`. Entries come from `table`, a table in the `activity_log` layout (`change-log.schema.json`, with `attribute_changes` and `properties` as JSON text). `url` is the list page and its plain-JSON data call; `{url}/{id}` is the entry page. `ability` opens both; `unregistered` shows entries of types the registry does not list, and entries of deleted records without a matching snapshot. `causers` is the user store a causer is shown from. `subjects` is the registry, in order.
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "changeLog".
+ */
+export interface CaseChangeLog {
+  /**
+   * The list page, a local path without query; the data call is the plain-JSON `GET` of it.
+   */
+  url: string;
+  ability: Ability;
+  unregistered?: Ability;
+  perPage?: number;
+  table: Name;
+  /**
+   * Users whose `causer_type` is `type`, read from `table` by `id`; shown by `label` to an actor whose `scope` reaches the user, otherwise as someone.
+   */
+  causers: {
+    type: Name;
+    table: Name;
+    label: Name;
+    scope?: CaseScope2;
+  };
+  /**
+   * @minItems 1
+   */
+  subjects: [
+    {
+      type: Name15;
+      title: string;
+      table: Name;
+      ability: Ability;
+      scope?: CaseScope2;
+      /**
+       * Scope columns stored in `properties.xitekit.scope` (D249 item 6); each must be a `where` column of `scope`.
+       *
+       * @minItems 1
+       */
+      scopeSnapshot?: [Name, ...Name[]];
+      /**
+       * @minItems 1
+       */
+      fields: [
+        {
+          name: Name;
+          label: string;
+          see?: Ability;
+          sensitive?: {
+            unmask: Ability;
+          };
+          /**
+           * Declared secret (D249 item 3); a name secret by `changeLogSecret` is secret without it.
+           */
+          secret?: true;
+        },
+        ...{
+          name: Name;
+          label: string;
+          see?: Ability;
+          sensitive?: {
+            unmask: Ability;
+          };
+          /**
+           * Declared secret (D249 item 3); a name secret by `changeLogSecret` is secret without it.
+           */
+          secret?: true;
+        }[],
+      ];
+    },
+    ...{
+      type: Name15;
+      title: string;
+      table: Name;
+      ability: Ability;
+      scope?: CaseScope2;
+      /**
+       * Scope columns stored in `properties.xitekit.scope` (D249 item 6); each must be a `where` column of `scope`.
+       *
+       * @minItems 1
+       */
+      scopeSnapshot?: [Name, ...Name[]];
+      /**
+       * @minItems 1
+       */
+      fields: [
+        {
+          name: Name;
+          label: string;
+          see?: Ability;
+          sensitive?: {
+            unmask: Ability;
+          };
+          /**
+           * Declared secret (D249 item 3); a name secret by `changeLogSecret` is secret without it.
+           */
+          secret?: true;
+        },
+        ...{
+          name: Name;
+          label: string;
+          see?: Ability;
+          sensitive?: {
+            unmask: Ability;
+          };
+          /**
+           * Declared secret (D249 item 3); a name secret by `changeLogSecret` is secret without it.
+           */
+          secret?: true;
+        }[],
+      ];
+    }[],
+  ];
+}
+/**
+ * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "authPage".
  */
 export interface CaseAuthPage7 {
@@ -23015,7 +23254,8 @@ export interface CaseHead {
     | "sort"
     | "devSchema"
     | "devDocsPage"
-    | "devDocsSearch";
+    | "devDocsSearch"
+    | "changeLogSecret";
   /**
    * Short human title of the case.
    */
@@ -23188,6 +23428,43 @@ export interface DevDocsIndex {
   source: "spec" | "backend" | "renderer";
   version: string;
   pages: Items[];
+}
+/**
+ * D249 item 2: `attributes` (after) and `old` (before), by attribute name; only the attributes that changed, never a secret one.
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "attributeChanges".
+ */
+export interface ChangeLogAttributeChanges {
+  attributes?: {
+    /**
+     * A JSON scalar as the model serializes the attribute, or `null`.
+     */
+    [k: string]: string | number | boolean | null | undefined;
+  };
+  old?: {
+    /**
+     * A JSON scalar as the model serializes the attribute, or `null`.
+     */
+    [k: string]: string | number | boolean | null | undefined;
+  };
+}
+/**
+ * D249 item 2: xitekit's member of `properties`. `v` is `1`; `secretChanged` lists, unique and sorted, the secret attributes whose value changed (their values are nowhere); `scope` is the registry's scope snapshot (item 6), attribute name to value.
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "xitekit".
+ */
+export interface ChangeLogProperties {
+  v: 1;
+  origin: ChangeLogOrigin;
+  /**
+   * @minItems 1
+   */
+  secretChanged?: [Name, ...Name[]];
+  scope?: {
+    [k: string]: SafeInteger | string | undefined;
+  };
 }
 export interface TextFormatOptions {
   /**
@@ -24387,6 +24664,25 @@ export interface DetailFlowEdge {
    * D228: the diff state against a compared graph: `normal` (default), `changed`, `added` or `removed`; shown by more than color (`ui.flow.state.*`).
    */
   state?: "normal" | "changed" | "added" | "removed";
+}
+/**
+ * D249 item 10: one changed field, by its name and label. A shown value is `old` (before) and `new` (after); a masked item (a `sensitive` field without the unmask ability, or a secret) carries `masked: true` and neither value.
+ *
+ * This interface was referenced by `Detail`'s JSON-Schema
+ * via the `definition` "changesItem".
+ */
+export interface DetailChangesItem {
+  name: Name;
+  label: PlainText;
+  /**
+   * Display text of the value (D249 item 10), or `null` for an empty value, shown as `ui.changes.empty`.
+   */
+  old?: PlainText | null;
+  /**
+   * Display text of the value (D249 item 10), or `null` for an empty value, shown as `ui.changes.empty`.
+   */
+  new?: PlainText | null;
+  masked?: true;
 }
 /**
  * D99: answer of `GET {url}?cursor=` of an activity block: the next older entries (0 to 100, same rules as the block's `items`) and the cursor after them, `null` when there are no more.

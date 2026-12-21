@@ -2,11 +2,13 @@
 
 ## [Unreleased]
 
-Pinned to xitekit-spec 1.8.0 (`98aede8`, D248, additive; XIT-566).
+Pinned to xitekit-spec 1.9.0 (`952394d`, D248, D249, additive; XIT-566, XIT-574).
 
 ### Added
 
-- Docs index for the development MCP server (D248, XIT-566). `npm run build` writes `docs.json` at the package root: every page under `docs/` except the maintainers' notes (`backlog`, `ci`, `release`) as a `docsIndex` with `source: "renderer"`, ids `renderer/<path>`, split into sections as the spec's `devDocsPage` vectors say (`scripts/lib/dev-docs.mjs`, `scripts/build-docs.mjs`). `package.json` carries the spec version as `"xitekit": { "spec": "1.8.0" }`. A backend's `xitekit:mcp` server reads both from the installed package: `search-docs` and `read-doc` cover the renderer's docs, and `doctor` reports `spec.version-mismatch` when the versions differ. `check:spec` checks that `xitekit.spec` equals `spec.lock`, `check:pack` that `docs.json` ships with the package version; `prepublishOnly` rebuilds it. No renderer change.
+- The `changes` detail block (D249, XIT-574): the fields one change-log entry changed, drawn as the event badge and a field / before / after table (no before column for `created`, no after column for `deleted`); a masked item shows `ui.changes.masked` in its value cells, an empty value `ui.changes.empty`, and a block with no items shows `ui.changes.empty` under the badge. Values are display text, rendered as text and cut at 1000 code points. A block with an unknown event, more than 200 items, a malformed item (a value that is not a string or `null`) or a repeated name is left out; a masked item never shows a value, whatever else it carries. Exported as `XitekitChangesBlock` with the types `DetailChangeView` and `ChangeEvent` (`src/detail/ChangesBlock.vue`, `src/detail/model.ts`). The change log list and entry pages are ordinary table and detail pages and need nothing else; the dictionary keys `ui.changes.*` come with the spec.
+
+- Docs index for the development MCP server (D248, XIT-566). `npm run build` writes `docs.json` at the package root: every page under `docs/` except the maintainers' notes (`backlog`, `ci`, `release`) as a `docsIndex` with `source: "renderer"`, ids `renderer/<path>`, split into sections as the spec's `devDocsPage` vectors say (`scripts/lib/dev-docs.mjs`, `scripts/build-docs.mjs`). `package.json` carries the spec version as `"xitekit": { "spec": "<pinned version>" }`. A backend's `xitekit:mcp` server reads both from the installed package: `search-docs` and `read-doc` cover the renderer's docs, and `doctor` reports `spec.version-mismatch` when the versions differ. `check:spec` checks that `xitekit.spec` equals `spec.lock`, `check:pack` that `docs.json` ships with the package version; `prepublishOnly` rebuilds it. No renderer change.
 
 ### Fixed
 
