@@ -3,6 +3,7 @@ import { badgeColor, isIconToken, mediaUrl, type BadgeColor, type CellView } fro
 import { gridCols, isIdentifier, widgetSpan, widgetView, type WidgetView } from '../dashboard/model'
 import { chartView, isEmptyChart } from '../chart/model'
 import { safeLocalHref } from '../security/href'
+import { isName } from '../table/query'
 import { readActivityMore, type ActivityMore } from './activity'
 import { flowView, type FlowView } from './flow'
 import type { Cell, Column, Detail } from '../spec'
@@ -185,6 +186,13 @@ export interface DetailActivityView {
   color: BadgeColor
 }
 
+/** One item of a `changes` block (D249 item 10): a masked field, or its values as display text. */
+export type DetailChangeView =
+  | { name: string; label: string; masked: true }
+  | { name: string; label: string; masked: false; old: string | null; new: string | null }
+
+export type ChangeEvent = 'created' | 'updated' | 'deleted'
+
 interface BlockBase {
   id: string
   /** Grid columns the block covers (D77 item 3). */
@@ -201,6 +209,7 @@ export type DetailBlockView =
   | (BlockBase & { type: 'widget'; widget: WidgetView; title?: string })
   | (HeadedBlock & { type: 'media'; items: DetailMediaView[] })
   | (HeadedBlock & { type: 'activity'; items: DetailActivityView[]; href?: string; more?: ActivityMore })
+  | (HeadedBlock & { type: 'changes'; event: ChangeEvent; items: DetailChangeView[] })
   | (BlockBase & { type: 'flow'; flow: FlowView })
   | (HeadedBlock & { type: 'component'; component: string; props: Record<string, unknown>; block: Record<string, unknown> })
 
@@ -248,6 +257,56 @@ function activityView(entry: unknown): DetailActivityView | undefined {
   }
 }
 
+const CHANGE_EVENTS: readonly ChangeEvent[] = ['created', 'updated', 'deleted']
+// D249 item 10: at most 200 items, a value at most 1000 code points.
+const MAX_CHANGES = 200
+const MAX_CHANGE_TEXT = 1000
+
+function changeText(value: unknown): string | null | undefined {
+  if (value === null || value === undefined) {
+    return null
+  }
+  if (typeof value !== 'string') {
+    return undefined
+  }
+  const points = Array.from(value)
+  return points.length > MAX_CHANGE_TEXT ? `${points.slice(0, MAX_CHANGE_TEXT - 1).join('')}…` : value
+}
+
+function changeView(item: unknown, event: ChangeEvent): DetailChangeView | undefined {
+  if (!isRecord(item) || !isName(item.name) || plainText(item.label) === undefined) {
+    return undefined
+  }
+  const name = item.name as string
+  const label = item.label as string
+  // A masked item never shows a value, whatever else it carries; any `masked` member counts.
+  if (item.masked !== undefined) {
+    return { name, label, masked: true }
+  }
+  const old = event === 'created' ? null : changeText(item.old)
+  const value = event === 'deleted' ? null : changeText(item.new)
+  return old === undefined || value === undefined ? undefined : { name, label, masked: false, old, new: value }
+}
+
+/** A `changes` block (D249): `null` (left out) for an unknown event, a malformed item or a repeated name. */
+function changesView(block: JsonRecord, head: HeadedBlock): DetailBlockView | null {
+  const event = CHANGE_EVENTS.find((known) => known === block.event)
+  if (event === undefined || !Array.isArray(block.items) || block.items.length > MAX_CHANGES) {
+    return null
+  }
+  const items: DetailChangeView[] = []
+  const seen = new Set<string>()
+  for (const raw of block.items) {
+    const item = changeView(raw, event)
+    if (item === undefined || seen.has(item.name)) {
+      return null
+    }
+    seen.add(item.name)
+    items.push(item)
+  }
+  return { ...head, type: 'changes', event, items }
+}
+
 function jsonCopy(value: unknown): Record<string, unknown> {
   return isRecord(value) ? (JSON.parse(JSON.stringify(value)) as Record<string, unknown>) : {}
 }
@@ -287,6 +346,8 @@ function blockView(block: unknown, cols: number, names: Names): DetailBlockView 
       const more = readActivityMore(block)
       return items.length > 0 ? { ...head, type: 'activity', items, ...(href === undefined ? {} : { href }), ...(more === undefined ? {} : { more }) } : null
     }
+    case 'changes':
+      return changesView(block, head)
     case 'flow': {
       // D228: a block that breaks a rule of the graph is not drawn.
       const flow = flowView(block)
