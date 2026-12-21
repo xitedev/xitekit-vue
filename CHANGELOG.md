@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [1.7.1] - 2026-12-21
+
+Pinned to xitekit-spec 1.9.0, as 1.7.0.
+
+### Fixed
+
+- The release workflow's `Pack` step now expects `docs.json` in the tarball, so the 1.7.0 contents ship as 1.7.1 (the `v1.7.0` release run failed on that check and 1.7.0 never reached npm). No renderer change.
+
 ## [1.7.0] - 2026-12-21
 
 Pinned to xitekit-spec 1.9.0 (`952394d`, D248, D249, additive; XIT-566, XIT-574).

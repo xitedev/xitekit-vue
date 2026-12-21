@@ -4,6 +4,7 @@ Each release of `@xitedev/xitekit` renders one version of the xitekit contract: 
 
 | `@xitedev/xitekit` | xitekit-spec | Vue | Inertia | Nuxt UI |
 | --- | --- | --- | --- | --- |
+| 1.7.1 | 1.9.0 | `^3.5.47` | `^3.11.0` | `^4.13.1` (reka-ui `^2.11.0`) |
 | 1.7.0 | 1.9.0 | `^3.5.47` | `^3.11.0` | `^4.13.1` (reka-ui `^2.11.0`) |
 | 1.6.0 | 1.7.0 | `^3.5.47` | `^3.11.0` | `^4.13.1` (reka-ui `^2.11.0`) |
 | 1.5.0 | 1.6.0 | `^3.5.47` | `^3.11.0` | `^4.13.1` (reka-ui `^2.11.0`) |
@@ -37,7 +38,7 @@ As of 2026-12-21. Sources: this table, xitekit-rs `docs/compatibility.md`, xitek
 | 1.6.0 | 1.6.2, 1.6.3, 1.7.0 | 1.5.0 | 1.0.0, 1.0.1 |
 | 1.7.0 | 1.7.1 | 1.6.0 | 1.1.0, 1.2.0 |
 | 1.8.0 | — | — | — |
-| 1.9.0 | 1.7.2 | 1.7.0 | 1.3.0 |
+| 1.9.0 | 1.7.2 | 1.7.0 (not published), 1.7.1 | 1.3.0 |
 
 ## Version policy
 
