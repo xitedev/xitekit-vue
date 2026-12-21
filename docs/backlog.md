@@ -8,15 +8,15 @@ Related repositories: [xitekit-spec](https://github.com/xitedev/xitekit-spec), [
 
 | Pin | Value |
 | --- | --- |
-| Pinned spec | `1.7.0` at `9018021aa6cc6e1fb5e8b17388d4b3f51734d59a` (`spec.lock`, D35–D247) |
+| Pinned spec | `1.9.0` at `952394dbf9ed60f4719dc9bbcfef1ff9ccee323b` (`spec.lock`, D35–D249) |
 | Last pull request | #77 (`[XIT-228]`); since XIT-230 tasks are committed straight to `main` |
-| Published | `@xitedev/xitekit` 1.0.0 to 1.5.0 on npm (trusted publishing since 1.0.1, XIT-325; 1.4.0 on spec 1.5.0, 1.5.0 on spec 1.6.0); 1.6.0 (spec 1.7.0, D245/D246 export and saved views, XIT-556/559) is in `main`, its tag is the owner's. Unscoped alias `xitekit` 0.1.0 lives in `stub/` and publishes from `release.yml` `publish-stub` (XIT-546) |
+| Published | `@xitedev/xitekit` 1.0.0 to 1.6.0 on npm (trusted publishing since 1.0.1, XIT-325; 1.4.0 on spec 1.5.0, 1.5.0 on spec 1.6.0, 1.6.0 on spec 1.7.0); 1.7.0 (spec 1.9.0, D248 docs index, D249 `changes` block, XIT-566/574/577) is in `main`, its tag is the owner's. Unscoped alias `xitekit` 0.1.0 lives in `stub/` and publishes from `release.yml` `publish-stub` (XIT-546) |
 
 Done: VUE-1 to VUE-65 (see the task index). The renderer side of every merged decision up to
 D240 is in (D172–D214 and D216–D227, D229–D240 are access cases; only D185 brought a hardening, VUE-64; D215 brought the provider buttons and `profile.social`, VUE-65); decisions that are access cases or server duties only (D97, D98, D101 to D107, D120, D124,
 D126, D128 to D134, D136 to D170) placed no duty on the renderer (D138 brought a hardening, D171 the media reload after a refused file, D163 the `cspNonce` option; the D137 amendment made the channel refusal a schema rule, VUE-56) (`CHANGELOG.md`, `docs/agents/contract-map.md`).
 Earlier repins: XIT-087 (D35–D53) to XIT-119 (D68, breaking), then one task per spec minor up to
-XIT-314 (0.8.0-alpha.24), then the 1.0.0 pin in the release commit (XIT-315), then 1.1.0 (XIT-353), then spec main after 1.3.0 (XIT-401), then spec main `190ac35` with D215 (XIT-405), then spec main `6c1bb00` with D228 (XIT-492), then spec 1.4.0 `7dfabfd` (XIT-510), then spec main `097c17b` with D241–D243 (XIT-523), then spec 1.5.0 `8e54b0c` (XIT-525), then spec 1.6.0 `b098b06` with D244 (XIT-550), then spec 1.7.0 `9018021` with D245–D247 (XIT-559).
+XIT-314 (0.8.0-alpha.24), then the 1.0.0 pin in the release commit (XIT-315), then 1.1.0 (XIT-353), then spec main after 1.3.0 (XIT-401), then spec main `190ac35` with D215 (XIT-405), then spec main `6c1bb00` with D228 (XIT-492), then spec 1.4.0 `7dfabfd` (XIT-510), then spec main `097c17b` with D241–D243 (XIT-523), then spec 1.5.0 `8e54b0c` (XIT-525), then spec 1.6.0 `b098b06` with D244 (XIT-550), then spec 1.7.0 `9018021` with D245–D247 (XIT-559), then spec 1.8.0 `98aede8` with D248 (XIT-566), then spec 1.9.0 `952394d` with D249 (XIT-574).
 
 Roadmap 1.0, vue items done, among others: CI for the self-hosted runner, manual runs only (VUE-35), repo
 hygiene (VUE-36), peer ranges (VUE-37), document head (VUE-38), theme tokens (VUE-39),
