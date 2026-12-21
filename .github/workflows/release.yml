@@ -120,7 +120,7 @@ jobs:
         run: |
           npm pack --ignore-scripts
           tar -tzf xitedev-xitekit-*.tgz | sort > files.txt
-          printf '%s\n' package/LICENSE package/README.md package/THIRD-PARTY-NOTICES.md package/dist/index.d.ts package/dist/index.js package/package.json | diff - files.txt
+          printf '%s\n' package/LICENSE package/README.md package/THIRD-PARTY-NOTICES.md package/dist/index.d.ts package/dist/index.js package/docs.json package/package.json | diff - files.txt
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

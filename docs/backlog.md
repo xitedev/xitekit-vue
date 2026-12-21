@@ -10,7 +10,7 @@ Related repositories: [xitekit-spec](https://github.com/xitedev/xitekit-spec), [
 | --- | --- |
 | Pinned spec | `1.9.0` at `952394dbf9ed60f4719dc9bbcfef1ff9ccee323b` (`spec.lock`, D35–D249) |
 | Last pull request | #77 (`[XIT-228]`); since XIT-230 tasks are committed straight to `main` |
-| Published | `@xitedev/xitekit` 1.0.0 to 1.6.0 on npm (trusted publishing since 1.0.1, XIT-325; 1.4.0 on spec 1.5.0, 1.5.0 on spec 1.6.0, 1.6.0 on spec 1.7.0); 1.7.0 (spec 1.9.0, D248 docs index, D249 `changes` block, XIT-566/574/577) is in `main`, its tag is the owner's. Unscoped alias `xitekit` 0.1.0 lives in `stub/` and publishes from `release.yml` `publish-stub` (XIT-546) |
+| Published | `@xitedev/xitekit` 1.0.0 to 1.6.0 on npm (trusted publishing since 1.0.1, XIT-325; 1.4.0 on spec 1.5.0, 1.5.0 on spec 1.6.0, 1.6.0 on spec 1.7.0); 1.7.0 (spec 1.9.0, D248 docs index, D249 `changes` block, XIT-566/574/577) did not publish (its release run failed on the `Pack` step, which lacked `docs.json`); 1.7.1 (same contents, workflow fixed) is in `main`, its tag is the owner's. Unscoped alias `xitekit` 0.1.0 lives in `stub/` and publishes from `release.yml` `publish-stub` (XIT-546) |
 
 Done: VUE-1 to VUE-65 (see the task index). The renderer side of every merged decision up to
 D240 is in (D172–D214 and D216–D227, D229–D240 are access cases; only D185 brought a hardening, VUE-64; D215 brought the provider buttons and `profile.social`, VUE-65); decisions that are access cases or server duties only (D97, D98, D101 to D107, D120, D124,
