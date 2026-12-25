@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+Pinned to xitekit-spec 1.10.0 (`23ded45`, D250).
+
+### Changed
+
+- Repin xitekit-spec 1.10.0 (XIT-584). D250 (own change-log events, notes, named logs) needs nothing of the renderer: the `log` filter is an ordinary table filter and an own event's `changes` block arrives as `updated`. The vendored dictionaries gain `ui.changes.filter.log` ("Log" / «Журнал»).
+
 ## [1.7.1] - 2026-12-21
 
 Pinned to xitekit-spec 1.9.0, as 1.7.0.

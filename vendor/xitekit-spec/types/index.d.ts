@@ -1,4 +1,4 @@
-/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 1.9.0. Do not edit. */
+/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 1.10.0. Do not edit. */
 
 /**
  * Auth and profile pages (§8.6): an ordinary `kind: "form"` page form with a `preset` (`auth.*` or `profile.*`). This schema is the form schema plus a required `preset`; the preset rules (page mode, no model, `/_xk/auth|profile/*` endpoint, `autocomplete` on password and email inputs) live in form.schema.json and apply to every form that carries a preset.
@@ -2949,7 +2949,7 @@ export type ChangeLogSecretCase = CaseHead & {
   ];
 };
 /**
- * D249 item 2: one stored change-log entry, a row of the `activity_log` table in the spatie laravel-activitylog v5 layout, as JSON with the column names as keys (a storage format, not a wire payload: D248's redaction table leaves it out). `event` and `description` are the event; `subject_type` is the model's morph name; `attribute_changes` holds what changed, never a secret value (item 3); `properties.xitekit` is xitekit's own member and every other member of `properties` belongs to the application. Every backend writes entries a peer backend reads.
+ * D249 item 2: one stored change-log entry, a row of the `activity_log` table in the spatie laravel-activitylog v5 layout, as JSON with the column names as keys (a storage format, not a wire payload: D248's redaction table leaves it out). `event` and `description` are the event (one of the three model events, or since D250 an application's own); `subject_type` is the model's morph name; `attribute_changes` holds what changed, never a secret value (item 3); `properties.xitekit` is xitekit's own member and every other member of `properties` belongs to the application. Every backend writes entries a peer backend reads.
  */
 export type ChangeLogEntry = {
   id: SafeInteger;
@@ -2958,15 +2958,18 @@ export type ChangeLogEntry = {
    */
   log_name: string;
   /**
-   * The event name, as spatie writes it for model events.
+   * The event name, as spatie writes it for model events: equal to `event` (`check:schema`).
    */
-  description: "created" | "updated" | "deleted";
+  description: ("created" | "updated" | "deleted") | ChangeLogOwnEvent;
   subject_type: Name21;
   /**
    * The record key.
    */
   subject_id: SafeInteger | string;
-  event: "created" | "updated" | "deleted";
+  /**
+   * D249 item 2: the model event; D250 item 1: or an application's own event.
+   */
+  event: ("created" | "updated" | "deleted") | ChangeLogOwnEvent;
   /**
    * The acting user's morph name, or `null` without a user (console, system).
    */
@@ -2983,6 +2986,13 @@ export type ChangeLogEntry = {
   created_at: Instant1;
   updated_at?: Instant1 | null;
 };
+/**
+ * D250 item 1: an application's own event: lower-case letters, digits and `_`, starting with a letter, at most 64 characters, never one of the three model events.
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "ownEvent".
+ */
+export type ChangeLogOwnEvent = string;
 /**
  * Column, field, filter or attribute name.
  */

@@ -8,7 +8,7 @@ Related repositories: [xitekit-spec](https://github.com/xitedev/xitekit-spec), [
 
 | Pin | Value |
 | --- | --- |
-| Pinned spec | `1.9.0` at `952394dbf9ed60f4719dc9bbcfef1ff9ccee323b` (`spec.lock`, D35–D249) |
+| Pinned spec | `1.10.0` at `23ded456c01ee98cc036e7190d44fdc86a52591b` (`spec.lock`, D35–D250) |
 | Last pull request | #77 (`[XIT-228]`); since XIT-230 tasks are committed straight to `main` |
 | Published | `@xitedev/xitekit` 1.0.0 to 1.6.0 on npm (trusted publishing since 1.0.1, XIT-325; 1.4.0 on spec 1.5.0, 1.5.0 on spec 1.6.0, 1.6.0 on spec 1.7.0); 1.7.0 (spec 1.9.0, D248 docs index, D249 `changes` block, XIT-566/574/577) did not publish (its release run failed on the `Pack` step, which lacked `docs.json`); 1.7.1 (same contents, workflow fixed) is in `main`, its tag is the owner's. Unscoped alias `xitekit` 0.1.0 lives in `stub/` and publishes from `release.yml` `publish-stub` (XIT-546) |
 
@@ -16,7 +16,7 @@ Done: VUE-1 to VUE-65 (see the task index). The renderer side of every merged de
 D240 is in (D172–D214 and D216–D227, D229–D240 are access cases; only D185 brought a hardening, VUE-64; D215 brought the provider buttons and `profile.social`, VUE-65); decisions that are access cases or server duties only (D97, D98, D101 to D107, D120, D124,
 D126, D128 to D134, D136 to D170) placed no duty on the renderer (D138 brought a hardening, D171 the media reload after a refused file, D163 the `cspNonce` option; the D137 amendment made the channel refusal a schema rule, VUE-56) (`CHANGELOG.md`, `docs/agents/contract-map.md`).
 Earlier repins: XIT-087 (D35–D53) to XIT-119 (D68, breaking), then one task per spec minor up to
-XIT-314 (0.8.0-alpha.24), then the 1.0.0 pin in the release commit (XIT-315), then 1.1.0 (XIT-353), then spec main after 1.3.0 (XIT-401), then spec main `190ac35` with D215 (XIT-405), then spec main `6c1bb00` with D228 (XIT-492), then spec 1.4.0 `7dfabfd` (XIT-510), then spec main `097c17b` with D241–D243 (XIT-523), then spec 1.5.0 `8e54b0c` (XIT-525), then spec 1.6.0 `b098b06` with D244 (XIT-550), then spec 1.7.0 `9018021` with D245–D247 (XIT-559), then spec 1.8.0 `98aede8` with D248 (XIT-566), then spec 1.9.0 `952394d` with D249 (XIT-574).
+XIT-314 (0.8.0-alpha.24), then the 1.0.0 pin in the release commit (XIT-315), then 1.1.0 (XIT-353), then spec main after 1.3.0 (XIT-401), then spec main `190ac35` with D215 (XIT-405), then spec main `6c1bb00` with D228 (XIT-492), then spec 1.4.0 `7dfabfd` (XIT-510), then spec main `097c17b` with D241–D243 (XIT-523), then spec 1.5.0 `8e54b0c` (XIT-525), then spec 1.6.0 `b098b06` with D244 (XIT-550), then spec 1.7.0 `9018021` with D245–D247 (XIT-559), then spec 1.8.0 `98aede8` with D248 (XIT-566), then spec 1.9.0 `952394d` with D249 (XIT-574), then spec 1.10.0 `23ded45` with D250 (XIT-584).
 
 Roadmap 1.0, vue items done, among others: CI for the self-hosted runner, manual runs only (VUE-35), repo
 hygiene (VUE-36), peer ranges (VUE-37), document head (VUE-38), theme tokens (VUE-39),
@@ -143,6 +143,7 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-70 | `scripts/check-peer-range.sh` failed at `npm ls @inertiajs/core` since Inertia 3.12.0 | P2 | — | Done (XIT-561). The scratch copy pins the newest in-range peers in the root and workspace `package.json` (reka-ui, listed nowhere, into the root devDependencies), runs `npm install` and checks the reka-ui and `@nuxt/ui` versions, instead of `npm install --no-save` that left the old exact pins and a second copy. |
 | VUE-71 | Spec 1.8.0 D248: docs index (`docs.json`) and spec version (`package.json` `xitekit.spec`) for the backends' development MCP server | P2 | spec D248 | Done (XIT-566). Built by `npm run build` from `docs/`, checked against the `devDocsPage` vectors; `check:spec` and `check:pack` check both. |
 | VUE-72 | Spec 1.9.0 D249: the `changes` detail block (field / before / after, masked and empty values, event badge) | P1 | spec D249 | Done (XIT-574). |
+| VUE-73 | Spec 1.10.0 D250: repin (own change-log events, notes and named logs need no renderer change; `ui.changes.filter.log` comes with the dictionaries) | P2 | spec D250 | Done (XIT-584). |
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 
