@@ -39,6 +39,7 @@ As of 2026-12-21. Sources: this table, xitekit-rs `docs/compatibility.md`, xitek
 | 1.7.0 | 1.7.1 | 1.6.0 | 1.1.0, 1.2.0 |
 | 1.8.0 | — | — | — |
 | 1.9.0 | 1.7.2 | 1.7.0 (not published), 1.7.1 | 1.3.0 |
+| 1.10.0 | unreleased | unreleased | — |
 
 ## Version policy
 
