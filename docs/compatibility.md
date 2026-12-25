@@ -25,7 +25,7 @@ Backends: xitekit-rs lists each of its releases with the spec version it conform
 
 ## Packages by spec version
 
-As of 2026-12-21. Sources: this table, xitekit-rs `docs/compatibility.md`, xitekit-php `spec.lock`.
+As of 2026-12-25. Sources: this table, xitekit-rs `docs/compatibility.md`, xitekit-php `spec.lock`.
 
 | xitekit-spec | xitekit-rs | `@xitedev/xitekit` | xitekit-php |
 | --- | --- | --- | --- |
@@ -38,7 +38,7 @@ As of 2026-12-21. Sources: this table, xitekit-rs `docs/compatibility.md`, xitek
 | 1.6.0 | 1.6.2, 1.6.3, 1.7.0 | 1.5.0 | 1.0.0, 1.0.1 |
 | 1.7.0 | 1.7.1 | 1.6.0 | 1.1.0, 1.2.0 |
 | 1.8.0 | — | — | — |
-| 1.9.0 | 1.7.2 | 1.7.0 (not published), 1.7.1 | 1.3.0 |
+| 1.9.0 | 1.7.3, 1.8.0, 1.8.1, 1.8.2 (1.7.2 not published) | 1.7.0 (not published), 1.7.1 | 1.3.0 |
 | 1.10.0 | unreleased | unreleased | — |
 
 ## Version policy
