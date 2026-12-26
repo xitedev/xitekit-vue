@@ -45,7 +45,6 @@ const loading = computed(() => props.running !== undefined && props.commands.som
       :loading="loading"
       :disabled="disabled && !loading"
       :aria-label="t('ui.table.more_actions')"
-      :ui="{ leadingIcon: 'size-5' }"
       class="p-2.5"
       data-xk="commands-menu"
     />
