@@ -15,6 +15,7 @@ import { router } from '@inertiajs/vue3'
 import { computed, h, inject, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, useId, watch } from 'vue'
 import { TooltipProvider } from 'reka-ui'
 import { PAGE_ACTIONS_KEY, useXitekit, useXitekitI18n } from '../context'
+import { usePhoneScreen } from '../screen'
 import { cellView, cssClass, isIconToken, type CellFilter, type CellLabels } from '../dashboard/cells'
 import ComponentCell from '../dashboard/ComponentCell.vue'
 import TableCell from '../dashboard/TableCell.vue'
@@ -23,6 +24,7 @@ import { isSafeKey } from '../security/href'
 import { isMasked } from '../security/masked'
 import type { Column, NormalizedErrors, Row, Table, TableData } from '../spec'
 import BulkAside from './BulkAside.vue'
+import CommandsMenu from './CommandsMenu.vue'
 import CommandConfirm from './CommandConfirm.vue'
 import ModalCommandDialog from '../form/ModalCommandDialog.vue'
 import { fillOnCreate, type FillValue, type ModalRequest } from '../form/modal'
@@ -400,6 +402,8 @@ function modalSaved(): void {
   }
 }
 const toolbarCommands = computed(() => globalCommands(props.table.endpoint, commands.value.global))
+/** On a phone more than two global commands fold into one menu. */
+const phone = usePhoneScreen()
 const actionsArea = inject(PAGE_ACTIONS_KEY, undefined)
 const actionsOwner = Symbol('table-page-actions')
 const ownsActionsArea = ref(false)
@@ -1110,45 +1114,54 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
           :class="['flex flex-wrap items-center justify-end gap-2', commandsInPageNav ? undefined : 'px-4 pt-4']"
           data-xk="table-toolbar"
         >
-          <template
-            v-for="item in toolbarCommands"
-            :key="`${item.kind}:${item.command.key}`"
-          >
-            <!-- An action, or a link with confirm, is a button: nothing can open a confirmed link without the confirmation. -->
-            <UButton
-              v-if="item.kind !== 'link' || item.command.confirm"
-              type="button"
-              :label="item.command.title"
-              :icon="item.command.icon"
-              :title="item.command.description"
-              :class="item.command.className"
-              :color="item.command.color ?? 'primary'"
-              :disabled="busy"
-              :loading="item.kind === 'action' && runner.running.value === commandId(item)"
-              :aria-label="commandsInPageNav ? item.command.title : undefined"
-              :ui="commandsInPageNav && item.command.icon ? { label: 'hidden sm:inline' } : undefined"
-              size="sm"
-              :data-xk-command="item.command.key"
-              :data-xk-command-kind="item.kind"
-              @click="runner.activate(item)"
-            />
-            <UButton
-              v-else
-              :to="item.href"
-              :target="item.command.newTab ? '_blank' : undefined"
-              :rel="item.command.newTab ? 'noopener noreferrer' : undefined"
-              :label="item.command.title"
-              :icon="item.command.icon"
-              :title="item.command.description"
-              :class="item.command.className"
-              :color="item.command.color ?? 'primary'"
-              :disabled="busy"
-              :aria-label="commandsInPageNav ? item.command.title : undefined"
-              :ui="commandsInPageNav && item.command.icon ? { label: 'hidden sm:inline' } : undefined"
-              size="sm"
-              :data-xk-command="item.command.key"
-              data-xk-command-kind="link"
-            />
+          <CommandsMenu
+            v-if="phone && toolbarCommands.length > 2"
+            :commands="toolbarCommands"
+            :disabled="busy"
+            :running="runner.running.value"
+            @activate="runner.activate($event)"
+          />
+          <template v-else>
+            <template
+              v-for="item in toolbarCommands"
+              :key="`${item.kind}:${item.command.key}`"
+            >
+              <!-- An action, or a link with confirm, is a button: nothing can open a confirmed link without the confirmation. -->
+              <UButton
+                v-if="item.kind !== 'link' || item.command.confirm"
+                type="button"
+                :label="item.command.title"
+                :icon="item.command.icon"
+                :title="item.command.description"
+                :class="item.command.className"
+                :color="item.command.color ?? 'primary'"
+                :disabled="busy"
+                :loading="item.kind === 'action' && runner.running.value === commandId(item)"
+                :aria-label="commandsInPageNav ? item.command.title : undefined"
+                :ui="commandsInPageNav && item.command.icon ? { label: 'hidden sm:inline' } : undefined"
+                size="sm"
+                :data-xk-command="item.command.key"
+                :data-xk-command-kind="item.kind"
+                @click="runner.activate(item)"
+              />
+              <UButton
+                v-else
+                :to="item.href"
+                :target="item.command.newTab ? '_blank' : undefined"
+                :rel="item.command.newTab ? 'noopener noreferrer' : undefined"
+                :label="item.command.title"
+                :icon="item.command.icon"
+                :title="item.command.description"
+                :class="item.command.className"
+                :color="item.command.color ?? 'primary'"
+                :disabled="busy"
+                :aria-label="commandsInPageNav ? item.command.title : undefined"
+                :ui="commandsInPageNav && item.command.icon ? { label: 'hidden sm:inline' } : undefined"
+                size="sm"
+                :data-xk-command="item.command.key"
+                data-xk-command-kind="link"
+              />
+            </template>
           </template>
         </div>
       </Teleport>

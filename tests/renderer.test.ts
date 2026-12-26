@@ -12,6 +12,7 @@ import {
   type InertiaPageEnvelope,
   type SharedProps,
 } from '../src/index.ts'
+import { PHONE_QUERY } from '../src/screen.ts'
 import { appShared, dictionary, fixture, fixtureDir } from './helpers/fixtures.ts'
 import { hostField } from './helpers/host-field.ts'
 import { flush, mount, type Mounted } from './helpers/mount.ts'
@@ -217,6 +218,24 @@ describe('layouts', () => {
     expect(actions.textContent).toContain('Create')
     expect(actions.compareDocumentPosition(back) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(page.root.querySelector('[data-xk="breadcrumbs"]')?.contains(back)).toBe(false)
+  })
+
+  it('on a phone folds more than two page commands into one menu and shows Back as the arrow alone', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === PHONE_QUERY, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }))
+    const table = fixture<Record<string, unknown> & { buttons: { global: object[] } }>('table/valid/full.json')
+    const links = ['import', 'export'].map((key) => ({ href: `/admin/items/${key}`, key, kind: 'link', scope: 'global', target: '_self', title: key }))
+    const buttons = { ...table.buttons, global: [...table.buttons.global, ...links] }
+    const schema = { ...table, buttons, back: { href: '/admin' }, breadcrumbs: [{ title: 'Admin', href: '/admin' }, { title: 'Items' }] }
+    const data = { rows: [], meta: { page: 1, perPage: 25, total: 0, lastPage: 1, sort: '', search: { term: '', fields: {}, strict: false }, filters: {}, ignored: [] } }
+    const page = await render({ schema, xk: app, data, errors: {} })
+    await flush(10)
+    const actions = page.root.querySelector('[data-xk="page-actions"]')!
+    expect(actions.querySelector('[data-xk="commands-menu"]')).not.toBeNull()
+    expect(actions.querySelectorAll('[data-xk-command]')).toHaveLength(0)
+    const back = page.root.querySelector('[data-xk="back"]')!
+    expect(back.textContent?.trim()).toBe('')
+    expect(back.getAttribute('aria-label')).toBe('Back')
+    vi.unstubAllGlobals()
   })
 
   it('shows Back alone on the right of a page without commands, and no end block without either', async () => {
