@@ -73,7 +73,6 @@ function tipOf(item: RowCommand): string {
   return item.command.description ? `${item.command.title}: ${item.command.description}` : item.command.title
 }
 
-
 /** Row links look the same with or without `confirm` (neutral); actions keep their color. */
 function buttonColor(item: RowCommand) {
   return item.kind === 'link' ? 'neutral' : (item.command.color ?? 'neutral')

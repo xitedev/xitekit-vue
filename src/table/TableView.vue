@@ -1141,6 +1141,7 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
                 :aria-label="commandsInPageNav || phone ? item.command.title : undefined"
                 :ui="commandsInPageNav && item.command.icon ? { label: 'hidden sm:inline' } : undefined"
                 size="sm"
+                class="max-sm:min-h-11 max-sm:min-w-11 max-sm:justify-center"
                 :data-xk-command="item.command.key"
                 :data-xk-command-kind="item.kind"
                 @click="runner.activate(item)"
@@ -1159,6 +1160,7 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
                 :aria-label="commandsInPageNav || phone ? item.command.title : undefined"
                 :ui="commandsInPageNav && item.command.icon ? { label: 'hidden sm:inline' } : undefined"
                 size="sm"
+                class="max-sm:min-h-11 max-sm:min-w-11 max-sm:justify-center"
                 :data-xk-command="item.command.key"
                 data-xk-command-kind="link"
               />
