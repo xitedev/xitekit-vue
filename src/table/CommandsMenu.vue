@@ -39,13 +39,14 @@ const loading = computed(() => props.running !== undefined && props.commands.som
     <UButton
       icon="i-lucide-ellipsis"
       color="neutral"
-      variant="outline"
+      variant="ghost"
       size="sm"
       square
       :loading="loading"
       :disabled="disabled && !loading"
       :aria-label="t('ui.table.more_actions')"
-      class="min-h-11 min-w-11 justify-center"
+      :ui="{ leadingIcon: 'size-5' }"
+      class="p-2.5"
       data-xk="commands-menu"
     />
   </UDropdownMenu>
