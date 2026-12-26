@@ -941,7 +941,7 @@ export type CaseAggregate =
  */
 export type WidgetUrl = Endpoint;
 /**
- * Single model for buttons and actions (§2.3). `scope` says where it appears: `global` (toolbar), `row` (per row, visibility in `rows[].buttons`), `bulk` (runs on the server-side selection). `kind` says what it does: `link` navigates, `modal` opens a form, `action` posts to the server. `can.*` and visibility are UI hints; the server re-checks policy and scope for every row on every call (§6a.7, §8.3.2). A renderer MUST NOT show or run a command that does not validate against this schema for its scope; the whole command is dropped (D43). A command's `key` MUST be unique within its scope (`buttons.global`, `buttons.row` or `actions` separately); the same `key` MAY appear in more than one scope (D39; `check:schema` checks it on tables, detail pages and dashboards, D68, D100). D87: an `action` without a form (row, global, bulk with absent or empty `fields`) is confirmed by default; only `confirm: false` runs it in one click.
+ * Single model for buttons and actions (§2.3). `scope` says where it appears: `global` (toolbar), `row` (per row, visibility in `rows[].buttons`), `bulk` (runs on the server-side selection). `kind` says what it does: `link` navigates, `modal` opens a form, `action` posts to the server. `can.*` and visibility are UI hints; the server re-checks policy and scope for every row on every call (§6a.7, §8.3.2). A renderer MUST NOT show or run a command that does not validate against this schema for its scope; the whole command is dropped (D43). A command's `key` MUST be unique within its scope (`buttons.global`, `buttons.row` or `actions` separately); the same `key` MAY appear in more than one scope (D39; `check:schema` checks it on tables, detail pages and dashboards, D68, D100). D87: an `action` without a form (row, global, bulk with absent or empty `fields`) is confirmed by default; only `confirm: false` runs it in one click. D251: every command has an icon; an application-facing backend builder refuses a command without `icon`, while `icon` stays optional on the wire (older payloads and fixtures stay valid) and a renderer shows a stand-in where the icon is the whole button.
  */
 export type Command = {
   key: string;
@@ -3297,7 +3297,7 @@ export type StatValue = SafeInteger | Decimal | Money1;
  */
 export type StatText = PlainText;
 /**
- * Kind of a stat value that is not a number (D55). Absent: a number or money (D19), the only kind that may carry a `delta`. `text`: short plain text. `date`: a calendar date. `datetime`: an instant, shown in the display time zone. `badge`: a label with a color token. `link`: a label that links into the app. The client formats dates and instants with the display locale; the server sends no display text for them.
+ * Kind of a stat value that is not a number (D55). Absent: a number or money (D19), the only kind that may carry a `delta`. `text`: short plain text. `date`: a calendar date. `datetime`: an instant, shown in the display time zone. `badge`: a label with a color token. `link`: a label that links into the app. The client formats dates and instants with the display locale (`xk.datetime.locale` when sent, D252); the server sends no display text for them.
  *
  * This interface was referenced by `Dashboard`'s JSON-Schema
  * via the `definition` "statValueType".
@@ -25295,12 +25295,13 @@ export interface PaletteSettings {
   minLength?: number;
 }
 /**
- * D88: how instants are shown: the app's or the actor's time zone and hour cycle.
+ * D88: how dates, times and instants are shown: the app's or the actor's time zone, hour cycle and date style, and (D252) the formatting locale.
  */
 export interface DatetimeSettings {
   timeZone?: string;
   hourCycle?: "h23" | "h12";
-  dateStyle?: "short" | "medium" | "long";
+  dateStyle?: "short" | "medium" | "long" | "numeric";
+  locale?: Locale;
 }
 /**
  * D244: `xk.session`, sent only on `app` layout pages of a signed-in actor whose session the server ends after `idleSeconds` without activity (D161). The renderer warns `warnSeconds` (default 120) before the end and offers to stay signed in through `POST /_xk/session`; without `xk.session` it never warns nor calls the endpoint.
@@ -25598,7 +25599,7 @@ export interface PaletteResponse {
       ];
 }
 /**
- * D88: display settings for dates and times; instants stay UTC on the wire. `timeZone`: an IANA zone (`Europe/Kyiv`, `UTC`) for every instant the renderer shows and for `datetime` inputs (absent: the browser's zone). `hourCycle`: `h23` (24-hour) or `h12` for times formatted without a pattern (absent: the locale's default). `dateStyle`: `short`, `medium` (default) or `long` for dates formatted without a pattern. A CLDR pattern always wins over `hourCycle` and `dateStyle`. Calendar dates and wall times are never converted. The application stores and validates the choice (app default, per-actor override).
+ * D88: display settings for dates and times; instants stay UTC on the wire. `timeZone`: an IANA zone (`Europe/Kyiv`, `UTC`) for every instant the renderer shows and for `datetime` inputs (absent: the browser's zone). `hourCycle`: `h23` (24-hour) or `h12` for times formatted without a pattern (absent: the locale's default). `dateStyle`: `short`, `medium` (default), `long` or `numeric` (D252: two-digit day and month, four-digit year, Gregorian, Latin digits, in the formatting locale's order and separators) for dates formatted without a pattern. `locale` (D252): the locale whose conventions format dates and times (order, separators, month names, the default hour cycle); absent: `xk.locale`. A CLDR pattern always wins over `hourCycle` and `dateStyle`. Calendar dates and wall times are never converted. The application stores and validates the choice (app default, per-actor override).
  *
  * This interface was referenced by `SharedProps`'s JSON-Schema
  * via the `definition` "datetimeSettings".
@@ -25606,7 +25607,8 @@ export interface PaletteResponse {
 export interface DatetimeSettings1 {
   timeZone?: string;
   hourCycle?: "h23" | "h12";
-  dateStyle?: "short" | "medium" | "long";
+  dateStyle?: "short" | "medium" | "long" | "numeric";
+  locale?: Locale;
 }
 /**
  * D244: the answer of `GET /_xk/session` (never extends the session) and `POST /_xk/session` (keep-alive, extends it): whole seconds until the caller's own session ends if nothing extends it.

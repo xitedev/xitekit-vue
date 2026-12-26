@@ -4,7 +4,7 @@ import UAlert from '@nuxt/ui/components/Alert.vue'
 import UButton from '@nuxt/ui/components/Button.vue'
 import { computed, ref } from 'vue'
 import { useXitekitI18n } from '../context'
-import { instantOptions } from '../datetime'
+import { formatInstant } from '../datetime'
 import { postJson, throttleMessage } from '../http'
 import { computedTarget } from '../security/href'
 import { normalizeErrors, type Form, type NormalizedErrors } from '../spec'
@@ -59,11 +59,7 @@ function linkedAt(provider: SocialProviderView): string | undefined {
   if (Number.isNaN(date.getTime())) {
     return undefined
   }
-  try {
-    return new Intl.DateTimeFormat(locale.value, instantOptions(false)).format(date)
-  } catch {
-    return new Intl.DateTimeFormat('en', instantOptions(false)).format(date)
-  }
+  return formatInstant(date, false, locale.value)
 }
 
 function accountLine(provider: SocialProviderView): string {

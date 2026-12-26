@@ -1,8 +1,10 @@
 import { shallowRef } from 'vue'
 
 /**
- * D88: `xk.datetime` `{timeZone?, hourCycle?, dateStyle?}`, the zone, hour
- * cycle and date style of every instant the renderer shows or edits.
+ * D88: `xk.datetime` `{timeZone?, hourCycle?, dateStyle?, locale?}`, the zone,
+ * hour cycle and date style of every instant the renderer shows or edits;
+ * D252: `locale` formats dates and times apart from the interface language,
+ * and `dateStyle: "numeric"` is `26.12.2026` in `uk`.
  * Instants stay UTC on the wire; calendar dates are never converted.
  *
  * The settings of the last full visit are kept here (a partial reload has
@@ -19,11 +21,32 @@ interface DatetimeView {
   /** The resolved IANA zone; absent: the browser's zone. */
   timeZone?: string
   hourCycle?: 'h23' | 'h12'
-  dateStyle: 'short' | 'medium' | 'long'
+  dateStyle: DateStyle
+  /** D252: the formatting locale, when sent and the engine has its data; absent: the interface locale. */
+  locale?: string
   /** `timeZone` was sent: inputs name the zone they use. */
   zoneSent: boolean
   /** `timeZone` was sent but could not be resolved: the browser's zone, by name. */
   fallbackZone?: string
+}
+
+type DateStyle = 'short' | 'medium' | 'long' | 'numeric'
+
+const DATE_STYLES: readonly string[] = ['short', 'medium', 'long', 'numeric']
+
+/** `common.schema.json#/$defs/locale`. */
+const LOCALE = /^[a-z]{2,3}(-[A-Z]{2})?$/
+
+/** The locale when it is one and the engine has its data (D252 item 2), else `undefined`. */
+function formattingLocale(value: unknown): string | undefined {
+  if (typeof value !== 'string' || !LOCALE.test(value)) {
+    return undefined
+  }
+  try {
+    return Intl.DateTimeFormat.supportedLocalesOf([value]).length > 0 ? value : undefined
+  } catch {
+    return undefined
+  }
 }
 
 const DEFAULT_VIEW: DatetimeView = Object.freeze({ dateStyle: 'medium', zoneSent: false }) as DatetimeView
@@ -88,8 +111,12 @@ export function readDatetimeSettings(value: unknown): DatetimeView {
   }
   const settings = value as Record<string, unknown>
   const view: DatetimeView = { dateStyle: 'medium', zoneSent: false }
-  if (settings.dateStyle === 'short' || settings.dateStyle === 'medium' || settings.dateStyle === 'long') {
-    view.dateStyle = settings.dateStyle
+  if (typeof settings.dateStyle === 'string' && DATE_STYLES.includes(settings.dateStyle)) {
+    view.dateStyle = settings.dateStyle as DateStyle
+  }
+  const locale = formattingLocale(settings.locale)
+  if (locale !== undefined) {
+    view.locale = locale
   }
   if (settings.hourCycle === 'h23' || settings.hourCycle === 'h12') {
     view.hourCycle = settings.hourCycle
@@ -123,9 +150,30 @@ export function datetimeView(): DatetimeView {
   return current.value
 }
 
-/** `Intl.DateTimeFormat` options for an instant: the date style, `timeStyle: "short"` with `time`, the zone and the hour cycle. */
+/** The locale dates and times are formatted in: `xk.datetime.locale` (D252), else the interface locale `fallback`. */
+export function dateLocale(fallback: string, view: DatetimeView = datetimeView()): string {
+  return view.locale ?? fallback
+}
+
+/** D252 item 1: `numeric`, Gregorian with Latin digits. */
+const NUMERIC_DATE: Intl.DateTimeFormatOptions = { day: '2-digit', month: '2-digit', year: 'numeric', calendar: 'gregory', numberingSystem: 'latn' }
+
+/** `Intl.DateTimeFormat` options for the date part in the date style. */
+export function dateOptions(view: DatetimeView = datetimeView()): Intl.DateTimeFormatOptions {
+  return view.dateStyle === 'numeric' ? { ...NUMERIC_DATE } : { dateStyle: view.dateStyle }
+}
+
+/** `Intl.DateTimeFormat` options for a time of day: `timeStyle: "short"` with the hour cycle. */
+export function timeOptions(view: DatetimeView = datetimeView()): Intl.DateTimeFormatOptions {
+  return view.hourCycle ? { timeStyle: 'short', hourCycle: view.hourCycle } : { timeStyle: 'short' }
+}
+
+/**
+ * `Intl.DateTimeFormat` options for an instant: the date style, `timeStyle: "short"` with `time`, the zone and the hour cycle.
+ * Not for `numeric` with a time (Intl refuses `timeStyle` beside day fields): use `formatInstant`.
+ */
 export function instantOptions(time: boolean, view: DatetimeView = datetimeView()): Intl.DateTimeFormatOptions {
-  const options: Intl.DateTimeFormatOptions = { dateStyle: view.dateStyle }
+  const options: Intl.DateTimeFormatOptions = { dateStyle: view.dateStyle === 'numeric' ? 'short' : view.dateStyle }
   if (time) {
     options.timeStyle = 'short'
     if (view.hourCycle) {
@@ -136,6 +184,31 @@ export function instantOptions(time: boolean, view: DatetimeView = datetimeView(
     options.timeZone = view.timeZone
   }
   return options
+}
+
+function format(locale: string, options: Intl.DateTimeFormatOptions, date: Date): string {
+  try {
+    return new Intl.DateTimeFormat(locale, options).format(date)
+  } catch {
+    return new Intl.DateTimeFormat('en', options).format(date)
+  }
+}
+
+/**
+ * A date (`time: false`) or a date and time in the settings in force: the
+ * formatting locale (D252, else `fallback`), date style, hour cycle and
+ * `timeZone` (default: the view's zone; `UTC` for calendar dates).
+ * With `numeric` the time is formatted on its own and joined with `, `.
+ */
+export function formatInstant(date: Date, time: boolean, fallback: string, timeZone: string | undefined = undefined, view: DatetimeView = datetimeView()): string {
+  const locale = dateLocale(fallback, view)
+  const zone = timeZone ?? view.timeZone
+  const zoned = zone ? { timeZone: zone } : {}
+  if (view.dateStyle !== 'numeric') {
+    return format(locale, { ...instantOptions(time, view), ...zoned }, date)
+  }
+  const day = format(locale, { ...NUMERIC_DATE, ...zoned }, date)
+  return time ? `${day}, ${format(locale, { ...timeOptions(view), ...zoned }, date)}` : day
 }
 
 /** The short name of `zone` at `date` (`EET`, `GMT+2`) in `locale`, or the zone itself. */

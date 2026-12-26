@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { instantOptions } from '../datetime'
+import { formatInstant } from '../datetime'
 import { router } from '@inertiajs/vue3'
 import UButton from '@nuxt/ui/components/Button.vue'
 import UIcon from '@nuxt/ui/components/Icon.vue'
@@ -239,11 +239,7 @@ function when(createdAt: string): string {
   if (Number.isNaN(date.getTime())) {
     return ''
   }
-  try {
-    return new Intl.DateTimeFormat(locale.value, instantOptions(true)).format(date)
-  } catch {
-    return new Intl.DateTimeFormat('en', instantOptions(true)).format(date)
-  }
+  return formatInstant(date, true, locale.value)
 }
 
 const badge = computed(() => (unread.value > 99 ? '99+' : String(unread.value)))

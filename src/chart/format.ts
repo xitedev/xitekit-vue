@@ -1,5 +1,5 @@
 import { formatString, numberFormat } from '../dashboard/format'
-import { datetimeView, instantOptions } from '../datetime'
+import { dateLocale, datetimeView, formatInstant } from '../datetime'
 import type { ChartFormat, ChartXType, ChartXUnit, Figure } from './model'
 
 /**
@@ -57,6 +57,15 @@ function instant(label: string, xType: ChartXType): Date {
   return new Date(xType === 'date' ? `${label}T00:00:00Z` : label)
 }
 
+/** D252 `numeric`: month numbers in place of names. */
+const NUMERIC_UNIT_OPTIONS: Record<Exclude<ChartXUnit, 'quarter'>, Intl.DateTimeFormatOptions> = {
+  hour: { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' },
+  day: { day: '2-digit', month: '2-digit' },
+  week: { day: '2-digit', month: '2-digit' },
+  month: { month: '2-digit', year: 'numeric' },
+  year: { year: 'numeric' },
+}
+
 const UNIT_OPTIONS: Record<Exclude<ChartXUnit, 'quarter'>, Intl.DateTimeFormatOptions> = {
   hour: { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' },
   day: { day: 'numeric', month: 'short' },
@@ -70,20 +79,22 @@ const UNIT_OPTIONS: Record<Exclude<ChartXUnit, 'quarter'>, Intl.DateTimeFormatOp
  * are shown as sent (no time-zone conversion); `datetime` labels are instants
  * shown in the browser's zone.
  */
-export function axisLabel(label: string, xType: ChartXType, unit: ChartXUnit, locale: string): string {
+export function axisLabel(label: string, xType: ChartXType, unit: ChartXUnit, interfaceLocale: string): string {
   if (xType === 'category') {
     return label
   }
   const date = instant(label, xType)
   // D88: instants in `xk.datetime.timeZone` (else the browser's); dates are never converted.
   const view = datetimeView()
+  const locale = dateLocale(interfaceLocale, view)
   const timeZone = xType === 'date' ? 'UTC' : view.timeZone
   if (unit === 'quarter') {
     const month = Number(dateFormat('en-US', { month: 'numeric', timeZone }).format(date)) - 1
     const year = dateFormat(locale, { year: 'numeric', timeZone }).format(date)
     return `Q${Math.floor(month / 3) + 1} ${year}`
   }
-  const unitOptions = xType === 'date' && unit === 'hour' ? UNIT_OPTIONS.day : UNIT_OPTIONS[unit]
+  const units = view.dateStyle === 'numeric' ? NUMERIC_UNIT_OPTIONS : UNIT_OPTIONS
+  const unitOptions = xType === 'date' && unit === 'hour' ? units.day : units[unit]
   const hourCycle = xType === 'datetime' && unit === 'hour' && view.hourCycle ? { hourCycle: view.hourCycle } : {}
   return dateFormat(locale, { ...unitOptions, ...hourCycle, timeZone }).format(date)
 }
@@ -96,8 +107,5 @@ export function fullLabel(label: string, xType: ChartXType, unit: ChartXUnit, lo
   if (unit === 'month' || unit === 'quarter' || unit === 'year') {
     return axisLabel(label, xType, unit, locale)
   }
-  const date = instant(label, xType)
-  return xType === 'date'
-    ? dateFormat(locale, { dateStyle: datetimeView().dateStyle, timeZone: 'UTC' }).format(date)
-    : dateFormat(locale, instantOptions(true)).format(date)
+  return formatInstant(instant(label, xType), xType !== 'date', locale, xType === 'date' ? 'UTC' : undefined)
 }

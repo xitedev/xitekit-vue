@@ -152,7 +152,7 @@ describe('time zone and hour cycle (D88)', () => {
   it('reads the settings fixtures; a broken key is left out', () => {
     for (const [, value] of fixtureDir('shared-props/defs/datetimeSettings/valid')) {
       const view = readDatetimeSettings(value)
-      expect(view.zoneSent).toBe(true)
+      expect(view.zoneSent).toBe('timeZone' in (value as object))
       expect(view.fallbackZone).toBeUndefined()
     }
     expect(readDatetimeSettings({ hourCycle: 'h24' })).toEqual({ dateStyle: 'medium', zoneSent: false })
@@ -193,6 +193,27 @@ describe('time zone and hour cycle (D88)', () => {
     expect(formatDateValue('2026-07-01T21:30:00Z', 'datetime', 'en', 'dd.MM.yyyy HH:mm')).toBe('02.07.2026 00:30')
     setDatetimeSettings({ timeZone: 'UTC', hourCycle: 'h23' })
     expect(formatDateValue('2026-07-01T21:30:00Z', 'datetime', 'en-US')).toBe('Jul 1, 2026, 21:30')
+  })
+
+  it('formats dates in the formatting locale and the numeric style (D252)', () => {
+    expect(readDatetimeSettings(fixture('shared-props/defs/datetimeSettings/valid/uk-numeric.json'))).toMatchObject({ dateStyle: 'numeric', locale: 'uk', hourCycle: 'h23' })
+    expect(readDatetimeSettings({ locale: 'en_US' })).toEqual({ dateStyle: 'medium', zoneSent: false })
+    expect(readDatetimeSettings({ locale: 'zz' })).toEqual({ dateStyle: 'medium', zoneSent: false })
+    expect(readDatetimeSettings({ dateStyle: 'digits' })).toEqual({ dateStyle: 'medium', zoneSent: false })
+    setDatetimeSettings(fixture('shared-props/valid/app-datetime-locale.json').datetime)
+    expect(formatDateValue('2026-12-26T13:04:00Z', 'datetime', 'en')).toBe('26.12.2026, 15:04')
+    expect(formatDateValue('2026-12-26', 'date', 'en')).toBe('26.12.2026')
+    expect(formatDateValue('2026-12-26T13:04:00Z', 'datetime', 'en', 'd MMM yyyy')).toMatch(/^26 груд/)
+    expect(axisLabel('2026-12-26', 'date', 'day', 'en')).toBe('26.12')
+    expect(axisLabel('2026-12-01', 'date', 'month', 'en')).toBe('12.2026')
+    expect(fullLabel('2026-12-26T13:00:00Z', 'datetime', 'hour', 'en')).toBe('26.12.2026, 15:00')
+    setDatetimeSettings({ locale: 'en-GB', dateStyle: 'numeric', timeZone: 'UTC' })
+    expect(formatDateValue('2026-12-26T13:04:00Z', 'datetime', 'uk')).toBe('26/12/2026, 13:04')
+    setDatetimeSettings({ dateStyle: 'numeric', timeZone: 'UTC', hourCycle: 'h12' })
+    expect(formatDateValue('2026-12-26T13:04:00Z', 'datetime', 'en-US')).toBe('12/26/2026, 1:04 PM')
+    setDatetimeSettings({ locale: 'uk', timeZone: 'UTC' })
+    expect(formatDateValue('2026-12-26', 'date', 'en')).toMatch(/^26 груд\. 2026/)
+    setDatetimeSettings(undefined)
   })
 
   it('applies the hour cycle to time columns, never converting them', () => {
