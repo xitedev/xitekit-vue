@@ -8,7 +8,7 @@ import UInput from '@nuxt/ui/components/Input.vue'
 import URadioGroup from '@nuxt/ui/components/RadioGroup.vue'
 import { computed, ref, shallowRef } from 'vue'
 import { useXitekitI18n } from '../context'
-import { instantOptions } from '../datetime'
+import { formatInstant } from '../datetime'
 import { postJson, throttleMessage } from '../http'
 import XitekitDialog from '../overlays/XitekitDialog.vue'
 import { normalizeErrors, type Form, type NormalizedErrors } from '../spec'
@@ -96,11 +96,7 @@ function date(value: string | undefined): string | undefined {
   if (Number.isNaN(parsed.getTime())) {
     return undefined
   }
-  try {
-    return new Intl.DateTimeFormat(locale.value, instantOptions(false)).format(parsed)
-  } catch {
-    return new Intl.DateTimeFormat('en', instantOptions(false)).format(parsed)
-  }
+  return formatInstant(parsed, false, locale.value)
 }
 
 function resetDialog(): void {

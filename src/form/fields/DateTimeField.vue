@@ -4,7 +4,7 @@ import UInput from '@nuxt/ui/components/Input.vue'
 import { computed, reactive, watch } from 'vue'
 import { useXitekitI18n } from '../../context'
 import { DATE_LETTERS, TIME_LETTERS, formatPattern } from '../../dashboard/pattern'
-import { datetimeView, zoneShortName } from '../../datetime'
+import { dateLocale, dateOptions, datetimeView, formatInstant, zoneShortName } from '../../datetime'
 import { fieldAttrs } from '../../security/attrs'
 import { isMasked } from '../../security/masked'
 import type { Field } from '../../spec'
@@ -79,10 +79,16 @@ const maskText = computed(() => {
   return typeof value === 'string' ? value : ''
 })
 
-// D88: with a server zone or hour cycle the line also shows the value as the app formats it (a native input follows the browser).
+// D88/D252: with a server zone, hour cycle, formatting locale or numeric style the line also shows the value as the app formats it (a native input follows the browser).
 const hasPattern = computed(
-  () => typeof props.field.format === 'string' || (withTime.value && (typeof props.field.timeFormat === 'string' || view.value.zoneSent || view.value.hourCycle !== undefined)),
+  () =>
+    typeof props.field.format === 'string' ||
+    view.value.locale !== undefined ||
+    view.value.dateStyle === 'numeric' ||
+    (withTime.value && (typeof props.field.timeFormat === 'string' || view.value.zoneSent || view.value.hourCycle !== undefined)),
 )
+/** D252: the locale dates are formatted in. */
+const formatLocale = computed(() => dateLocale(locale.value, view.value))
 
 /** One stored value by the field's patterns, or `undefined` (no value, or a pattern that cannot be applied). */
 function display(value: unknown): string | undefined {
@@ -93,7 +99,8 @@ function display(value: unknown): string | undefined {
     if (!isDate(value)) {
       return undefined
     }
-    return formatPattern(new Date(`${value}T00:00:00Z`), props.field.format, locale.value, 'UTC', DATE_LETTERS)
+    const day = new Date(`${value}T00:00:00Z`)
+    return typeof props.field.format === 'string' ? formatPattern(day, props.field.format, formatLocale.value, 'UTC', DATE_LETTERS) : formatInstant(day, false, formatLocale.value, 'UTC', view.value)
   }
   if (!isInstant(value)) {
     return undefined
@@ -101,21 +108,23 @@ function display(value: unknown): string | undefined {
   const date = new Date(value)
   // One pattern for both halves (`dd.MM.yyyy HH:mm`), as in table cells.
   if (typeof props.field.format === 'string' && typeof props.field.timeFormat !== 'string' && /[Hhmsa]/.test(props.field.format.replace(/'(?:[^']|'')*'/g, ''))) {
-    return formatPattern(date, props.field.format, locale.value, zone.value)
+    return formatPattern(date, props.field.format, formatLocale.value, zone.value)
   }
   const timeZone = zone.value
   const hourCycle = view.value.hourCycle
-  const day = typeof props.field.format === 'string' ? formatPattern(date, props.field.format, locale.value, timeZone, DATE_LETTERS) : safeFormat({ dateStyle: view.value.dateStyle, timeZone }, date)
+  const day = typeof props.field.format === 'string' ? formatPattern(date, props.field.format, formatLocale.value, timeZone, DATE_LETTERS) : safeFormat({ ...dateOptions(view.value), timeZone }, date)
   const time =
     typeof props.field.timeFormat === 'string'
-      ? formatPattern(date, props.field.timeFormat, locale.value, timeZone, TIME_LETTERS)
+      ? formatPattern(date, props.field.timeFormat, formatLocale.value, timeZone, TIME_LETTERS)
       : safeFormat({ timeStyle: 'short', timeZone, ...(hourCycle ? { hourCycle } : {}) }, date)
-  return day === undefined || time === undefined ? undefined : `${day} ${time}`
+  // D252: the numeric style joins the time with `, `, as cells do.
+  const joint = view.value.dateStyle === 'numeric' && typeof props.field.format !== 'string' ? ', ' : ' '
+  return day === undefined || time === undefined ? undefined : `${day}${joint}${time}`
 }
 
 function safeFormat(options: Intl.DateTimeFormatOptions, date: Date): string {
   try {
-    return new Intl.DateTimeFormat(locale.value, { ...options, calendar: 'gregory', numberingSystem: 'latn' }).format(date)
+    return new Intl.DateTimeFormat(formatLocale.value, { ...options, calendar: 'gregory', numberingSystem: 'latn' }).format(date)
   } catch {
     return new Intl.DateTimeFormat('en', { ...options, calendar: 'gregory' }).format(date)
   }

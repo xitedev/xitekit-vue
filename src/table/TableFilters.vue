@@ -7,6 +7,7 @@ import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useXitekit, useXitekitI18n } from '../context'
 import { loadFilterOptions } from './options'
 import { canonicalNumberText } from '../number'
+import { formatDateValue } from '../dashboard/cells'
 import type { FilterChoice, FilterControl, FilterInput } from './query'
 
 /**
@@ -49,7 +50,7 @@ export interface FilterChip {
   value: string
 }
 
-const { t } = useXitekitI18n()
+const { t, locale } = useXitekitI18n()
 const { options } = useXitekit()
 
 type Draft = string | string[] | { from: string; to: string }
@@ -333,18 +334,23 @@ function labelOf(control: FilterControl, value: string): string {
   return choicesOf(control).find((item) => item.value === value)?.label ?? labels[control.name]?.[value] ?? props.hints[control.name]?.[value] ?? value
 }
 
-/** The applied value as chip text: choice labels, `from – to`, lists joined. */
+/** A calendar day of a date filter as the app formats dates (D88, D252); anything else as typed. */
+function dayText(control: FilterControl, value: string): string {
+  return control.type === 'date' || control.type === 'date_range' ? (formatDateValue(value, 'date', locale.value) ?? value) : value
+}
+
+/** The applied value as chip text: choice labels, `from – to`, formatted days, lists joined. */
 function chipText(control: FilterControl, value: FilterInput): string {
   if (Array.isArray(value)) {
-    return value.map((item) => (isChoice(control) ? labelOf(control, item) : item)).join(', ')
+    return value.map((item) => (isChoice(control) ? labelOf(control, item) : dayText(control, item))).join(', ')
   }
   if (typeof value === 'object') {
     if (value.from !== '' && value.to !== '') {
-      return `${value.from} – ${value.to}`
+      return `${dayText(control, value.from)} – ${dayText(control, value.to)}`
     }
-    return value.from !== '' ? `≥ ${value.from}` : `≤ ${value.to}`
+    return value.from !== '' ? `≥ ${dayText(control, value.from)}` : `≤ ${dayText(control, value.to)}`
   }
-  return isChoice(control) ? labelOf(control, value) : value
+  return isChoice(control) ? labelOf(control, value) : dayText(control, value)
 }
 
 interface ShownChip extends FilterChip {

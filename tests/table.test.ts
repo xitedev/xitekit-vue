@@ -799,6 +799,14 @@ describe('table page requests (Inertia partial visits of the page URL)', () => {
     expect(chips).toEqual(['Status: Published', 'Tag: One, Two', 'Price: ≥ 10'])
   })
 
+  it('date filter chips show the days as the app formats dates (D88, D252)', async () => {
+    await renderTable(richTable(), data(['Alpha'], { filters: { day: '2026-12-01', createdAt: { from: '2026-12-01', to: '2026-12-26' } } }))
+    root().querySelector<HTMLButtonElement>('[data-xk="table-filters-toggle"]')!.click()
+    await flush(2)
+    const chips = [...root().querySelectorAll('[data-xk-chip]')].map((chip) => chip.textContent?.replace(/\s+/g, ' ').trim())
+    expect(chips).toEqual(['Day: Dec 1, 2026', 'Created: Dec 1, 2026 – Dec 26, 2026'])
+  })
+
   it('a chip removes its filter', async () => {
     await renderTable(richTable(), data(['Alpha'], { filters: { status: 'published', code: 'X1' } }))
     root().querySelector<HTMLButtonElement>('[data-xk-chip="status"] [data-xk="table-filter-chip-remove"]')!.click()

@@ -242,6 +242,17 @@ describe('datetime display patterns (format, timeFormat)', () => {
     expect(await line({ time: true, format: 'dd.MM.yyyy', timeFormat: 'HH:mm zzz' }, '2026-12-05T09:30:00Z')).toBeUndefined()
   })
 
+  it('shows the line in the formatting locale and the numeric style (D252)', async () => {
+    const xk: SharedProps = { ...guest, locale: 'en', datetime: { locale: 'uk', dateStyle: 'numeric', hourCycle: 'h23', timeZone: 'Europe/Kyiv' } }
+    mounted = await mount(XitekitPage, { schema: patterned({}, '2026-12-05'), xk, errors: {} }, createXitekit())
+    await flush()
+    expect(mounted.root.querySelector('[data-xk="datetime-formatted"]')?.textContent?.trim()).toBe('05.12.2026')
+    mounted.unmount()
+    mounted = await mount(XitekitPage, { schema: patterned({ time: true }, '2026-12-05T09:30:00Z'), xk, errors: {} }, createXitekit())
+    await flush()
+    expect(mounted.root.querySelector('[data-xk="datetime-formatted"]')?.textContent?.trim()).toBe('05.12.2026, 11:30')
+  })
+
   it('follows the display locale and hides the line while typed text does not parse', async () => {
     const uk: SharedProps = { ...guest, locale: 'uk' }
     mounted = await mount(XitekitPage, { schema: patterned({ format: 'd MMMM yyyy' }, '2026-12-05'), xk: uk, errors: {} }, createXitekit())

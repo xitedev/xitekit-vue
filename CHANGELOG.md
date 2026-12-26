@@ -2,7 +2,11 @@
 
 ## [Unreleased]
 
-Pinned to xitekit-spec 1.10.0 (`23ded45`, D250).
+Pinned to xitekit-spec main after 1.10.0 (`52af8cf`, D251, D252).
+
+### Added
+
+- A formatting locale and numeric dates (D252, XIT-593): `xk.datetime.locale` formats every date, time and instant (cells, stats, detail and activity values, chart axes and tooltips, notification and account times, the formatted line under date and time inputs, date filter chips, month names inside a pattern) apart from the interface language, and `dateStyle: "numeric"` shows `26.12.2026, 15:04` in `uk` (`26/12/2026` in `en-GB`, `12/26/2026` in `en-US`; month numbers on chart axes). Numbers, money and texts keep `xk.locale`. A locale the engine has no data for falls back to `xk.locale`. New exports in `src/datetime.ts`: `formatInstant`, `dateLocale`, `dateOptions`, `timeOptions`. Date filter chips now show formatted days (also under D88, where they showed ISO). Native date and time inputs (form fields, date filters) still take their segment order from the browser, which no page can change; with `locale` or `numeric` sent, the line under a date field shows the value as the app formats it.
 
 ### Changed
 

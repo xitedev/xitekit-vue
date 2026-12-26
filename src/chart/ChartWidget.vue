@@ -18,6 +18,7 @@ import UnsupportedWidget from '../dashboard/UnsupportedWidget.vue'
 import { chartOption } from './options'
 import { MAX_TIMER_MS, onStopChartRefresh, refreshDelay } from './refresh'
 import { FALLBACK_THEME, readChartTheme, type ChartTheme } from './theme'
+import { datetimeView } from '../datetime'
 
 use([LineChart, BarChart, PieChart, FunnelChart, ScatterChart, GaugeChart, RadarChart, GridComponent, LegendComponent, TooltipComponent, RadarComponent, SVGRenderer])
 
@@ -350,7 +351,7 @@ watch(
   },
   { flush: 'post' },
 )
-watch([data, theme, narrow, locale, spec, axisNames], draw, { flush: 'post' })
+watch([data, theme, narrow, locale, spec, axisNames, () => datetimeView()], draw, { flush: 'post' })
 
 onBeforeUnmount(() => {
   mounted = false
