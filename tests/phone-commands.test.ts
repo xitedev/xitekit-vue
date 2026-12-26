@@ -99,3 +99,26 @@ describe('the folded page menu', () => {
     expect(activated).toEqual(['purge'])
   })
 })
+
+describe('one or two commands on a phone', () => {
+  it('are icon buttons named by their title, with a stand-in icon when the server sent none', async () => {
+    screen(true)
+    const bare: RowCommand[] = [
+      { kind: 'action', target: '/_xk/items/1/buttons/check', command: { key: 'check', kind: 'action', title: 'Check', newTab: false } },
+      { kind: 'link', href: '/admin/items/1/log', command: { key: 'log', kind: 'link', title: 'Log', newTab: false } },
+    ]
+    const root = await render(DetailCommands, { commands: bare })
+    for (const key of ['check', 'log']) {
+      const button = root.querySelector(`[data-xk-command="${key}"]`)!
+      expect(button.textContent?.trim()).toBe('')
+      expect(button.getAttribute('aria-label')).toBe(key === 'check' ? 'Check' : 'Log')
+      expect(button.querySelector('.iconify, svg, [class*="i-lucide"]')).not.toBeNull()
+    }
+  })
+
+  it('keep their labels on a wide screen', async () => {
+    screen(false)
+    const root = await render(DetailCommands, { commands: three.slice(0, 2) })
+    expect(root.querySelector('[data-xk-command="edit"]')?.textContent).toContain('edit')
+  })
+})

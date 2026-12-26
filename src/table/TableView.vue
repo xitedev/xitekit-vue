@@ -24,6 +24,7 @@ import { isSafeKey } from '../security/href'
 import { isMasked } from '../security/masked'
 import type { Column, NormalizedErrors, Row, Table, TableData } from '../spec'
 import BulkAside from './BulkAside.vue'
+import { commandIcon } from './commandMenu'
 import CommandsMenu from './CommandsMenu.vue'
 import CommandConfirm from './CommandConfirm.vue'
 import ModalCommandDialog from '../form/ModalCommandDialog.vue'
@@ -1130,16 +1131,17 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
               <UButton
                 v-if="item.kind !== 'link' || item.command.confirm"
                 type="button"
-                :label="item.command.title"
-                :icon="item.command.icon"
+                :label="phone ? undefined : item.command.title"
+                :icon="phone ? commandIcon(item) : item.command.icon"
                 :title="item.command.description"
                 :class="item.command.className"
                 :color="item.command.color ?? 'primary'"
                 :disabled="busy"
                 :loading="item.kind === 'action' && runner.running.value === commandId(item)"
-                :aria-label="commandsInPageNav ? item.command.title : undefined"
+                :aria-label="commandsInPageNav || phone ? item.command.title : undefined"
                 :ui="commandsInPageNav && item.command.icon ? { label: 'hidden sm:inline' } : undefined"
                 size="sm"
+                class="max-sm:min-h-11 max-sm:min-w-11 max-sm:justify-center"
                 :data-xk-command="item.command.key"
                 :data-xk-command-kind="item.kind"
                 @click="runner.activate(item)"
@@ -1149,15 +1151,16 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
                 :to="item.href"
                 :target="item.command.newTab ? '_blank' : undefined"
                 :rel="item.command.newTab ? 'noopener noreferrer' : undefined"
-                :label="item.command.title"
-                :icon="item.command.icon"
+                :label="phone ? undefined : item.command.title"
+                :icon="phone ? commandIcon(item) : item.command.icon"
                 :title="item.command.description"
                 :class="item.command.className"
                 :color="item.command.color ?? 'primary'"
                 :disabled="busy"
-                :aria-label="commandsInPageNav ? item.command.title : undefined"
+                :aria-label="commandsInPageNav || phone ? item.command.title : undefined"
                 :ui="commandsInPageNav && item.command.icon ? { label: 'hidden sm:inline' } : undefined"
                 size="sm"
+                class="max-sm:min-h-11 max-sm:min-w-11 max-sm:justify-center"
                 :data-xk-command="item.command.key"
                 data-xk-command-kind="link"
               />
