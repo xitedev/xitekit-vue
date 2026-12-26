@@ -6,7 +6,7 @@ Pinned to xitekit-spec 1.10.0 (`23ded45`, D250).
 
 ### Changed
 
-- Commands fold on phones (XIT-587): below the `sm` breakpoint a record page, a table page's toolbar or a table row with more than two commands shows one "More actions" menu (titles and icons inside) instead of a row of buttons that wraps and stretches the page; two or fewer stay icon buttons, wider screens are unchanged. Actions and confirmed links still go through the runner's confirmation. The Back button is the arrow alone on phones (no label rendered; the name stays in `aria-label`). New `usePhoneScreen()` (`src/screen.ts`) follows the breakpoint after mount, so SSR markup is the wide one.
+- Commands fold on phones (XIT-587): below the `sm` breakpoint a record page, a table page's toolbar or a table row with more than two commands shows one "More actions" menu (a borderless ellipsis like Back; titles and icons inside) instead of a row of buttons that wraps and stretches the page; two or fewer stay icon buttons, wider screens are unchanged. Actions and confirmed links still go through the runner's confirmation. The Back button is the arrow alone on phones (no label rendered; the name stays in `aria-label`). New `usePhoneScreen()` (`src/screen.ts`) follows the breakpoint after mount, so SSR markup is the wide one.
 - Repin xitekit-spec 1.10.0 (XIT-584). D250 (own change-log events, notes, named logs) needs nothing of the renderer: the `log` filter is an ordinary table filter and an own event's `changes` block arrives as `updated`. The vendored dictionaries gain `ui.changes.filter.log` ("Log" / «Журнал»).
 
 ## [1.7.1] - 2026-12-21
