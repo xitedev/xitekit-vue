@@ -77,3 +77,25 @@ describe('commands on a phone', () => {
     expect(root.querySelector('[data-xk="commands-menu"]')).toBeNull()
   })
 })
+
+describe('the folded page menu', () => {
+  it('hands actions to activate and keeps plain links as links', async () => {
+    screen(true)
+    const activated: string[] = []
+    const link: RowCommand = { kind: 'link', href: '/admin/items/export', command: { key: 'export', kind: 'link', title: 'Export', newTab: true } }
+    const confirmed: RowCommand = { kind: 'link', href: '/admin/items/purge', command: { key: 'purge', kind: 'link', title: 'Purge', newTab: false, confirm: { title: 'Purge?', danger: true } as never } }
+    const root = await render(DetailCommands, { commands: [three[0]!, link, confirmed], onActivate: (item: RowCommand) => activated.push(item.command.key) })
+    const trigger = root.querySelector<HTMLButtonElement>('[data-xk="commands-menu"]')!
+    trigger.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' }))
+    trigger.click()
+    await flush()
+    const exported = document.body.querySelector('[data-xk-command="export"]')!
+    expect(exported.getAttribute('href')).toBe('/admin/items/export')
+    expect(exported.getAttribute('target')).toBe('_blank')
+    expect(exported.getAttribute('rel')).toBe('noopener noreferrer')
+    expect(document.body.querySelector('[data-xk-command="purge"]')?.getAttribute('href')).toBeNull()
+    document.body.querySelector<HTMLElement>('[data-xk-command="purge"]')!.click()
+    await flush()
+    expect(activated).toEqual(['purge'])
+  })
+})

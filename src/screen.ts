@@ -1,7 +1,7 @@
 import { onBeforeUnmount, onMounted, ref, type Ref } from 'vue'
 
-/** Below Tailwind's `sm` breakpoint: the phone layout. */
-export const PHONE_QUERY = '(max-width: 639.98px)'
+/** Below Tailwind's `sm` breakpoint (`40rem`, so it follows the browser's font size as CSS does): the phone layout. */
+export const PHONE_QUERY = 'not all and (min-width: 40rem)'
 
 /**
  * `true` on a phone-sized screen, following resizes. `false` on the server

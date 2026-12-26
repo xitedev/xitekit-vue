@@ -165,7 +165,16 @@ test.describe('table toolbar on a phone', () => {
     const filters = await page.locator('[data-xk="table-filters-toggle"]').boundingBox()
     const box = await bulk.boundingBox()
     expect(Math.abs(box!.y - filters!.y)).toBeLessThan(4)
-    await expect(page.locator('[data-xk-command="archive"]').first()).toHaveAccessibleName('Archive')
+    // A row with more than two commands shows only its "More actions" menu on a phone.
+    const firstRow = page.locator('[data-xk="row-commands"]').first()
+    await expect(firstRow.locator('[data-xk-command]')).toHaveCount(0)
+    await firstRow.locator('[data-xk="row-commands-menu"]').click()
+    await expect(page.getByRole('menuitem', { name: 'Archive' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    // So do more than two page commands.
+    await page.locator('[data-xk="commands-menu"]').click()
+    await expect(page.getByRole('menuitem', { name: 'Create' })).toBeVisible()
+    await page.keyboard.press('Escape')
     await page.locator('[data-xk="row-select"]').first().click()
     await expect(bulk).toHaveCount(0)
   })

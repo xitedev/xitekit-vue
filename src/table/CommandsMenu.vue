@@ -43,6 +43,7 @@ const loading = computed(() => props.running !== undefined && props.commands.som
       size="sm"
       square
       :loading="loading"
+      :disabled="disabled && !loading"
       :aria-label="t('ui.table.more_actions')"
       class="min-h-11 min-w-11 justify-center"
       data-xk="commands-menu"
