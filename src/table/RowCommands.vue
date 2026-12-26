@@ -6,7 +6,7 @@ import UTooltip from '@nuxt/ui/components/Tooltip.vue'
 import { computed } from 'vue'
 import { useXitekitI18n } from '../context'
 import { usePhoneScreen } from '../screen'
-import { commandMenuItems, isPlainLink } from './commandMenu'
+import { commandIcon, commandMenuItems, isPlainLink } from './commandMenu'
 import type { RowCommand } from './commands'
 import { commandId } from './useTableCommands'
 
@@ -55,7 +55,7 @@ const split = computed(() => {
   const icons = new Set<string>()
   if (phone.value && props.items.length > PHONE_INLINE_MAX) return { inline, overflow: [...props.items] }
   for (const item of props.items) {
-    const icon = iconOf(item)
+    const icon = commandIcon(item)
     if (inline.length < INLINE_MAX && !icons.has(icon)) {
       icons.add(icon)
       inline.push(item)
@@ -73,10 +73,6 @@ function tipOf(item: RowCommand): string {
   return item.command.description ? `${item.command.title}: ${item.command.description}` : item.command.title
 }
 
-/** A command without an icon (none sent, no known verb) still needs one: the button shows nothing else. */
-function iconOf(item: RowCommand): string {
-  return item.command.icon ?? (item.kind === 'link' ? 'i-lucide-arrow-right' : 'i-lucide-zap')
-}
 
 /** Row links look the same with or without `confirm` (neutral); actions keep their color. */
 function buttonColor(item: RowCommand) {
@@ -105,7 +101,7 @@ const menu = computed<DropdownMenuItem[]>(() =>
         :to="item.href"
         :target="item.command.newTab ? '_blank' : undefined"
         :rel="item.command.newTab ? 'noopener noreferrer' : undefined"
-        :icon="iconOf(item)"
+        :icon="commandIcon(item)"
         :aria-label="item.command.title"
         :aria-description="item.command.description"
         :class="['pointer-coarse:p-2', item.command.className]"
@@ -120,7 +116,7 @@ const menu = computed<DropdownMenuItem[]>(() =>
       <UButton
         v-else
         type="button"
-        :icon="iconOf(item)"
+        :icon="commandIcon(item)"
         :aria-label="item.command.title"
         :aria-description="item.command.description"
         :class="['pointer-coarse:p-2', item.command.className]"

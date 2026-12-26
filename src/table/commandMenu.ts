@@ -1,6 +1,11 @@
 import type { DropdownMenuItem } from '@nuxt/ui'
 import type { LinkCommand, RowCommand } from './commands'
 
+/** A command's icon, or a stand-in when the server sent none: on a phone the icon is the whole button. */
+export function commandIcon(item: RowCommand): string {
+  return item.command.icon ?? (item.kind === 'link' ? 'i-lucide-arrow-right' : 'i-lucide-zap')
+}
+
 /** A plain link (no confirmation): an anchor that navigates by itself. */
 export function isPlainLink(item: RowCommand): item is LinkCommand {
   return item.kind === 'link' && item.command.confirm === undefined
