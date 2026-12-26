@@ -58,12 +58,14 @@ function instant(label: string, xType: ChartXType): Date {
 }
 
 /** D252 `numeric`: month numbers in place of names. */
+const GREGORIAN: Intl.DateTimeFormatOptions = { calendar: 'gregory', numberingSystem: 'latn' }
+
 const NUMERIC_UNIT_OPTIONS: Record<Exclude<ChartXUnit, 'quarter'>, Intl.DateTimeFormatOptions> = {
-  hour: { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' },
-  day: { day: '2-digit', month: '2-digit' },
-  week: { day: '2-digit', month: '2-digit' },
-  month: { month: '2-digit', year: 'numeric' },
-  year: { year: 'numeric' },
+  hour: { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', ...GREGORIAN },
+  day: { day: '2-digit', month: '2-digit', ...GREGORIAN },
+  week: { day: '2-digit', month: '2-digit', ...GREGORIAN },
+  month: { month: '2-digit', year: 'numeric', ...GREGORIAN },
+  year: { year: 'numeric', ...GREGORIAN },
 }
 
 const UNIT_OPTIONS: Record<Exclude<ChartXUnit, 'quarter'>, Intl.DateTimeFormatOptions> = {
@@ -90,7 +92,7 @@ export function axisLabel(label: string, xType: ChartXType, unit: ChartXUnit, in
   const timeZone = xType === 'date' ? 'UTC' : view.timeZone
   if (unit === 'quarter') {
     const month = Number(dateFormat('en-US', { month: 'numeric', timeZone }).format(date)) - 1
-    const year = dateFormat(locale, { year: 'numeric', timeZone }).format(date)
+    const year = dateFormat(locale, { year: 'numeric', timeZone, ...(view.dateStyle === 'numeric' ? GREGORIAN : {}) }).format(date)
     return `Q${Math.floor(month / 3) + 1} ${year}`
   }
   const units = view.dateStyle === 'numeric' ? NUMERIC_UNIT_OPTIONS : UNIT_OPTIONS

@@ -250,7 +250,7 @@ describe('datetime display patterns (format, timeFormat)', () => {
     mounted.unmount()
     mounted = await mount(XitekitPage, { schema: patterned({ time: true }, '2026-12-05T09:30:00Z'), xk, errors: {} }, createXitekit())
     await flush()
-    expect(mounted.root.querySelector('[data-xk="datetime-formatted"]')?.textContent?.trim()).toBe('05.12.2026 11:30')
+    expect(mounted.root.querySelector('[data-xk="datetime-formatted"]')?.textContent?.trim()).toBe('05.12.2026, 11:30')
   })
 
   it('follows the display locale and hides the line while typed text does not parse', async () => {

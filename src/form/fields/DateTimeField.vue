@@ -117,7 +117,9 @@ function display(value: unknown): string | undefined {
     typeof props.field.timeFormat === 'string'
       ? formatPattern(date, props.field.timeFormat, formatLocale.value, timeZone, TIME_LETTERS)
       : safeFormat({ timeStyle: 'short', timeZone, ...(hourCycle ? { hourCycle } : {}) }, date)
-  return day === undefined || time === undefined ? undefined : `${day} ${time}`
+  // D252: the numeric style joins the time with `, `, as cells do.
+  const joint = view.value.dateStyle === 'numeric' && typeof props.field.format !== 'string' ? ', ' : ' '
+  return day === undefined || time === undefined ? undefined : `${day}${joint}${time}`
 }
 
 function safeFormat(options: Intl.DateTimeFormatOptions, date: Date): string {
