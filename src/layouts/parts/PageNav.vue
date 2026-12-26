@@ -11,6 +11,7 @@ import type { PageChrome } from '../../spec'
 import { breadcrumbItems, compactBreadcrumbItems } from '../chrome'
 import { pageTabs } from '../pageLinks'
 import { datetimeView } from '../../datetime'
+import { usePhoneScreen } from '../../screen'
 
 import { CONTENT_ID } from './SkipLink.vue'
 
@@ -38,6 +39,8 @@ function setActionsTarget(el: unknown): void {
 }
 const compact = computed(() => compactBreadcrumbItems(items.value))
 const crumbUi = { item: 'max-w-48 sm:max-w-64' }
+// On a phone Back is the arrow alone (its name stays in aria-label).
+const phone = usePhoneScreen()
 
 const page = usePage()
 /** D88 item 4: the server's zone could not be resolved, so times are in the browser's zone, named once here. */
@@ -124,7 +127,7 @@ watch(
         size="sm"
         :aria-label="t('ui.action.back')"
         :ui="{ label: 'hidden sm:inline', leadingIcon: 'rtl:-scale-x-100' }"
-        :label="t('ui.action.back')"
+        :label="phone ? undefined : t('ui.action.back')"
         class="max-sm:p-2.5"
         data-xk="back"
       />

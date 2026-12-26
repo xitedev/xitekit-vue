@@ -5,14 +5,18 @@ import UDropdownMenu from '@nuxt/ui/components/DropdownMenu.vue'
 import UTooltip from '@nuxt/ui/components/Tooltip.vue'
 import { computed } from 'vue'
 import { useXitekitI18n } from '../context'
-import type { LinkCommand, RowCommand } from './commands'
+import { usePhoneScreen } from '../screen'
+import { commandMenuItems, isPlainLink } from './commandMenu'
+import type { RowCommand } from './commands'
 import { commandId } from './useTableCommands'
 
 /**
  * The commands of one row (an `actions` cell): the first `INLINE_MAX` as
  * icon buttons with the title as tooltip and accessible name (touch screens
  * have no hover, so the name never lives in the tooltip alone), any more
- * behind a "More actions" menu. Links navigate (an Inertia
+ * behind a "More actions" menu. On a phone a row with more than
+ * `PHONE_INLINE_MAX` commands shows only that menu, so the actions column
+ * does not stretch the table. Links navigate (an Inertia
  * visit, or a new tab with `noopener noreferrer` for `target: "_blank"`);
  * actions, and links with `confirm`, are emitted for the table's runner,
  * which confirms first. A link with `confirm` is a button, not an anchor,
@@ -36,6 +40,8 @@ const emit = defineEmits<{
 const { t } = useXitekitI18n()
 
 const INLINE_MAX = 3
+const PHONE_INLINE_MAX = 2
+const phone = usePhoneScreen()
 
 /**
  * The first `INLINE_MAX` commands are icon buttons; any more go behind
@@ -47,6 +53,7 @@ const split = computed(() => {
   const inline: RowCommand[] = []
   const overflow: RowCommand[] = []
   const icons = new Set<string>()
+  if (phone.value && props.items.length > PHONE_INLINE_MAX) return { inline, overflow: [...props.items] }
   for (const item of props.items) {
     const icon = iconOf(item)
     if (inline.length < INLINE_MAX && !icons.has(icon)) {
@@ -76,33 +83,8 @@ function buttonColor(item: RowCommand) {
   return item.kind === 'link' ? 'neutral' : (item.command.color ?? 'neutral')
 }
 
-/** A plain link (no confirmation): an anchor that navigates by itself. */
-function isPlainLink(item: RowCommand): item is LinkCommand {
-  return item.kind === 'link' && item.command.confirm === undefined
-}
-
 const menu = computed<DropdownMenuItem[]>(() =>
-  overflow.value.map((item) =>
-    isPlainLink(item)
-      ? {
-          label: item.command.title,
-          icon: item.command.icon,
-          to: item.href,
-          description: item.command.description,
-          class: item.command.className,
-          target: item.command.newTab ? '_blank' : undefined,
-          disabled: props.busy === true,
-        }
-      : {
-          label: item.command.title,
-          icon: item.command.icon,
-          color: buttonColor(item),
-          description: item.command.description,
-          class: item.command.className,
-          disabled: props.busy === true,
-          onSelect: () => emit('activate', item),
-        },
-  ),
+  commandMenuItems(overflow.value, { disabled: props.busy === true, activate: (item) => emit('activate', item), color: buttonColor }),
 )
 </script>
 
@@ -164,6 +146,7 @@ const menu = computed<DropdownMenuItem[]>(() =>
         variant="ghost"
         size="sm"
         square
+        class="pointer-coarse:p-2"
         :loading="running !== undefined && overflow.some((item) => running === commandId(item))"
         :aria-label="t('ui.table.more_actions')"
         data-xk="row-commands-menu"
