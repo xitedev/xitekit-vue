@@ -41,7 +41,6 @@ describe('right-to-left', () => {
         .filter((match) => !/rtl:(?:\[&_svg\]:)?-scale-x-100/.test(match[0]))
         .map((match) => `${path}: ${match[0].split('\n')[0]!.trim()}`),
     )
-    // A row link's default icon is a command icon token passed to Nuxt UI; it stays as the server's icons do.
-    expect(arrows.filter((line) => !line.includes('RowCommands.vue'))).toEqual([])
+    expect(arrows).toEqual([])
   })
 })

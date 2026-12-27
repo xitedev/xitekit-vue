@@ -2,7 +2,7 @@
 import UButton from '@nuxt/ui/components/Button.vue'
 import { computed } from 'vue'
 import { usePhoneScreen } from '../screen'
-import { commandIcon } from '../table/commandMenu'
+import { commandIcon, commandIconRtlClass } from '../table/commandMenu'
 import CommandsMenu from '../table/CommandsMenu.vue'
 import type { RowCommand } from '../table/commands'
 import { commandId } from '../table/useTableCommands'
@@ -48,7 +48,7 @@ const folded = computed(() => phone.value && props.commands.length > 2)
           :label="phone ? undefined : item.command.title"
           :icon="phone ? commandIcon(item) : item.command.icon"
           :title="item.command.description"
-          :class="item.command.className"
+          :class="[item.command.className, phone ? commandIconRtlClass(item) : undefined]"
           :color="item.command.color ?? 'primary'"
           :disabled="disabled"
           :loading="item.kind === 'action' && running === commandId(item)"
@@ -68,7 +68,7 @@ const folded = computed(() => phone.value && props.commands.length > 2)
           :label="phone ? undefined : item.command.title"
           :icon="phone ? commandIcon(item) : item.command.icon"
           :title="item.command.description"
-          :class="item.command.className"
+          :class="[item.command.className, phone ? commandIconRtlClass(item) : undefined]"
           :color="item.command.color ?? 'neutral'"
           variant="outline"
           :disabled="disabled"

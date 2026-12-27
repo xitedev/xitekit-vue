@@ -6,7 +6,7 @@ import UTooltip from '@nuxt/ui/components/Tooltip.vue'
 import { computed } from 'vue'
 import { useXitekitI18n } from '../context'
 import { usePhoneScreen } from '../screen'
-import { commandIcon, commandMenuItems, isPlainLink } from './commandMenu'
+import { commandIcon, commandIconRtlClass, commandMenuItems, isPlainLink } from './commandMenu'
 import type { RowCommand } from './commands'
 import { commandId } from './useTableCommands'
 
@@ -103,7 +103,7 @@ const menu = computed<DropdownMenuItem[]>(() =>
         :icon="commandIcon(item)"
         :aria-label="item.command.title"
         :aria-description="item.command.description"
-        :class="['pointer-coarse:p-2', item.command.className]"
+        :class="['pointer-coarse:p-2', item.command.className, commandIconRtlClass(item)]"
         :disabled="busy"
         color="neutral"
         variant="ghost"
@@ -118,7 +118,7 @@ const menu = computed<DropdownMenuItem[]>(() =>
         :icon="commandIcon(item)"
         :aria-label="item.command.title"
         :aria-description="item.command.description"
-        :class="['pointer-coarse:p-2', item.command.className]"
+        :class="['pointer-coarse:p-2', item.command.className, commandIconRtlClass(item)]"
         :color="buttonColor(item)"
         :loading="running === commandId(item)"
         :disabled="busy"
