@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-27
+
 Pinned to xitekit-spec main after 1.10.0 (`52af8cf`, D251, D252).
 
 ### Added
