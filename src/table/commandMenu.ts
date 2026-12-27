@@ -1,9 +1,36 @@
 import type { DropdownMenuItem } from '@nuxt/ui'
 import type { LinkCommand, RowCommand } from './commands'
 
+/**
+ * Renderer-owned stand-in when a link has no server icon. It means "go", so
+ * it flips under `dir="rtl"` the same way wizard Next/Back do.
+ */
+const LINK_STAND_IN = 'i-lucide-arrow-right'
+const LINK_STAND_IN_RTL = 'rtl:[&_svg]:-scale-x-100'
+const ACTION_STAND_IN = 'i-lucide-zap'
+
 /** A command's icon, or a stand-in when the server sent none: on a phone the icon is the whole button. */
 export function commandIcon(item: RowCommand): string {
-  return item.command.icon ?? (item.kind === 'link' ? 'i-lucide-arrow-right' : 'i-lucide-zap')
+  if (item.command.icon !== undefined) return item.command.icon
+  switch (item.kind) {
+    case 'link':
+      return LINK_STAND_IN
+    case 'action':
+    case 'modal':
+      return ACTION_STAND_IN
+    default: {
+      const _exhausted: never = item
+      return _exhausted
+    }
+  }
+}
+
+/**
+ * Class that mirrors the renderer-owned link stand-in in RTL. Server-sent
+ * icons stay as sent (they are tokens, not layout arrows).
+ */
+export function commandIconRtlClass(item: RowCommand): string | undefined {
+  return item.command.icon === undefined && item.kind === 'link' ? LINK_STAND_IN_RTL : undefined
 }
 
 /** A plain link (no confirmation): an anchor that navigates by itself. */

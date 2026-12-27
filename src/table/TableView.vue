@@ -24,7 +24,7 @@ import { isSafeKey } from '../security/href'
 import { isMasked } from '../security/masked'
 import type { Column, NormalizedErrors, Row, Table, TableData } from '../spec'
 import BulkAside from './BulkAside.vue'
-import { commandIcon } from './commandMenu'
+import { commandIcon, commandIconRtlClass } from './commandMenu'
 import CommandsMenu from './CommandsMenu.vue'
 import CommandConfirm from './CommandConfirm.vue'
 import ModalCommandDialog from '../form/ModalCommandDialog.vue'
@@ -1134,7 +1134,7 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
                 :label="phone ? undefined : item.command.title"
                 :icon="phone ? commandIcon(item) : item.command.icon"
                 :title="item.command.description"
-                :class="item.command.className"
+                :class="[item.command.className, phone ? commandIconRtlClass(item) : undefined]"
                 :color="item.command.color ?? 'primary'"
                 :disabled="busy"
                 :loading="item.kind === 'action' && runner.running.value === commandId(item)"
@@ -1154,7 +1154,7 @@ const showIgnored = computed(() => ignored.value.length > 0 && dismissedIgnored.
                 :label="phone ? undefined : item.command.title"
                 :icon="phone ? commandIcon(item) : item.command.icon"
                 :title="item.command.description"
-                :class="item.command.className"
+                :class="[item.command.className, phone ? commandIconRtlClass(item) : undefined]"
                 :color="item.command.color ?? 'primary'"
                 :disabled="busy"
                 :aria-label="commandsInPageNav || phone ? item.command.title : undefined"

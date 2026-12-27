@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { h } from 'vue'
 import DetailCommands from '../src/detail/DetailCommands.vue'
 import { PHONE_QUERY } from '../src/screen.ts'
+import { commandIcon, commandIconRtlClass } from '../src/table/commandMenu.ts'
 import type { RowCommand } from '../src/table/commands.ts'
 import RowCommands from '../src/table/RowCommands.vue'
 import { flush, mount, type Mounted } from './helpers/mount.ts'
@@ -120,5 +121,27 @@ describe('one or two commands on a phone', () => {
     screen(false)
     const root = await render(DetailCommands, { commands: three.slice(0, 2) })
     expect(root.querySelector('[data-xk-command="edit"]')?.textContent).toContain('edit')
+  })
+
+  it('flips the link stand-in in RTL and leaves a server icon as sent', async () => {
+    screen(true)
+    const bare: RowCommand = { kind: 'link', href: '/admin/items/1/log', command: { key: 'log', kind: 'link', title: 'Log', newTab: false } }
+    const named: RowCommand = { kind: 'link', href: '/admin/items/1/edit', command: { key: 'named', kind: 'link', title: 'Named', newTab: false, icon: 'i-lucide-pencil' } }
+    const zap: RowCommand = { kind: 'action', target: '/_xk/items/1/buttons/check', command: { key: 'check', kind: 'action', title: 'Check', newTab: false } }
+    expect(commandIcon(bare)).toBe('i-lucide-arrow-right')
+    expect(commandIconRtlClass(bare)).toBe('rtl:[&_svg]:-scale-x-100')
+    expect(commandIcon(named)).toBe('i-lucide-pencil')
+    expect(commandIconRtlClass(named)).toBeUndefined()
+    expect(commandIcon(zap)).toBe('i-lucide-zap')
+    expect(commandIconRtlClass(zap)).toBeUndefined()
+
+    const root = await render(DetailCommands, { commands: [bare, named] })
+    expect(root.querySelector('[data-xk-command="log"]')?.className).toContain('rtl:[&_svg]:-scale-x-100')
+    expect(root.querySelector('[data-xk-command="named"]')?.className).not.toContain('rtl:[&_svg]:-scale-x-100')
+
+    mounted?.unmount()
+    const rows = await render(RowCommands, { items: [bare, named] })
+    expect(rows.querySelector('[data-xk-command="log"]')?.className).toContain('rtl:[&_svg]:-scale-x-100')
+    expect(rows.querySelector('[data-xk-command="named"]')?.className).not.toContain('rtl:[&_svg]:-scale-x-100')
   })
 })
