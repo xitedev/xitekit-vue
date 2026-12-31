@@ -7,7 +7,8 @@ import { formDescription, formTitle, submitLabel } from '../src/form/model'
 import { createTranslator } from '../src/i18n/translator'
 import { createXitekit } from '../src/index'
 import { dictionary } from './helpers/fixtures.ts'
-import { awaitPassword, CONFIRM_ENDPOINT, resetPasswordConfirmation, setPasswordConfirmer, type ConfirmOutcome } from '../src/passwordConfirm'
+import { awaitPassword, CONFIRM_ENDPOINT, endPasswordConfirmation, resetPasswordConfirmation, sessionWarningShown, setPasswordConfirmer, type ConfirmOutcome } from '../src/passwordConfirm'
+import { uploadFile } from '../src/form/upload'
 import type { Form } from '../src/spec'
 import { flush, mount } from './helpers/mount'
 import confirmFixture from '../vendor/xitekit-spec/fixtures/auth/valid/confirm.json'
@@ -22,9 +23,9 @@ function answers(...list: (() => Response)[]) {
 
 function confirmer(outcome: ConfirmOutcome | Promise<ConfirmOutcome>) {
   const open = vi.fn(() => Promise.resolve(outcome))
-  const close = vi.fn()
-  setPasswordConfirmer({ open, close })
-  return { open, close }
+  const end = vi.fn()
+  setPasswordConfirmer({ open, end })
+  return { open, end }
 }
 
 afterEach(() => {
@@ -99,7 +100,41 @@ describe('D253: a 423 asking for the password', () => {
     await flush(1)
     controller.abort()
     expect(await waiting).toEqual({ type: 'refused' })
-    expect(dialog.close).toHaveBeenCalledTimes(1)
+    expect(dialog.end).toHaveBeenCalledWith({ type: 'refused' })
+  })
+})
+
+describe('D253: pages and uploads', () => {
+  it('neither prompts nor replays a 423 that arrives after a visit to another page', async () => {
+    const dialog = confirmer({ type: 'confirmed' })
+    let release: () => void = () => undefined
+    const fetch = vi.fn<typeof globalThis.fetch>(
+      () =>
+        new Promise<Response>((resolve) => {
+          release = () => resolve(LOCKED())
+        }),
+    )
+    const call = postJson('/_xk/x', {}, { fetch, prompt: true })
+    await flush(1)
+    document.dispatchEvent(new CustomEvent('inertia:navigate', { detail: { page: { url: '/elsewhere' } } }))
+    release()
+    expect(await call).toMatchObject({ status: 423 })
+    expect(dialog.open).not.toHaveBeenCalled()
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('an upload refused by the confirmation is locked, not failed, so the queue stops', async () => {
+    confirmer({ type: 'refused' })
+    const fetch = answers(LOCKED)
+    const result = await uploadFile('/_xk/upload/f', new File(['x'], 'a.txt'), 'file', { fetch, prompt: true })
+    expect(result).toEqual({ type: 'locked', message: 'Password confirmation required.' })
+  })
+
+  it('ends every wait with the session status when the idle session ends', async () => {
+    const end = vi.fn()
+    setPasswordConfirmer({ open: () => new Promise(() => undefined), end })
+    endPasswordConfirmation({ type: 'expired', status: 401 })
+    expect(end).toHaveBeenCalledWith({ type: 'expired', status: 401 })
   })
 })
 
@@ -135,6 +170,9 @@ describe('D253: the renderer dialog', () => {
     expect(page.bodyText()).toContain('For your security, please confirm your password to continue.')
     expect(page.bodyText()).toContain('Ada Example')
     expect(input().getAttribute('autocomplete')).toBe('current-password')
+    const dialogElement = document.body.querySelector('[data-xk="password-confirm"]')
+    expect(dialogElement?.getAttribute('role')).toBe('dialog')
+    expect(dialogElement?.getAttribute('aria-modal')).toBe('true')
     await type('right-password')
     await send()
     expect(await outcome).toEqual({ type: 'confirmed' })
@@ -159,6 +197,25 @@ describe('D253: the renderer dialog', () => {
     document.body.querySelector<HTMLButtonElement>('[data-xk="password-confirm-cancel"]')?.click()
     await flush(4)
     expect(await outcome).toEqual({ type: 'refused' })
+    page.unmount()
+  })
+
+  it('keeps submit off until Retry-After after a 429 and steps aside under the idle warning', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ message: 'Too many attempts.' }), { status: 429, headers: { 'Retry-After': '30' } })))
+    const page = await mount(Host)
+    void awaitPassword()
+    await flush(4)
+    await type('some-password')
+    await send()
+    expect(page.bodyText()).toContain('Too many attempts.')
+    await type('again-password')
+    expect(document.body.querySelector<HTMLButtonElement>('[data-xk="password-confirm-submit"]')?.disabled).toBe(true)
+    sessionWarningShown.value = true
+    await flush(4)
+    expect(document.body.querySelector('[data-xk="password-confirm"]')).toBeNull()
+    sessionWarningShown.value = false
+    await flush(4)
+    expect(document.body.querySelector('[data-xk="password-confirm"]')).not.toBeNull()
     page.unmount()
   })
 

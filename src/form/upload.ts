@@ -201,6 +201,7 @@ type UploadResult =
   | { type: 'too_large' }
   | { type: 'failed' }
   | { type: 'expired'; status: 401 | 419 }
+  | { type: 'locked'; message?: string }
 
 function firstMessage(body: unknown, name: string): string | undefined {
   const errors = body !== null && typeof body === 'object' ? (body as { errors?: unknown }).errors : undefined
@@ -261,6 +262,9 @@ export async function uploadFile(target: string, file: File, name: string, optio
   }
   if (response.status === 401 || response.status === 419) {
     return { type: 'expired', status: response.status }
+  }
+  if (response.status === 423) {
+    return { type: 'locked', message: bodyMessage(parsed) }
   }
   return { type: 'failed' }
 }

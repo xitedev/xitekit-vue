@@ -8,7 +8,7 @@
  * as `X-XSRF-TOKEN`. Inertia visits (`router.visit`) are unaffected.
  */
 
-import { asksForPassword, awaitPassword } from './passwordConfirm'
+import { asksForPassword, awaitPassword, navigationEpoch } from './passwordConfirm'
 
 /** Name of the D24 request header. */
 export const XITEKIT_HEADER = 'X-Xitekit'
@@ -117,12 +117,18 @@ function answerOf(response: Response, body: unknown, json: boolean): JsonAnswer 
  * `423` is a refusal without a new dialog.
  */
 export async function sendConfirmed(send: () => Promise<Response>, prompt: boolean | undefined, signal: AbortSignal | undefined): Promise<Response> {
+  if (prompt !== true) {
+    return send()
+  }
+  const page = navigationEpoch()
+  const trigger = typeof document !== 'undefined' && document.activeElement instanceof HTMLElement ? document.activeElement : null
   const response = await send()
-  if (prompt !== true || !asksForPassword(response)) {
+  if (!asksForPassword(response) || navigationEpoch() !== page) {
     return response
   }
-  const outcome = await awaitPassword(signal)
-  if (outcome.type === 'confirmed') {
+  const outcome = await awaitPassword(signal, trigger)
+  if (outcome.type === 'confirmed' && navigationEpoch() === page) {
+    void response.body?.cancel().catch(() => undefined)
     return send()
   }
   if (outcome.type === 'expired') {

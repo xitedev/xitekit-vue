@@ -278,6 +278,13 @@ async function drain(): Promise<void> {
         options.onSessionExpired(result.status)
         return
       }
+      if (result.type === 'locked') {
+        // D253: a refused password confirmation ends the queue; the next file must not prompt again.
+        const message = result.message ?? t('ui.form.upload_failed')
+        patch(entry.id, { state: 'failed', message })
+        failWaiting(message)
+        return
+      }
       if (result.type === 'uploaded') {
         infos.set(result.token, result.info)
         if (entry.file.type.startsWith('image/') && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {

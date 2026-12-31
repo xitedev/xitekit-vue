@@ -3,11 +3,10 @@ import UButton from '@nuxt/ui/components/Button.vue'
 import UFormField from '@nuxt/ui/components/FormField.vue'
 import UInput from '@nuxt/ui/components/Input.vue'
 import UModal from '@nuxt/ui/components/Modal.vue'
-import { router } from '@inertiajs/vue3'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useXitekit, useXitekitI18n } from '../../context'
 import { answerMessage, postJson } from '../../http'
-import { CONFIRM_ENDPOINT, setPasswordConfirmer, type ConfirmOutcome } from '../../passwordConfirm'
+import { CONFIRM_ENDPOINT, sessionWarningShown, setPasswordConfirmer, type ConfirmOutcome } from '../../passwordConfirm'
 import type { SharedUser } from '../../spec'
 
 /**
@@ -24,16 +23,22 @@ const { options } = useXitekit()
 const open = ref(false)
 const password = ref('')
 const error = ref('')
+const throttleMessage = ref('')
 const sending = ref(false)
 const retryAt = ref<number | undefined>(undefined)
 const now = ref(Date.now())
 let settle: ((outcome: ConfirmOutcome) => void) | undefined
 let trigger: HTMLElement | null = null
 let tick: ReturnType<typeof setInterval> | undefined
+let request: AbortController | undefined
+let roundId = 0
 
 const waiting = computed(() => retryAt.value !== undefined && retryAt.value > now.value)
+const shownError = computed(() => error.value || (waiting.value ? throttleMessage.value : ''))
 
 function finish(outcome: ConfirmOutcome): void {
+  request?.abort()
+  request = undefined
   password.value = ''
   error.value = ''
   sending.value = false
@@ -43,8 +48,9 @@ function finish(outcome: ConfirmOutcome): void {
   done?.(outcome)
 }
 
-function openDialog(): Promise<ConfirmOutcome> {
-  trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null
+function openDialog(from: HTMLElement | null): Promise<ConfirmOutcome> {
+  roundId += 1
+  trigger = from
   password.value = ''
   error.value = ''
   open.value = true
@@ -53,28 +59,43 @@ function openDialog(): Promise<ConfirmOutcome> {
   })
 }
 
+function usable(element: HTMLElement | null): element is HTMLElement {
+  return element !== null && element.isConnected && element !== document.body && !element.matches(':disabled')
+}
+
 function restoreFocus(event: Event): void {
-  event.preventDefault()
   const element = trigger
   trigger = null
-  if (element?.isConnected) {
-    void nextTick(() => element.focus())
+  if (!usable(element)) {
+    // Let the dialog library restore focus itself.
+    return
   }
+  event.preventDefault()
+  void nextTick(() => element.focus())
 }
 
 async function submit(): Promise<void> {
   if (sending.value || waiting.value || password.value === '') {
     return
   }
+  const id = roundId
+  const controller = new AbortController()
+  request = controller
   sending.value = true
   error.value = ''
   const sent = password.value
   password.value = ''
-  const answer = await postJson(CONFIRM_ENDPOINT, { password: sent }, { cache: 'no-store' })
-  sending.value = false
-  if (!settle) {
+  let answer: Awaited<ReturnType<typeof postJson>>
+  try {
+    answer = await postJson(CONFIRM_ENDPOINT, { password: sent }, { cache: 'no-store', signal: controller.signal })
+  } catch {
     return
   }
+  if (id !== roundId || !settle || controller.signal.aborted) {
+    return
+  }
+  request = undefined
+  sending.value = false
   if (answer === 'network') {
     error.value = t('ui.state.error')
     return
@@ -97,41 +118,37 @@ async function submit(): Promise<void> {
     // Stricter than D50 on purpose (D253 item 7): no try before Retry-After.
     retryAt.value = Date.now() + (answer.retryAfter ?? 1) * 1000
     now.value = Date.now()
-    error.value = answerMessage(answer) ?? t('ui.state.error')
+    throttleMessage.value = answerMessage(answer) ?? t('ui.state.error')
     return
   }
   error.value = t('ui.state.error')
 }
 
+// Under the D244 idle warning the dialog steps aside (the warning goes over it) and comes back after "stay".
 const shown = computed({
-  get: () => open.value,
+  get: () => open.value && !sessionWarningShown.value,
   set: (value: boolean) => {
-    if (!value && open.value) {
+    if (!value && open.value && !sessionWarningShown.value) {
       finish({ type: 'refused' })
     }
   },
 })
 
-// Nuxt UI types `content` as Reka's DialogContent props only; the extra attribute falls through.
+// Nuxt UI types `content` as Reka's DialogContent props only; the extra attributes fall through.
 const content = {
+  role: 'dialog',
+  'aria-modal': 'true',
   'data-xk': 'password-confirm',
   onCloseAutoFocus: restoreFocus,
 } as unknown as InstanceType<typeof UModal>['$props']['content']
 
 let unregister: (() => void) | undefined
-let offBefore: (() => void) | undefined
 onMounted(() => {
   unregister = setPasswordConfirmer({
     open: openDialog,
-    close: () => {
-      if (open.value) finish({ type: 'refused' })
+    end: (outcome) => {
+      if (open.value) finish(outcome)
     },
-  })
-  // A page visit (or back/forward) ends every waiting call: no write is replayed into a page the user left.
-  offBefore = router.on('before', (event) => {
-    if (event.detail.visit.prefetch !== true && open.value) {
-      finish({ type: 'refused' })
-    }
   })
   tick = setInterval(() => {
     now.value = Date.now()
@@ -139,7 +156,6 @@ onMounted(() => {
 })
 onBeforeUnmount(() => {
   unregister?.()
-  offBefore?.()
   if (tick !== undefined) clearInterval(tick)
   finish({ type: 'refused' })
 })
@@ -151,6 +167,7 @@ onBeforeUnmount(() => {
     :title="t('auth.confirm.title')"
     :description="t('auth.confirm.body')"
     :content="content"
+    :close="{ 'aria-label': t('ui.action.close') }"
   >
     <template #body>
       <form
@@ -158,7 +175,10 @@ onBeforeUnmount(() => {
         data-xk="password-confirm-form"
         @submit.prevent="submit"
       >
-        <UFormField :label="t('auth.field.password')">
+        <UFormField
+          :label="t('auth.field.password')"
+          :error="shownError || undefined"
+        >
           <template #description>
             <span data-xk="password-confirm-user">{{ props.user.name }}<template v-if="props.user.email"> · {{ props.user.email }}</template></span>
           </template>
@@ -177,17 +197,16 @@ onBeforeUnmount(() => {
             autocomplete="current-password"
             class="w-full"
             autofocus
-            :aria-invalid="error !== '' ? 'true' : undefined"
+            :aria-invalid="shownError !== '' ? 'true' : undefined"
             data-xk="password-confirm-input"
           />
         </UFormField>
         <p
-          v-if="error"
-          class="text-sm text-error"
+          class="sr-only"
           role="alert"
           data-xk="password-confirm-error"
         >
-          {{ error }}
+          {{ shownError }}
         </p>
         <div class="flex justify-end gap-2">
           <UButton

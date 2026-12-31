@@ -5,6 +5,7 @@ import { router } from '@inertiajs/vue3'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useXitekit, useXitekitI18n } from '../../context'
 import { signOut } from '../session'
+import { endPasswordConfirmation, sessionWarningShown } from '../../passwordConfirm'
 import { createIdleWatch, formatCountdown, shouldAnnounce, validIdleSettings, type IdleSettings, type IdleView, type IdleWatch } from '../idleSession'
 
 /**
@@ -29,16 +30,21 @@ function start(): void {
   watcher?.stop()
   watcher = undefined
   view.value = { phase: 'quiet', secondsLeft: 0, staying: false, failed: false }
+  sessionWarningShown.value = false
   if (!validIdleSettings(props.settings)) {
     return
   }
   watcher = createIdleWatch({
     settings: props.settings,
     endpoint: options.endpoints.session,
-    onExpired: (status) => options.onSessionExpired(status),
+    onExpired: (status) => {
+      endPasswordConfirmation({ type: 'expired', status })
+      options.onSessionExpired(status)
+    },
     onChange: (next) => {
       const previous = view.value
       view.value = next
+      sessionWarningShown.value = next.phase === 'warning'
       if (shouldAnnounce(previous, next)) {
         announcement.value = t('ui.session.expiring_body', { time: formatCountdown(next.secondsLeft) })
       }
@@ -82,6 +88,7 @@ onMounted(() => {
 })
 watch(() => [props.settings.idleSeconds, props.settings.warnSeconds, props.actor], start)
 onBeforeUnmount(() => {
+  sessionWarningShown.value = false
   watcher?.stop()
   offSuccess?.()
   document.removeEventListener('visibilitychange', onVisibility)
