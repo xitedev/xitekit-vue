@@ -194,7 +194,7 @@ export function useTableCommands(settings: TableCommandsOptions = {}) {
   /** A widget action: a plain-JSON call answered with `buttonResponse` (D40). */
   async function sendJson(target: string, body: Record<string, unknown>, claim: { owner: symbol; id: string }): Promise<void> {
     try {
-      const answer = await postJson(target, body)
+      const answer = await postJson(target, body, { prompt: true })
       if (answer === 'network' || answer.status < 200 || answer.status >= 300) {
         feedback.failAnswer(answer)
         return

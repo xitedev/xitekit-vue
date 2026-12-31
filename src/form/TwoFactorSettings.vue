@@ -104,7 +104,7 @@ async function call(action: TwoFactorAction | 'confirm'): Promise<void> {
   props.setAlert(undefined)
   codeError.value = undefined
   try {
-    const answer = await postJson(url, body)
+    const answer = await postJson(url, body, { prompt: true })
     props.clearSensitive()
     if (answer === 'network') {
       fail({ color: 'error', title: t('ui.state.error'), description: t('ui.action.retry') })

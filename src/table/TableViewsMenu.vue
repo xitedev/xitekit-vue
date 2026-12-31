@@ -183,7 +183,7 @@ async function submit(): Promise<void> {
   nameErrors.value = []
   formErrors.value = []
   const body = current.mode === 'save' ? { name: trimName(name.value), state: props.state(), ...(makeDefault.value ? { default: true } : {}) } : { name: trimName(name.value) }
-  const answer = await postJson(target, body, { method: current.mode === 'save' ? 'POST' : 'PUT', cache: 'no-store' })
+  const answer = await postJson(target, body, { method: current.mode === 'save' ? 'POST' : 'PUT', cache: 'no-store', prompt: true })
   busy.value = false
   if (showInvalid(answer)) {
     return
@@ -206,7 +206,7 @@ async function setDefault(view: SavedView, value: boolean): Promise<void> {
     return
   }
   beginWrite()
-  const answer = await postJson(target, { default: value }, { method: 'PUT', cache: 'no-store' })
+  const answer = await postJson(target, { default: value }, { method: 'PUT', cache: 'no-store', prompt: true })
   busy.value = false
   if (answer !== 'network' && answer.status === 200 && readViewSaveResponse(answer.body) !== undefined) {
     feedback.notify(t('ui.table.views.saved'), 'success')
@@ -239,7 +239,7 @@ async function confirmDelete(): Promise<void> {
     return
   }
   beginWrite()
-  const answer = await postJson(target, undefined, { method: 'DELETE', cache: 'no-store' })
+  const answer = await postJson(target, undefined, { method: 'DELETE', cache: 'no-store', prompt: true })
   busy.value = false
   if (answer !== 'network' && answer.status === 204) {
     views.value = views.value.filter((item) => item.id !== view!.id)

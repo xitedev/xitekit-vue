@@ -483,7 +483,7 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
     generateControllers.set(name, current)
     setGenerating(name, true)
     try {
-      const answer = await postJson(target, generateRequest(form, values), { signal: current.signal, headers: parentHeaders(child.parent) })
+      const answer = await postJson(target, generateRequest(form, values), { signal: current.signal, headers: parentHeaders(child.parent), prompt: true })
       // Dropped after a schema change or when the user edited the field meanwhile.
       if (sentIn !== generation || JSON.stringify(values[name] ?? null) !== before) {
         return
@@ -737,7 +737,7 @@ export function useSchemaForm(schema: Ref<Form>, inertiaErrors: Ref<Record<strin
   async function submitJson(method: 'post' | 'put', url: string): Promise<void> {
     processing.value = true
     try {
-      const answer = await postJson(url, saveRequest(view.value, values, lock.value), { method: method === 'put' ? 'PUT' : 'POST', headers: parentHeaders(child.parent) })
+      const answer = await postJson(url, saveRequest(view.value, values, lock.value), { method: method === 'put' ? 'PUT' : 'POST', headers: parentHeaders(child.parent), prompt: true })
       if (answer === 'network') {
         clearSensitive()
         dropUploads()

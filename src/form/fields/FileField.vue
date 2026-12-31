@@ -265,7 +265,7 @@ async function drain(): Promise<void> {
       let result
       const signal = controller.signal
       try {
-        result = await uploadFile(url, entry.file, props.field.name, { signal, headers: parentHeaders(child.parent) })
+        result = await uploadFile(url, entry.file, props.field.name, { signal, headers: parentHeaders(child.parent), prompt: true })
       } catch {
         return
       }

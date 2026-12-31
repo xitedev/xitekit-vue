@@ -246,7 +246,7 @@ async function call(target: McpCall, body: Record<string, unknown>, label?: stri
   props.setErrors({})
   let leaving = false
   try {
-    const answer = await postJson(url, body)
+    const answer = await postJson(url, body, { prompt: true })
     props.clearSensitive()
     if (answer === 'network') {
       fail(`${t('ui.state.error')} ${t('ui.action.retry')}`)

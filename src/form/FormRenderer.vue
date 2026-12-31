@@ -16,7 +16,7 @@ import AuthProviders from './AuthProviders.vue'
 import CodeResend from './CodeResend.vue'
 import { rememberNumberForm } from './codeTrail'
 import FormBody from './FormBody.vue'
-import { duplicateInputNames, formTitle, hasWellFormedFields, isCodePage, isNumberForm, isRendered, submitLabel, formProblem } from './model'
+import { duplicateInputNames, formDescription, formTitle, hasWellFormedFields, isCodePage, isNumberForm, isRendered, submitLabel, formProblem } from './model'
 import { useSchemaForm } from './useSchemaForm'
 import LeaveConfirm from './LeaveConfirm.vue'
 import TwoFactorSettings from './TwoFactorSettings.vue'
@@ -87,7 +87,7 @@ const narrowPage = computed(() => {
     fields.every((field) => !WIDE_FIELDS.has(field.type) && !(typeof field.size === 'number' && field.size >= 1 && field.size <= 11))
   )
 })
-const description = computed(() => props.schema.description)
+const description = computed(() => formDescription(props.schema, translator.value))
 
 // D76 sign-in challenge: with both `code` and `recovery_code` one input shows
 // at a time, starting with `code`; the hidden one is sent as "".

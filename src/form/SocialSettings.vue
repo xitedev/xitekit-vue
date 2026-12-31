@@ -102,7 +102,7 @@ async function call(provider: SocialProviderView): Promise<void> {
   props.setAlert(undefined)
   let leaving = false
   try {
-    const answer = await postJson(url, { ...saveRequest(props.schema, props.values, {}), provider: provider.id })
+    const answer = await postJson(url, { ...saveRequest(props.schema, props.values, {}), provider: provider.id }, { prompt: true })
     props.clearSensitive()
     if (answer === 'network') {
       props.setAlert({ color: 'error', title: t('ui.state.error'), description: t('ui.action.retry') })

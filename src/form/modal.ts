@@ -225,7 +225,7 @@ export async function loadModalForm(request: Pick<ModalRequest, 'ref' | 'key' | 
   if (target === undefined) {
     return { state: 'error' }
   }
-  const answer = await getJson(target, { signal, headers: parentHeaders(request.ref.parent) })
+  const answer = await getJson(target, { signal, headers: parentHeaders(request.ref.parent), prompt: true })
   if (answer === 'network') {
     return { state: 'error' }
   }
