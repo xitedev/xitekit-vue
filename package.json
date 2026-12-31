@@ -1,6 +1,6 @@
 {
   "name": "@xitedev/xitekit",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "description": "Vue 3 + Inertia v3 + Nuxt UI v4 renderer for xitekit.",
   "keywords": [
     "xitekit",
@@ -27,7 +27,7 @@
     "THIRD-PARTY-NOTICES.md"
   ],
   "xitekit": {
-    "spec": "1.11.0"
+    "spec": "1.12.0"
   },
   "sideEffects": false,
   "main": "./dist/index.js",
