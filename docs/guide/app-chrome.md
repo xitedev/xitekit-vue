@@ -30,6 +30,10 @@ A server that sends `xk.userMenu` (D86) replaces these links with its own entrie
 
 With `xk.session` `{idleSeconds, warnSeconds}` (D244) and a signed-in user, the app layout warns before the server's idle timeout signs the user out. It first asks the server how much time is left (`GET /_xk/session`, which never extends the session), so activity in another tab counts; the warning opens only when fewer than `warnSeconds` (default 120) remain. "Stay signed in" posts `POST /_xk/session`, the only call that extends the session; "Sign out" signs out; Escape means stay. A `401`, `419` or zero time left takes the session-expiry path (`onSessionExpired`). Move both calls with `createXitekit({ endpoints: { session } })` (same-origin only). The notifications poll never counts as activity.
 
+## Password confirmation
+
+When the page carries `xk.passwordConfirmation` (D253), the app layout mounts the renderer's password dialog. It opens only when a call the user started (a modal form's load or save, generate, a plain command, a bulk run, a reorder, a reveal, an upload, an export, the profile settings actions, saved views) answers `423` with `X-Xitekit-Confirm: password`. The password goes to `POST /_xk/auth/confirm-password`; after its `204` each waiting call is sent again once. Cancel, `Escape` or a page visit ends the waiting calls with their `423`. A host calling the exported `getJson` for its own user-started action passes `prompt: true`. The `auth.confirm` page (`preset: "auth.confirm"`) renders in the auth layout with the dictionary texts.
+
 ## Accessibility helpers
 
 - Every layout starts with a "Skip to content" link (visible on focus) that moves focus past the header and menu.

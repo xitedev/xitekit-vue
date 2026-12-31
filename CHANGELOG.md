@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+Pinned to xitekit-spec main after 1.11.0 (`213aeb0`, D253).
+
+### Added
+
+- Password confirmation before a protected call (D253, XIT-598). On a page with `xk.passwordConfirmation`, a call the user started (a modal form's load and save, generate, a plain command, a bulk run, a reorder, a reveal, an upload, an export, the profile settings actions and saved views) that answers `423` with `X-Xitekit-Confirm: password` opens the renderer's own dialog (dictionary texts, the actor's name, one `current-password` input). Calls refused together wait on one dialog and each is sent again once after the `204` of `POST /_xk/auth/confirm-password`; cancel or a page visit ends them with their `423`; `422` shows `auth.confirm.failed`, `429` keeps submit off until `Retry-After`, `401`/`419` hand over to session expiry. Background calls never prompt. The `auth.confirm` page gets its title, text (`auth.confirm.body`) and submit from the dictionaries. The exported `getJson` takes `prompt: true` (`GetJsonOptions.prompt`).
+
 ## [1.8.0] - 2026-12-27
 
 Pinned to xitekit-spec main after 1.10.0 (`52af8cf`, D251, D252).

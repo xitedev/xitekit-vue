@@ -37,7 +37,7 @@ export function useReveal(endpoint: () => unknown) {
     controllers.add(controller)
     loading.add(id)
     try {
-      const answer = await postJson(target, { key: rowKey, column }, { signal: controller.signal })
+      const answer = await postJson(target, { key: rowKey, column }, { signal: controller.signal, prompt: true })
       if (sentIn !== generation) {
         return
       }

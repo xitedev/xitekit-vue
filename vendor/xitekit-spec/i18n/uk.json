@@ -1,4 +1,8 @@
 {
+  "auth.confirm.body": "Для безпеки підтвердіть свій пароль, щоб продовжити.",
+  "auth.confirm.failed": "Неправильний пароль.",
+  "auth.confirm.submit": "Підтвердити",
+  "auth.confirm.title": "Підтвердіть пароль",
   "auth.consent.approve": "Дозволити",
   "auth.consent.as": "Діятиме від імені {account}.",
   "auth.consent.client_host": "Адреса застосунку: {host}",

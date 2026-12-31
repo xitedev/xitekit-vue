@@ -68,7 +68,7 @@ export function useReorder(options: { endpoint: () => unknown; data: () => Table
     let reload = true
     let expired = false
     try {
-      const answer = await postJson(target, request, { signal: controller.signal, readStatuses: MESSAGE_STATUSES })
+      const answer = await postJson(target, request, { signal: controller.signal, readStatuses: MESSAGE_STATUSES, prompt: true })
       if (answer === 'network' || answer.status < 200 || answer.status >= 300) {
         rows.value = undefined
         if (answer !== 'network' && (MESSAGE_STATUSES as readonly number[]).includes(answer.status)) {

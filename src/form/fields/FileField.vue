@@ -265,7 +265,7 @@ async function drain(): Promise<void> {
       let result
       const signal = controller.signal
       try {
-        result = await uploadFile(url, entry.file, props.field.name, { signal, headers: parentHeaders(child.parent) })
+        result = await uploadFile(url, entry.file, props.field.name, { signal, headers: parentHeaders(child.parent), prompt: true })
       } catch {
         return
       }
@@ -276,6 +276,13 @@ async function drain(): Promise<void> {
         failWaiting(t('ui.form.upload_failed'))
         patch(entry.id, { state: 'failed', message: t('ui.form.upload_failed') })
         options.onSessionExpired(result.status)
+        return
+      }
+      if (result.type === 'locked') {
+        // D253: a refused password confirmation ends the queue; the next file must not prompt again.
+        const message = result.message ?? t('ui.form.upload_failed')
+        patch(entry.id, { state: 'failed', message })
+        failWaiting(message)
         return
       }
       if (result.type === 'uploaded') {

@@ -69,7 +69,7 @@ export function useTableExport(options: { endpoint: () => unknown; fallbackName:
     try {
       let response: Response | 'network'
       try {
-        response = await getFile(target, `${EXPORT_MEDIA_TYPES[format]}, application/json;q=0.5`, { signal })
+        response = await getFile(target, `${EXPORT_MEDIA_TYPES[format]}, application/json;q=0.5`, { signal, prompt: true })
       } catch {
         // Aborted: the table went away.
         return

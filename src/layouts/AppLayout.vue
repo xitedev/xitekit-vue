@@ -2,6 +2,7 @@
 import UDashboardGroup from '@nuxt/ui/components/DashboardGroup.vue'
 import OfflineNotice from './parts/OfflineNotice.vue'
 import SkipLink from './parts/SkipLink.vue'
+import PasswordConfirm from './parts/PasswordConfirm.vue'
 import SessionTimeout from './parts/SessionTimeout.vue'
 import UDashboardNavbar from '@nuxt/ui/components/DashboardNavbar.vue'
 import UDashboardPanel from '@nuxt/ui/components/DashboardPanel.vue'
@@ -121,6 +122,11 @@ provide(PALETTE_KEY, createPaletteRegistry())
   >
     <SkipLink />
     <OfflineNotice />
+    <PasswordConfirm
+      v-if="shared?.passwordConfirmation === true && shared?.user"
+      :key="String(shared.user.id)"
+      :user="shared.user"
+    />
     <SessionTimeout
       v-if="shared?.session && shared?.user"
       :settings="shared.session"

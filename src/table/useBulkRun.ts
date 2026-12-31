@@ -181,7 +181,7 @@ export function useBulkRun(options: { endpoint: () => unknown; onEnd: () => void
     }
     controller = new AbortController()
     try {
-      const answer = await postJson(target, body, { signal: controller.signal })
+      const answer = await postJson(target, body, { signal: controller.signal, prompt: true })
       if (answer !== 'network' && answer.status === 422 && answer.json) {
         const errors = normalizeErrors(answer.body)
         if (Object.values(errors).some((list) => list.length > 0)) {

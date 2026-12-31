@@ -693,6 +693,7 @@ const PRESET_TITLES: Record<FormPreset, string> = {
   'auth.verify': 'auth.verify.title',
   'auth.twofactor': 'auth.twofactor.title',
   'auth.otp': 'auth.otp.title',
+  'auth.confirm': 'auth.confirm.title',
   'profile.edit': 'auth.profile.title',
   'profile.password': 'auth.profile.password',
   'profile.twofactor': 'auth.profile.twofactor',
@@ -715,6 +716,14 @@ export function formTitle(form: Form, t: Translator): string | undefined {
   return key ? t.t(key) : undefined
 }
 
+/** Text under the title: `description`, else the preset's own (`auth.confirm.body`, D253). */
+export function formDescription(form: Form, t: Translator): string | undefined {
+  if (form.description) {
+    return form.description
+  }
+  return form.preset === 'auth.confirm' ? t.t('auth.confirm.body') : undefined
+}
+
 /** The dictionary key of a preset's title (D15), if the preset is known. */
 export function presetTitleKey(preset: FormPreset | undefined): string | undefined {
   return preset !== undefined && Object.hasOwn(PRESET_TITLES, preset) ? PRESET_TITLES[preset] : undefined
@@ -729,6 +738,7 @@ const PRESET_SUBMITS: Record<FormPreset, string> = {
   'auth.verify': 'auth.verify.submit',
   'auth.twofactor': 'auth.twofactor.submit',
   'auth.otp': 'auth.otp.submit',
+  'auth.confirm': 'auth.confirm.submit',
   'profile.edit': 'auth.profile.save',
   'profile.password': 'auth.profile.update_password',
   // No generic submit on this preset (D76): its actions are their own buttons.

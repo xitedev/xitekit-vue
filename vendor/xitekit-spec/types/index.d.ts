@@ -1,4 +1,4 @@
-/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 1.10.0. Do not edit. */
+/* Generated from schema/*.schema.json by scripts/gen-types.mjs for spec 1.11.0. Do not edit. */
 
 /**
  * Auth and profile pages (§8.6): an ordinary `kind: "form"` page form with a `preset` (`auth.*` or `profile.*`). This schema is the form schema plus a required `preset`; the preset rules (page mode, no model, `/_xk/auth|profile/*` endpoint, `autocomplete` on password and email inputs) live in form.schema.json and apply to every form that carries a preset.
@@ -663,7 +663,7 @@ export type RepeaterField = FieldBase & {
  */
 export type Instant1 = string;
 /**
- * Server-side preset for auth and profile pages (§8.6). It only names the default fields, titles and buttons the server started from; the server may add or replace fields. The wire stays `kind: "form"`. `auth.twofactor` is the sign-in challenge and `profile.twofactor` the two-factor settings of the signed-in actor (D76). `auth.otp` is the one-time-code step of a phone flow: sign-in by code, finishing a phone sign-up (D109). `profile.social` lists the actor's sign-in providers and links or unlinks them (D215). `auth.consent` is the page where a signed-in actor approves an AI agent's connection to the application's MCP server (D241); `profile.mcp` manages the actor's MCP tokens and connected agents (D242).
+ * Server-side preset for auth and profile pages (§8.6). It only names the default fields, titles and buttons the server started from; the server may add or replace fields. The wire stays `kind: "form"`. `auth.twofactor` is the sign-in challenge and `profile.twofactor` the two-factor settings of the signed-in actor (D76). `auth.otp` is the one-time-code step of a phone flow: sign-in by code, finishing a phone sign-up (D109). `profile.social` lists the actor's sign-in providers and links or unlinks them (D215). `auth.consent` is the page where a signed-in actor approves an AI agent's connection to the application's MCP server (D241); `profile.mcp` manages the actor's MCP tokens and connected agents (D242). `auth.confirm` asks a signed-in actor for the current password before a protected action (D253).
  *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "preset".
@@ -684,7 +684,8 @@ export type FormPreset =
   | "profile.twofactor"
   | "profile.social"
   | "auth.consent"
-  | "profile.mcp";
+  | "profile.mcp"
+  | "auth.confirm";
 /**
  * Navigation-only link that may leave the app (D21): a `localHref`, or an absolute `https://` URL such as an external identity provider's sign-up page. The absolute form has a host of letters, digits, `-` and `.`, an optional port, then an optional path, query and fragment; never `http:`, another scheme (`javascript:`, `data:`, `mailto:`), a protocol-relative `//host`, userinfo (`https://user@host`), a backslash, whitespace or a control character anywhere. It is rendered as a link and never used as a submit, load or redirect target. Used by the auth `links`.
  *
@@ -5492,7 +5493,7 @@ export interface McpConnection {
   actions: ("level" | "revoke")[];
 }
 /**
- * Rules for a form with a `preset`: a page without a model, posting to `/_xk/auth/*` or `/_xk/profile/*`. A failed submit by an Inertia visit answers 303 See Other back to the form page, and the next visit carries the errors in `props.errors` (D20); a JSON client gets 422 (`validation-error.schema.json`). Success is a redirect (`auth.schema.json#/$defs/response`), except on `profile.twofactor`, whose actions are plain-JSON calls answered by `auth.schema.json#/$defs/twoFactorResponse` (D76), on `profile.social`, answered by `auth.schema.json#/$defs/socialResponse` (D215), on `auth.consent`, answered by `auth.schema.json#/$defs/consentResponse` (D241), and on `profile.mcp`, answered by `auth.schema.json#/$defs/mcpResponse` (D242). Every `password` or `email` text input declares `autocomplete`. No field is required by any preset except the re-authentication field of `profile.twofactor` (D76), `profile.social` (D215) and an `auth.consent` that re-authenticates (D241): an `auth.login` without the `remember` checkbox conforms (D31). A rate-limited submit answers like a failed one: 303 with the message under `email` on `auth.*` presets (`phone` on a phone form, `code` on a code page, D109) for an Inertia visit, 429 with `Retry-After` and `{message}` for a JSON client (D26, D27). An `auth.*` form identifies the account by `email` or by `phone` (a `type: "phone"` field, D109), never both on `auth.login`, `auth.forgot` or a phone sign-up (an email sign-up may carry a contact phone); a phone sign-up has no password input and a number form no `one-time-code` input; a code page (`auth.otp`, or an `auth.reset` with a `one-time-code` input) carries neither identifier and has a `code` text input with `autocomplete: "one-time-code"`; one-time codes (every `one-time-code` input on `auth.*` and `profile.*` forms, and `code` on `auth.otp`) are never echoed. A field the server adds that no dictionary row labels (docs/dashboard.md, "Field labels") MUST carry `label` (D29).
+ * Rules for a form with a `preset`: a page without a model, posting to `/_xk/auth/*` or `/_xk/profile/*`. A failed submit by an Inertia visit answers 303 See Other back to the form page, and the next visit carries the errors in `props.errors` (D20); a JSON client gets 422 (`validation-error.schema.json`). Success is a redirect (`auth.schema.json#/$defs/response`), except on `profile.twofactor`, whose actions are plain-JSON calls answered by `auth.schema.json#/$defs/twoFactorResponse` (D76), on `profile.social`, answered by `auth.schema.json#/$defs/socialResponse` (D215), on `auth.consent`, answered by `auth.schema.json#/$defs/consentResponse` (D241), and on `profile.mcp`, answered by `auth.schema.json#/$defs/mcpResponse` (D242); `auth.confirm` answers a JSON client `204` (D253). Every `password` or `email` text input declares `autocomplete`. No field is required by any preset except the re-authentication field of `profile.twofactor` (D76), `profile.social` (D215) an `auth.consent` that re-authenticates (D241) and the password of `auth.confirm` (D253): an `auth.login` without the `remember` checkbox conforms (D31). A rate-limited submit answers like a failed one: 303 with the message under `email` on `auth.*` presets (`phone` on a phone form, `code` on a code page, D109; `password` on `auth.confirm`, D253) for an Inertia visit, 429 with `Retry-After` and `{message}` for a JSON client (D26, D27). An `auth.*` form identifies the account by `email` or by `phone` (a `type: "phone"` field, D109), never both on `auth.login`, `auth.forgot` or a phone sign-up (an email sign-up may carry a contact phone); a phone sign-up has no password input and a number form no `one-time-code` input; a code page (`auth.otp`, or an `auth.reset` with a `one-time-code` input) carries neither identifier and has a `code` text input with `autocomplete: "one-time-code"`; one-time codes (every `one-time-code` input on `auth.*` and `profile.*` forms, and `code` on `auth.otp`) are never echoed. A field the server adds that no dictionary row labels (docs/dashboard.md, "Field labels") MUST carry `label` (D29).
  *
  * This interface was referenced by `undefined`'s JSON-Schema
  * via the `definition` "presetRules".
@@ -25227,6 +25228,10 @@ export interface SharedProps {
   palette?: PaletteSettings;
   datetime?: DatetimeSettings;
   session?: SessionSettings;
+  /**
+   * D253: sent as `true` on `app` layout pages of a signed-in actor who can confirm the password (`POST /_xk/auth/confirm-password`), never in an impersonated session. When a call the user started answers `423` with `X-Xitekit-Confirm: password`, the renderer asks for the password in its own dialog, confirms it and sends the call again once; a `423` without that header, or any `423` without this key, is an ordinary refusal.
+   */
+  passwordConfirmation?: true;
 }
 /**
  * D86: a user dropdown link: an Inertia visit of the same-origin `href`. No external links, no POST (sign-out stays the renderer's own control), no children.

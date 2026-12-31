@@ -27,7 +27,7 @@
     "THIRD-PARTY-NOTICES.md"
   ],
   "xitekit": {
-    "spec": "1.10.0"
+    "spec": "1.11.0"
   },
   "sideEffects": false,
   "main": "./dist/index.js",

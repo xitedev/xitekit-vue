@@ -1,4 +1,8 @@
 {
+  "auth.confirm.body": "For your security, please confirm your password to continue.",
+  "auth.confirm.failed": "This password is incorrect.",
+  "auth.confirm.submit": "Confirm",
+  "auth.confirm.title": "Confirm your password",
   "auth.consent.approve": "Allow",
   "auth.consent.as": "It will act as {account}.",
   "auth.consent.client_host": "App address: {host}",

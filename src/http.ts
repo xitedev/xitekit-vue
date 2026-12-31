@@ -8,6 +8,8 @@
  * as `X-XSRF-TOKEN`. Inertia visits (`router.visit`) are unaffected.
  */
 
+import { asksForPassword, awaitPassword, navigationEpoch } from './passwordConfirm'
+
 /** Name of the D24 request header. */
 export const XITEKIT_HEADER = 'X-Xitekit'
 
@@ -106,7 +108,43 @@ function answerOf(response: Response, body: unknown, json: boolean): JsonAnswer 
   return answer
 }
 
+/**
+ * Send a call; when it is a prompting call (D253 item 7) and answers `423`
+ * with `X-Xitekit-Confirm: password`, wait for the renderer's password
+ * dialog and send it once more (`send` builds fresh headers, so a fresh
+ * CSRF token). A cancelled or refused confirmation keeps the `423`; a
+ * session that ended during the dialog answers its `401` or `419`. A second
+ * `423` is a refusal without a new dialog.
+ */
+export async function sendConfirmed(send: () => Promise<Response>, prompt: boolean | undefined, signal: AbortSignal | undefined): Promise<Response> {
+  if (prompt !== true) {
+    return send()
+  }
+  const page = navigationEpoch()
+  const trigger = typeof document !== 'undefined' && document.activeElement instanceof HTMLElement ? document.activeElement : null
+  const response = await send()
+  if (!asksForPassword(response) || navigationEpoch() !== page) {
+    return response
+  }
+  const outcome = await awaitPassword(signal, trigger)
+  if (outcome.type === 'confirmed' && navigationEpoch() === page) {
+    void response.body?.cancel().catch(() => undefined)
+    return send()
+  }
+  if (outcome.type === 'expired') {
+    return new Response(null, { status: outcome.status })
+  }
+  return response
+}
+
 export interface GetJsonOptions {
+  /**
+   * A call the user started by a click or a submit (D253 item 7): a `423`
+   * asking for the password opens the renderer's dialog and the call is sent
+   * once more after it. Never for background calls (polls, lazy widgets,
+   * live validation, options, palette search).
+   */
+  prompt?: boolean
   signal?: AbortSignal
   /** Extra request headers (the D73 `X-Xitekit-Parent`); never `X-Xitekit`, which is always set. */
   headers?: Readonly<Record<string, string>>
@@ -130,14 +168,19 @@ export async function getJson(target: string, options: GetJsonOptions = {}): Pro
   const request = options.fetch ?? fetch
   let response: Response
   try {
-    response = await request(target, {
-      method: 'GET',
-      credentials: 'same-origin',
-      redirect: 'error',
-      headers: xitekitHeaders(options.headers),
-      signal: options.signal,
-      ...(options.cache === undefined ? {} : { cache: options.cache }),
-    })
+    response = await sendConfirmed(
+      () =>
+        request(target, {
+          method: 'GET',
+          credentials: 'same-origin',
+          redirect: 'error',
+          headers: xitekitHeaders(options.headers),
+          signal: options.signal,
+          ...(options.cache === undefined ? {} : { cache: options.cache }),
+        }),
+      options.prompt,
+      options.signal,
+    )
   } catch (error) {
     if (options.signal?.aborted) {
       throw error
@@ -147,7 +190,7 @@ export async function getJson(target: string, options: GetJsonOptions = {}): Pro
   // Only a 200 (the answer), a 422 (validation messages, D20) and a 429
   // (`{message}`, D50) carry a body the renderer reads; other statuses are
   // judged by the status alone.
-  if (response.status !== 200 && response.status !== 422 && response.status !== 429) {
+  if (response.status !== 200 && response.status !== 422 && response.status !== 423 && response.status !== 429) {
     return answerOf(response, undefined, false)
   }
   try {
@@ -181,15 +224,20 @@ export async function postJson(target: string, body: unknown, options: PostJsonO
   const request = options.fetch ?? fetch
   let response: Response
   try {
-    response = await request(target, {
-      method: options.method ?? 'POST',
-      credentials: 'same-origin',
-      redirect: 'error',
-      headers: options.method === 'DELETE' ? xitekitHeaders(options.headers) : xitekitHeaders({ ...options.headers, 'Content-Type': 'application/json' }),
-      ...(options.method === 'DELETE' ? {} : { body: JSON.stringify(body) }),
-      signal: options.signal,
-      ...(options.cache === undefined ? {} : { cache: options.cache }),
-    })
+    response = await sendConfirmed(
+      () =>
+        request(target, {
+          method: options.method ?? 'POST',
+          credentials: 'same-origin',
+          redirect: 'error',
+          headers: options.method === 'DELETE' ? xitekitHeaders(options.headers) : xitekitHeaders({ ...options.headers, 'Content-Type': 'application/json' }),
+          ...(options.method === 'DELETE' ? {} : { body: JSON.stringify(body) }),
+          signal: options.signal,
+          ...(options.cache === undefined ? {} : { cache: options.cache }),
+        }),
+      options.prompt,
+      options.signal,
+    )
   } catch (error) {
     if (options.signal?.aborted) {
       throw error
@@ -201,6 +249,7 @@ export async function postJson(target: string, body: unknown, options: PostJsonO
     (response.status >= 200 && response.status < 300) ||
     response.status === 409 ||
     response.status === 422 ||
+    response.status === 423 ||
     response.status === 429 ||
     options.readStatuses?.includes(response.status) === true
   if (!readable) {
@@ -232,17 +281,22 @@ export async function postJson(target: string, body: unknown, options: PostJsonO
  * `Response` (the caller reads the file or the error body), or `"network"`
  * when no answer arrived. `target` must already be checked by the caller.
  */
-export async function getFile(target: string, accept: string, options: Pick<GetJsonOptions, 'fetch' | 'signal'> = {}): Promise<Response | 'network'> {
+export async function getFile(target: string, accept: string, options: Pick<GetJsonOptions, 'fetch' | 'signal' | 'prompt'> = {}): Promise<Response | 'network'> {
   const request = options.fetch ?? fetch
   try {
-    return await request(target, {
-      method: 'GET',
-      credentials: 'same-origin',
-      redirect: 'error',
-      cache: 'no-store',
-      headers: xitekitHeaders({ Accept: accept }),
-      signal: options.signal,
-    })
+    return await sendConfirmed(
+      () =>
+        request(target, {
+          method: 'GET',
+          credentials: 'same-origin',
+          redirect: 'error',
+          cache: 'no-store',
+          headers: xitekitHeaders({ Accept: accept }),
+          signal: options.signal,
+        }),
+      options.prompt,
+      options.signal,
+    )
   } catch (error) {
     if (options.signal?.aborted) {
       throw error
