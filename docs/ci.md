@@ -72,6 +72,8 @@ A self-hosted runner executes the code of whatever triggers a job, so these hold
 
 ## Release workflow
 
+A tag on a commit whose message says `[skip ci]` starts nothing ([`release.md`](release.md), step 3).
+
 `.github/workflows/release.yml` publishes `@xitedev/xitekit` to npm (owner decision 2026-12-08). Unlike `ci.yml` it runs on a **GitHub-hosted** runner (`ubuntu-latest`), because npm provenance and trusted publishing work only there, and it starts on a pushed `v[0-9]*` tag or by hand on a tag (`workflow_dispatch`, "Use workflow from": the tag; a run from a branch does nothing).
 
 | Job | Permissions | What it runs |
