@@ -211,6 +211,33 @@ export function formatInstant(date: Date, time: boolean, fallback: string, timeZ
   return time ? `${day}, ${format(locale, { ...timeOptions(view), ...zoned }, date)}` : day
 }
 
+const RELATIVE_UNITS: readonly [Intl.RelativeTimeFormatUnit, number][] = [
+  ['year', 31_536_000],
+  ['month', 2_592_000],
+  ['day', 86_400],
+  ['hour', 3600],
+  ['minute', 60],
+]
+
+/**
+ * How long ago `date` was, in whole units of the interface language ("2 hours
+ * ago"); under a minute, and a time ahead of this device's clock, is "now".
+ */
+export function formatRelative(date: Date, now: number, locale: string): string {
+  const seconds = Math.floor((now - date.getTime()) / 1000)
+  const unit = RELATIVE_UNITS.find(([, size]) => seconds >= size)
+  const write = (tag: string): string =>
+    unit === undefined
+      ? new Intl.RelativeTimeFormat(tag, { numeric: 'auto' }).format(0, 'second')
+      : new Intl.RelativeTimeFormat(tag).format(-Math.floor(seconds / unit[1]), unit[0])
+  try {
+    return write(locale)
+  } catch {
+    // Not a language tag the engine accepts.
+    return write('en')
+  }
+}
+
 /** The short name of `zone` at `date` (`EET`, `GMT+2`) in `locale`, or the zone itself. */
 export function zoneShortName(zone: string | undefined, locale: string, date: Date = new Date()): string {
   const name = zone ?? browserZone()

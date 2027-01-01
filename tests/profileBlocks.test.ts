@@ -2,11 +2,12 @@
 /* eslint-disable vue/one-component-per-file -- small host pages built per test */
 import { defineComponent, h, ref, type Component } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { XitekitMcpSettings, XitekitSocialSettings, XitekitTwoFactorSettings, type Form } from '../src/index.ts'
+import { XitekitMcpSettings, XitekitSessionSettings, XitekitSocialSettings, XitekitTwoFactorSettings, type Form } from '../src/index.ts'
 import { fixture } from './helpers/fixtures.ts'
 import { flush, mount, type Mounted } from './helpers/mount.ts'
 
 const mcp = fixture<Form>('auth/valid/profile-mcp.json')
+const sessions = fixture<Form>('auth/valid/profile-sessions.json')
 const twoFactor = fixture<Form>('auth/valid/profile-twofactor-enabled.json')
 const social = fixture<Form>('auth/valid/profile-social.json')
 
@@ -34,6 +35,7 @@ function customPage(block: Component, form: Form): Component {
 describe('profile settings blocks on a custom page', () => {
   it.each([
     ['profile.mcp', XitekitMcpSettings, mcp],
+    ['profile.sessions', XitekitSessionSettings, sessions],
     ['profile.twofactor', XitekitTwoFactorSettings, twoFactor],
     ['profile.social', XitekitSocialSettings, social],
   ] as const)('renders the %s block inside the page', async (preset, block, form) => {
@@ -47,6 +49,8 @@ describe('profile settings blocks on a custom page', () => {
 
   it.each([
     ['mcp block, two-factor form', XitekitMcpSettings, twoFactor],
+    ['sessions block, mcp form', XitekitSessionSettings, mcp],
+    ['sessions block, modal mode', XitekitSessionSettings, { ...sessions, mode: 'modal' } as Form],
     ['two-factor block, social form', XitekitTwoFactorSettings, social],
     ['social block, mcp form', XitekitSocialSettings, mcp],
     ['mcp block, consent page', XitekitMcpSettings, fixture<Form>('auth/valid/consent.json')],

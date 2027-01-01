@@ -43,7 +43,8 @@ const TOKEN_PREFIX = /^xkmcp_pat_[A-Za-z0-9_-]{0,4}$/
 const SECRET = /^xkmcp_pat_[A-Za-z0-9_-]{43,118}$/
 const MAX_ITEMS = 100
 
-function instant(value: unknown): value is string {
+/** `common.schema.json#/$defs/instant`. */
+export function instant(value: unknown): value is string {
   return typeof value === 'string' && INSTANT.test(value)
 }
 

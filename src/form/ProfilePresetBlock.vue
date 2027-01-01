@@ -7,14 +7,14 @@ import { isFormSchema, schemaValue, type Form } from '../spec'
 import FormRenderer from './FormRenderer.vue'
 
 /**
- * One profile settings block (`profile.mcp`, `profile.twofactor` or `profile.social`) for an
+ * One profile settings block (`profile.mcp`, `profile.sessions`, `profile.twofactor` or `profile.social`) for an
  * application's own page. The form comes from the server exactly as for a xitekit page, and the
  * block posts to the form's own endpoints, so the server keeps every guard. A form of another
  * preset fails closed: an error, nothing that could submit.
  */
 const props = defineProps<{
   form: Form
-  preset: 'profile.mcp' | 'profile.twofactor' | 'profile.social'
+  preset: 'profile.mcp' | 'profile.sessions' | 'profile.twofactor' | 'profile.social'
   errors?: Record<string, string | string[]>
 }>()
 

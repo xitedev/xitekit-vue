@@ -145,6 +145,7 @@ npm run check:spec && npm run check:licenses && npm run check:scrub
 | VUE-72 | Spec 1.9.0 D249: the `changes` detail block (field / before / after, masked and empty values, event badge) | P1 | spec D249 | Done (XIT-574). |
 | VUE-73 | Spec 1.10.0 D250: repin (own change-log events, notes and named logs need no renderer change; `ui.changes.filter.log` comes with the dictionaries) | P2 | spec D250 | Done (XIT-584). |
 | VUE-74 | Spec 1.11.0 D253: password confirmation dialog on a `423` with `X-Xitekit-Confirm: password` for prompting calls, one retry per call, the `auth.confirm` page texts | P1 | spec D253 | Done (XIT-598). |
+| VUE-75 | Spec D254 (unreleased): active sign-ins in the profile (`profile.sessions`), the exported `XitekitSessionSettings` block | P1 | spec D254 | Done (XIT-601). |
 
 Priority: **P0** was what a downstream app needed for a complete auth flow and dashboard (VUE-1, done). **P2** is deferred table and form surface.
 

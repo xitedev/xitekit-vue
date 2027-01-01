@@ -57,8 +57,8 @@ describe('XitekitPage with spec fixtures', () => {
         if (schema.preset === 'auth.twofactor' && field.name === 'recovery_code') {
           continue
         }
-        // D242: the re-authentication field shows inside the create and raise dialogs (tests/mcp.test.ts).
-        if (schema.preset === 'profile.mcp') {
+        // D242, D254: the re-authentication field shows inside the dialogs (tests/mcp.test.ts, tests/sessions.test.ts).
+        if (schema.preset === 'profile.mcp' || schema.preset === 'profile.sessions') {
           continue
         }
         // D123: a wizard shows only the first step's fields (tests/nested-forms.test.ts).

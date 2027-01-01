@@ -50,15 +50,18 @@ export function displayText(value: unknown, max: number): string | undefined {
  * accepts either. Without it a call that re-authenticates can only fail.
  */
 export function hasReauthField(form: Form, kind: 'code' | 'password' | 'any'): boolean {
-  return (form.fields ?? []).some((field) => {
-    const input = field as { inputType?: unknown; autocomplete?: unknown }
-    if (field.type !== 'text' || field.visible === false || input.inputType === 'hidden') {
-      return false
-    }
-    const code = field.name === 'code'
-    const password = input.inputType === 'password' && input.autocomplete === 'current-password'
-    return kind === 'code' ? code : kind === 'password' ? password : code || password
-  })
+  return (form.fields ?? []).some((field) => isReauthField(field, kind))
+}
+
+/** One field of a form is the re-authentication input `kind` names: a shown text input. */
+export function isReauthField(field: Form['fields'][number], kind: 'code' | 'password' | 'any'): boolean {
+  const input = field as { inputType?: unknown; autocomplete?: unknown }
+  if (field.type !== 'text' || field.visible === false || input.inputType === 'hidden') {
+    return false
+  }
+  const code = field.name === 'code'
+  const password = input.inputType === 'password' && input.autocomplete === 'current-password'
+  return kind === 'code' ? code : kind === 'password' ? password : code || password
 }
 
 export interface McpClientView {

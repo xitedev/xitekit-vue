@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+Pinned to xitekit-spec main after 1.12.0 (`35fcef4`, D254).
+
+### Added
+
+- Active sign-ins in the profile (D254, XIT-601): a page form with `preset: "profile.sessions"` lists where the actor is signed in (device icon, browser and system, address and place, relative times with the exact one on hover and focus, "This browser" on the current one), with "Sign out" on every other sign-in and "Sign out everywhere else". Both ask first in one dialog that names what ends and holds the password or code field. A state the renderer cannot trust shows an error and no buttons. `XitekitSessionSettings` shows the same block on an application's own profile page. New in `src/datetime.ts`: `formatRelative`.
+
 ## [1.9.0] - 2026-12-31
 
 Pinned to xitekit-spec 1.12.0 (`530ae86`, D253).

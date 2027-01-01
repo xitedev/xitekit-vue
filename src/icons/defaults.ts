@@ -23,6 +23,7 @@ const PRESET_ICONS: Readonly<Record<FormPreset, string>> = {
   'profile.social': 'i-lucide-link',
   'auth.consent': 'i-lucide-plug',
   'profile.mcp': 'i-lucide-bot',
+  'profile.sessions': 'i-lucide-monitor-smartphone',
 }
 
 /**

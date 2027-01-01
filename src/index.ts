@@ -187,6 +187,7 @@ export type { IgnoredNotice, IgnoredReason } from './table/ignored'
 
 export { default as FormRenderer } from './form/FormRenderer.vue'
 export { default as XitekitMcpSettings } from './form/XitekitMcpSettings.vue'
+export { default as XitekitSessionSettings } from './form/XitekitSessionSettings.vue'
 export { default as XitekitTwoFactorSettings } from './form/XitekitTwoFactorSettings.vue'
 export { default as XitekitSocialSettings } from './form/XitekitSocialSettings.vue'
 export { default as XitekitAuthLinks } from './form/AuthLinks.vue'

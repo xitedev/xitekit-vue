@@ -94,8 +94,8 @@ function unknownFormDiscriminator(form: { fields: readonly unknown[]; submit?: u
  * form can be shown.
  */
 export function formProblem(form: Form, knownType: (type: string) => boolean): string | undefined {
-  // D241, D242: these presets are pages only; another mode would fall back to a generic submit.
-  if ((form.preset === 'auth.consent' || form.preset === 'profile.mcp') && form.mode !== 'page') {
+  // D241, D242, D254: these presets are pages only; another mode would fall back to a generic submit.
+  if ((form.preset === 'auth.consent' || form.preset === 'profile.mcp' || form.preset === 'profile.sessions') && form.mode !== 'page') {
     return 'preset-mode'
   }
   return unknownFormDiscriminator(form, knownType) ?? nestedFormProblem(form)
@@ -390,7 +390,7 @@ export function isOneTimeCodeInput(form: Pick<Form, 'preset'>, field: Field): bo
   if ((preset === 'auth.twofactor' || preset === 'profile.twofactor') && (field.name === 'code' || field.name === 'recovery_code')) {
     return true
   }
-  if ((preset === 'profile.social' || preset === 'profile.mcp' || preset === 'auth.consent') && field.name === 'code') {
+  if ((preset === 'profile.social' || preset === 'profile.mcp' || preset === 'profile.sessions' || preset === 'auth.consent') && field.name === 'code') {
     return true
   }
   return (field as { autocomplete?: unknown }).autocomplete === 'one-time-code' || (preset === 'auth.otp' && field.name === 'code')
@@ -701,6 +701,7 @@ const PRESET_TITLES: Record<FormPreset, string> = {
   // Names the client: `formTitle` fills `{client}` from the consent state (D241).
   'auth.consent': 'auth.consent.title',
   'profile.mcp': 'auth.profile.mcp',
+  'profile.sessions': 'auth.profile.sessions',
 }
 
 /** Form title: `title`, else the preset title from the dictionaries. */
@@ -716,10 +717,13 @@ export function formTitle(form: Form, t: Translator): string | undefined {
   return key ? t.t(key) : undefined
 }
 
-/** Text under the title: `description`, else the preset's own (`auth.confirm.body`, D253). */
+/** Text under the title: `description`, else the preset's own (`auth.confirm.body`, D253; `auth.profile.sessions.body`, D254). */
 export function formDescription(form: Form, t: Translator): string | undefined {
   if (form.description) {
     return form.description
+  }
+  if (form.preset === 'profile.sessions') {
+    return t.t('auth.profile.sessions.body')
   }
   return form.preset === 'auth.confirm' ? t.t('auth.confirm.body') : undefined
 }
@@ -748,6 +752,8 @@ const PRESET_SUBMITS: Record<FormPreset, string> = {
   // Nor on these (D241, D242): approve, deny and the token actions are their own buttons.
   'auth.consent': 'ui.action.save',
   'profile.mcp': 'ui.action.save',
+  // Nor here (D254): ending a sign-in is its own button.
+  'profile.sessions': 'ui.action.save',
 }
 
 /** Submit label: `submit.label`, else the preset's dictionary label (D15), else `ui.action.save`. */

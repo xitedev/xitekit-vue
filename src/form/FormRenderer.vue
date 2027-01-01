@@ -23,6 +23,7 @@ import TwoFactorSettings from './TwoFactorSettings.vue'
 import SocialSettings from './SocialSettings.vue'
 import ConsentPage from './ConsentPage.vue'
 import McpSettings from './McpSettings.vue'
+import SessionSettings from './SessionSettings.vue'
 
 /**
  * Page component for `kind: "form"`. `mode: "page"` renders the form in a
@@ -133,6 +134,8 @@ const socialSettings = computed(() => props.schema.preset === 'profile.social')
 // D241, D242: no generic submit; the decision and the token actions are their own calls.
 const consentPage = computed(() => props.schema.preset === 'auth.consent')
 const mcpSettings = computed(() => props.schema.preset === 'profile.mcp')
+/** D254: the sign-in list; the re-authentication field shows inside its dialog. */
+const sessionSettings = computed(() => props.schema.preset === 'profile.sessions')
 // After every settings call: passwords, and a one-time code typed for re-authentication.
 function clearTwoFactorInputs(): void {
   form.clearSensitive()
@@ -369,6 +372,28 @@ const cancelHref = computed(() => {
         @blur="form.blur"
       />
     </McpSettings>
+    <SessionSettings
+      v-else-if="sessionSettings"
+      :schema="form.schema.value"
+      :values="form.values"
+      :wait="form.wait.value"
+      :set-errors="(errors) => (form.errors.value = errors)"
+      :clear-sensitive="clearTwoFactorInputs"
+      :throttle="form.throttle"
+    >
+      <FormBody
+        :schema="form.schema.value"
+        :values="form.values"
+        :errors="form.errors.value"
+        :check-step="form.checkStep"
+        :refused="form.refusals.value"
+        :processing="form.processing.value"
+        :wait="form.wait.value"
+        :actions="false"
+        @update="form.update"
+        @blur="form.blur"
+      />
+    </SessionSettings>
     <FormBody
       v-else
       :schema="form.schema.value"
