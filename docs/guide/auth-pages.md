@@ -35,3 +35,9 @@ createXitekit({ registry: defineRegistry({ layouts: { auth: MyAuthLayout } }) })
 ```
 
 To change only the panel, pass `auth.aside`.
+
+## Confirming a new browser
+
+`auth.browser` (D256) is the page of the one-time code a backend mails when an account without two-factor signs in from a browser it does not know. There is nothing to configure here: the backend turns it on. The one code field takes the mailed digits and the letters of an operator's pass. "Send a new code" waits 60 seconds after the page opened and after each answer (longer when the server says so), and its message promises nothing, because the server does not say whether a mail went out. When the attempt is over the page reloads and the server leads to the sign-in page.
+
+The title and the text under it are fixed: a `title` or `description` of the form is not shown. It points to the password reset, so an application whose users have no password replaces it with a row `auth.browser.body` in `xk.i18n`. A form of this preset with any other field, endpoint or mode is not rendered.

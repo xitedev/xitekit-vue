@@ -1,4 +1,10 @@
 {
+  "auth.browser.body": "Якщо код можна було надіслати, ми надіслали його на вашу електронну пошту. Зачекайте хвилину, перш ніж просити новий. Якщо код не надходить, скиньте пароль.",
+  "auth.browser.invalid": "Цей код недійсний або застарів. Попросіть новий.",
+  "auth.browser.resend": "Надіслати новий код",
+  "auth.browser.resent": "Якщо новий код можна надіслати, він уже в дорозі.",
+  "auth.browser.submit": "Продовжити",
+  "auth.browser.title": "Підтвердьте цей браузер",
   "auth.confirm.body": "Для безпеки підтвердіть свій пароль, щоб продовжити.",
   "auth.confirm.failed": "Неправильний пароль.",
   "auth.confirm.submit": "Підтвердити",
@@ -94,6 +100,7 @@
   "auth.profile.sessions.manage_access": "Керувати доступом",
   "auth.profile.sessions.more": "Не показано: {count}.",
   "auth.profile.sessions.not_ended": "API-токени та підключені застосунки продовжать працювати.",
+  "auth.profile.sessions.remembered": "Запам'ятовано до {date}",
   "auth.profile.sessions.signed_in": "Вхід",
   "auth.profile.sessions.signin_again": "Увійдіть знову, щоб підтвердити, що це ви, і повторіть спробу.",
   "auth.profile.sessions.unknown_browser": "Невідомий браузер",

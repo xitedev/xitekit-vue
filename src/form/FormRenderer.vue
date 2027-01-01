@@ -13,6 +13,7 @@ import { pageChrome } from '../layouts/chrome'
 import { isAuthPreset, isFormSchema, type Form } from '../spec'
 import AuthLinks from './AuthLinks.vue'
 import AuthProviders from './AuthProviders.vue'
+import BrowserResend from './BrowserResend.vue'
 import CodeResend from './CodeResend.vue'
 import { rememberNumberForm } from './codeTrail'
 import FormBody from './FormBody.vue'
@@ -131,6 +132,8 @@ function toggleRecovery(): void {
 const twoFactorSettings = computed(() => props.schema.preset === 'profile.twofactor')
 // D215 settings: no generic submit either.
 const socialSettings = computed(() => props.schema.preset === 'profile.social')
+/** D256: a mailed code confirms a new browser; the page asks for another one itself. */
+const browserPage = computed(() => props.schema.preset === 'auth.browser')
 // D241, D242: no generic submit; the decision and the token actions are their own calls.
 const consentPage = computed(() => props.schema.preset === 'auth.consent')
 const mcpSettings = computed(() => props.schema.preset === 'profile.mcp')
@@ -144,6 +147,10 @@ function clearTwoFactorInputs(): void {
       form.update(field.name, '')
     }
   }
+}
+function clearBrowserCode(): void {
+  clearTwoFactorInputs()
+  form.errors.value = {}
 }
 const open = ref(true)
 const canSave = computed(() => props.schema.can?.save !== false)
@@ -270,6 +277,12 @@ const cancelHref = computed(() => {
     <CodeResend
       v-if="codePage"
       :back-href="codeBackHref"
+    />
+    <BrowserResend
+      v-if="browserPage"
+      :schema="form.schema.value"
+      :processing="form.processing.value"
+      :clear="clearBrowserCode"
     />
     <AuthProviders :form="schema" />
     <AuthLinks

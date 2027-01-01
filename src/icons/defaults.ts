@@ -15,6 +15,7 @@ const PRESET_ICONS: Readonly<Record<FormPreset, string>> = {
   'auth.reset': 'i-lucide-key-round',
   'auth.twofactor': 'i-lucide-shield-check',
   'auth.otp': 'i-lucide-shield-check',
+  'auth.browser': 'i-lucide-shield-check',
   'auth.verify': 'i-lucide-send',
   'auth.confirm': 'i-lucide-shield-check',
   'profile.edit': 'i-lucide-save',

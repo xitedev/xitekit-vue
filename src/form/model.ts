@@ -1,3 +1,4 @@
+import { isBrowserForm } from './browser'
 import { consentView } from './consent'
 import { keyValueValue } from './keyValue'
 import { fileItems, fileValue, initialFileValue, isFileField } from './upload'
@@ -97,6 +98,10 @@ export function formProblem(form: Form, knownType: (type: string) => boolean): s
   // D241, D242, D254: these presets are pages only; another mode would fall back to a generic submit.
   if ((form.preset === 'auth.consent' || form.preset === 'profile.mcp' || form.preset === 'profile.sessions') && form.mode !== 'page') {
     return 'preset-mode'
+  }
+  // D256: nothing but the code and its checkbox, sent to the spec's own endpoint.
+  if (form.preset === 'auth.browser' && !isBrowserForm(form)) {
+    return 'preset-shape'
   }
   return unknownFormDiscriminator(form, knownType) ?? nestedFormProblem(form)
 }
@@ -379,7 +384,7 @@ export function initialValues(form: Form): Record<string, unknown> {
 /**
  * A one-time code input (D76, D109, D112 item 1): on an `auth.*` or
  * `profile.*` preset form, a text input with `autocomplete: "one-time-code"`;
- * `code` on `auth.otp`; `code` and `recovery_code` on both two-factor presets.
+ * `code` on `auth.otp` and `auth.browser` (D256); `code` and `recovery_code` on both two-factor presets.
  * Its value is never echoed by the server and never kept by the renderer.
  */
 export function isOneTimeCodeInput(form: Pick<Form, 'preset'>, field: Field): boolean {
@@ -390,7 +395,7 @@ export function isOneTimeCodeInput(form: Pick<Form, 'preset'>, field: Field): bo
   if ((preset === 'auth.twofactor' || preset === 'profile.twofactor') && (field.name === 'code' || field.name === 'recovery_code')) {
     return true
   }
-  if ((preset === 'profile.social' || preset === 'profile.mcp' || preset === 'profile.sessions' || preset === 'auth.consent') && field.name === 'code') {
+  if ((preset === 'profile.social' || preset === 'profile.mcp' || preset === 'profile.sessions' || preset === 'auth.consent' || preset === 'auth.browser') && field.name === 'code') {
     return true
   }
   return (field as { autocomplete?: unknown }).autocomplete === 'one-time-code' || (preset === 'auth.otp' && field.name === 'code')
@@ -693,6 +698,7 @@ const PRESET_TITLES: Record<FormPreset, string> = {
   'auth.verify': 'auth.verify.title',
   'auth.twofactor': 'auth.twofactor.title',
   'auth.otp': 'auth.otp.title',
+  'auth.browser': 'auth.browser.title',
   'auth.confirm': 'auth.confirm.title',
   'profile.edit': 'auth.profile.title',
   'profile.password': 'auth.profile.password',
@@ -706,6 +712,10 @@ const PRESET_TITLES: Record<FormPreset, string> = {
 
 /** Form title: `title`, else the preset title from the dictionaries. */
 export function formTitle(form: Form, t: Translator): string | undefined {
+  // D256: fixed, as the text under it.
+  if (form.preset === 'auth.browser') {
+    return t.t('auth.browser.title')
+  }
   if (form.title) {
     return form.title
   }
@@ -717,8 +727,12 @@ export function formTitle(form: Form, t: Translator): string | undefined {
   return key ? t.t(key) : undefined
 }
 
-/** Text under the title: `description`, else the preset's own (`auth.confirm.body`, D253; `auth.profile.sessions.body`, D254). */
+/** Text under the title: `description`, else the preset's own (`auth.confirm.body`, D253; `auth.profile.sessions.body`, D254; `auth.browser.body`, D256). */
 export function formDescription(form: Form, t: Translator): string | undefined {
+  // D256: a fixed text, so that the page says nothing about the account or the mail.
+  if (form.preset === 'auth.browser') {
+    return t.t('auth.browser.body')
+  }
   if (form.description) {
     return form.description
   }
@@ -742,6 +756,7 @@ const PRESET_SUBMITS: Record<FormPreset, string> = {
   'auth.verify': 'auth.verify.submit',
   'auth.twofactor': 'auth.twofactor.submit',
   'auth.otp': 'auth.otp.submit',
+  'auth.browser': 'auth.browser.submit',
   'auth.confirm': 'auth.confirm.submit',
   'profile.edit': 'auth.profile.save',
   'profile.password': 'auth.profile.update_password',

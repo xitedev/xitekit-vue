@@ -65,6 +65,10 @@ watch(
 const chrome = computed(() => pageChrome(schema.value, shared.value))
 // An empty title counts as none, so the layout falls back to `titleKey`.
 const title = computed(() => {
+  // D256: that page has a fixed title; a layout of the host gets no other.
+  if (schemaValue(schema.value, 'preset') === 'auth.browser') {
+    return undefined
+  }
   const value = schemaValue(schema.value, 'title')
   return typeof value === 'string' && value !== '' ? value : undefined
 })

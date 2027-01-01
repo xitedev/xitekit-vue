@@ -15,6 +15,7 @@ import OtpInput from '../OtpInput.vue'
 import { useShownNumber } from '../numberInput'
 import { FORM_GENERATE, canGenerate } from '../generate'
 import { confirmationName, hasConfirmation, inputAutocomplete, isOneTimeCodeInput, isPasswordField } from '../model'
+import { REPLAY_PRIVATE, REPLAY_PRIVATE_CLASS } from '../replay'
 import type { FieldComponentEmits, FieldComponentProps } from '../types'
 
 type TextFieldSpec = Extract<Field, { type: 'text' }>
@@ -43,6 +44,8 @@ const readonly = computed(() => props.field.readonly === true || isMasked(props.
 
 // D81: a generate button inside the input; a generated password is shown (reveal on).
 const generator = inject(FORM_GENERATE, undefined)
+// D256: the field also takes an operator's pass, which has letters and is longer than a mailed code.
+const browserCode = computed(() => codeInput.value && props.form.preset === 'auth.browser')
 const generates = computed(() => generator !== undefined && !otp.value && !codeInput.value && canGenerate(props.form, props.field))
 const generatingNow = computed(() => generator?.busy.value.has(props.field.name) === true)
 const now = ref(Date.now())
@@ -209,12 +212,12 @@ function onInput(name: string, value: unknown): void {
       </UFieldGroup>
       <UInput
         v-else
-        v-bind="extraAttrs"
+        v-bind="{ ...extraAttrs, ...(codeInput ? REPLAY_PRIVATE : {}) }"
         :id="`xk-${form.id}-${field.name}`"
         :model-value="stringValue(values[field.name])"
         :name="field.name"
         :type="isPassword && revealed ? 'text' : domType"
-        :inputmode="inputMode ?? extraAttrs.inputmode ?? (codeInput ? 'numeric' : undefined)"
+        :inputmode="inputMode ?? extraAttrs.inputmode ?? (codeInput && !browserCode ? 'numeric' : undefined)"
         :autocomplete="autocomplete"
         :placeholder="field.placeholder ?? undefined"
         :required="field.required"
@@ -227,14 +230,17 @@ function onInput(name: string, value: unknown): void {
         :step="field.step"
         :aria-invalid="invalid || undefined"
         :size="codeInput ? 'xl' : undefined"
-        :autofocus="codeInput && form.preset === 'auth.otp'"
+        :autofocus="codeInput && (form.preset === 'auth.otp' || browserCode)"
+        :autocapitalize="browserCode ? 'none' : undefined"
         :spellcheck="codeInput ? false : undefined"
         :ui="{
           trailing: isPassword || generates ? 'pe-1' : undefined,
-          base: codeInput ? 'h-14 text-center font-mono text-2xl font-semibold tracking-[0.4em] indent-[0.4em] tabular-nums' : undefined,
+          base: browserCode
+            ? 'h-14 text-center font-mono text-xl font-semibold tracking-widest tabular-nums'
+            : codeInput ? 'h-14 text-center font-mono text-2xl font-semibold tracking-[0.4em] indent-[0.4em] tabular-nums' : undefined,
         }"
         :data-xk="codeInput ? 'code-input' : undefined"
-        class="w-full"
+        :class="['w-full', codeInput ? REPLAY_PRIVATE_CLASS : undefined]"
         @update:model-value="onInput(field.name, $event)"
         @keydown="onCapsLock(field.name, $event)"
         @keyup="onCapsLock(field.name, $event)"

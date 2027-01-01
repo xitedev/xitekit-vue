@@ -17,6 +17,7 @@ const sessions = fixture<Form>('auth/valid/profile-sessions.json')
 const codeReauth = fixture<Form>('auth/valid/profile-sessions-code-reauth.json')
 const signinReauth = fixture<Form>('auth/valid/profile-sessions-signin-reauth.json')
 const more = fixture<Form>('auth/valid/profile-sessions-more.json')
+const remembered = fixture<Form>('auth/valid/profile-sessions-remembered.json')
 const PHONE = 'Zk3fHd6sQe1UuXo5Mg0NvB'
 
 let mounted: Mounted | undefined
@@ -108,6 +109,8 @@ describe('profile.sessions state', () => {
     'more-below-limit',
     'id-session-length',
     'other-without-end',
+    'remembered-flag',
+    'remembered-date',
   ])('refuses the invalid fixture %s', (name) => {
     expect(sessionsView(fixture<Form>(`auth/invalid/profile-sessions-${name}.json`))).toBeUndefined()
   })
@@ -201,6 +204,22 @@ describe('profile.sessions page', () => {
     root.querySelector<HTMLElement>('[data-xk="session-signed-in"]')!.focus()
     await flush(10)
     expect(document.body.querySelector('[role="tooltip"]')?.textContent).toMatch(/2027/)
+  })
+
+  it('says until when a browser is remembered', async () => {
+    const root = await open(remembered)
+    const rows = [...root.querySelectorAll('[data-xk="session"]')]
+    const states = (remembered as unknown as { sessions: { items: { rememberedUntil?: string }[] } }).sessions.items
+    expect(states.some((item) => item.rememberedUntil !== undefined) && states.some((item) => item.rememberedUntil === undefined)).toBe(true)
+    for (const [index, item] of states.entries()) {
+      const line = rows[index]!.querySelector('[data-xk="session-remembered"]')?.textContent
+      if (item.rememberedUntil === undefined) {
+        expect(line).toBeUndefined()
+      } else {
+        expect(line).toContain('Remembered until')
+        expect(line).toContain(item.rememberedUntil.slice(0, 4))
+      }
+    }
   })
 
   it('offers "everywhere else" when this browser is the only one listed', async () => {

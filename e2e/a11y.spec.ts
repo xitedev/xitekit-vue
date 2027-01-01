@@ -29,6 +29,7 @@ const SCREENS: Screen[] = [
   { name: 'auth-login', url: '/auth/login' },
   { name: 'auth-register', url: '/auth/register' },
   { name: 'auth-twofactor', url: '/auth/twofactor' },
+  { name: 'auth-browser', url: '/auth/browser-remember' },
   { name: 'profile-sessions', url: '/auth/profile-sessions' },
   { name: 'profile-twofactor', url: '/auth/profile-twofactor-enabled' },
   { name: 'dashboard', url: '/dashboard/overview' },

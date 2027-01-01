@@ -4,7 +4,7 @@ A `kind: "form"` page with `preset: "profile.sessions"`, an endpoint under `/_xk
 
 The page shows:
 
-- one row per sign-in, the current one first with the "This browser" mark and no button: an icon for the device, browser and system ("Chrome on macOS"; one of them alone when the server knows only that one, "Unknown browser" when neither), the address and the place, when it was last active and when it signed in. Times are relative ("2 hours ago"); the exact one shows on hover and focus. All of it is plain text, never a link;
+- one row per sign-in, the current one first with the "This browser" mark and no button: an icon for the device, browser and system ("Chrome on macOS"; one of them alone when the server knows only that one, "Unknown browser" when neither), the address and the place, when it was last active and when it signed in. Times are relative ("2 hours ago"); the exact one shows on hover and focus. A remembered browser (spec D255) also says "Remembered until …": it comes back signed in until that day, and "Sign out" ends that too. All of it is plain text, never a link;
 - "Not shown: N" when the server left some out;
 - "API tokens and connected apps are not signed out", with a link to the page that manages them when the server names one (`accessHref`);
 - "Sign out" on every other row and "Sign out everywhere else" below.

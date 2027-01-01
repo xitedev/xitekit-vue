@@ -323,6 +323,10 @@ const dialogText = computed(() => {
                   >{{ shown(entry.value) }}</time>
                 </UTooltip>
               </span>
+              <span
+                v-if="item.rememberedUntil"
+                data-xk="session-remembered"
+              >{{ t('auth.profile.sessions.remembered', { date: formatInstant(new Date(item.rememberedUntil), false, locale) }) }}</span>
             </p>
           </div>
           <UButton

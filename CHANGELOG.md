@@ -2,11 +2,14 @@
 
 ## [Unreleased]
 
-Pinned to xitekit-spec main after 1.12.0 (`35fcef4`, D254).
+Pinned to xitekit-spec main after 1.12.0 (`1f83ddf`, D256).
 
 ### Added
 
 - Active sign-ins in the profile (D254, XIT-601): a page form with `preset: "profile.sessions"` lists where the actor is signed in (device icon, browser and system, address and place, relative times with the exact one on hover and focus, "This browser" on the current one), with "Sign out" on every other sign-in and "Sign out everywhere else". Both ask first in one dialog that names what ends and holds the password or code field. A state the renderer cannot trust shows an error and no buttons. `XitekitSessionSettings` shows the same block on an application's own profile page. New in `src/datetime.ts`: `formatRelative`.
+- Remembered browsers (D255, XIT-604): a sign-in of `profile.sessions` with `rememberedUntil` shows "Remembered until …".
+- Confirmation of a new browser (D256, XIT-607): the page `auth.browser` with one wide code field (digits or letters, emptied after every attempt), the "Trust this device" box as the server sent it, and "Send a new code", which waits 60 seconds after the page opened and after each answer, empties the field and says politely that a new code is on its way if one could be sent. An attempt that is over (`409`) reloads the page. A form of this preset with another field, endpoint or mode shows the invalid-form error; its `title` and `description` are not shown.
+- One-time code inputs on every page (phone codes, two-factor, re-authentication) carry the marks that session-replay tools skip (XIT-607).
 
 ## [1.9.0] - 2026-12-31
 

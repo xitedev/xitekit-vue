@@ -14,6 +14,8 @@ export interface SignInView {
   address?: string
   place?: string
   signedInAt?: string
+  /** This browser is remembered and comes back signed in until then (D255). */
+  rememberedUntil?: string
   lastActiveAt: string
 }
 
@@ -47,7 +49,7 @@ const ip = (value: unknown) => (typeof value === 'string' && value.length >= 2 &
 
 /** `signIn` (closed), or undefined when anything in it is malformed or its actions are not the ones of its kind. */
 function signIn(value: unknown): SignInView | undefined {
-  if (!isRecord(value) || !closed(value, ['id', 'current', 'client', 'address', 'place', 'signedInAt', 'lastActiveAt', 'actions'])) {
+  if (!isRecord(value) || !closed(value, ['id', 'current', 'client', 'address', 'place', 'signedInAt', 'rememberedUntil', 'lastActiveAt', 'actions'])) {
     return undefined
   }
   const { id, current, client, actions } = value
@@ -69,11 +71,20 @@ function signIn(value: unknown): SignInView | undefined {
   const address = optional(value.address, ip)
   const place = optional(value.place, placeName)
   const signedInAt = optional(value.signedInAt, time)
+  const rememberedUntil = optional(value.rememberedUntil, time)
   const lastActiveAt = time(value.lastActiveAt)
-  if (browser === false || system === false || address === false || place === false || signedInAt === false || lastActiveAt === undefined) {
+  if (
+    browser === false ||
+    system === false ||
+    address === false ||
+    place === false ||
+    signedInAt === false ||
+    rememberedUntil === false ||
+    lastActiveAt === undefined
+  ) {
     return undefined
   }
-  return { id, current, browser, system, device: client.device as SignInDevice, address, place, signedInAt, lastActiveAt }
+  return { id, current, browser, system, device: client.device as SignInDevice, address, place, signedInAt, rememberedUntil, lastActiveAt }
 }
 
 /**

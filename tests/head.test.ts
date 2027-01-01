@@ -204,6 +204,11 @@ describe('page head plans', () => {
     expect(managed()).toContain('robots=noindex, nofollow')
   })
 
+  it('keeps a server title off the tab of auth.browser (D256)', () => {
+    const plan = headPlan(page({ head: {}, locale: 'en', layout: { kind: 'auth' } }, { $v: 1, kind: 'form', preset: 'auth.browser', title: 'Sent to a***@example.test', fields: [] }), OPTIONS, '')
+    expect(documentTitle(plan.sources)).toBe('Confirm this browser')
+  })
+
   it('treats an auth preset as auth whatever the layout says', () => {
     const login = fixture<{ props: { xk: Record<string, unknown>; schema: unknown } }>('page/invalid/head-robots-index-on-auth-login.json').props
     const plan = headPlan(page({ ...login.xk, layout: { kind: 'guest' } }, login.schema), OPTIONS, '')

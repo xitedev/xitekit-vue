@@ -254,7 +254,8 @@ export function headPlan(page: Pick<Page, 'component' | 'props'>, options: HeadP
     sources: {
       head,
       breadcrumb: lastCrumbTitle(schema, shared),
-      payloadTitle: schemaValue(schema, 'title'),
+      // D256: the title of that page is fixed, in the tab too.
+      payloadTitle: schemaValue(schema, 'preset') === 'auth.browser' ? undefined : schemaValue(schema, 'title'),
       dictionaryTitle,
       brandTitle: shared?.layout?.brand?.title,
       defaultTitle,

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import UPinInput from '@nuxt/ui/components/PinInput.vue'
 import { computed, onMounted, ref, watch } from 'vue'
+import { REPLAY_PRIVATE, REPLAY_PRIVATE_CLASS } from './replay'
 
 /**
  * A one-time code as one large box per digit (Nuxt UI PinInput, `otp`, so
@@ -61,7 +62,9 @@ function join(value: unknown): string {
 
 <template>
   <UPinInput
+    v-bind="REPLAY_PRIVATE"
     ref="pin"
+    :class="REPLAY_PRIVATE_CLASS"
     :model-value="cells"
     :length="length"
     :disabled="disabled"

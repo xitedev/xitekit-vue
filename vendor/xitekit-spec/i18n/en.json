@@ -1,4 +1,10 @@
 {
+  "auth.browser.body": "If a code could be sent, we have emailed it to you. Wait a minute before you ask for a new one. If none arrives, reset your password.",
+  "auth.browser.invalid": "This code is invalid or has expired. Ask for a new one.",
+  "auth.browser.resend": "Send a new code",
+  "auth.browser.resent": "If a new code could be sent, it is on its way.",
+  "auth.browser.submit": "Continue",
+  "auth.browser.title": "Confirm this browser",
   "auth.confirm.body": "For your security, please confirm your password to continue.",
   "auth.confirm.failed": "This password is incorrect.",
   "auth.confirm.submit": "Confirm",
@@ -94,6 +100,7 @@
   "auth.profile.sessions.manage_access": "Manage access",
   "auth.profile.sessions.more": "Not shown: {count}.",
   "auth.profile.sessions.not_ended": "API tokens and connected apps are not signed out.",
+  "auth.profile.sessions.remembered": "Remembered until {date}",
   "auth.profile.sessions.signed_in": "Signed in",
   "auth.profile.sessions.signin_again": "Sign in again to confirm it's you, then try again.",
   "auth.profile.sessions.unknown_browser": "Unknown browser",
