@@ -27,7 +27,7 @@ For a release that changes the spec pin, the spec is released and tagged first a
 
 1. `version` in `package.json`, the root entries of `package-lock.json`, `src/version.ts` and `tests/registry.test.ts`; a dated `CHANGELOG.md` heading `## [<version>] - YYYY-MM-DD`; a `docs/compatibility.md` row.
 2. Locally: `node scripts/check-release.mjs <version>` (the workflow runs it too), `bash scripts/check-all.sh` (with e2e), `bash scripts/check-peer-range.sh`, `npm pack --dry-run` (read the file list), `npm publish --dry-run` (without `--ignore-scripts` it runs `prepublishOnly`, the same checks the workflow's `check` job runs, and packs; it must pass. A dry run never reaches the registry, so provenance is exercised by the real publish).
-3. Commit `chore: release <version> [XIT-NNN]`, push, tag `v<version>` (owner). The tag's `release.yml` is the one that runs, so a fix to the workflow needs a new version and tag; a fix on the npm side (trusted publisher fields) only needs a rerun of the failed job.
+3. Commit `chore: release <version> [XIT-NNN]`, push, tag `v<version>` (owner). The tagged commit must not say `[skip ci]`: GitHub then skips the tag's workflow too. The tag's `release.yml` is the one that runs, so a fix to the workflow needs a new version and tag; a fix on the npm side (trusted publisher fields) only needs a rerun of the failed job.
 4. Pushing the tag starts `release.yml`; the `npm` environment's reviewer approves the publish job.
 5. Check: `npm view @xitedev/xitekit@<version> dist.attestations`, `npm audit signatures` in a scratch project, a scratch Vite + Inertia app installs and builds against the registry package.
 6. GitHub Release from the tag with the changelog section.
