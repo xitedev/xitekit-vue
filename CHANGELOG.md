@@ -2,7 +2,9 @@
 
 ## [Unreleased]
 
-Pinned to xitekit-spec main after 1.12.0 (`1f83ddf`, D256).
+## [1.10.0] - 2027-01-01
+
+Pinned to xitekit-spec 1.13.0 (`58d3733`, D254–D256).
 
 ### Added
 

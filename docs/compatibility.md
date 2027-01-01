@@ -4,6 +4,7 @@ Each release of `@xitedev/xitekit` renders one version of the xitekit contract: 
 
 | `@xitedev/xitekit` | xitekit-spec | Vue | Inertia | Nuxt UI |
 | --- | --- | --- | --- | --- |
+| 1.10.0 | 1.13.0 | `^3.5.47` | `^3.11.0` | `^4.13.1` (reka-ui `^2.11.0`) |
 | 1.9.0 | 1.12.0 | `^3.5.47` | `^3.11.0` | `^4.13.1` (reka-ui `^2.11.0`) |
 | 1.8.0 | 1.10.0 | `^3.5.47` | `^3.11.0` | `^4.13.1` (reka-ui `^2.11.0`) |
 | 1.7.1 | 1.9.0 | `^3.5.47` | `^3.11.0` | `^4.13.1` (reka-ui `^2.11.0`) |
@@ -27,7 +28,7 @@ Backends: xitekit-rs lists each of its releases with the spec version it conform
 
 ## Packages by spec version
 
-As of 2026-12-31. Sources: this table, xitekit-rs `docs/compatibility.md`, xitekit-php `spec.lock`.
+As of 2027-01-01. Sources: this table, xitekit-rs `docs/compatibility.md`, xitekit-php `spec.lock`.
 
 | xitekit-spec | xitekit-rs | `@xitedev/xitekit` | xitekit-php |
 | --- | --- | --- | --- |
@@ -43,7 +44,8 @@ As of 2026-12-31. Sources: this table, xitekit-rs `docs/compatibility.md`, xitek
 | 1.9.0 | 1.7.3, 1.8.0, 1.8.1, 1.8.2 (1.7.2 not published) | 1.7.0 (not published), 1.7.1 | 1.3.0 |
 | 1.10.0 | 1.8.3, 1.9.0 | 1.8.0 | — |
 | 1.11.0 | — | — | 1.4.0 |
-| 1.12.0 | 1.9.1 | 1.9.0 | — |
+| 1.12.0 | 1.9.1, 1.9.2 | 1.9.0 | — |
+| 1.13.0 | 1.9.3 | 1.10.0 | — |
 
 ## Version policy
 

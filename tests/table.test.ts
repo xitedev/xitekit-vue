@@ -681,7 +681,7 @@ describe('table page rendering', () => {
       mounted = undefined
       server?.restore()
     }
-  })
+  }, 30_000) // many full renders: 4 s alone, more on a busy machine
 
   it('renders cells of the full fixture by column type', async () => {
     await renderTable(fullTable, fixture('table-data/valid/full.json'))
