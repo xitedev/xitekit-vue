@@ -31,8 +31,8 @@ name: release
 #   2026-12-09), tools from the image or scripts/ci-tools.sh; publish runs
 #   no repository code, only `npm publish` of the checked tarball;
 #   publish-stub publishes from stub/ after a package-name guard;
-# - the npm environment requires an approving reviewer before publish
-#   (create it before a release tag, docs/ci.md).
+# - the npm environment has no required reviewer (2027-01-02): a pushed tag
+#   is published when check passes, so the tag is the approval (docs/ci.md).
 
 on:
   push:
